@@ -14,6 +14,10 @@ Versões anteriores não são compatíveis com o banco migrado.
 Antes de migrar um banco existente com tabelas, é criado um backup em
 `dados\backups\pre_migracao_*.db`.
 
+Objetos `date` e `datetime` são gravados como texto ISO 8601 por adaptadores
+explícitos. O SQLite continua retornando texto nas consultas; dados existentes
+não precisam de conversão.
+
 ## Backup automático
 
 - **Quando:** o sistema verifica os backups automáticos ao abrir e a cada hora enquanto estiver

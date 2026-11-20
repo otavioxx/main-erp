@@ -2,12 +2,24 @@
 import sqlite3
 import threading
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import ClassVar, Iterator
 
 from mainerp.core.config import config
 from mainerp.data.money import para_centavos
+
+
+def _adaptar_data(valor: date) -> str:
+    return valor.isoformat()
+
+
+def _adaptar_data_hora(valor: datetime) -> str:
+    return valor.isoformat(" ")
+
+
+sqlite3.register_adapter(date, _adaptar_data)
+sqlite3.register_adapter(datetime, _adaptar_data_hora)
 
 
 class MigracaoError(RuntimeError):

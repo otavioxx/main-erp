@@ -51,7 +51,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Adotar centavos como fonte única e remover as colunas `REAL` pela migração 4, validada em cópia do banco.
   - [x] Validar pelo instalador o launcher compatível e o bloqueio da migração 4 com launcher antigo.
   - [x] Atualizar o launcher das instalações em uso antes de distribuir a migração 4.
-- [ ] SQLite: o adaptador de datas padrão está obsoleto desde o Python 3.12. Hoje funciona, mas pode ser removido numa versão futura. Vale registrar adaptadores de data explicitamente.
+- [x] Registrar adaptadores explícitos de `date` e `datetime` no SQLite, preservando o formato ISO existente.
 
 ### Regras de negócio e validações
 

@@ -2,6 +2,11 @@
 
 ## 2026-11-20
 
+### Adaptadores explícitos de data no SQLite
+
+- Registrados adaptadores para `date` e `datetime`, preservando a serialização ISO existente e evitando depender dos adaptadores padrão obsoletos.
+- Adicionado teste que confere o formato persistido, incluindo microssegundos e fuso horário.
+
 ### Preparação da release 0.13.1
 
 - Corrigida a exibição de erros antes da criação da aplicação Qt: a instância temporária permanece ativa enquanto o aviso é exibido. A proteção contra launcher incompatível permanece inalterada.
