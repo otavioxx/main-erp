@@ -19,6 +19,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- Redesenhados os diálogos de criação e restauração de backup, com fluxo em etapas, cartões, tabela legível, resumo de verificação e mensagens no próprio diálogo.
 - Destinos alternativos do instalador exigem execução sem atalhos e um local de dados explícito.
 - Pedidos registram apenas valor de compra e quantidade; o recebimento atualiza somente o estoque.
 
@@ -44,6 +45,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- O histórico de entradas do produto agora aparece ao lado esquerdo do formulário.
 - Padronizado o nome visível do produto como PLUMA na interface, no instalador e nas mensagens.
 
 ### Corrigido

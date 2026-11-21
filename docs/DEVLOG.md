@@ -2,6 +2,11 @@
 
 ## 2026-11-20
 
+### Interface de backup e restauração
+
+- Os diálogos adotaram títulos menores, subtítulos, fluxo em etapas, cartões planos, banners e espaçamento uniforme.
+- A restauração ganhou filtro e ordenação, colunas legíveis, badges por origem, caminho elidido com tooltip, resumo estruturado, versão do banco e progresso visível.
+
 - O teste do diálogo de pedido verifica a existência do cabeçalho e das células antes de acessar seus textos, compatibilizando-o com o Pylance.
 - A simulação de erro HTTP nos testes de publicação usa cabeçalhos `Message`, compatíveis com a assinatura de `HTTPError`.
 
@@ -42,6 +47,10 @@
 
 - Registrados adaptadores para `date` e `datetime`, preservando a serialização ISO existente e evitando depender dos adaptadores padrão obsoletos.
 - Adicionado teste que confere o formato persistido, incluindo microssegundos e fuso horário.
+
+## Histórico de entradas em produtos
+
+- O diálogo de edição de produto agora usa duas colunas: histórico de entradas à esquerda, ocupando toda a altura dos demais grupos, e formulário à direita.
 
 ### Preparação da release 0.13.1
 
