@@ -55,6 +55,28 @@ def test_pacote_instalador_contem_codigo_e_componentes(tmp_path, monkeypatch):
         )
 
 
+def test_pacote_recusa_destino_alternativo_sem_dados_isolados(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT))
+    from publicacao import criar_instalador
+
+    pacote = criar_instalador.construir_instalador(tmp_path)
+    destino = tmp_path / "instalacao"
+    env = {**os.environ, "LOCALAPPDATA": str(tmp_path / "local")}
+    env.pop("MAINERP_DATA", None)
+    resultado = subprocess.run(
+        [sys.executable, str(pacote), "--destino", str(destino), "--sem-atalhos"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert resultado.returncode == 2
+    assert "MAINERP_DATA" in resultado.stderr
+    assert not destino.exists()
+    assert not (tmp_path / "local").exists()
+
+
 @pytest.mark.parametrize("tipo", ["release", "instalador"])
 def test_icones_funcionam_no_pacote_extraido(tmp_path, monkeypatch, tipo):
     monkeypatch.syspath_prepend(str(ROOT))

@@ -2,6 +2,15 @@
 
 ## 2026-11-20
 
+### Destino alternativo do instalador
+
+- Restringido o destino alternativo a instalações sem atalhos, com `MAINERP_DATA` absoluto, fora dos dados padrão e separado de `sistema`. O instalador informa e prepara o local de dados efetivamente configurado, sem migrar dados existentes.
+- Validados os cenários do instalador, launcher e pacote: 86 testes passaram; Ruff aprovado nos arquivos Python alterados.
+
+### Trava legada de atualização
+
+- Documentado procedimento manual de diagnóstico e recuperação com acesso exclusivo, sem usar a idade da trava como prova de abandono e sem alterar `.update.lockfile` ou dados.
+
 ### Adaptadores explícitos de data no SQLite
 
 - Registrados adaptadores para `date` e `datetime`, preservando a serialização ISO existente e evitando depender dos adaptadores padrão obsoletos.

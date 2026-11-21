@@ -83,13 +83,14 @@ o banco, use uma cópia dos dados, nunca o único banco de produção.
 Uma instalação de teste pode ser criada com:
 
 ```powershell
+$env:MAINERP_DATA = 'C:\Temp\MainERP-teste\dados'
 python instalador\instalar.py --destino C:\Temp\MainERP-teste --sem-atalhos
 ```
 
-A opção `--destino` altera a pasta do sistema, mas não altera automaticamente o local de
-dados usado pelo aplicativo. Antes de abrir o sistema dessa instalação, defina
-`MAINERP_DATA` para uma pasta de teste. Não use `--destino` em uma instalação nova de
-cliente.
+O instalador exige `MAINERP_DATA` absoluto, fora da pasta de dados padrão e separado de
+`sistema` para destinos alternativos. Mantenha essa variável definida também ao abrir o
+launcher de teste; ela não é gravada na instalação nem nos atalhos. Use uma pasta exclusiva,
+sem dados de produção. Para instalações de clientes, use o destino padrão.
 
 ## 4. Conferir e enviar os commits
 

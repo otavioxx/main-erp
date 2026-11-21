@@ -46,8 +46,8 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 ### Distribuição e compatibilidade
 
 - [ ] Recusar publicação de versão igual ou inferior à última release antes de marcar como `latest`.
-- [ ] `--destino` do instalador: corrigir (definir `MAINERP_DATA`) ou restringir explicitamente. Até lá, usar o destino padrão.
-- [ ] Definir procedimento seguro para a trava legada `.update.lock`, sem apagar trava em uso.
+- [x] Restringir `--destino` alternativo a instalações sem atalhos com `MAINERP_DATA` explícito.
+- [x] Definir procedimento seguro para a trava legada `.update.lock`, sem apagar trava em uso.
 - [x] Adotar centavos como fonte única e remover as colunas `REAL` pela migração 4, validada em cópia do banco.
   - [x] Validar pelo instalador o launcher compatível e o bloqueio da migração 4 com launcher antigo.
   - [x] Atualizar o launcher das instalações em uso antes de distribuir a migração 4.

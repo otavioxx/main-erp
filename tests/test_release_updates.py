@@ -52,10 +52,13 @@ def launcher(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def instalador():
-    return _carregar_modulo(
+def instalador(tmp_path, monkeypatch):
+    monkeypatch.setenv("MAINERP_DATA", str(tmp_path / "dados"))
+    modulo = _carregar_modulo(
         PROJECT_ROOT / "instalador" / "instalar.py", "instalador_test"
     )
+    monkeypatch.setattr(modulo, "base_padrao", lambda: tmp_path)
+    return modulo
 
 
 @pytest.fixture
@@ -311,8 +314,11 @@ def test_installer_main_checks_launcher_result_and_active_release(
 
 
 def test_installer_can_skip_shortcuts_for_isolated_install(
-    instalador, tmp_path, monkeypatch
+    instalador, launcher, tmp_path, monkeypatch, capsys
 ):
+    monkeypatch.setattr(instalador, "base_padrao", lambda: tmp_path / "padrao")
+    dados = tmp_path / "dados isolados"
+    monkeypatch.setenv("MAINERP_DATA", str(dados))
     sistema = tmp_path / "sistema"
     python = instalador.python_do_runtime(sistema / "runtime")
     python.parent.mkdir(parents=True)
@@ -336,6 +342,87 @@ def test_installer_can_skip_shortcuts_for_isolated_install(
     monkeypatch.setattr(instalador, "criar_atalhos", lambda *args: atalhos.append(args))
     instalador.main()
     assert not atalhos
+    assert dados.is_dir()
+    assert launcher.pasta_dados() == dados
+    assert str(dados) in capsys.readouterr().out
+
+
+def test_installer_default_preserva_local_de_dados_do_launcher(
+    instalador, launcher, tmp_path, monkeypatch, capsys
+):
+    local = tmp_path / "localappdata"
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    monkeypatch.delenv("MAINERP_DATA", raising=False)
+    base = local / "MainERP"
+    monkeypatch.setattr(instalador, "base_padrao", lambda: base)
+    sistema = base / "sistema"
+    python = instalador.python_do_runtime(sistema / "runtime")
+    python.parent.mkdir(parents=True)
+    python.touch()
+    release = sistema / "releases" / "0.10.0"
+    release.mkdir(parents=True)
+    (release / "main.py").touch()
+    (sistema / "current.txt").write_text("0.10.0", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["instalar.py", "--sem-atalhos"])
+    monkeypatch.setattr(instalador.criar_release, "construir_zip", lambda _: None)
+    monkeypatch.setattr(instalador.criar_release, "ler_versao", lambda: "0.10.0")
+    monkeypatch.setattr(instalador, "garantir_criptografia_launcher", lambda _: None)
+    monkeypatch.setattr(
+        instalador.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0),
+    )
+
+    instalador.main()
+    dados = local / "MainERP" / "dados"
+    assert dados.is_dir()
+    assert launcher.pasta_dados() == dados
+    assert str(dados) in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("sem_atalhos", "dados", "mensagem"),
+    [
+        (False, "isolados", "--sem-atalhos"),
+        (True, None, "MAINERP_DATA"),
+        (True, "relativo", "caminho absoluto"),
+        (True, "padrao", "dados padrão"),
+        (True, "dentro_padrao", "dados padrão"),
+        (True, "sistema", "pastas separadas"),
+        (True, "dentro_sistema", "pastas separadas"),
+        (True, "base", "pastas separadas"),
+    ],
+)
+def test_installer_recusa_destino_alternativo_inseguro(
+    instalador, tmp_path, monkeypatch, capsys, sem_atalhos, dados, mensagem
+):
+    local = tmp_path / "localappdata"
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    monkeypatch.setattr(instalador, "base_padrao", lambda: local / "MainERP")
+    destino = tmp_path / "instalacao"
+    valores = {
+        "isolados": str(tmp_path / "dados isolados"),
+        "relativo": "dados-relativos",
+        "padrao": str(local / "MainERP" / "dados"),
+        "dentro_padrao": str(local / "MainERP" / "dados" / "teste"),
+        "sistema": str(destino / "sistema"),
+        "dentro_sistema": str(destino / "sistema" / "releases"),
+        "base": str(destino),
+    }
+    if dados is None:
+        monkeypatch.delenv("MAINERP_DATA", raising=False)
+    else:
+        monkeypatch.setenv("MAINERP_DATA", valores[dados])
+    args = ["instalar.py", "--destino", str(destino)]
+    if sem_atalhos:
+        args.append("--sem-atalhos")
+    monkeypatch.setattr("sys.argv", args)
+
+    with pytest.raises(SystemExit) as erro:
+        instalador.main()
+    assert erro.value.code == 2
+    assert mensagem in capsys.readouterr().err
+    assert not destino.exists()
 
 
 @pytest.mark.parametrize("falha", [None, "launcher", "atalhos"])
@@ -368,6 +455,7 @@ def test_installer_preserva_arquivos_da_origem(
     (dados / "erp.db").write_text("dados", encoding="utf-8")
     monkeypatch.setattr(instalador, "PROJETO", origem)
     monkeypatch.setattr(instalador, "AQUI", pasta_instalador)
+    monkeypatch.setattr(instalador, "base_padrao", lambda: destino)
     monkeypatch.setattr("sys.argv", ["instalar.py", "--destino", str(destino)])
     monkeypatch.setattr(instalador.criar_release, "construir_zip", lambda _: None)
     monkeypatch.setattr(instalador.criar_release, "ler_versao", lambda: "0.10.0")

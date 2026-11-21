@@ -13,6 +13,10 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Alterado
+
+- Destinos alternativos do instalador exigem execução sem atalhos e um local de dados explícito.
+
 ## [0.13.1] - 2026-11-20
 
 ### Corrigido
