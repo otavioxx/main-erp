@@ -4,14 +4,16 @@
 
 ### Configurações da empresa
 
-- Removida a aba única e reorganizado o conteúdo em seções planas com cabeçalho, grade proporcional e rolagem da página.
+- Removida a aba única e reorganizado o conteúdo em grade proporcional, com divisões simples e rolagem da página.
 - Campos de empresa usam estados de leitura/edição, CNPJ e telefone são formatados apenas na exibição, o logo ocupa a coluna lateral e Cancelar restaura inclusive o estado do logo.
 - Aparência e backup/restauração passaram a ficar lado a lado; ações e ícones reutilizam os tokens e componentes PLUMA. O acesso a configurações avançadas foi mantido como `Avançadas`, pois abre um diálogo funcional.
 
 ### Interface de backup e restauração
 
-- Os diálogos adotaram títulos menores, subtítulos, fluxo em etapas, cartões planos, banners e espaçamento uniforme.
-- A restauração ganhou filtro e ordenação, colunas legíveis, badges por origem, caminho elidido com tooltip, resumo estruturado, versão do banco e progresso visível.
+- Os diálogos foram simplificados: título curto, conteúdo principal sem cartões, status em texto, progresso discreto e ações no rodapé.
+- A restauração prioriza a tabela de backups, com filtro e ordenação, caminho elidido e resumo simples da verificação e da versão do banco.
+- Barra de restauração reutiliza o componente fino da criação, com percentual ao lado; mensagens de status ficaram menores.
+- No diálogo de restauração, a área de backups locais foi reduzida e a área de dados verificados foi ampliada.
 
 - O teste do diálogo de pedido verifica a existência do cabeçalho e das células antes de acessar seus textos, compatibilizando-o com o Pylance.
 - A simulação de erro HTTP nos testes de publicação usa cabeçalhos `Message`, compatíveis com a assinatura de `HTTPError`.

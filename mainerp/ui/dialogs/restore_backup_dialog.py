@@ -14,28 +14,22 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
-    QProgressBar,
     QPushButton,
-    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.config import obter_config
 from mainerp.data.db_utils import DatabaseManager
 from mainerp.data.restore import preparar_restauracao
-from mainerp.ui.backup_widgets import (
-    BannerStatus,
-    CaminhoElididoLabel,
-    CartaoBackup,
-    IndicadorPassos,
-)
+from mainerp.ui.backup_widgets import BarraProgressoBackup, CaminhoElididoLabel
 from mainerp.ui.dialog_base import DialogBase
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
 from mainerp.ui.icones import icone
-from mainerp.ui.styles import cores_ativas
+from mainerp.ui.styles import cores_ativas, definir_estado_visual
 
 
 class _DataBackupItem(QTableWidgetItem):
@@ -250,7 +244,7 @@ class RestoreBackupDialog(DialogBase):
     def _init_ui(self):
         """Inicializa interface do diálogo"""
         self.setWindowTitle("Restauração de Backup")
-        self.setMinimumSize(820, 620)
+        self.setMinimumSize(820, 720)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
@@ -263,14 +257,11 @@ class RestoreBackupDialog(DialogBase):
         subtitulo.setProperty("class", "muted")
         layout.addWidget(subtitulo)
 
-        self.indicador_passos = IndicadorPassos(
-            ["Selecionar", "Verificar", "Restaurar"]
-        )
-        layout.addWidget(self.indicador_passos)
-
-        splitter = QSplitter(Qt.Orientation.Vertical)
-
-        selecao_card = CartaoBackup("Selecionar backup")
+        self.selecao_panel = QWidget()
+        self.selecao_panel.setFixedHeight(270)
+        selecao_layout = QVBoxLayout(self.selecao_panel)
+        selecao_layout.setContentsMargins(0, 0, 0, 0)
+        selecao_layout.setSpacing(8)
         self.arquivo_selecionado = ""
 
         file_layout = QHBoxLayout()
@@ -283,7 +274,7 @@ class RestoreBackupDialog(DialogBase):
         btn_browse.clicked.connect(self._selecionar_arquivo)
         btn_browse.setProperty("class", "secondary")
         file_layout.addWidget(btn_browse)
-        selecao_card.conteudo.addLayout(file_layout)
+        selecao_layout.addLayout(file_layout)
 
         filtro_layout = QHBoxLayout()
         filtro_layout.addWidget(QLabel("Buscar:"))
@@ -291,7 +282,7 @@ class RestoreBackupDialog(DialogBase):
         self.filtro_backup.setPlaceholderText("Nome ou tipo do backup")
         self.filtro_backup.textChanged.connect(self._filtrar_backups)
         filtro_layout.addWidget(self.filtro_backup, 1)
-        selecao_card.conteudo.addLayout(filtro_layout)
+        selecao_layout.addLayout(filtro_layout)
 
         self.backups_table = QTableWidget()
         self.backups_table.setColumnCount(4)
@@ -315,19 +306,19 @@ class RestoreBackupDialog(DialogBase):
         if vertical_header is not None:
             vertical_header.setVisible(False)
         self.backups_table.cellDoubleClicked.connect(self._selecionar_backup_tabela)
-        selecao_card.conteudo.addWidget(self.backups_table)
-        splitter.addWidget(selecao_card)
+        selecao_layout.addWidget(self.backups_table)
 
-        info_card = CartaoBackup("Informações do backup")
-        metricas_layout = QHBoxLayout()
-        self.metricas_labels = []
-        for texto in ("— tabelas", "— registros", "— erros", "— formato"):
-            metrica = QLabel(texto)
-            metrica.setProperty("estiloVisual", "backup-metrica")
-            metrica.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.metricas_labels.append(metrica)
-            metricas_layout.addWidget(metrica)
-        info_card.conteudo.addLayout(metricas_layout)
+        self.info_panel = QWidget()
+        self.info_panel.setFixedHeight(245)
+        info_layout = QVBoxLayout(self.info_panel)
+        info_layout.setContentsMargins(0, 0, 0, 0)
+        info_layout.setSpacing(6)
+        titulo_info = QLabel("Informações da verificação")
+        titulo_info.setProperty("class", "config-section-title")
+        info_layout.addWidget(titulo_info)
+        self.resumo_label = QLabel("Selecione um backup e clique em Verificar.")
+        self.resumo_label.setProperty("class", "muted")
+        info_layout.addWidget(self.resumo_label)
 
         self.info_table = QTableWidget(0, 2)
         self.info_table.setHorizontalHeaderLabels(["Informação", "Detalhe"])
@@ -340,21 +331,40 @@ class RestoreBackupDialog(DialogBase):
             info_vertical.setVisible(False)
         self.info_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.info_table.setAlternatingRowColors(True)
-        self.info_table.setMinimumHeight(150)
-        info_card.conteudo.addWidget(self.info_table)
+        self.info_table.setMinimumHeight(110)
+        info_layout.addWidget(self.info_table)
 
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setVisible(False)
-        self.progress_bar.setTextVisible(True)
-        info_card.conteudo.addWidget(self.progress_bar)
+        self.progress_container = QWidget()
+        progress_layout = QHBoxLayout(self.progress_container)
+        progress_layout.setContentsMargins(0, 0, 0, 0)
+        progress_layout.addStretch()
+        self.progress_bar = BarraProgressoBackup()
+        self.progress_bar.setRange(0, 100)
+        progress_layout.addWidget(self.progress_bar)
+        self.progress_percent = QLabel("")
+        self.progress_percent.setMinimumWidth(44)
+        self.progress_percent.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        progress_layout.addWidget(self.progress_percent)
+        progress_layout.addStretch()
+        self.progress_container.setVisible(False)
+        self.status_label = QLabel("")
+        self.status_label.setProperty("estiloVisual", "backup-status")
+        self.status_label.setWordWrap(True)
 
-        self.status_banner = BannerStatus()
-        self.status_label = self.status_banner.rotulo
-        info_card.conteudo.addWidget(self.status_banner)
-        splitter.addWidget(info_card)
+        self.status_panel = QWidget()
+        self.status_panel.setFixedHeight(72)
+        status_layout = QVBoxLayout(self.status_panel)
+        status_layout.setContentsMargins(0, 0, 0, 0)
+        status_layout.setSpacing(6)
+        status_layout.addWidget(self.progress_container)
+        status_layout.addWidget(self.status_label)
+        status_layout.addStretch()
 
-        splitter.setSizes([360, 300])
-        layout.addWidget(splitter, 1)
+        layout.addWidget(self.selecao_panel)
+        layout.addWidget(self.info_panel)
+        layout.addWidget(self.status_panel)
 
         button_layout = QHBoxLayout()
         btn_cancel = QPushButton("Cancelar")
@@ -401,18 +411,13 @@ class RestoreBackupDialog(DialogBase):
 
                 # Tipo
                 tipo = self._classificar_backup(backup)
-                type_item = QTableWidgetItem()
+                type_item = QTableWidgetItem(tipo)
                 type_item.setData(Qt.ItemDataRole.UserRole, tipo)
-                tipo_label = QLabel(tipo)
-                tipo_label.setProperty("estiloVisual", "backup-badge")
-                tipo_label.setProperty("tipoBackup", tipo)
-                tipo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
                 self.backups_table.setItem(i, 0, name_item)
                 self.backups_table.setItem(i, 1, size_item)
                 self.backups_table.setItem(i, 2, date_item)
                 self.backups_table.setItem(i, 3, type_item)
-                self.backups_table.setCellWidget(i, 3, tipo_label)
 
             self.backups_table.setSortingEnabled(True)
             self.backups_table.sortItems(2, Qt.SortOrder.DescendingOrder)
@@ -470,12 +475,10 @@ class RestoreBackupDialog(DialogBase):
         self.btn_restore.setEnabled(False)
         self.backup_info = None
         self.info_table.setRowCount(0)
-        self.indicador_passos.definir_atual(0)
-        self._atualizar_metricas()
-        self.status_banner.definir(
-            "Arquivo selecionado. Clique em Verificar para continuar.",
-            "acento",
+        self.resumo_label.setText(
+            "Arquivo selecionado. Clique em Verificar para continuar."
         )
+        self.status_label.setText("")
 
     def _verificar_backup(self):
         """Verifica o arquivo de backup selecionado"""
@@ -489,15 +492,15 @@ class RestoreBackupDialog(DialogBase):
         # Desabilitar botões durante verificação
         self.btn_verify.setEnabled(False)
         self.btn_restore.setEnabled(False)
-        self.indicador_passos.definir_atual(1)
 
         # Mostrar progresso
-        self.progress_bar.setVisible(True)
-        self.progress_bar.setRange(0, 0)  # Progresso indeterminado
-        self.progress_bar.setFormat("Verificando arquivo de backup…")
-        self.status_banner.definir(
-            "Verificando arquivo, estrutura e integridade do banco...", "acento"
+        self.progress_bar.setRange(0, 0)
+        self.progress_percent.setText("…")
+        self.progress_container.setVisible(True)
+        self.status_label.setText(
+            "Verificando arquivo, estrutura e integridade do banco..."
         )
+        definir_estado_visual(self.status_label, "acento")
 
         # Criar e iniciar thread de verificação
         self.verify_thread = VerifyBackupThread(file_path)
@@ -508,16 +511,14 @@ class RestoreBackupDialog(DialogBase):
     def _verificacao_concluida(self, info):
         """Chamado quando a verificação é concluída"""
         self.backup_info = info
-        self.progress_bar.setVisible(False)
+        self.progress_container.setVisible(False)
 
         if info.get("is_valid"):
             total_tables = len(info.get("tables", []))
             total_records = sum(info.get("record_counts", {}).values())
-            self._atualizar_metricas(
-                total_tables,
-                total_records,
-                0,
-                info.get("type", "").upper(),
+            self.resumo_label.setText(
+                f"{total_tables} tabelas · {total_records:,} registros · "
+                f"0 erros · {info.get('type', '').upper() or '—'}".replace(",", ".")
             )
             modificada = info.get("modified")
             detalhes = [
@@ -533,18 +534,18 @@ class RestoreBackupDialog(DialogBase):
             self._preencher_informacoes(detalhes)
 
             self.btn_restore.setEnabled(True)
-            self.indicador_passos.definir_atual(2)
-            self.status_banner.definir(
-                "Backup verificado e válido para restauração.", "sucesso"
-            )
+            self.status_label.setText("Backup verificado e válido para restauração.")
+            definir_estado_visual(self.status_label, "sucesso")
         else:
-            self._atualizar_metricas(0, 0, 1, info.get("type", "").upper() or "—")
             self._preencher_informacoes(
                 [("Erro", info.get("error", "Arquivo inválido"))]
             )
-            self.status_banner.definir(
-                "Backup inválido. Não pode ser restaurado.", "erro"
+            self.resumo_label.setText(
+                f"0 tabelas · 0 registros · 1 erro · "
+                f"{info.get('type', '').upper() or '—'}"
             )
+            self.status_label.setText("Backup inválido. Não pode ser restaurado.")
+            definir_estado_visual(self.status_label, "erro")
 
         self.btn_verify.setEnabled(True)
 
@@ -554,30 +555,15 @@ class RestoreBackupDialog(DialogBase):
             self.info_table.setItem(linha, 0, QTableWidgetItem(rotulo))
             self.info_table.setItem(linha, 1, QTableWidgetItem(detalhe))
 
-    def _atualizar_metricas(
-        self,
-        tabelas="—",
-        registros="—",
-        erros="—",
-        formato="—",
-    ):
-        valores = (
-            f"{tabelas} tabelas",
-            f"{registros} registros",
-            f"{erros} erros",
-            formato or "—",
-        )
-        for rotulo, texto in zip(self.metricas_labels, valores, strict=False):
-            rotulo.setText(str(texto))
-
     def _verificacao_erro(self, mensagem_erro):
         """Chamado quando ocorre erro na verificação"""
-        self.progress_bar.setVisible(False)
+        self.progress_container.setVisible(False)
         self.btn_verify.setEnabled(True)
 
         self._preencher_informacoes([("Erro", mensagem_erro)])
-        self._atualizar_metricas(0, 0, 1, "—")
-        self.status_banner.definir(f"Erro na verificação: {mensagem_erro}", "erro")
+        self.resumo_label.setText("0 tabelas · 0 registros · 1 erro · —")
+        self.status_label.setText(f"Erro na verificação: {mensagem_erro}")
+        definir_estado_visual(self.status_label, "erro")
 
     def _iniciar_restauracao(self):
         """Inicia o processo de restauração"""
@@ -618,14 +604,15 @@ class RestoreBackupDialog(DialogBase):
         self.btn_restore.setEnabled(False)
 
         # Mostrar progresso
-        self.progress_bar.setVisible(True)
+        self.progress_container.setVisible(True)
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
-        self.progress_bar.setFormat("%p%")
+        self.progress_percent.setText("0%")
 
-        self.status_banner.definir(
-            "Preparando o backup para aplicação na próxima abertura...", "acento"
+        self.status_label.setText(
+            "Preparando o backup para aplicação na próxima abertura..."
         )
+        definir_estado_visual(self.status_label, "acento")
 
         # Criar e iniciar thread de restauração
         self.restore_thread = RestoreBackupThread(
@@ -641,6 +628,7 @@ class RestoreBackupDialog(DialogBase):
     def _atualizar_progresso_restauracao(self, valor):
         """Atualiza a barra de progresso da restauração"""
         self.progress_bar.setValue(valor)
+        self.progress_percent.setText(f"{valor}%")
 
         # Atualizar mensagem de status
         if valor < 30:
@@ -657,12 +645,13 @@ class RestoreBackupDialog(DialogBase):
         if self.restore_thread is not None:
             self.restore_thread.wait()
         self.progress_bar.setValue(100)
+        self.progress_percent.setText("100%")
 
-        self.status_banner.definir(
+        self.status_label.setText(
             f"{mensagem}\n\nO sistema será fechado; a restauração será aplicada "
-            "antes da próxima abertura.",
-            "sucesso",
+            "antes da próxima abertura."
         )
+        definir_estado_visual(self.status_label, "sucesso")
 
         # Emitir sinal de restauração concluída
         self.restore_completed.emit()
@@ -676,30 +665,26 @@ class RestoreBackupDialog(DialogBase):
         """Chamado quando ocorre erro na restauração"""
         self.btn_verify.setEnabled(True)
         self.btn_restore.setEnabled(True)
-        self.progress_bar.setVisible(False)
+        self.progress_container.setVisible(False)
 
-        self.status_banner.definir(
+        self.status_label.setText(
             f"Erro durante a restauração: {mensagem_erro}\n\n"
-            "A preparação falhou; nenhum dado atual foi substituído.",
-            "erro",
+            "A preparação falhou; nenhum dado atual foi substituído."
         )
+        definir_estado_visual(self.status_label, "erro")
 
     def _pode_fechar(self):
         if self.restore_thread and self.restore_thread.isRunning():
-            banner = getattr(self, "status_banner", None)
-            if banner is not None:
-                banner.definir(
-                    "Aguarde a conclusão da restauração antes de fechar esta janela.",
-                    "acento",
+            if hasattr(self, "status_label"):
+                self.status_label.setText(
+                    "Aguarde a conclusão da restauração antes de fechar esta janela."
                 )
             return False
 
         if self.verify_thread and self.verify_thread.isRunning():
-            banner = getattr(self, "status_banner", None)
-            if banner is not None:
-                banner.definir(
-                    "Aguarde a conclusão da verificação antes de fechar esta janela.",
-                    "acento",
+            if hasattr(self, "status_label"):
+                self.status_label.setText(
+                    "Aguarde a conclusão da verificação antes de fechar esta janela."
                 )
             return False
 

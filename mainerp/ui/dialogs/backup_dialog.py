@@ -12,14 +12,13 @@ import uuid
 import zipfile
 from datetime import datetime
 
-from PyQt6.QtCore import QRectF, QSize, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QPainter
+from PyQt6.QtCore import QSize, Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QGuiApplication, QIcon
 from PyQt6.QtWidgets import (
     QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
-    QProgressBar,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -35,14 +34,9 @@ from mainerp.data.automatic_backup import (
     verificar_banco_no_zip,
     verificar_copia_gravada,
 )
-from mainerp.ui.backup_widgets import (
-    BannerStatus,
-    CaminhoElididoLabel,
-    CartaoBackup,
-    IndicadorPassos,
-)
+from mainerp.ui.backup_widgets import BarraProgressoBackup, CaminhoElididoLabel
 from mainerp.ui.icones import icone
-from mainerp.ui.styles import cores_ativas
+from mainerp.ui.styles import cores_ativas, definir_estado_visual
 
 logger = logging.getLogger(__name__)
 
@@ -57,28 +51,6 @@ def _testar_escrita_destino(pasta: str) -> None:
         delete=True,
     ) as arquivo:
         arquivo.write("test")
-
-
-class _BarraProgressoBackup(QProgressBar):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setTextVisible(False)
-        self.setFixedSize(260, 4)
-
-    def paintEvent(self, _event):
-        painter = QPainter(self)
-        cores = cores_ativas()
-        painter.fillRect(
-            QRectF(0, 0, self.width(), self.height()),
-            QColor(cores.border),
-        )
-        preenchido = self.width() * self.value() / 100
-        if preenchido > 0:
-            painter.fillRect(
-                QRectF(0, 0, preenchido, self.height()),
-                QColor(cores.accent_text),
-            )
-        painter.end()
 
 
 class BackupConfig:
@@ -481,7 +453,7 @@ class BackupDialog(QDialog):
     def _init_ui(self):
         """Inicializa interface do diálogo"""
         self.setWindowTitle("Backup do Sistema")
-        self.setMinimumSize(640, 500)
+        self.setMinimumSize(600, 430)
         caminho_icone = CODE_DIR / "icon.ico"
         if caminho_icone.is_file():
             self.setWindowIcon(QIcon(str(caminho_icone)))
@@ -498,16 +470,11 @@ class BackupDialog(QDialog):
         subtitulo.setProperty("class", "muted")
         layout.addWidget(subtitulo)
 
-        self.indicador_passos = IndicadorPassos(
-            ["Destino", "Criar backup", "Concluído"]
-        )
-        layout.addWidget(self.indicador_passos)
-
-        info_card = CartaoBackup("Informações do backup")
-
-        db_info = QLabel(f"<b>Arquivo do banco:</b> {os.path.abspath(self.db_path)}")
+        info_layout = QVBoxLayout()
+        info_layout.setSpacing(4)
+        db_info = QLabel(f"Arquivo do banco: {os.path.abspath(self.db_path)}")
         db_info.setWordWrap(True)
-        info_card.conteudo.addWidget(db_info)
+        info_layout.addWidget(db_info)
 
         # Tamanho do arquivo
         tamanho = "Não encontrado"
@@ -515,11 +482,12 @@ class BackupDialog(QDialog):
             size_mb = os.path.getsize(self.db_path) / (1024 * 1024)
             tamanho = f"{size_mb:.2f} MB"
 
-        tamanho_label = QLabel(f"<b>Tamanho:</b> {tamanho}")
-        info_card.conteudo.addWidget(tamanho_label)
-        layout.addWidget(info_card)
+        info_layout.addWidget(QLabel(f"Tamanho: {tamanho}"))
+        layout.addLayout(info_layout)
 
-        destino_card = CartaoBackup("Local de salvamento")
+        destino_titulo = QLabel("Local de salvamento")
+        destino_titulo.setProperty("class", "config-section-title")
+        layout.addWidget(destino_titulo)
         destino_layout = QHBoxLayout()
         self.caminho_label = CaminhoElididoLabel(self.destination_folder)
         destino_layout.addWidget(self.caminho_label, 1)
@@ -530,17 +498,17 @@ class BackupDialog(QDialog):
         btn_pasta.clicked.connect(self._selecionar_pasta)
         btn_pasta.setProperty("class", "secondary")
         destino_layout.addWidget(btn_pasta)
-        destino_card.conteudo.addLayout(destino_layout)
-        layout.addWidget(destino_card)
+        layout.addLayout(destino_layout)
 
-        self.status_banner = BannerStatus()
-        self.status_label = self.status_banner.rotulo
-        layout.addWidget(self.status_banner)
+        self.status_label = QLabel()
+        self.status_label.setProperty("estiloVisual", "backup-status")
+        self.status_label.setWordWrap(True)
+        layout.addWidget(self.status_label)
 
         self.progresso_container = QWidget()
         progresso_layout = QHBoxLayout(self.progresso_container)
         progresso_layout.setContentsMargins(0, 0, 0, 0)
-        self.progresso_backup = _BarraProgressoBackup()
+        self.progresso_backup = BarraProgressoBackup()
         self.progresso_backup.setRange(0, 100)
         self.progresso_backup.setValue(0)
         progresso_layout.addStretch()
@@ -613,7 +581,6 @@ class BackupDialog(QDialog):
         if folder:
             self.destination_folder = folder
             self.caminho_label.definir_caminho(folder)
-            self.indicador_passos.definir_atual(0)
             self._mostrar_status("Pasta de destino atualizada.", "acento")
 
     def _iniciar_backup(self):
@@ -636,7 +603,6 @@ class BackupDialog(QDialog):
         self.progresso_backup.setValue(0)
         self.progresso_percentual.setText("0%")
         self.progresso_container.setVisible(True)
-        self.indicador_passos.definir_atual(1)
         self._mostrar_status("Preparando a criação do backup...", "acento")
 
         # Criar e iniciar thread de backup
@@ -647,8 +613,9 @@ class BackupDialog(QDialog):
         self.backup_thread.start()
 
     def _mostrar_status(self, mensagem, estado):
-        self.status_banner.definir(mensagem, estado)
-        self.status_banner.setVisible(True)
+        self.status_label.setText(mensagem)
+        self.status_label.setVisible(True)
+        definir_estado_visual(self.status_label, estado)
 
     def _atualizar_progresso(self, valor):
         self.progresso_backup.setValue(valor)
@@ -708,7 +675,6 @@ class BackupDialog(QDialog):
         if self.aviso_preferencia:
             mensagem += f"\n\nAtenção: {self.aviso_preferencia}"
         self._mostrar_status(mensagem, "sucesso")
-        self.indicador_passos.definir_atual(2)
         self.btn_backup.setText("Fechar")
         self.btn_backup.setEnabled(True)
 

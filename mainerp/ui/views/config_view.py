@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -110,6 +111,9 @@ class ConfigView(QWidget):
         self.scroll_area.setProperty("estiloVisual", "config-page-scroll")
 
         content_widget = QWidget()
+        content_widget.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum
+        )
         content_layout = QVBoxLayout(content_widget)
         content_layout.setSpacing(16)
         content_layout.setContentsMargins(0, 0, 0, 0)
@@ -165,7 +169,6 @@ class ConfigView(QWidget):
         self.endereco_edit.setPlaceholderText("Digite o endereço completo da empresa")
         endereco_layout.addWidget(self.endereco_edit)
         formulario_layout.addWidget(secao_endereco)
-        formulario_layout.addStretch()
         dados_layout.addLayout(formulario_layout, 1)
 
         secao_logo, logo_layout = self._criar_secao("Logo da empresa")
@@ -240,39 +243,24 @@ class ConfigView(QWidget):
         backup_layout.addWidget(self.ultimo_backup_label)
         apoio_layout.addWidget(secao_backup, 1)
         content_layout.addLayout(apoio_layout)
+        content_layout.addStretch()
 
         self.scroll_area.setWidget(content_widget)
         layout.addWidget(self.scroll_area)
         self.setLayout(layout)
 
     def _criar_secao(self, titulo, icone_nome=None):
-        secao = QFrame()
-        secao.setProperty("estiloVisual", "config-section")
+        secao = QWidget()
         layout = QVBoxLayout(secao)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        cabecalho = QFrame()
-        cabecalho.setProperty("estiloVisual", "config-section-header")
-        cabecalho_layout = QHBoxLayout(cabecalho)
-        cabecalho_layout.setContentsMargins(12, 8, 12, 8)
-        cabecalho_layout.setSpacing(8)
-        if icone_nome:
-            icone_label = QLabel()
-            icone_label.setPixmap(
-                icone(icone_nome, cores_ativas().text_primary).pixmap(16, 16)
-            )
-            cabecalho_layout.addWidget(icone_label)
+        layout.setSpacing(8)
         titulo_label = QLabel(titulo)
         titulo_label.setProperty("class", "config-section-title")
-        cabecalho_layout.addWidget(titulo_label)
-        cabecalho_layout.addStretch()
-        corpo = QFrame()
-        corpo.setProperty("estiloVisual", "config-section-body")
-        corpo_layout = QVBoxLayout(corpo)
-        corpo_layout.setContentsMargins(16, 12, 16, 16)
+        layout.addWidget(titulo_label)
+        corpo_layout = QVBoxLayout()
+        corpo_layout.setContentsMargins(0, 0, 0, 0)
         corpo_layout.setSpacing(8)
-        layout.addWidget(cabecalho)
-        layout.addWidget(corpo)
+        layout.addLayout(corpo_layout)
         return secao, corpo_layout
 
     @staticmethod

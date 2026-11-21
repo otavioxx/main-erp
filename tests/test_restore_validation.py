@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 from PyQt6.QtGui import QCloseEvent
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication, QMessageBox, QSplitter
 
 from mainerp.data.database import Database
 from mainerp.data.db_utils import DatabaseManager
@@ -260,14 +260,18 @@ def test_interface_de_restauracao_prioriza_leitura_e_fluxo(tmp_path, monkeypatch
     dialogo.show()
     app.processEvents()
 
+    assert dialogo.selecao_panel.height() == 270
+    assert dialogo.info_panel.height() == 245
+    assert dialogo.status_panel.height() == 72
+    assert not dialogo.findChildren(QSplitter)
     cabecalho_vertical = dialogo.backups_table.verticalHeader()
     assert cabecalho_vertical is not None and cabecalho_vertical.isHidden()
     assert dialogo.backups_table.rowCount() == 3
     assert dialogo.backups_table.item(0, 0).text() == arquivos[2].name
     assert dialogo.backups_table.item(0, 2).text().count("/") == 1
-    assert dialogo.backups_table.cellWidget(0, 3).text() == "Pré-restore"
-    assert dialogo.backups_table.cellWidget(1, 3).text() == "ZIP"
-    assert dialogo.backups_table.cellWidget(2, 3).text() == "Automático"
+    assert dialogo.backups_table.item(0, 3).text() == "Pré-restore"
+    assert dialogo.backups_table.item(1, 3).text() == "ZIP"
+    assert dialogo.backups_table.item(2, 3).text() == "Automático"
 
     dialogo.filtro_backup.setText("automatico")
     assert [dialogo.backups_table.isRowHidden(i) for i in range(3)] == [
@@ -295,15 +299,12 @@ def test_interface_de_restauracao_prioriza_leitura_e_fluxo(tmp_path, monkeypatch
         }
     )
     assert dialogo.btn_restore.isEnabled()
-    assert dialogo.status_banner.property("estadoVisual") == "sucesso"
-    assert [label.text() for label in dialogo.metricas_labels] == [
-        "2 tabelas",
-        "20 registros",
-        "0 erros",
-        "ZIP",
-    ]
+    assert dialogo.status_label.property("estadoVisual") == "sucesso"
+    assert dialogo.resumo_label.text() == "2 tabelas · 20 registros · 0 erros · ZIP"
     assert dialogo.info_table.rowCount() == 6
-    assert dialogo.indicador_passos.rotulos[2].property("estadoPasso") == "atual"
+    assert dialogo.progress_bar.width() == 260
+    assert dialogo.progress_bar.height() == 4
+    assert dialogo.status_label.font().pixelSize() <= 12
 
     dialogo.close()
     app.processEvents()

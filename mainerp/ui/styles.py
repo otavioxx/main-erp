@@ -696,85 +696,7 @@ class ConstrutorEstilos:
             font-weight: bold;
         }}
         QLabel[estiloVisual="backup-status"] {{
-            font-size: {self.fonte.tamanho_base + 4}px;
-        }}
-        QFrame[estiloVisual="backup-card"] {{
-            background-color: {self.cores.tokens.surface};
-            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
-            border-radius: {self.dimensoes.raio}px;
-        }}
-        QLabel[class="backup-card-title"] {{
-            color: {self.cores.text_primary};
-            font-size: {self.fonte.tamanho_medio}px;
-            font-weight: 500;
-        }}
-        QLabel[estiloVisual="backup-step"] {{
-            background-color: {self.cores.tokens.surface_alt};
-            color: {self.cores.text_muted};
-            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
-            border-radius: {self.dimensoes.raio}px;
-            padding: 4px 8px;
-            font-weight: 500;
-        }}
-        QLabel[estiloVisual="backup-step"][estadoPasso="atual"] {{
-            background-color: {self.cores.tokens.info_bg};
-            color: {self.cores.tokens.info_text};
-            border-color: {self.cores.tokens.info_border};
-        }}
-        QLabel[estiloVisual="backup-step"][estadoPasso="concluido"] {{
-            background-color: {self.cores.tokens.success_bg};
-            color: {self.cores.tokens.success_text};
-            border-color: {self.cores.tokens.success_border};
-        }}
-        QFrame[estiloVisual="backup-banner"] {{
-            border: {self.dimensoes.borda}px solid {self.cores.tokens.info_border};
-            background-color: {self.cores.tokens.info_bg};
-            border-radius: {self.dimensoes.raio}px;
-        }}
-        QFrame[estiloVisual="backup-banner"][estadoVisual="sucesso"] {{
-            border-color: {self.cores.tokens.success_border};
-            background-color: {self.cores.tokens.success_bg};
-        }}
-        QFrame[estiloVisual="backup-banner"][estadoVisual="erro"] {{
-            border-color: {self.cores.tokens.danger_border};
-            background-color: {self.cores.tokens.danger_bg};
-        }}
-        QFrame[estiloVisual="backup-banner"] QLabel {{
-            color: {self.cores.tokens.text_primary};
-            font-size: {self.fonte.tamanho_base}px;
-            font-weight: 500;
-        }}
-        QFrame[estiloVisual="backup-banner"] QLabel[estiloVisual="backup-status"] {{
-            font-size: {self.fonte.tamanho_base + 4}px;
-        }}
-        QLabel[estiloVisual="backup-metrica"] {{
-            background-color: {self.cores.tokens.surface_alt};
-            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
-            color: {self.cores.text_primary};
-            padding: 8px;
-            font-weight: 500;
-        }}
-        QLabel[estiloVisual="backup-badge"] {{
-            background-color: {self.cores.tokens.info_bg};
-            color: {self.cores.tokens.info_text};
-            padding: 2px 6px;
-            font-weight: 500;
-        }}
-        QLabel[estiloVisual="backup-badge"][tipoBackup="Automático"] {{
-            background-color: {self.cores.tokens.info_bg};
-            color: {self.cores.tokens.info_text};
-        }}
-        QLabel[estiloVisual="backup-badge"][tipoBackup="Pré-restore"] {{
-            background-color: {self.cores.tokens.warning_bg};
-            color: {self.cores.tokens.warning_text};
-        }}
-        QLabel[estiloVisual="backup-badge"][tipoBackup="ZIP"] {{
-            background-color: {self.cores.tokens.success_bg};
-            color: {self.cores.tokens.success_text};
-        }}
-        QLabel[estiloVisual="backup-badge"][tipoBackup="DB"] {{
-            background-color: {self.cores.tokens.surface_alt};
-            color: {self.cores.text_secondary};
+            font-size: {self.fonte.tamanho_pequeno}px;
         }}
         QLabel[class="configuracao-title"] {{
             color: {self.cores.text_primary};
@@ -788,27 +710,12 @@ class ConstrutorEstilos:
         QScrollArea[estiloVisual="config-page-scroll"] QWidget {{
             background-color: transparent;
         }}
-        QFrame[estiloVisual="config-section"] {{
-            background-color: {self.cores.tokens.surface};
-            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
-            border-radius: {self.dimensoes.raio}px;
-        }}
-        QFrame[estiloVisual="config-section-header"] {{
-            background-color: {self.cores.tokens.table_header};
-            border: none;
-            border-bottom: {self.dimensoes.borda}px solid {self.cores.border_primary};
-        }}
-        QFrame[estiloVisual="config-section-body"] {{
-            background-color: {self.cores.tokens.surface};
-            border: none;
-        }}
-        QFrame[estiloVisual="config-section-header"] QLabel {{
-            background-color: transparent;
-        }}
         QLabel[class="config-section-title"] {{
             color: {self.cores.text_primary};
             font-size: {self.fonte.tamanho_base}px;
             font-weight: 500;
+            padding-bottom: 4px;
+            border-bottom: {self.dimensoes.borda}px solid {self.cores.border_primary};
         }}
         QLabel[class="config-field-label"] {{
             color: {self.cores.text_secondary};
@@ -833,10 +740,6 @@ class ConstrutorEstilos:
             background-color: {self.cores.tokens.surface_alt};
             border: {self.dimensoes.borda}px solid {self.cores.border_primary};
             color: {self.cores.text_muted};
-        }}
-        QSplitter::handle:vertical {{
-            height: 8px;
-            background-color: {self.cores.border_primary};
         }}
         QTextEdit[estiloVisual="backup-detalhes"] {{
             font-family: Consolas, monospace;

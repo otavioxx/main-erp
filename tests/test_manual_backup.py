@@ -643,7 +643,7 @@ def test_backup_informa_falha_ao_salvar_metadados(tmp_path, monkeypatch):
     dialogo._backup_concluido(str(arquivo))
 
     assert dialogo.backup_verificado
-    assert dialogo.status_banner.property("estadoVisual") == "sucesso"
+    assert dialogo.status_label.property("estadoVisual") == "sucesso"
     assert emitidos == [str(arquivo)]
     assert "Backup criado e verificado" in dialogo.status_label.text()
     assert "data e o local" in dialogo.status_label.text()
@@ -696,9 +696,9 @@ def test_barra_backup_usa_trilho_e_acento_do_splash(tema):
         assert barra.height() == 4
         assert imagem.pixelColor(64, 2) == QColor(cores.accent_text)
         assert imagem.pixelColor(195, 2) == QColor(cores.border)
-        assert dialogo.minimumWidth() >= 640
-        assert dialogo.minimumHeight() >= 500
-        assert dialogo.status_label.font().pixelSize() >= 16
+        assert dialogo.minimumWidth() >= 600
+        assert dialogo.minimumHeight() >= 430
+        assert dialogo.status_label.font().pixelSize() >= 11
     finally:
         if dialogo is not None:
             dialogo.deleteLater()
