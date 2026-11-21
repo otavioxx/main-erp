@@ -14,11 +14,14 @@ from PyQt6.QtWidgets import (
     QFrame,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
     QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
 )
 
@@ -29,9 +32,12 @@ from mainerp.domain.utils.helpers import (
     SelectAllLineEdit,
     SelectAllSpinBox,
     aplicar_maiuscula_formulario,
+    formatar_data,
+    formatar_moeda,
 )
 from mainerp.ui.dialogs.fornecedor_selection_dialog import FornecedorSelectionDialog
 from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
 from mainerp.ui.theme_tokens import DIMENSOES
 
 logger = logging.getLogger(__name__)
@@ -57,23 +63,35 @@ class ProdutoDialog(QDialog):
     def _init_ui(self):
         """Inicializa interface otimizada"""
         self.setWindowTitle("Cadastro de Produto")
-        self.setMinimumWidth(450)
+        self.setMinimumWidth(900 if self.produto.id is not None else 450)
 
         layout = QVBoxLayout()
         layout.setSpacing(12)
         layout.setContentsMargins(12, 12, 12, 12)
 
+        conteudo_layout = QHBoxLayout()
+        conteudo_layout.setSpacing(12)
+
+        if self.produto.id is not None:
+            self._criar_grupo_entradas(conteudo_layout)
+
+        formulario_layout = QVBoxLayout()
+        formulario_layout.setSpacing(12)
+
         # Informações básicas
-        self._criar_grupo_info(layout)
+        self._criar_grupo_info(formulario_layout)
 
         # Valores e estoque
-        self._criar_grupo_valores(layout)
+        self._criar_grupo_valores(formulario_layout)
 
         # Fornecedor
-        self._criar_grupo_fornecedor(layout)
+        self._criar_grupo_fornecedor(formulario_layout)
 
         # Status e opções
-        self._criar_status_e_opcoes(layout)
+        self._criar_status_e_opcoes(formulario_layout)
+
+        conteudo_layout.addLayout(formulario_layout, 2)
+        layout.addLayout(conteudo_layout)
 
         # Botões
         self._criar_botoes(layout)
@@ -192,6 +210,54 @@ class ProdutoDialog(QDialog):
 
         grupo_valores.setLayout(valores_layout)
         layout.addWidget(grupo_valores)
+
+    def _criar_grupo_entradas(self, layout):
+        """Exibe as entradas de compra do produto em modo de somente leitura."""
+        self.grupo_entradas = QGroupBox("Histórico de entradas")
+        self.grupo_entradas.setProperty("class", "clean-group")
+        self.grupo_entradas.setMinimumWidth(280)
+        grupo_layout = QVBoxLayout()
+        grupo_layout.setSpacing(6)
+
+        entradas = self.produto.buscar_entradas()
+        if not entradas:
+            grupo_layout.addWidget(QLabel("Nenhuma entrada registrada."))
+        else:
+            self.tabela_entradas = QTableWidget(len(entradas), 3)
+            self.tabela_entradas.setHorizontalHeaderLabels(
+                ["Data", "Quant.", "Custo R$"]
+            )
+            configurar_interacao_listagem(self.tabela_entradas, ordenar=False)
+            fixar_altura_linhas(self.tabela_entradas)
+
+            alinhamento_numerico = (
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
+            for linha, entrada in enumerate(reversed(entradas)):
+                valores = (
+                    formatar_data(entrada["data"]),
+                    str(entrada["quantidade"]),
+                    formatar_moeda(entrada["valor_unitario"]),
+                )
+                for coluna, valor in enumerate(valores):
+                    item = QTableWidgetItem(valor)
+                    if coluna > 0:
+                        item.setTextAlignment(alinhamento_numerico)
+                    self.tabela_entradas.setItem(linha, coluna, item)
+
+            cabecalho = self.tabela_entradas.horizontalHeader()
+            if cabecalho is not None:
+                cabecalho.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+                cabecalho.setSectionResizeMode(
+                    1, QHeaderView.ResizeMode.ResizeToContents
+                )
+                cabecalho.setSectionResizeMode(
+                    2, QHeaderView.ResizeMode.ResizeToContents
+                )
+            grupo_layout.addWidget(self.tabela_entradas)
+
+        self.grupo_entradas.setLayout(grupo_layout)
+        layout.addWidget(self.grupo_entradas, 1)
 
     @staticmethod
     def _ajustar_recuo_campo_numerico(campo: QAbstractSpinBox) -> None:
