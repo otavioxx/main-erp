@@ -55,7 +55,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 ### Regras de negócio e validações
 
-- [ ] Unificar o cálculo do total do pedido (subtotal - desconto + frete) entre modelo, utilitários e tela.
+- [x] Unificar o cálculo do total do pedido (subtotal - desconto + frete) entre modelo, utilitários e tela.
 - [ ] Restringir recebimento e cancelamento a pedidos pendentes, impedindo recebimento duplicado.
 - [ ] Definir se o recebimento substitui custo e preço de venda do produto e se deve manter a margem padrão de 30%.
 - [ ] Validar no modelo quantidades e valores dos itens do pedido, além das validações da tela.

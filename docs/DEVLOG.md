@@ -2,6 +2,12 @@
 
 ## 2026-11-20
 
+### Total dos pedidos
+
+- Unificado o cálculo em centavos de subtotal - desconto + frete, preservando o limite mínimo zero, entre modelo, utilitários, resumo da tela e finalização.
+- A atualização pelo utilitário aplica o desconto existente quando omitido e permite substituí-lo explicitamente, inclusive por zero. Sem migração do banco ou recálculo de pedidos antigos.
+- Validados cálculos, criação e edição pela tela, persistência e consultas de relatórios: 20 testes passaram em bancos isolados.
+
 ### Proteção da release `latest`
 
 - O workflow atual compara a tag com a `latest` pela API do GitHub antes do empacotamento e novamente antes de publicar. Falhas de consulta e respostas inválidas interrompem a publicação; a ausência de `latest` é confirmada pela lista de releases.

@@ -3,6 +3,7 @@ import logging
 from decimal import Decimal
 from typing import Any
 
+from mainerp.core.exceptions import ErroERP
 from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import converter_data_string
@@ -181,12 +182,21 @@ class PedidoUtils:
         return True
 
     @staticmethod
+    def calcular_total_pedido_centavos(
+        subtotal: int, frete: int = 0, desconto: int = 0
+    ) -> int:
+        """Calcula o total líquido em centavos, preservando o limite mínimo zero."""
+        return max(0, subtotal - desconto + frete)
+
+    @staticmethod
     def calcular_totais_pedido(
-        itens: list[dict[str, Any]], frete: float = 0
+        itens: list[dict[str, Any]], frete: float = 0, desconto: float = 0
     ) -> tuple[float, float]:
         """Calcula totais do pedido"""
         subtotal_centavos = sum(para_centavos(item["subtotal"]) for item in itens)
-        total_centavos = subtotal_centavos + para_centavos(frete)
+        total_centavos = PedidoUtils.calcular_total_pedido_centavos(
+            subtotal_centavos, para_centavos(frete), para_centavos(desconto)
+        )
         return (
             float(de_centavos(subtotal_centavos)),
             float(de_centavos(total_centavos)),
@@ -199,17 +209,30 @@ class PedidoUtils:
         itens: list[dict[str, Any]],
         valor_frete: float,
         observacao: str | None = None,
+        desconto: float | None = None,
     ) -> bool:
-        """Atualiza um pedido existente - MODIFICADO para incluir valor de venda"""
+        """Atualiza um pedido; desconto omitido preserva o valor já registrado."""
+        if desconto is None:
+            pedidos = DatabaseUtils.executar_query(
+                "SELECT COALESCE(desconto_centavos, 0) FROM pedidos WHERE id = ?",
+                (pedido_id,),
+            )
+            if not pedidos:
+                raise ErroERP("Pedido não encontrado")
+            desconto_centavos = pedidos[0][0]
+        else:
+            desconto_centavos = para_centavos(desconto)
         # Calcular total
         subtotal_centavos = sum(para_centavos(item["subtotal"]) for item in itens)
         frete_centavos = para_centavos(valor_frete)
-        total_centavos = subtotal_centavos + frete_centavos
+        total_centavos = PedidoUtils.calcular_total_pedido_centavos(
+            subtotal_centavos, frete_centavos, desconto_centavos
+        )
         # Atualizar pedido
         query_pedido = """
             UPDATE pedidos
             SET fornecedor_id = ?, valor_total_centavos = ?,
-                valor_frete_centavos = ?, observacao = ?
+                valor_frete_centavos = ?, desconto_centavos = ?, observacao = ?
             WHERE id = ?
         """
         DatabaseUtils.executar_query(
@@ -218,6 +241,7 @@ class PedidoUtils:
                 fornecedor_id,
                 total_centavos,
                 frete_centavos,
+                desconto_centavos,
                 observacao,
                 pedido_id,
             ),

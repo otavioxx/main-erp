@@ -18,6 +18,7 @@ from mainerp.domain.utils.helpers import (
     calcular_subtotal,
     formatar_moeda,
 )
+from mainerp.domain.utils.pedido_utils import PedidoUtils
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.theme_tokens import DIMENSOES
@@ -440,19 +441,11 @@ class _PedidoDialogItems(ComponentMixin):
 
     def _calcular_total(self):
         """Calcula total do pedido - ATUALIZADO com desconto"""
-        subtotal_centavos = sum(
-            para_centavos(prod["subtotal"]) for prod in self.produtos_selecionados
+        subtotal, total = PedidoUtils.calcular_totais_pedido(
+            self.produtos_selecionados,
+            frete=self.valor_frete,
+            desconto=self.valor_desconto,
         )
-        total_centavos = max(
-            0,
-            subtotal_centavos
-            - para_centavos(self.valor_desconto)
-            + para_centavos(self.valor_frete),
-        )
-        subtotal = float(de_centavos(subtotal_centavos))
-        total = float(de_centavos(total_centavos))
-        # Garantir que o total não seja negativo
-        total = max(0, total)
 
         self.label_subtotal.setText(formatar_moeda(subtotal))
         self.label_desconto.setText(formatar_moeda(self.valor_desconto))

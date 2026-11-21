@@ -4,6 +4,7 @@ from datetime import datetime
 
 from mainerp.data.database import obter_database
 from mainerp.data.money import de_centavos, para_centavos
+from mainerp.domain.utils.pedido_utils import PedidoUtils
 
 from .base_model import BaseModel
 
@@ -301,12 +302,12 @@ class Pedido(BaseModel):
 
     def calcular_total_com_desconto_frete(self):
         """Calcula o total final: Subtotal - Desconto + Frete"""
-        total_centavos = (
-            para_centavos(self.calcular_subtotal_produtos())
-            - para_centavos(self.desconto)
-            + para_centavos(self.valor_frete)
+        total_centavos = PedidoUtils.calcular_total_pedido_centavos(
+            para_centavos(self.calcular_subtotal_produtos()),
+            para_centavos(self.valor_frete),
+            para_centavos(self.desconto),
         )
-        return float(de_centavos(max(0, total_centavos)))
+        return float(de_centavos(total_centavos))
 
     def recalcular_total(self):
         """Recalcula o total baseado nos itens + frete - desconto"""

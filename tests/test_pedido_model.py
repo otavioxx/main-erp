@@ -1,7 +1,13 @@
 import pytest
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from mainerp.data.database import Database
 from mainerp.data.models import pedido as pedido_model
+from mainerp.data.models.fornecedor import Fornecedor
+from mainerp.domain.utils.helpers import formatar_moeda
+from mainerp.domain.utils.pedido_utils import PedidoUtils
+from mainerp.reports.print_relat_pedido import PrintRelatPedido
+from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
 
 
 @pytest.fixture
@@ -98,3 +104,74 @@ def test_obter_itens_e_calcular_totais_usa_centavos(database):
     assert pedido.obter_itens()[0][5] == 0.3
     assert pedido.calcular_subtotal_produtos() == 0.3
     assert pedido.calcular_total_com_desconto_frete() == 0.35
+
+
+@pytest.mark.parametrize("editar", [False, True])
+@pytest.mark.parametrize(
+    ("subtotal", "frete", "desconto", "total_esperado"),
+    [(100, 5, 10, 95), (0.32, 0.105, 0.055, 0.37)],
+)
+def test_modelo_tela_finalizacao_e_relatorio_preservam_total(
+    database, monkeypatch, editar, subtotal, frete, desconto, total_esperado
+):
+    app = QApplication.instance() or QApplication([])
+    for modulo in (
+        "mainerp.data.database_utils",
+        "mainerp.data.models.base_model",
+        "mainerp.reports.print_relat_pedido",
+    ):
+        monkeypatch.setattr(f"{modulo}.obter_database", lambda: database)
+    with database.transacao() as cursor:
+        cursor.execute("INSERT INTO produtos (id, nome) VALUES (10, 'Produto')")
+    pedido = pedido_model.Pedido.buscar_por_id(1) if editar else None
+    dialogo = PedidoDialog(pedido=pedido)
+    monkeypatch.setattr(
+        dialogo, "fornecedor_selecionado", Fornecedor(id=1, nome="Fornecedor A")
+    )
+    dialogo.produtos_selecionados = [
+        {
+            "id": 10,
+            "quantidade": 1,
+            "preco_custo": subtotal,
+            "preco_venda": subtotal,
+            "subtotal": subtotal,
+        }
+    ]
+    dialogo.valor_frete = frete
+    dialogo.valor_desconto = desconto
+    confirmacoes = []
+    monkeypatch.setattr(
+        dialogo,
+        "_confirmar_pedido",
+        lambda subtotal, total: confirmacoes.append((subtotal, total)) or True,
+    )
+    monkeypatch.setattr(QMessageBox, "information", lambda *_args: None)
+    erros = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: erros.append(args[2]))
+
+    dialogo._calcular_total()
+    assert dialogo.label_total.text() == formatar_moeda(total_esperado)
+    dialogo._finalizar_pedido()
+
+    assert not erros
+    assert confirmacoes == [(subtotal, total_esperado)]
+    pedido_id = (
+        database.get_connection().execute("SELECT MAX(id) FROM pedidos").fetchone()[0]
+        if not editar
+        else 1
+    )
+    salvo = pedido_model.Pedido.buscar_por_id(pedido_id)
+    assert salvo is not None
+    assert salvo.valor_total == total_esperado
+    assert salvo.recalcular_total() == total_esperado
+    assert PedidoUtils.calcular_totais_pedido(
+        dialogo.produtos_selecionados, frete, desconto
+    ) == (subtotal, total_esperado)
+    relatorio = next(
+        linha
+        for linha in PrintRelatPedido._buscar_pedidos_completos()
+        if linha[0] == pedido_id
+    )
+    assert relatorio[4] == total_esperado
+    dialogo.deleteLater()
+    app.processEvents()
