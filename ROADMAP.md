@@ -60,8 +60,8 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Unificar o cálculo do total do pedido (subtotal - desconto + frete) entre modelo, utilitários e tela.
 - [x] Restringir recebimento e cancelamento a pedidos pendentes, impedindo recebimento duplicado.
 - [x] Registrar nos pedidos apenas valor de compra e quantidade; recebimento altera só o estoque e o produto exibe o histórico de entradas.
-- [ ] Validar no modelo quantidades e valores dos itens do pedido, além das validações da tela.
-- [ ] Adicionar testes para transições de status, recebimento duplicado e validação dos itens.
+- [x] Validar no modelo quantidades e valores dos itens do pedido, além das validações da tela.
+- [x] Adicionar testes para transições de status, recebimento duplicado e validação dos itens.
 - [ ] Definir como itens em condicionais ativas afetam o estoque disponível e aplicar a regra na venda, devolução e conversão.
 - [ ] Validar no modelo das condicionais quantidades, preços, descontos e transições de status.
 - [ ] Unificar o prazo padrão de devolução e validar as datas informadas na condicional.

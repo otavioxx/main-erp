@@ -1,5 +1,13 @@
 # Histórico de Desenvolvimento
 
+## 2026-11-21
+
+### Validação e gravação de pedidos
+
+- Validados produto, quantidade inteira positiva, valor de compra positivo e subtotal correspondente em centavos antes de gravar itens.
+- Criação e edição passaram a persistir cabeçalho e itens em uma transação; edições pela tela agora usam a regra de status pendente, protegendo pedidos recebidos.
+- Testes cobrem itens inválidos, rollback de criação/edição e bloqueio de alteração após recebimento. Sem alteração no esquema do banco.
+
 ## 2026-11-20
 
 ### Configurações da empresa

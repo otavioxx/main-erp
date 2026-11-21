@@ -15,12 +15,69 @@ class PedidoUtils:
     @staticmethod
     def salvar_itens_pedido(pedido_id: int, itens: list[dict[str, Any]]) -> bool:
         """Salva quantidade e valores de compra dos itens do pedido."""
+        itens_normalizados = PedidoUtils._normalizar_itens(itens)
         with database_utils.obter_database().transacao() as cursor:
-            PedidoUtils._inserir_itens(cursor, pedido_id, itens)
+            cursor.execute("SELECT status FROM pedidos WHERE id = ?", (pedido_id,))
+            pedido = cursor.fetchone()
+            if pedido is None:
+                raise ErroERP("Pedido não encontrado.")
+            if pedido[0] != "pendente":
+                raise ErroERP(PedidoUtils._mensagem_status_invalido(pedido_id))
+            PedidoUtils._inserir_itens(cursor, pedido_id, itens_normalizados)
         return True
 
     @staticmethod
-    def _inserir_itens(cursor, pedido_id: int, itens: list[dict[str, Any]]) -> None:
+    def _normalizar_itens(
+        itens: list[dict[str, Any]],
+    ) -> list[tuple[int, int, int, int]]:
+        """Valida itens e retorna produto, quantidade, valor unitário e subtotal em centavos."""
+        if not itens:
+            raise ValueError("O pedido deve conter pelo menos um item.")
+
+        normalizados = []
+        for item in itens:
+            try:
+                produto_id = item["id"]
+                quantidade = item["quantidade"]
+                valor_compra = item["valor_compra"]
+                subtotal = item["subtotal"]
+            except (KeyError, TypeError) as erro:
+                raise ValueError("Os dados do item do pedido são inválidos.") from erro
+
+            if type(produto_id) is not int or produto_id <= 0:
+                raise ValueError("O produto do item deve ser válido.")
+            if type(quantidade) is not int or quantidade <= 0:
+                raise ValueError("A quantidade deve ser um inteiro maior que zero.")
+
+            try:
+                valor_compra_centavos = para_centavos(valor_compra)
+                subtotal_centavos = para_centavos(subtotal)
+            except (TypeError, ValueError, OverflowError) as erro:
+                raise ValueError("O valor do item deve ser válido.") from erro
+
+            if valor_compra_centavos <= 0:
+                raise ValueError("O valor de compra deve ser maior que zero.")
+            if subtotal_centavos != valor_compra_centavos * quantidade:
+                raise ValueError(
+                    "O subtotal do item deve corresponder à quantidade "
+                    "multiplicada pelo valor de compra."
+                )
+
+            normalizados.append(
+                (
+                    produto_id,
+                    quantidade,
+                    valor_compra_centavos,
+                    subtotal_centavos,
+                )
+            )
+
+        return normalizados
+
+    @staticmethod
+    def _inserir_itens(
+        cursor, pedido_id: int, itens: list[tuple[int, int, int, int]]
+    ) -> None:
         cursor.executemany(
             """
             INSERT INTO itens_pedido
@@ -31,14 +88,60 @@ class PedidoUtils:
             [
                 (
                     pedido_id,
-                    item["id"],
-                    item["quantidade"],
-                    para_centavos(item["valor_compra"]),
-                    para_centavos(item["subtotal"]),
+                    produto_id,
+                    quantidade,
+                    valor_compra_centavos,
+                    subtotal_centavos,
                 )
-                for item in itens
+                for (
+                    produto_id,
+                    quantidade,
+                    valor_compra_centavos,
+                    subtotal_centavos,
+                ) in itens
             ],
         )
+
+    @staticmethod
+    def criar_pedido(
+        fornecedor_id: int,
+        itens: list[dict[str, Any]],
+        valor_frete: float,
+        observacao: str | None = None,
+        desconto: float = 0,
+    ) -> int:
+        """Cria o pedido e seus itens na mesma transação."""
+        itens_normalizados = PedidoUtils._normalizar_itens(itens)
+        subtotal_centavos = sum(item[3] for item in itens_normalizados)
+        frete_centavos = para_centavos(valor_frete)
+        desconto_centavos = para_centavos(desconto)
+        total_centavos = PedidoUtils.calcular_total_pedido_centavos(
+            subtotal_centavos, frete_centavos, desconto_centavos
+        )
+
+        with database_utils.obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO pedidos (
+                    fornecedor_id, data_pedido, valor_total_centavos,
+                    valor_frete_centavos, desconto_centavos, observacao, status
+                )
+                VALUES (?, date('now', 'localtime'), ?, ?, ?, ?, 'pendente')
+                """,
+                (
+                    fornecedor_id,
+                    total_centavos,
+                    frete_centavos,
+                    desconto_centavos,
+                    observacao,
+                ),
+            )
+            pedido_id = cursor.lastrowid
+            if pedido_id is None:
+                raise RuntimeError("Não foi possível identificar o pedido criado.")
+            PedidoUtils._inserir_itens(cursor, pedido_id, itens_normalizados)
+
+        return pedido_id
 
     @staticmethod
     def filtrar_pedidos(
@@ -219,6 +322,7 @@ class PedidoUtils:
         desconto: float | None = None,
     ) -> bool:
         """Atualiza somente um pedido pendente; desconto omitido é preservado."""
+        itens_normalizados = PedidoUtils._normalizar_itens(itens)
         with database_utils.obter_database().transacao() as cursor:
             cursor.execute(
                 """
@@ -236,7 +340,7 @@ class PedidoUtils:
                 pedido[1] if desconto is None else para_centavos(desconto)
             )
 
-            subtotal_centavos = sum(para_centavos(item["subtotal"]) for item in itens)
+            subtotal_centavos = sum(item[3] for item in itens_normalizados)
             frete_centavos = para_centavos(valor_frete)
             total_centavos = PedidoUtils.calcular_total_pedido_centavos(
                 subtotal_centavos, frete_centavos, desconto_centavos
@@ -261,7 +365,7 @@ class PedidoUtils:
                 raise ErroERP(PedidoUtils._mensagem_status_invalido(pedido_id))
 
             cursor.execute("DELETE FROM itens_pedido WHERE pedido_id = ?", (pedido_id,))
-            PedidoUtils._inserir_itens(cursor, pedido_id, itens)
+            PedidoUtils._inserir_itens(cursor, pedido_id, itens_normalizados)
 
         return True
 

@@ -31,8 +31,8 @@ def test_salvar_itens_e_calcular_totais_usa_centavos(database):
         {
             "id": 1,
             "quantidade": 2,
-            "valor_compra": 3.335,
-            "subtotal": 6.67,
+            "valor_compra": 3.34,
+            "subtotal": 6.68,
         },
         {
             "id": 1,
@@ -42,7 +42,7 @@ def test_salvar_itens_e_calcular_totais_usa_centavos(database):
         },
     ]
 
-    assert PedidoUtils.calcular_totais_pedido(itens, frete=0.1) == (7.68, 7.78)
+    assert PedidoUtils.calcular_totais_pedido(itens, frete=0.1) == (7.69, 7.79)
     assert PedidoUtils.salvar_itens_pedido(1, itens)
 
     linhas = (
@@ -55,7 +55,71 @@ def test_salvar_itens_e_calcular_totais_usa_centavos(database):
         )
         .fetchall()
     )
-    assert linhas == [(334, 0, 667), (101, 0, 101)]
+    assert linhas == [(334, 0, 668), (101, 0, 101)]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"id": 1, "quantidade": 0, "valor_compra": 10, "subtotal": 0},
+        {"id": 1, "quantidade": -1, "valor_compra": 10, "subtotal": -10},
+        {"id": 1, "quantidade": 1.5, "valor_compra": 10, "subtotal": 15},
+        {"id": 1, "quantidade": 1, "valor_compra": 0, "subtotal": 0},
+        {"id": 1, "quantidade": 1, "valor_compra": -1, "subtotal": -1},
+        {"id": 1, "quantidade": 2, "valor_compra": 10, "subtotal": 19},
+    ],
+)
+def test_salvar_itens_rejeita_quantidades_e_valores_invalidos(database, item):
+    with pytest.raises(ValueError):
+        PedidoUtils.salvar_itens_pedido(1, [item])
+
+    assert (
+        database.get_connection()
+        .execute("SELECT COUNT(*) FROM itens_pedido WHERE pedido_id = 1")
+        .fetchone()[0]
+        == 0
+    )
+
+
+def test_edicao_falha_reverte_cabecalho_e_preserva_itens(database):
+    _inserir_item(database)
+    item_inexistente = {
+        "id": 999,
+        "quantidade": 1,
+        "valor_compra": 10,
+        "subtotal": 10,
+    }
+
+    with pytest.raises(sqlite3.IntegrityError):
+        PedidoUtils.atualizar_pedido(
+            1, 1, [item_inexistente], 5, "nova observação", desconto=1
+        )
+
+    assert database.get_connection().execute(
+        "SELECT valor_total_centavos, valor_frete_centavos, desconto_centavos, observacao "
+        "FROM pedidos WHERE id = 1"
+    ).fetchone() == (0, 0, 0, None)
+    assert database.get_connection().execute(
+        "SELECT produto_id, quantidade, preco_custo_centavos, subtotal_centavos "
+        "FROM itens_pedido WHERE pedido_id = 1"
+    ).fetchone() == (1, 2, 100, 200)
+
+
+def test_criacao_falha_reverte_cabecalho_do_pedido(database):
+    item_inexistente = {
+        "id": 999,
+        "quantidade": 1,
+        "valor_compra": 10,
+        "subtotal": 10,
+    }
+
+    with pytest.raises(sqlite3.IntegrityError):
+        PedidoUtils.criar_pedido(1, [item_inexistente], 0)
+
+    assert (
+        database.get_connection().execute("SELECT COUNT(*) FROM pedidos").fetchone()[0]
+        == 1
+    )
 
 
 @pytest.mark.parametrize(
@@ -227,3 +291,20 @@ def test_nao_permite_editar_pedido_recebido(database):
     assert database.get_connection().execute(
         "SELECT quantidade, preco_custo_centavos FROM itens_pedido WHERE pedido_id = 1"
     ).fetchone() == (2, 100)
+
+
+def test_nao_permite_adicionar_itens_a_pedido_recebido(database):
+    _inserir_item(database)
+    PedidoUtils.receber_pedido(1)
+
+    with pytest.raises(ErroERP, match="já foi recebido"):
+        PedidoUtils.salvar_itens_pedido(
+            1, [{"id": 1, "quantidade": 1, "valor_compra": 10, "subtotal": 10}]
+        )
+
+    assert (
+        database.get_connection()
+        .execute("SELECT COUNT(*) FROM itens_pedido WHERE pedido_id = 1")
+        .fetchone()[0]
+        == 1
+    )

@@ -5,7 +5,6 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
-from mainerp.data.models.pedido import Pedido
 from mainerp.domain.utils.helpers import (
     formatar_moeda,
 )
@@ -77,16 +76,14 @@ class _PedidoDialogPersistence(ComponentMixin):
 
         if self._confirmar_pedido(subtotal, total):
             try:
-                observacao = self.observacao
+                observacao: str | None = self.observacao
 
                 if self.pedido_editando:
-                    pedido_id = self._atualizar_pedido_existente(total, observacao)
+                    self._atualizar_pedido_existente(observacao)
                     mensagem = "Pedido atualizado com sucesso!"
                 else:
-                    pedido_id = self._criar_novo_pedido(total, observacao)
+                    self._criar_novo_pedido(observacao)
                     mensagem = "Pedido realizado com sucesso!"
-
-                self._salvar_itens_pedido(pedido_id)
 
                 QMessageBox.information(self, "Sucesso", mensagem)
 
@@ -139,46 +136,47 @@ class _PedidoDialogPersistence(ComponentMixin):
         )
         return resposta == QMessageBox.StandardButton.Yes
 
-    def _atualizar_pedido_existente(self, total, observacao):
-        """Atualiza pedido existente - ATUALIZADO com desconto"""
+    def _atualizar_pedido_existente(self, observacao: str | None) -> None:
+        """Atualiza o cabeçalho e os itens do pedido na mesma transação."""
         pedido = self.pedido_editando
         fornecedor = self.fornecedor_selecionado
         if pedido is None:
             raise RuntimeError("Não há pedido em edição para atualizar.")
         if fornecedor is None:
             raise RuntimeError("Não é possível atualizar o pedido sem fornecedor.")
+        if pedido.id is None:
+            raise RuntimeError("Não é possível atualizar um pedido sem identificação.")
+        if fornecedor.id is None:
+            raise RuntimeError(
+                "Não é possível atualizar o pedido sem identificação do fornecedor."
+            )
 
-        pedido.fornecedor_id = fornecedor.id
-        pedido.valor_total = total
-        pedido.valor_frete = self.valor_frete
-        pedido.desconto = self.valor_desconto
-        pedido.observacao = observacao
-        return pedido.salvar()
+        PedidoUtils.atualizar_pedido(
+            pedido.id,
+            fornecedor.id,
+            self.produtos_selecionados,
+            self.valor_frete,
+            observacao,
+            self.valor_desconto,
+        )
 
-    def _criar_novo_pedido(self, total, observacao):
-        """Cria novo pedido - ATUALIZADO com desconto"""
+    def _criar_novo_pedido(self, observacao: str | None) -> None:
+        """Cria o cabeçalho e os itens do pedido na mesma transação."""
         fornecedor = self.fornecedor_selecionado
         if fornecedor is None:
             raise RuntimeError("Não é possível criar o pedido sem fornecedor.")
 
-        pedido = Pedido(
-            fornecedor_id=fornecedor.id,
-            valor_total=total,
-            valor_frete=self.valor_frete,
-            desconto=self.valor_desconto,
-            observacao=observacao,
-            status="pendente",
+        if fornecedor.id is None:
+            raise RuntimeError(
+                "Não é possível criar o pedido sem identificação do fornecedor."
+            )
+        PedidoUtils.criar_pedido(
+            fornecedor.id,
+            self.produtos_selecionados,
+            self.valor_frete,
+            observacao,
+            self.valor_desconto,
         )
-        return pedido.salvar()
-
-    def _salvar_itens_pedido(self, pedido_id):
-        """Salva itens do pedido"""
-        from mainerp.data.database_utils import DatabaseUtils
-
-        DatabaseUtils.executar_query(
-            "DELETE FROM itens_pedido WHERE pedido_id = ?", (pedido_id,)
-        )
-        PedidoUtils.salvar_itens_pedido(pedido_id, self.produtos_selecionados)
 
     def _carregar_dados_existentes(self):
         """Carrega dados do pedido para edição - MODIFICADO para incluir desconto"""

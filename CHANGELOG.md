@@ -32,6 +32,7 @@ As alterações são organizadas nas categorias:
 
 - Unificado o total dos pedidos, incluindo desconto e frete também nas atualizações pelos utilitários.
 - Pedidos já recebidos ou cancelados não podem mais ser recebidos novamente nem cancelados, evitando entrada de estoque em duplicidade; falhas no recebimento não deixam o estoque parcialmente atualizado.
+- Validados quantidade e valor dos itens dos pedidos na gravação; criação e edição agora salvam cabeçalho e itens atomicamente.
 
 ## [0.13.1] - 2026-11-20
 
