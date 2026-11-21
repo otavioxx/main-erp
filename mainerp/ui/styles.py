@@ -707,8 +707,8 @@ class ConstrutorEstilos:
             border: none;
             background-color: transparent;
         }}
-        QScrollArea[estiloVisual="config-page-scroll"] QWidget {{
-            background-color: transparent;
+        QScrollArea[estiloVisual="config-page-scroll"]::viewport {{
+            background-color: {self.cores.background_primary};
         }}
         QLabel[class="config-section-title"] {{
             color: {self.cores.text_primary};

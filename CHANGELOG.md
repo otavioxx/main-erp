@@ -19,9 +19,12 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- Removida a tela de configurações avançadas, que apenas exibia valores sem permitir edição.
 - Ajustadas a barra de progresso e a distribuição de espaço nos diálogos de backup e restauração.
 - Redesenhada a tela de configurações da empresa com layout simples, alinhado e responsivo.
 - Simplificados os diálogos de backup e restauração, priorizando formulário, tabela, status em texto e ações no rodapé.
+- Padronizado o botão Editar da tela de configurações como ação secundária.
+- Uniformizados os botões de logo, aparência e backup nas configurações.
 - Destinos alternativos do instalador exigem execução sem atalhos e um local de dados explícito.
 - Pedidos registram apenas valor de compra e quantidade; o recebimento atualiza somente o estoque.
 

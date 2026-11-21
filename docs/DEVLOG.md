@@ -4,9 +4,13 @@
 
 ### Configurações da empresa
 
+- Removidos o botão `Avançadas` e o `ConfigSelectionDialog`. O diálogo apenas listava valores, misturava dados reais com valores fixos e não permitia alterar configurações; seu resultado não era consumido por nenhuma tela.
 - Removida a aba única e reorganizado o conteúdo em grade proporcional, com divisões simples e rolagem da página.
 - Campos de empresa usam estados de leitura/edição, CNPJ e telefone são formatados apenas na exibição, o logo ocupa a coluna lateral e Cancelar restaura inclusive o estado do logo.
 - Aparência e backup/restauração passaram a ficar lado a lado; ações e ícones reutilizam os tokens e componentes PLUMA. O acesso a configurações avançadas foi mantido como `Avançadas`, pois abre um diálogo funcional.
+- O botão Editar das configurações passou a usar a classe secundária, igual às demais listagens.
+- Botões de logo, tema e backup passaram a ter largura, ícones e classes semânticas padronizadas na tela de configurações.
+- Corrigido o fundo dos botões dentro da área rolável, que herdava transparência; agora permanecem sólidos em repouso e mantêm apenas o hover próprio do QSS.
 
 ### Interface de backup e restauração
 

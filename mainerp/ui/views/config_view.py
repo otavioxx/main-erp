@@ -22,7 +22,6 @@ from PyQt6.QtWidgets import (
 from mainerp.core.config import obter_config
 from mainerp.data.models.empresa import Empresa
 from mainerp.ui.dialogs.backup_dialog import BackupConfig, BackupDialog
-from mainerp.ui.dialogs.config_selection_dialog import ConfigSelectionDialog
 from mainerp.ui.dialogs.restore_backup_dialog import RestoreBackupDialog
 from mainerp.ui.icones import icone
 from mainerp.ui.styles import cores_ativas
@@ -70,20 +69,10 @@ class ConfigView(QWidget):
         header_layout.addStretch()
 
         self.btn_editar = QPushButton("Editar")
-        self.btn_editar.setProperty("class", "primary")
+        self.btn_editar.setProperty("class", "secondary")
         self.btn_editar.setFixedWidth(100)
         self.btn_editar.clicked.connect(self.toggle_edit)
         header_layout.addWidget(self.btn_editar)
-
-        btn_avancadas = QPushButton()
-        btn_avancadas.setText("Avançadas")
-        btn_avancadas.setToolTip("Configurações avançadas")
-        btn_avancadas.setIcon(icone("settings", cores_ativas().text_primary))
-        btn_avancadas.setIconSize(QSize(16, 16))
-        btn_avancadas.setAccessibleName("Configurações avançadas")
-        btn_avancadas.setProperty("class", "secondary")
-        btn_avancadas.clicked.connect(self.mostrar_configuracoes_avancadas)
-        header_layout.addWidget(btn_avancadas)
 
         self.action_frame = QFrame()
         action_layout = QHBoxLayout(self.action_frame)
@@ -172,10 +161,10 @@ class ConfigView(QWidget):
         dados_layout.addLayout(formulario_layout, 1)
 
         secao_logo, logo_layout = self._criar_secao("Logo da empresa")
-        secao_logo.setFixedWidth(210)
+        secao_logo.setFixedWidth(230)
 
         self.logo_label = QLabel()
-        self.logo_label.setFixedSize(176, 120)
+        self.logo_label.setFixedSize(196, 120)
         self.logo_label.setProperty("estiloVisual", "configuracao-logo")
         self.logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.atualizar_logo()
@@ -185,9 +174,11 @@ class ConfigView(QWidget):
         logo_buttons_layout.setSpacing(8)
         self.btn_selecionar_logo = QPushButton("Selecionar")
         self.btn_selecionar_logo.setProperty("class", "secondary")
+        self.btn_selecionar_logo.setFixedWidth(96)
         self.btn_selecionar_logo.clicked.connect(self.selecionar_logo)
         self.btn_remover_logo = QPushButton("Remover")
         self.btn_remover_logo.setProperty("class", "danger")
+        self.btn_remover_logo.setFixedWidth(96)
         self.btn_remover_logo.clicked.connect(self.remover_logo)
         logo_buttons_layout.addWidget(self.btn_selecionar_logo)
         logo_buttons_layout.addWidget(self.btn_remover_logo)
@@ -210,6 +201,9 @@ class ConfigView(QWidget):
         tema_linha.addWidget(self.tema_combo, 1)
         btn_tema = QPushButton("Salvar tema")
         btn_tema.setProperty("class", "primary")
+        btn_tema.setIcon(icone("check", cores_ativas().button_semantic_text))
+        btn_tema.setIconSize(QSize(16, 16))
+        btn_tema.setFixedWidth(120)
         btn_tema.clicked.connect(self.salvar_tema)
         tema_linha.addWidget(btn_tema)
         tema_layout.addLayout(tema_linha)
@@ -228,11 +222,13 @@ class ConfigView(QWidget):
         )
         btn_backup.setIconSize(QSize(16, 16))
         btn_backup.setProperty("class", "primary")
+        btn_backup.setFixedWidth(150)
         btn_backup.clicked.connect(self._criar_backup)
         btn_restore = QPushButton("Restaurar Backup")
         btn_restore.setIcon(icone("folder-open", cores_ativas().warning_text))
         btn_restore.setIconSize(QSize(16, 16))
         btn_restore.setProperty("class", "warning")
+        btn_restore.setFixedWidth(150)
         btn_restore.clicked.connect(self._restaurar_backup)
         btn_layout.addWidget(btn_backup)
         btn_layout.addWidget(btn_restore)
@@ -282,7 +278,7 @@ class ConfigView(QWidget):
             pixmap.loadFromData(self.empresa.logo)
             if not pixmap.isNull():
                 pixmap = pixmap.scaled(
-                    166,
+                    186,
                     110,
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation,
@@ -463,7 +459,7 @@ class ConfigView(QWidget):
             pixmap = QPixmap(file_path)
             if not pixmap.isNull():
                 pixmap = pixmap.scaled(
-                    166,
+                    186,
                     110,
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation,
@@ -522,10 +518,6 @@ class ConfigView(QWidget):
 
         except Exception as e:
             QMessageBox.critical(self, "Erro", f"Erro ao salvar configurações: {e!s}")
-
-    def mostrar_configuracoes_avancadas(self):
-        dialog = ConfigSelectionDialog(self)
-        dialog.exec()
 
     # ========== MÉTODOS DE BACKUP/RESTAURAÇÃO ==========
 

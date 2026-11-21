@@ -220,6 +220,7 @@ def test_seletor_avisa_e_persiste_ou_mostra_erro(tmp_path, monkeypatch):
 def test_configuracoes_da_empresa_padroniza_layout_e_modos(tema, monkeypatch):
     app = QApplication.instance() or QApplication([])
     aplicar_tema(app, tema)
+    cores = CLARO if tema == "light" else ESCURO
     empresa = config_view.Empresa(
         nome="Empresa de Teste",
         cnpj="12345678000199",
@@ -252,6 +253,7 @@ def test_configuracoes_da_empresa_padroniza_layout_e_modos(tema, monkeypatch):
     assert view.telefone_edit.width() == 160
     assert view.nome_edit.property("modoEmpresa") == "leitura"
     assert view.action_frame.isHidden()
+    assert view.btn_editar.property("class") == "secondary"
 
     view.toggle_edit()
     app.processEvents()
@@ -263,6 +265,27 @@ def test_configuracoes_da_empresa_padroniza_layout_e_modos(tema, monkeypatch):
     assert not view.btn_editar.isVisible()
     assert view.btn_cancelar.property("class") == "secondary"
     assert view.btn_salvar.property("class") == "primary"
+    botoes = {botao.text(): botao for botao in view.findChildren(QPushButton)}
+    assert botoes["Salvar tema"].width() == 120
+    assert botoes["Salvar tema"].property("class") == "primary"
+    assert not botoes["Salvar tema"].icon().isNull()
+    assert botoes["Criar Backup"].width() == 150
+    assert botoes["Criar Backup"].property("class") == "primary"
+    assert botoes["Restaurar Backup"].width() == 150
+    assert botoes["Restaurar Backup"].property("class") == "warning"
+    assert view.btn_selecionar_logo.width() == 96
+    assert view.btn_remover_logo.width() == 96
+    for botao in (
+        botoes["Salvar tema"],
+        botoes["Criar Backup"],
+        botoes["Restaurar Backup"],
+        view.btn_selecionar_logo,
+        view.btn_remover_logo,
+    ):
+        imagem = botao.grab().toImage()
+        fundo = imagem.pixelColor(4, botao.height() // 2)
+        assert fundo.alpha() == 255
+        assert fundo != QColor(cores.background_window)
     for widget in (
         view.nome_edit,
         view.cnpj_edit,
@@ -446,7 +469,6 @@ from mainerp.data.automatic_backup import BackupAutomatico
 from mainerp.ui.dialogs.backup_dialog import BackupDialog
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
 from mainerp.ui.dialogs.condicional_dialog import CondicionalDialog
-from mainerp.ui.dialogs.config_selection_dialog import ConfigSelectionDialog
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
 from mainerp.ui.dialogs.fornecedor_selection_dialog import FornecedorSelectionDialog
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
@@ -467,7 +489,7 @@ BackupAutomatico.iniciar = lambda self: None
 constructors = [
     ClienteView, ConfigView, CondicionalView, FornecedorView, PedidoView,
     ProdutoView, RecebimentoView, VendaView, ClienteDialog, BackupDialog,
-    ClienteSelectionDialog, CondicionalDialog, ConfigSelectionDialog,
+    ClienteSelectionDialog, CondicionalDialog,
     FornecedorDialog, FornecedorSelectionDialog, ObservacaoDialog,
     lambda: PagamentoDialog(100, 1), PedidoDialog, ProdutoDialog,
     ProdutoSelectionDialog,
@@ -489,8 +511,7 @@ for create in constructors:
         botoes = widget.config_view.findChildren(QPushButton)
         for texto in ("Criar Backup", "Restaurar Backup"):
             assert any(botao.text() == texto and not botao.icon().isNull() for botao in botoes)
-        assert any(botao.accessibleName() == "Configurações avançadas" and
-                   not botao.icon().isNull() for botao in botoes)
+        assert all(botao.accessibleName() != "Configurações avançadas" for botao in botoes)
     print(type(widget).__name__, flush=True)
     widget.hide()
     widget.deleteLater()
