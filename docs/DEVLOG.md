@@ -2,6 +2,12 @@
 
 ## 2026-11-20
 
+### Configurações da empresa
+
+- Removida a aba única e reorganizado o conteúdo em seções planas com cabeçalho, grade proporcional e rolagem da página.
+- Campos de empresa usam estados de leitura/edição, CNPJ e telefone são formatados apenas na exibição, o logo ocupa a coluna lateral e Cancelar restaura inclusive o estado do logo.
+- Aparência e backup/restauração passaram a ficar lado a lado; ações e ícones reutilizam os tokens e componentes PLUMA. O acesso a configurações avançadas foi mantido como `Avançadas`, pois abre um diálogo funcional.
+
 ### Interface de backup e restauração
 
 - Os diálogos adotaram títulos menores, subtítulos, fluxo em etapas, cartões planos, banners e espaçamento uniforme.

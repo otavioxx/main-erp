@@ -1,27 +1,26 @@
 # \erp\views\config_view.py
+import re
+
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import (
     QComboBox,
     QFileDialog,
-    QFormLayout,
     QFrame,
-    QGroupBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
     QScrollArea,
-    QTabWidget,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from mainerp.core.config import obter_config
 from mainerp.data.models.empresa import Empresa
-from mainerp.ui.dialogs.backup_dialog import BackupDialog
+from mainerp.ui.dialogs.backup_dialog import BackupConfig, BackupDialog
 from mainerp.ui.dialogs.config_selection_dialog import ConfigSelectionDialog
 from mainerp.ui.dialogs.restore_backup_dialog import RestoreBackupDialog
 from mainerp.ui.icones import icone
@@ -35,6 +34,7 @@ class ConfigView(QWidget):
         super().__init__()
         self.empresa = Empresa.buscar()
         self.logo_path = None
+        self._logo_removido = False
         self.edit_mode = False
         self.initUI()
         self.carregar_configuracoes()
@@ -42,24 +42,30 @@ class ConfigView(QWidget):
 
     def initUI(self):
         layout = QVBoxLayout()
-        layout.setSpacing(12)
+        layout.setSpacing(16)
         layout.setContentsMargins(20, 20, 20, 20)
 
         header_frame = QFrame()
-        header_layout = QHBoxLayout()
+        header_layout = QHBoxLayout(header_frame)
         header_layout.setContentsMargins(0, 0, 0, 0)
-        header_layout.setSpacing(15)
+        header_layout.setSpacing(12)
 
         self.header_logo = QLabel()
         self.header_logo.setFixedSize(40, 40)
         self.header_logo.setProperty("class", "configuracao-header-logo")
         self.atualizar_header_logo()
 
-        titulo = QLabel("Configurações da Empresa")
+        titulo_bloco = QVBoxLayout()
+        titulo_bloco.setSpacing(2)
+        titulo = QLabel("Configurações da empresa")
         titulo.setProperty("class", "configuracao-title")
+        subtitulo = QLabel("Dados institucionais, aparência e cópias de segurança.")
+        subtitulo.setProperty("class", "muted")
 
         header_layout.addWidget(self.header_logo)
-        header_layout.addWidget(titulo)
+        titulo_bloco.addWidget(titulo)
+        titulo_bloco.addWidget(subtitulo)
+        header_layout.addLayout(titulo_bloco)
         header_layout.addStretch()
 
         self.btn_editar = QPushButton("Editar")
@@ -69,236 +75,218 @@ class ConfigView(QWidget):
         header_layout.addWidget(self.btn_editar)
 
         btn_avancadas = QPushButton()
-        btn_avancadas.setIcon(icone("settings", cores_ativas().text_primary))
-        btn_avancadas.setIconSize(QSize(20, 20))
+        btn_avancadas.setText("Avançadas")
         btn_avancadas.setToolTip("Configurações avançadas")
+        btn_avancadas.setIcon(icone("settings", cores_ativas().text_primary))
+        btn_avancadas.setIconSize(QSize(16, 16))
         btn_avancadas.setAccessibleName("Configurações avançadas")
         btn_avancadas.setProperty("class", "secondary")
-        btn_avancadas.setFixedWidth(120)
         btn_avancadas.clicked.connect(self.mostrar_configuracoes_avancadas)
         header_layout.addWidget(btn_avancadas)
 
-        header_frame.setLayout(header_layout)
-        layout.addWidget(header_frame)
+        self.action_frame = QFrame()
+        action_layout = QHBoxLayout(self.action_frame)
+        action_layout.setContentsMargins(0, 0, 0, 0)
+        action_layout.setSpacing(8)
+        self.btn_cancelar = QPushButton("Cancelar")
+        self.btn_cancelar.setProperty("class", "secondary")
+        self.btn_cancelar.clicked.connect(self.cancelar_edicao)
+        self.btn_salvar = QPushButton("Salvar")
+        self.btn_salvar.setProperty("class", "primary")
+        self.btn_salvar.clicked.connect(self.salvar_configuracoes)
+        action_layout.addWidget(self.btn_cancelar)
+        action_layout.addWidget(self.btn_salvar)
+        self.action_frame.setVisible(False)
+        header_layout.addWidget(self.action_frame)
 
+        layout.addWidget(header_frame)
         separator = QFrame()
         separator.setFrameShape(QFrame.Shape.HLine)
-        separator.setProperty("class", "separator")
+        separator.setProperty("estiloVisual", "separador")
         layout.addWidget(separator)
 
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setProperty("class", "clean-scroll")
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setProperty("estiloVisual", "config-page-scroll")
 
         content_widget = QWidget()
-        content_layout = QVBoxLayout()
-        content_layout.setSpacing(15)
-        content_layout.setContentsMargins(5, 5, 5, 5)
+        content_layout = QVBoxLayout(content_widget)
+        content_layout.setSpacing(16)
+        content_layout.setContentsMargins(0, 0, 0, 0)
 
-        self.tab_widget = QTabWidget()
-        self.tab_widget.setProperty("class", "clean-tabs")
+        dados_layout = QHBoxLayout()
+        dados_layout.setSpacing(16)
+        formulario_layout = QVBoxLayout()
+        formulario_layout.setSpacing(16)
 
-        aba_empresa = QWidget()
-        empresa_layout = QVBoxLayout()
-        empresa_layout.setSpacing(12)
-        empresa_layout.setContentsMargins(10, 10, 10, 10)
-
-        grupo_basico = QGroupBox("Informações Básicas")
-        grupo_basico.setProperty("class", "clean-group")
-        form_basico = QFormLayout()
-        form_basico.setSpacing(10)
-        form_basico.setContentsMargins(15, 20, 15, 15)
-
+        secao_basica, basico_layout = self._criar_secao(
+            "Informações básicas", "building-2"
+        )
+        grid_basico = QGridLayout()
+        grid_basico.setHorizontalSpacing(16)
+        grid_basico.setVerticalSpacing(6)
+        label_nome = self._criar_rotulo("Nome da empresa")
+        label_cnpj = self._criar_rotulo("CNPJ")
         self.nome_edit = QLineEdit()
         self.nome_edit.setPlaceholderText("Nome completo da empresa")
-        self.nome_edit.setMinimumHeight(35)
-
         self.cnpj_edit = QLineEdit()
         self.cnpj_edit.setPlaceholderText("00.000.000/0000-00")
-        self.cnpj_edit.setMinimumHeight(35)
+        self.cnpj_edit.setFixedWidth(180)
+        grid_basico.addWidget(label_nome, 0, 0)
+        grid_basico.addWidget(label_cnpj, 0, 1)
+        grid_basico.addWidget(self.nome_edit, 1, 0)
+        grid_basico.addWidget(self.cnpj_edit, 1, 1)
+        grid_basico.setColumnStretch(0, 1)
+        basico_layout.addLayout(grid_basico)
+        formulario_layout.addWidget(secao_basica)
 
-        form_basico.addRow(QLabel("Nome da Empresa:"), self.nome_edit)
-        form_basico.addRow(QLabel("CNPJ:"), self.cnpj_edit)
-
-        grupo_basico.setLayout(form_basico)
-        empresa_layout.addWidget(grupo_basico)
-
-        grupo_contato = QGroupBox("Contato")
-        grupo_contato.setProperty("class", "clean-group")
-        form_contato = QFormLayout()
-        form_contato.setSpacing(10)
-        form_contato.setContentsMargins(15, 20, 15, 15)
-
+        secao_contato, contato_layout = self._criar_secao("Contato", "users")
+        grid_contato = QGridLayout()
+        grid_contato.setHorizontalSpacing(16)
+        grid_contato.setVerticalSpacing(6)
+        label_telefone = self._criar_rotulo("Telefone")
+        label_email = self._criar_rotulo("E-mail")
         self.telefone_edit = QLineEdit()
         self.telefone_edit.setPlaceholderText("(00) 00000-0000")
-        self.telefone_edit.setMinimumHeight(35)
-
+        self.telefone_edit.setFixedWidth(160)
         self.email_edit = QLineEdit()
-        self.email_edit.setPlaceholderText("Ex: contato@empresa.com")
-        self.email_edit.setMinimumHeight(35)
+        self.email_edit.setPlaceholderText("contato@empresa.com")
+        grid_contato.addWidget(label_telefone, 0, 0)
+        grid_contato.addWidget(label_email, 0, 1)
+        grid_contato.addWidget(self.telefone_edit, 1, 0)
+        grid_contato.addWidget(self.email_edit, 1, 1)
+        grid_contato.setColumnStretch(1, 1)
+        contato_layout.addLayout(grid_contato)
+        formulario_layout.addWidget(secao_contato)
 
-        form_contato.addRow(QLabel("Telefone:"), self.telefone_edit)
-        form_contato.addRow(QLabel("Email:"), self.email_edit)
-
-        grupo_contato.setLayout(form_contato)
-        empresa_layout.addWidget(grupo_contato)
-
-        grupo_endereco = QGroupBox("Endereço")
-        grupo_endereco.setProperty("class", "clean-group")
-        endereco_layout = QVBoxLayout()
-        endereco_layout.setContentsMargins(15, 20, 15, 15)
-
-        self.endereco_edit = QTextEdit()
+        secao_endereco, endereco_layout = self._criar_secao("Endereço")
+        endereco_layout.addWidget(self._criar_rotulo("Endereço"))
+        self.endereco_edit = QLineEdit()
         self.endereco_edit.setPlaceholderText("Digite o endereço completo da empresa")
-        self.endereco_edit.setMaximumHeight(100)
-        self.endereco_edit.setMinimumHeight(80)
-
         endereco_layout.addWidget(self.endereco_edit)
-        grupo_endereco.setLayout(endereco_layout)
-        empresa_layout.addWidget(grupo_endereco)
+        formulario_layout.addWidget(secao_endereco)
+        formulario_layout.addStretch()
+        dados_layout.addLayout(formulario_layout, 1)
 
-        grupo_logo = QGroupBox("Logo da Empresa")
-        grupo_logo.setProperty("class", "clean-group")
-        logo_layout = QVBoxLayout()
-        logo_layout.setContentsMargins(15, 20, 15, 15)
-
-        logo_container = QWidget()
-        logo_container_layout = QHBoxLayout()
-        logo_container_layout.setContentsMargins(0, 0, 0, 0)
-
-        logo_area = QFrame()
-        logo_area_layout = QVBoxLayout()
-        logo_area_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        secao_logo, logo_layout = self._criar_secao("Logo da empresa")
+        secao_logo.setFixedWidth(210)
 
         self.logo_label = QLabel()
-        self.logo_label.setFixedSize(150, 150)
-        self.logo_label.setProperty("class", "configuracao-logo-label")
+        self.logo_label.setFixedSize(176, 120)
+        self.logo_label.setProperty("estiloVisual", "configuracao-logo")
+        self.logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.atualizar_logo()
-
         self.logo_label.mousePressEvent = self.selecionar_logo
-        self.logo_label.setCursor(Qt.CursorShape.PointingHandCursor)
-
-        logo_area_layout.addWidget(self.logo_label)
-        logo_area.setLayout(logo_area_layout)
-
-        logo_buttons = QWidget()
-        logo_buttons_layout = QVBoxLayout()
+        logo_layout.addWidget(self.logo_label, alignment=Qt.AlignmentFlag.AlignCenter)
+        logo_buttons_layout = QHBoxLayout()
         logo_buttons_layout.setSpacing(8)
-        logo_buttons_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-
         self.btn_selecionar_logo = QPushButton("Selecionar")
         self.btn_selecionar_logo.setProperty("class", "secondary")
-        self.btn_selecionar_logo.setFixedWidth(120)
         self.btn_selecionar_logo.clicked.connect(self.selecionar_logo)
-
         self.btn_remover_logo = QPushButton("Remover")
         self.btn_remover_logo.setProperty("class", "danger")
-        self.btn_remover_logo.setFixedWidth(120)
         self.btn_remover_logo.clicked.connect(self.remover_logo)
-
         logo_buttons_layout.addWidget(self.btn_selecionar_logo)
         logo_buttons_layout.addWidget(self.btn_remover_logo)
-        logo_buttons_layout.addStretch()
+        logo_layout.addLayout(logo_buttons_layout)
+        logo_layout.addStretch()
+        dados_layout.addWidget(secao_logo)
+        content_layout.addLayout(dados_layout)
 
-        logo_buttons.setLayout(logo_buttons_layout)
-
-        logo_container_layout.addWidget(logo_area)
-        logo_container_layout.addSpacing(20)
-        logo_container_layout.addWidget(logo_buttons)
-        logo_container_layout.addStretch()
-
-        logo_container.setLayout(logo_container_layout)
-        logo_layout.addWidget(logo_container)
-        grupo_logo.setLayout(logo_layout)
-        empresa_layout.addWidget(grupo_logo)
-
-        empresa_layout.addStretch()
-        aba_empresa.setLayout(empresa_layout)
-
-        self.tab_widget.addTab(aba_empresa, "Dados da Empresa")
-
-        content_layout.addWidget(self.tab_widget)
-        content_widget.setLayout(content_layout)
-        scroll_area.setWidget(content_widget)
-
-        layout.addWidget(scroll_area)
-
-        tema_group = QGroupBox("Aparência")
-        tema_layout = QHBoxLayout(tema_group)
-        tema_layout.addWidget(QLabel("Tema:"))
+        apoio_layout = QHBoxLayout()
+        apoio_layout.setSpacing(16)
+        secao_tema, tema_layout = self._criar_secao("Aparência", "settings")
+        tema_linha = QHBoxLayout()
+        tema_linha.addWidget(self._criar_rotulo("Tema"))
         self.tema_combo = QComboBox()
         self.tema_combo.addItem("Claro", "light")
         self.tema_combo.addItem("Escuro", "dark")
         self.tema_combo.setCurrentIndex(
             self.tema_combo.findData(obter_config().obter_tema())
         )
-        tema_layout.addWidget(self.tema_combo)
+        tema_linha.addWidget(self.tema_combo, 1)
         btn_tema = QPushButton("Salvar tema")
+        btn_tema.setProperty("class", "primary")
         btn_tema.clicked.connect(self.salvar_tema)
-        tema_layout.addWidget(btn_tema)
-        tema_layout.addWidget(QLabel("Aplicado na próxima abertura do ERP."))
-        tema_layout.addStretch()
-        layout.addWidget(tema_group)
+        tema_linha.addWidget(btn_tema)
+        tema_layout.addLayout(tema_linha)
+        ajuda_tema = QLabel("Aplicado na próxima abertura do ERP.")
+        ajuda_tema.setProperty("estiloVisual", "ajuda")
+        tema_layout.addWidget(ajuda_tema)
+        apoio_layout.addWidget(secao_tema, 1)
 
-        self.action_frame = QFrame()
-        self.action_frame.setVisible(False)
-        action_layout = QHBoxLayout()
-        action_layout.setContentsMargins(0, 10, 0, 0)
-
-        btn_cancelar = QPushButton("Cancelar")
-        btn_cancelar.setProperty("class", "danger")
-        btn_cancelar.setFixedWidth(120)
-        btn_cancelar.clicked.connect(self.cancelar_edicao)
-
-        btn_salvar = QPushButton("Salvar")
-        btn_salvar.setProperty("class", "success")
-        btn_salvar.setFixedWidth(120)
-        btn_salvar.clicked.connect(self.salvar_configuracoes)
-
-        action_layout.addStretch()
-        action_layout.addWidget(btn_cancelar)
-        action_layout.addSpacing(10)
-        action_layout.addWidget(btn_salvar)
-
-        self.action_frame.setLayout(action_layout)
-        layout.addWidget(self.action_frame)
-
-        # Grupo de Backup/Restauração (sempre visível)
-        backup_group = QGroupBox("Backup e Restauração")
-        backup_group.setProperty("class", "clean-group")
-        backup_layout = QVBoxLayout()
-        backup_layout.setContentsMargins(15, 20, 15, 15)
-
-        # Botões em linha
+        secao_backup, backup_layout = self._criar_secao(
+            "Backup e restauração", "hard-drive-download"
+        )
         btn_layout = QHBoxLayout()
-
-        # Botão Criar Backup
         btn_backup = QPushButton("Criar Backup")
-        btn_backup.setIcon(icone("hard-drive-download", cores_ativas().button_semantic_text))
-        btn_backup.setIconSize(QSize(18, 18))
+        btn_backup.setIcon(
+            icone("hard-drive-download", cores_ativas().button_semantic_text)
+        )
+        btn_backup.setIconSize(QSize(16, 16))
         btn_backup.setProperty("class", "primary")
-        btn_backup.setFixedWidth(150)
         btn_backup.clicked.connect(self._criar_backup)
-
-        # Botão Restaurar Backup
         btn_restore = QPushButton("Restaurar Backup")
         btn_restore.setIcon(icone("folder-open", cores_ativas().warning_text))
-        btn_restore.setIconSize(QSize(18, 18))
+        btn_restore.setIconSize(QSize(16, 16))
         btn_restore.setProperty("class", "warning")
-        btn_restore.setFixedWidth(150)
         btn_restore.clicked.connect(self._restaurar_backup)
-
         btn_layout.addWidget(btn_backup)
-        btn_layout.addSpacing(10)
         btn_layout.addWidget(btn_restore)
         btn_layout.addStretch()
-
         backup_layout.addLayout(btn_layout)
-        backup_group.setLayout(backup_layout)
+        self.ultimo_backup_label = QLabel(self._texto_ultimo_backup())
+        self.ultimo_backup_label.setProperty("class", "muted")
+        backup_layout.addWidget(self.ultimo_backup_label)
+        apoio_layout.addWidget(secao_backup, 1)
+        content_layout.addLayout(apoio_layout)
 
-        layout.addWidget(backup_group)
-
+        self.scroll_area.setWidget(content_widget)
+        layout.addWidget(self.scroll_area)
         self.setLayout(layout)
+
+    def _criar_secao(self, titulo, icone_nome=None):
+        secao = QFrame()
+        secao.setProperty("estiloVisual", "config-section")
+        layout = QVBoxLayout(secao)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        cabecalho = QFrame()
+        cabecalho.setProperty("estiloVisual", "config-section-header")
+        cabecalho_layout = QHBoxLayout(cabecalho)
+        cabecalho_layout.setContentsMargins(12, 8, 12, 8)
+        cabecalho_layout.setSpacing(8)
+        if icone_nome:
+            icone_label = QLabel()
+            icone_label.setPixmap(
+                icone(icone_nome, cores_ativas().text_primary).pixmap(16, 16)
+            )
+            cabecalho_layout.addWidget(icone_label)
+        titulo_label = QLabel(titulo)
+        titulo_label.setProperty("class", "config-section-title")
+        cabecalho_layout.addWidget(titulo_label)
+        cabecalho_layout.addStretch()
+        corpo = QFrame()
+        corpo.setProperty("estiloVisual", "config-section-body")
+        corpo_layout = QVBoxLayout(corpo)
+        corpo_layout.setContentsMargins(16, 12, 16, 16)
+        corpo_layout.setSpacing(8)
+        layout.addWidget(cabecalho)
+        layout.addWidget(corpo)
+        return secao, corpo_layout
+
+    @staticmethod
+    def _criar_rotulo(texto):
+        rotulo = QLabel(texto)
+        rotulo.setProperty("class", "config-field-label")
+        return rotulo
+
+    @staticmethod
+    def _texto_ultimo_backup():
+        data = BackupConfig.get_last_backup_date()
+        if data is None:
+            return "Último backup: nenhum registro"
+        return f"Último backup: {data.strftime('%d/%m/%Y %H:%M')} · Manual"
 
     def atualizar_logo(self):
         if self.empresa.logo:
@@ -306,24 +294,31 @@ class ConfigView(QWidget):
             pixmap.loadFromData(self.empresa.logo)
             if not pixmap.isNull():
                 pixmap = pixmap.scaled(
-                    150,
-                    150,
+                    166,
+                    110,
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation,
                 )
                 self.logo_label.setPixmap(pixmap)
                 self.logo_label.setText("")
             else:
-                self.logo_label.setText("Logo inválido\nClique para selecionar")
+                self.logo_label.setText(
+                    "Logo inválido\nClique para selecionar"
+                    if self.edit_mode
+                    else "Logo inválido"
+                )
         else:
-            self.logo_label.setText("Sem logo\nClique para selecionar")
+            self.logo_label.setText(
+                "Sem logo\nClique para selecionar" if self.edit_mode else "Sem logo"
+            )
 
     def salvar_tema(self):
         config = obter_config()
         tema = self.tema_combo.currentData()
         if not config.salvar_tema(tema):
             QMessageBox.warning(
-                self, "Tema não salvo",
+                self,
+                "Tema não salvo",
                 "Não foi possível salvar a preferência de tema. "
                 "Verifique o acesso à pasta de dados.",
             )
@@ -352,6 +347,19 @@ class ConfigView(QWidget):
             )
 
     def toggle_edit_mode(self, edit_mode):
+        entrando_em_edicao = edit_mode and not self.edit_mode
+        if entrando_em_edicao:
+            self._dados_originais = {
+                "nome": self.empresa.nome,
+                "cnpj": self.empresa.cnpj,
+                "telefone": self.empresa.telefone,
+                "email": self.empresa.email,
+                "endereco": self.empresa.endereco,
+                "logo": self.empresa.logo,
+            }
+            self.cnpj_edit.setText(self._somente_digitos(self._cnpj_armazenado))
+            self.telefone_edit.setText(self._somente_digitos(self._telefone_armazenado))
+
         self.edit_mode = edit_mode
 
         campos = [
@@ -364,7 +372,12 @@ class ConfigView(QWidget):
 
         for campo in campos:
             campo.setReadOnly(not edit_mode)
-            campo.setProperty("class", "editable" if edit_mode else "readonly")
+            campo.setProperty("modoEmpresa", "edicao" if edit_mode else "leitura")
+            estilo = campo.style()
+            if estilo is not None:
+                estilo.unpolish(campo)
+                estilo.polish(campo)
+            campo.update()
 
         self.action_frame.setVisible(edit_mode)
         self.btn_editar.setVisible(not edit_mode)
@@ -372,16 +385,29 @@ class ConfigView(QWidget):
         self.btn_selecionar_logo.setEnabled(edit_mode)
         self.btn_remover_logo.setEnabled(edit_mode)
         self.logo_label.setEnabled(edit_mode)
+        self.logo_label.setCursor(
+            Qt.CursorShape.PointingHandCursor
+            if edit_mode
+            else Qt.CursorShape.ArrowCursor
+        )
 
         if edit_mode:
-            self.btn_editar.setText("Editando...")
+            self.nome_edit.setFocus()
+            self.nome_edit.selectAll()
         else:
             self.btn_editar.setText("Editar")
+        self.atualizar_logo()
 
     def toggle_edit(self):
         self.toggle_edit_mode(True)
 
     def cancelar_edicao(self):
+        dados = getattr(self, "_dados_originais", None)
+        if dados is not None:
+            for chave, valor in dados.items():
+                setattr(self.empresa, chave, valor)
+        self.logo_path = None
+        self._logo_removido = False
         self.carregar_configuracoes()
         self.toggle_edit_mode(False)
         QMessageBox.information(
@@ -390,13 +416,47 @@ class ConfigView(QWidget):
 
     def carregar_configuracoes(self):
         """Carrega as configurações nos campos"""
+        self._cnpj_armazenado = self.empresa.cnpj or ""
+        self._telefone_armazenado = self.empresa.telefone or ""
         self.nome_edit.setText(self.empresa.nome or "")
-        self.cnpj_edit.setText(self.empresa.cnpj or "")
-        self.telefone_edit.setText(self.empresa.telefone or "")
+        self.cnpj_edit.setText(self._formatar_cnpj(self._cnpj_armazenado))
+        self.telefone_edit.setText(self._formatar_telefone(self._telefone_armazenado))
         self.email_edit.setText(self.empresa.email or "")
-        self.endereco_edit.setPlainText(self.empresa.endereco or "")
+        self.endereco_edit.setText(self.empresa.endereco or "")
+        self.logo_path = None
+        self._logo_removido = False
         self.atualizar_logo()
         self.atualizar_header_logo()
+
+    @staticmethod
+    def _somente_digitos(valor):
+        return re.sub(r"\D", "", valor or "")
+
+    @classmethod
+    def _formatar_cnpj(cls, valor):
+        digitos = cls._somente_digitos(valor)
+        if len(digitos) != 14:
+            return valor or ""
+        return (
+            f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/"
+            f"{digitos[8:12]}-{digitos[12:]}"
+        )
+
+    @classmethod
+    def _formatar_telefone(cls, valor):
+        digitos = cls._somente_digitos(valor)
+        if len(digitos) == 11:
+            return f"({digitos[:2]}) {digitos[2:7]}-{digitos[7:]}"
+        if len(digitos) == 10:
+            return f"({digitos[:2]}) {digitos[2:6]}-{digitos[6:]}"
+        return valor or ""
+
+    @classmethod
+    def _valor_para_persistir(cls, texto, original):
+        digitos = cls._somente_digitos(texto)
+        if digitos == cls._somente_digitos(original):
+            return original
+        return digitos
 
     def selecionar_logo(self, event=None):
         if not self.edit_mode:
@@ -411,11 +471,12 @@ class ConfigView(QWidget):
 
         if file_path:
             self.logo_path = file_path
+            self._logo_removido = False
             pixmap = QPixmap(file_path)
             if not pixmap.isNull():
                 pixmap = pixmap.scaled(
-                    150,
-                    150,
+                    166,
+                    110,
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation,
                 )
@@ -435,7 +496,7 @@ class ConfigView(QWidget):
 
         if resposta == QMessageBox.StandardButton.Yes:
             self.logo_path = None
-            self.empresa.logo = None
+            self._logo_removido = True
             self.logo_label.clear()
             self.logo_label.setText("Sem logo\nClique para selecionar")
 
@@ -446,19 +507,25 @@ class ConfigView(QWidget):
                 return
 
             self.empresa.nome = self.nome_edit.text().strip()
-            self.empresa.cnpj = self.cnpj_edit.text().strip()
-            self.empresa.telefone = self.telefone_edit.text().strip()
+            self.empresa.cnpj = self._valor_para_persistir(
+                self.cnpj_edit.text(), self._cnpj_armazenado
+            )
+            self.empresa.telefone = self._valor_para_persistir(
+                self.telefone_edit.text(), self._telefone_armazenado
+            )
             self.empresa.email = self.email_edit.text().strip()
-            self.empresa.endereco = self.endereco_edit.toPlainText().strip()
+            self.empresa.endereco = self.endereco_edit.text().strip()
 
             if self.logo_path:
                 with open(self.logo_path, "rb") as f:
                     self.empresa.logo = f.read()
+            elif self._logo_removido:
+                self.empresa.logo = None
 
             self.empresa.salvar()
             self.empresa_alterada.emit(self.empresa.nome)
 
-            self.atualizar_header_logo()
+            self.carregar_configuracoes()
             self.toggle_edit_mode(False)
 
             QMessageBox.information(
@@ -501,9 +568,7 @@ class ConfigView(QWidget):
     def _backup_concluido(self, backup_path):
         """Chamado quando backup é criado com sucesso"""
         if backup_path:  # Pode ser string vazia
-            QMessageBox.information(
-                self, "Backup Criado", f"Backup criado com sucesso:\n\n{backup_path}"
-            )
+            self.ultimo_backup_label.setText(self._texto_ultimo_backup())
 
     def _restauracao_concluida(self):
         """Fecha o sistema para aplicar a restauração na próxima inicialização."""

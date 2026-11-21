@@ -776,6 +776,64 @@ class ConstrutorEstilos:
             background-color: {self.cores.tokens.surface_alt};
             color: {self.cores.text_secondary};
         }}
+        QLabel[class="configuracao-title"] {{
+            color: {self.cores.text_primary};
+            font-size: 18px;
+            font-weight: 500;
+        }}
+        QScrollArea[estiloVisual="config-page-scroll"] {{
+            border: none;
+            background-color: transparent;
+        }}
+        QScrollArea[estiloVisual="config-page-scroll"] QWidget {{
+            background-color: transparent;
+        }}
+        QFrame[estiloVisual="config-section"] {{
+            background-color: {self.cores.tokens.surface};
+            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+            border-radius: {self.dimensoes.raio}px;
+        }}
+        QFrame[estiloVisual="config-section-header"] {{
+            background-color: {self.cores.tokens.table_header};
+            border: none;
+            border-bottom: {self.dimensoes.borda}px solid {self.cores.border_primary};
+        }}
+        QFrame[estiloVisual="config-section-body"] {{
+            background-color: {self.cores.tokens.surface};
+            border: none;
+        }}
+        QFrame[estiloVisual="config-section-header"] QLabel {{
+            background-color: transparent;
+        }}
+        QLabel[class="config-section-title"] {{
+            color: {self.cores.text_primary};
+            font-size: {self.fonte.tamanho_base}px;
+            font-weight: 500;
+        }}
+        QLabel[class="config-field-label"] {{
+            color: {self.cores.text_secondary};
+            font-size: 12px;
+            font-weight: 400;
+        }}
+        QLineEdit[modoEmpresa="leitura"] {{
+            background-color: {self.cores.tokens.surface_alt};
+            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+            color: {self.cores.text_primary};
+        }}
+        QLineEdit[modoEmpresa="edicao"] {{
+            background-color: {self.cores.tokens.surface};
+            border: {self.dimensoes.borda}px solid {self.cores.border_secondary};
+            color: {self.cores.text_primary};
+        }}
+        QLineEdit[modoEmpresa="edicao"]:focus {{
+            background-color: {self.cores.tokens.surface};
+            border: {self.dimensoes.borda}px solid {self.cores.border_focus};
+        }}
+        QLabel[estiloVisual="configuracao-logo"] {{
+            background-color: {self.cores.tokens.surface_alt};
+            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+            color: {self.cores.text_muted};
+        }}
         QSplitter::handle:vertical {{
             height: 8px;
             background-color: {self.cores.border_primary};

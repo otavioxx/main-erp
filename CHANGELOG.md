@@ -19,6 +19,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- Redesenhada a tela de configurações da empresa, com seções planas, layout responsivo e campos com modos de leitura e edição mais claros.
 - Redesenhados os diálogos de criação e restauração de backup, com fluxo em etapas, cartões, tabela legível, resumo de verificação e mensagens no próprio diálogo.
 - Destinos alternativos do instalador exigem execução sem atalhos e um local de dados explícito.
 - Pedidos registram apenas valor de compra e quantidade; o recebimento atualiza somente o estoque.
