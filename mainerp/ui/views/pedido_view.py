@@ -646,7 +646,8 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             f"Marcar pedido #{pedido.id} como recebido?\n"
             f"Fornecedor: {pedido.obter_fornecedor().nome if pedido.obter_fornecedor() else 'N/A'}\n"
             f"Total: {formatar_moeda(pedido.valor_total)}\n\n"
-            "Esta ação irá atualizar o estoque dos produtos.",
+            "Esta ação irá atualizar o estoque dos produtos. "
+            "Os preços do produto não serão alterados.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         return resposta == QMessageBox.StandardButton.Yes

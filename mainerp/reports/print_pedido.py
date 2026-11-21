@@ -49,10 +49,6 @@ class PrintPedido:
                     p.referencia,
                     pi.quantidade,
                     pi.preco_custo_centavos,
-                    COALESCE(
-                        pi.preco_venda_centavos,
-                        CAST(ROUND(pi.preco_custo_centavos * 1.3) AS INTEGER)
-                    ) as preco_venda_centavos,
                     pi.subtotal_centavos
                 FROM itens_pedido pi
                 INNER JOIN produtos p ON pi.produto_id = p.id
@@ -67,7 +63,6 @@ class PrintPedido:
                     *item[:7],
                     float(de_centavos(item[7])),
                     float(de_centavos(item[8])),
-                    float(de_centavos(item[9])),
                 )
                 for item in result
             ]
@@ -254,8 +249,7 @@ class PrintPedido:
             elements.append(Paragraph("ITENS DO PEDIDO", estilo_subtitulo))
             elements.append(Spacer(1, 4 * mm))
 
-            # TABELA COM NOVA ORDEM DAS COLUNAS
-            # Código, Nome, Cor, Tamanho, Referencia, Qtd, Custo R$, Venda R$, Subtotal R$
+            # Código, Nome, Cor, Tamanho, Referência, Qtd, Valor de compra, Subtotal
             tabela_dados = [
                 [
                     "Cód.",
@@ -264,26 +258,23 @@ class PrintPedido:
                     "Tamanho",
                     "Ref.",
                     "Qtd",
-                    "Custo R$",
-                    "Venda R$",
+                    "Compra R$",
                     "Subtotal R$",
                 ]
             ]
 
             subtotal_centavos = 0
             for item in itens:
-                # Acessar os itens com estrutura corrigida
                 # 0=id, 1=produto_id, 2=nome, 3=cor, 4=tamanho, 5=referencia,
-                # 6=quantidade, 7=preco_custo, 8=preco_venda, 9=subtotal
+                # 6=quantidade, 7=valor_unitario_compra, 8=subtotal
                 produto_id = str(item[1]) if len(item) > 1 else "N/A"
                 produto_nome = str(item[2]) if len(item) > 2 else "Produto desconhecido"
                 cor = str(item[3]) if len(item) > 3 and item[3] else ""
                 tamanho = str(item[4]) if len(item) > 4 and item[4] else ""
                 referencia = str(item[5]) if len(item) > 5 and item[5] else ""
                 quantidade = int(item[6]) if len(item) > 6 and item[6] else 0
-                preco_custo = float(item[7]) if len(item) > 7 and item[7] else 0.0
-                preco_venda = float(item[8]) if len(item) > 8 and item[8] else 0.0
-                subtotal_item = float(item[9]) if len(item) > 9 and item[9] else 0.0
+                valor_compra = float(item[7]) if len(item) > 7 and item[7] else 0.0
+                subtotal_item = float(item[8]) if len(item) > 8 and item[8] else 0.0
 
                 # Truncar nome do produto se muito longo (max ~40 chars para o PDF)
                 if len(produto_nome) > 40:
@@ -299,13 +290,12 @@ class PrintPedido:
                         tamanho[:5] if tamanho else "",  # Tamanho (max 5 chars)
                         referencia[:10] if referencia else "",  # Ref (max 10 chars)
                         str(quantidade),  # Qtd
-                        f"R$ {preco_custo:.2f}",  # Custo
-                        f"R$ {preco_venda:.2f}",  # Venda
+                        f"R$ {valor_compra:.2f}",  # Valor unitário de compra
                         f"R$ {subtotal_item:.2f}",  # Subtotal
                     ]
                 )
 
-            # Código(10) + Nome(60) + Cor(24) + Tamanho(15) + Ref(15) + Qtd(12) + Custo(18) + Venda(18) + Subtotal(18) = 175mm
+            # Código(10) + Nome(60) + Cor(24) + Tamanho(15) + Ref(15) + Qtd(12) + Compra(18) + Subtotal(18)
             tabela = Table(
                 tabela_dados,
                 colWidths=[
@@ -315,8 +305,7 @@ class PrintPedido:
                     15 * mm,  # Tamanho
                     15 * mm,  # Referência
                     12 * mm,  # Qtd
-                    18 * mm,  # Custo R$
-                    18 * mm,  # Venda R$
+                    18 * mm,  # Compra R$
                     18 * mm,
                 ],  # Subtotal R$
                 rowHeights=[6 * mm] + [4.5 * mm] * (len(tabela_dados) - 1),

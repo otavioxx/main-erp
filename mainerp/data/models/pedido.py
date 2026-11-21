@@ -241,13 +241,17 @@ class Pedido(BaseModel):
             return []
 
     def marcar_como_recebido(self):
+        if not isinstance(self.id, int):
+            raise ValueError("Pedido precisa estar salvo para ser recebido.")
+        PedidoUtils.receber_pedido(self.id)
         self.status = "recebido"
         self.data_recebimento = datetime.now().date()
-        self.salvar()
 
     def cancelar(self):
+        if not isinstance(self.id, int):
+            raise ValueError("Pedido precisa estar salvo para ser cancelado.")
+        PedidoUtils.cancelar_pedido(self.id)
         self.status = "cancelado"
-        self.salvar()
 
     def obter_fornecedor(self):
         from mainerp.data.models.fornecedor import Fornecedor
@@ -257,7 +261,7 @@ class Pedido(BaseModel):
         )
 
     def obter_itens(self):
-        """MÉTODO MODIFICADO para incluir valor de venda"""
+        """Retorna itens do pedido com quantidade e valor de compra."""
         try:
             query = """
                 SELECT
@@ -268,11 +272,7 @@ class Pedido(BaseModel):
                     ip.preco_custo_centavos,  -- 4
                     ip.subtotal_centavos,     -- 5
                     p.nome,          -- 6
-                    p.estoque,       -- 7
-                    COALESCE(
-                        ip.preco_venda_centavos,
-                        CAST(ROUND(ip.preco_custo_centavos * 1.3) AS INTEGER)
-                    ) as preco_venda_centavos   -- 8
+                    p.estoque        -- 7
                 FROM itens_pedido ip
                 JOIN produtos p ON ip.produto_id = p.id
                 WHERE ip.pedido_id = ?
@@ -285,8 +285,7 @@ class Pedido(BaseModel):
                     *result[:4],
                     float(de_centavos(result[4])),
                     float(de_centavos(result[5])),
-                    *result[6:8],
-                    float(de_centavos(result[8])),
+                    *result[6:],
                 )
                 for result in results
             ]

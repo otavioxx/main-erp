@@ -1,5 +1,8 @@
+import sqlite3
+
 import pytest
 
+from mainerp.core.exceptions import ErroERP
 from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.domain.utils.pedido_utils import PedidoUtils
@@ -28,15 +31,13 @@ def test_salvar_itens_e_calcular_totais_usa_centavos(database):
         {
             "id": 1,
             "quantidade": 2,
-            "preco_custo": 3.335,
-            "preco_venda": 5.005,
+            "valor_compra": 3.335,
             "subtotal": 6.67,
         },
         {
             "id": 1,
             "quantidade": 1,
-            "preco_custo": 1.01,
-            "preco_venda": 2.03,
+            "valor_compra": 1.01,
             "subtotal": 1.01,
         },
     ]
@@ -54,7 +55,7 @@ def test_salvar_itens_e_calcular_totais_usa_centavos(database):
         )
         .fetchall()
     )
-    assert linhas == [(334, 501, 667), (101, 203, 101)]
+    assert linhas == [(334, 0, 667), (101, 0, 101)]
 
 
 @pytest.mark.parametrize(
@@ -86,8 +87,7 @@ def test_atualizar_pedido_preserva_ou_substitui_desconto(
         {
             "id": 1,
             "quantidade": 2,
-            "preco_custo": 50,
-            "preco_venda": 75,
+            "valor_compra": 50,
             "subtotal": 100,
         }
     ]
@@ -101,7 +101,7 @@ def test_atualizar_pedido_preserva_ou_substitui_desconto(
     ).fetchone() == (total_esperado, 500, 1000 if desconto is None else desconto * 100)
 
 
-def test_recebimento_atualiza_produtos_com_precos_em_centavos(database):
+def test_recebimento_atualiza_somente_estoque(database):
     with database.transacao() as cursor:
         cursor.execute(
             """
@@ -113,12 +113,117 @@ def test_recebimento_atualiza_produtos_com_precos_em_centavos(database):
 
     resumo = PedidoUtils.obter_resumo_recebimento(1)
     assert resumo["total_investimento"] == 20.04
-    assert resumo["produtos"][0]["novo_custo"] == 10.02
+    assert resumo["produtos"][0]["valor_compra"] == 10.02
     assert PedidoUtils.receber_pedido(1)
 
-    cursor = database.get_connection().cursor()
-    cursor.execute(
+    assert database.get_connection().execute(
         "SELECT preco_custo_centavos, preco_venda_centavos, estoque "
         "FROM produtos WHERE id = 1"
-    )
-    assert cursor.fetchone() == (1002, 1503, 2)
+    ).fetchone() == (100, 200, 2)
+
+
+def _inserir_item(database, quantidade=2):
+    with database.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO itens_pedido
+                (pedido_id, produto_id, quantidade, preco_custo_centavos, subtotal_centavos)
+            VALUES (1, 1, ?, 100, 200)
+            """,
+            (quantidade,),
+        )
+
+
+def _estado(database):
+    conexao = database.get_connection()
+    status = conexao.execute("SELECT status FROM pedidos WHERE id = 1").fetchone()[0]
+    estoque = conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone()[0]
+    return status, estoque
+
+
+def test_recebimento_duplicado_nao_soma_estoque_novamente(database):
+    _inserir_item(database)
+    assert PedidoUtils.receber_pedido(1)
+
+    with pytest.raises(ErroERP, match="já foi recebido"):
+        PedidoUtils.receber_pedido(1)
+
+    assert _estado(database) == ("recebido", 2)
+
+
+def test_pedido_recebido_nao_pode_ser_cancelado(database):
+    _inserir_item(database)
+    PedidoUtils.receber_pedido(1)
+
+    with pytest.raises(ErroERP, match="já foi recebido"):
+        PedidoUtils.cancelar_pedido(1)
+
+    assert _estado(database) == ("recebido", 2)
+
+
+def test_pedido_cancelado_nao_pode_ser_recebido_nem_cancelado(database):
+    _inserir_item(database)
+    assert PedidoUtils.cancelar_pedido(1)
+
+    with pytest.raises(ErroERP, match="cancelado"):
+        PedidoUtils.receber_pedido(1)
+    with pytest.raises(ErroERP, match="cancelado"):
+        PedidoUtils.cancelar_pedido(1)
+
+    assert _estado(database) == ("cancelado", 0)
+
+
+def test_recebimento_sem_itens_mantem_pedido_pendente(database):
+    with pytest.raises(ErroERP, match="não possui itens"):
+        PedidoUtils.receber_pedido(1)
+
+    assert _estado(database) == ("pendente", 0)
+
+
+def test_falha_no_recebimento_reverte_estoque_e_status(database):
+    _inserir_item(database)
+    with database.transacao() as cursor:
+        cursor.execute(
+            "INSERT INTO produtos (id, nome, preco_custo_centavos, preco_venda_centavos) "
+            "VALUES (2, 'Outro', 100, 200)"
+        )
+        cursor.execute(
+            """
+            INSERT INTO itens_pedido
+                (pedido_id, produto_id, quantidade, preco_custo_centavos, subtotal_centavos)
+            VALUES (1, 2, 1, 100, 100)
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TRIGGER falhar_atualizacao_estoque
+            BEFORE UPDATE OF estoque ON produtos
+            WHEN NEW.id = 2
+            BEGIN
+                SELECT RAISE(ABORT, 'falha simulada');
+            END
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="falha simulada"):
+        PedidoUtils.receber_pedido(1)
+
+    assert _estado(database) == ("pendente", 0)
+
+
+def test_nao_permite_editar_pedido_recebido(database):
+    _inserir_item(database)
+    PedidoUtils.receber_pedido(1)
+
+    with pytest.raises(ErroERP, match="já foi recebido"):
+        PedidoUtils.atualizar_pedido(
+            1,
+            1,
+            [{"id": 1, "quantidade": 1, "valor_compra": 50, "subtotal": 50}],
+            0,
+        )
+
+    assert _estado(database) == ("recebido", 2)
+    assert database.get_connection().execute(
+        "SELECT quantidade, preco_custo_centavos FROM itens_pedido WHERE pedido_id = 1"
+    ).fetchone() == (2, 100)

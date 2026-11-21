@@ -209,10 +209,7 @@ class _PedidoDialogPersistence(ComponentMixin):
                 {
                     "id": item[2],  # produto_id
                     "nome": item[6],  # produto_nome
-                    "preco_custo": item[4],  # preco_custo
-                    "preco_venda": (
-                        item[8] if len(item) > 8 and item[8] else item[4] * 1.3
-                    ),  # preco_venda (com fallback)
+                    "valor_compra": item[4],
                     "quantidade": item[3],  # quantidade
                     "subtotal": item[5],  # subtotal
                 }

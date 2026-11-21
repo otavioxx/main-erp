@@ -58,8 +58,8 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 ### Regras de negócio e validações
 
 - [x] Unificar o cálculo do total do pedido (subtotal - desconto + frete) entre modelo, utilitários e tela.
-- [ ] Restringir recebimento e cancelamento a pedidos pendentes, impedindo recebimento duplicado.
-- [ ] Definir se o recebimento substitui custo e preço de venda do produto e se deve manter a margem padrão de 30%.
+- [x] Restringir recebimento e cancelamento a pedidos pendentes, impedindo recebimento duplicado.
+- [x] Registrar nos pedidos apenas valor de compra e quantidade; recebimento altera só o estoque e o produto exibe o histórico de entradas.
 - [ ] Validar no modelo quantidades e valores dos itens do pedido, além das validações da tela.
 - [ ] Adicionar testes para transições de status, recebimento duplicado e validação dos itens.
 - [ ] Definir como itens em condicionais ativas afetam o estoque disponível e aplicar a regra na venda, devolução e conversão.

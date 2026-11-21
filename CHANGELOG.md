@@ -13,13 +13,19 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- Histórico de entradas de compra no cadastro do produto, com data, quantidade e valor unitário.
+
 ### Alterado
 
 - Destinos alternativos do instalador exigem execução sem atalhos e um local de dados explícito.
+- Pedidos registram apenas valor de compra e quantidade; o recebimento atualiza somente o estoque.
 
 ### Corrigido
 
 - Unificado o total dos pedidos, incluindo desconto e frete também nas atualizações pelos utilitários.
+- Pedidos já recebidos ou cancelados não podem mais ser recebidos novamente nem cancelados, evitando entrada de estoque em duplicidade; falhas no recebimento não deixam o estoque parcialmente atualizado.
 
 ## [0.13.1] - 2026-11-20
 

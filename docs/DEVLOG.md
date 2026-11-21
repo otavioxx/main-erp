@@ -10,6 +10,18 @@
 - A atualização pelo utilitário aplica o desconto existente quando omitido e permite substituí-lo explicitamente, inclusive por zero. Sem migração do banco ou recálculo de pedidos antigos.
 - Validados cálculos, criação e edição pela tela, persistência e consultas de relatórios: 20 testes passaram em bancos isolados.
 
+### Recebimento e cancelamento de pedidos
+
+- `PedidoUtils.receber_pedido()` e `cancelar_pedido()` só alteram pedidos `pendente` (`UPDATE ... WHERE status = 'pendente'`); nos demais casos lançam `ErroERP`. O recebimento ocorre em uma única transação, com status e estoque revertidos juntos em caso de falha; pedido sem itens é recusado e continua pendente.
+- `Pedido.marcar_como_recebido()` e `cancelar()` delegam a esses métodos. A checagem da tela foi mantida como aviso amigável. Sem migração; recebimentos duplicados anteriores não são corrigidos.
+- 22 testes de pedidos passaram. Suíte completa: 346 passaram; falhas apenas por ambiente (`cryptography` ausente e PyQt6 ausente em `C:\Python315` nos testes do instalador).
+
+### Compras e histórico de entradas
+
+- Pedidos registram somente quantidade e valor unitário de compra; o recebimento atualiza o estoque, sem modificar custo ou preço de venda do cadastro. Preços de venda antigos dos itens permanecem no banco, mas não são mais exibidos ou usados.
+- O cadastro do produto lista data, quantidade e valor unitário das entradas de pedidos recebidos. Atualizações de pedidos recebidos são recusadas pela regra de negócio para preservar o histórico. Sem migração.
+- Validação direcionada: 42 testes passaram e Ruff aprovou lint e formatação dos arquivos alterados.
+
 ### Proteção da release `latest`
 
 - O workflow atual compara a tag com a `latest` pela API do GitHub antes do empacotamento e novamente antes de publicar. Falhas de consulta e respostas inválidas interrompem a publicação; a ausência de `latest` é confirmada pela lista de releases.
