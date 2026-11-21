@@ -63,6 +63,8 @@ Se houver decisões ou alterações técnicas relevantes, registre-as no `docs/D
 - A versão deve ser maior que as já instaladas. O launcher compara os componentes numéricos
   e continua reconhecendo as versões históricas de dois componentes, como `0.10`, que é
   anterior a `0.10.0`. As releases antigas não são renomeadas.
+- O workflow atual recusa uma versão igual ou inferior à release `latest` consultada no
+  GitHub. A comparação é numérica e também reconhece as tags históricas de dois componentes.
 
 ## 2. Verificar o projeto
 
@@ -109,7 +111,8 @@ git push origin main
 
 ## 5. Validar a tag
 
-Confira que a tag ainda não existe e que a versão do código corresponde a ela:
+Confira na página de releases do GitHub que a versão é superior à `latest`. Verifique também
+que a tag ainda não existe e que a versão do código corresponde a ela:
 
 ```powershell
 git tag --list v0.10.11
@@ -127,22 +130,35 @@ git push origin v0.10.11
 
 O envio da tag inicia a publicação.
 
+Crie a tag somente a partir de um commit integrado à `main` que contenha a verificação de
+`latest`. O GitHub executa o workflow existente no commit da tag: uma tag apontada para um
+commit anterior à proteção pode executar o workflow antigo sem essa verificação.
+
 ## 7. Acompanhar o GitHub Actions
 
 O workflow **Release** executa automaticamente:
 
-1. Validação da tag e da versão.
+1. Validação da tag, da versão e da release `latest` no GitHub.
 2. Verificação com Ruff.
 3. Execução dos testes com pytest.
 4. Geração do pacote ZIP de atualização.
 5. Geração do instalador `.pyz`.
 6. Geração do manifesto e dos hashes SHA-256.
 7. Assinatura Ed25519 dos pacotes.
-8. Publicação da GitHub Release como a mais recente (`latest`).
+8. Nova consulta à `latest` e publicação da GitHub Release como a mais recente.
 
 O workflow precisa da permissão `contents: write` habilitada nas configurações de Actions do
 repositório. A chave privada de assinatura é fornecida pelo secret
 `MAINERP_ED25519_PRIVATE_KEY`.
+
+As execuções desse workflow são serializadas. Se a consulta à API falhar, a resposta for
+inválida ou a tag da `latest` não for reconhecida, a publicação é interrompida. A ausência
+de `latest` só permite a primeira release após a API confirmar que não há releases estáveis
+publicadas.
+
+Essa proteção não alcança workflows antigos nem publicações feitas fora dela. A consulta e a
+publicação não são atômicas em relação a operações externas: não publique manualmente ou por
+outro workflow enquanto uma release estiver em andamento.
 
 ## 8. Conferir a publicação
 

@@ -2,6 +2,12 @@
 
 ## 2026-11-20
 
+### Proteção da release `latest`
+
+- O workflow atual compara a tag com a `latest` pela API do GitHub antes do empacotamento e novamente antes de publicar. Falhas de consulta e respostas inválidas interrompem a publicação; a ausência de `latest` é confirmada pela lista de releases.
+- As execuções do workflow atualizado são serializadas. A proteção não cobre publicações externas nem workflows de commits antigos; a consulta e a publicação não são uma operação atômica.
+- Ruff e 120 testes de release e instalador passaram. Em consulta real à API, a tag `v0.13.1` foi recusada por ser igual à `latest`; nenhuma release foi publicada no teste.
+
 ### Destino alternativo do instalador
 
 - Restringido o destino alternativo a instalações sem atalhos, com `MAINERP_DATA` absoluto, fora dos dados padrão e separado de `sistema`. O instalador informa e prepara o local de dados efetivamente configurado, sem migrar dados existentes.

@@ -4,11 +4,15 @@ import contextlib
 import hashlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
+import textwrap
+import urllib.error
 import zipfile
 from pathlib import Path
 from typing import Any, cast
@@ -537,6 +541,237 @@ def test_release_rejects_tag_different_from_version(criador, tmp_path, monkeypat
     for tag in ("0.10.0", "v0.10", "v0.10.1", "v00.10.0"):
         with pytest.raises(SystemExit, match="não corresponde"):
             criador.verificar_tag(tag)
+
+
+def _simular_api_releases(monkeypatch, verificador, respostas):
+    respostas = iter(respostas)
+    requisicoes = []
+
+    class Opener:
+        def open(self, requisicao, timeout):
+            requisicoes.append(requisicao)
+            assert timeout == 30
+            resposta = next(respostas)
+            if isinstance(resposta, int):
+                raise urllib.error.HTTPError(
+                    requisicao.full_url, resposta, "erro", {}, None
+                )
+            if isinstance(resposta, Exception):
+                raise resposta
+            if isinstance(resposta, bytes):
+                return io.BytesIO(resposta)
+            return io.BytesIO(json.dumps(resposta).encode("utf-8"))
+
+    def construir(handler):
+        assert isinstance(handler, verificador._SemRedirecionamento)
+        assert (
+            handler.redirect_request(None, None, 302, "", {}, "https://exemplo.invalid")
+            is None
+        )
+        return Opener()
+
+    monkeypatch.setattr(verificador.urllib.request, "build_opener", construir)
+    return requisicoes
+
+
+@pytest.mark.parametrize(
+    ("tag", "anterior", "aceita"),
+    [
+        ("v0.13.2", "v0.13.1", True),
+        ("v0.13.1", "v0.13.1", False),
+        ("v0.13.0", "v0.13.1", False),
+        ("v0.9.9", "v0.10.0", False),
+        ("v0.10.10", "v0.10.9", True),
+        ("v1.0.0", "v0.99.99", True),
+        ("v0.10.0", "v0.10", True),
+        ("v0.9.0", "v0.09", True),
+    ],
+)
+def test_publicacao_compara_versoes_numericamente(tag, anterior, aceita):
+    from publicacao import verificar_release
+
+    if aceita:
+        verificar_release.verificar_versao_superior(tag, anterior)
+    else:
+        with pytest.raises(ValueError, match="deve ser superior"):
+            verificar_release.verificar_versao_superior(tag, anterior)
+
+
+@pytest.mark.parametrize("anterior", ["0.13.1", "v0.013.1", "v0.13.1-rc", ""])
+def test_publicacao_recusa_tag_latest_nao_reconhecida(anterior):
+    from publicacao import verificar_release
+
+    with pytest.raises(ValueError, match="não reconhecida"):
+        verificar_release.verificar_versao_superior("v0.13.2", anterior)
+
+
+@pytest.mark.parametrize(("versao", "aceita"), [("0.13.2", True), ("0.13.1", False)])
+def test_publicacao_consulta_latest_e_valida_tag(monkeypatch, capsys, versao, aceita):
+    from publicacao import verificar_release
+
+    requisicoes = _simular_api_releases(
+        monkeypatch,
+        verificar_release,
+        [{"tag_name": "v0.13.1", "draft": False, "prerelease": False}],
+    )
+    monkeypatch.setattr(verificar_release.criar_release, "ler_versao", lambda: versao)
+    monkeypatch.setattr("sys.argv", ["verificar_release", f"v{versao}"])
+    monkeypatch.setenv("GITHUB_REPOSITORY", "otavioxx/main-erp")
+    monkeypatch.setenv("GH_TOKEN", "token-de-teste")
+    if aceita:
+        verificar_release.main()
+        assert "superior à release latest v0.13.1" in capsys.readouterr().out
+    else:
+        with pytest.raises(SystemExit, match="deve ser superior"):
+            verificar_release.main()
+    assert len(requisicoes) == 1
+    assert requisicoes[0].full_url.endswith("/otavioxx/main-erp/releases/latest")
+    assert requisicoes[0].get_header("Authorization") == "Bearer token-de-teste"
+
+
+def test_publicacao_recusa_tag_incompativel_antes_da_consulta(monkeypatch):
+    from publicacao import verificar_release
+
+    requisicoes = _simular_api_releases(monkeypatch, verificar_release, [])
+    monkeypatch.setattr(verificar_release.criar_release, "ler_versao", lambda: "0.13.2")
+    monkeypatch.setattr("sys.argv", ["verificar_release", "v0.13.1"])
+    monkeypatch.setenv("GITHUB_REPOSITORY", "otavioxx/main-erp")
+    monkeypatch.setenv("GH_TOKEN", "token-de-teste")
+    with pytest.raises(SystemExit, match="não corresponde"):
+        verificar_release.main()
+    assert not requisicoes
+
+
+def test_publicacao_reconsulta_latest_antes_de_publicar(monkeypatch):
+    from publicacao import verificar_release
+
+    requisicoes = _simular_api_releases(
+        monkeypatch,
+        verificar_release,
+        [
+            {"tag_name": "v0.13.1", "draft": False, "prerelease": False},
+            {"tag_name": "v0.13.2", "draft": False, "prerelease": False},
+        ],
+    )
+    monkeypatch.setattr(verificar_release.criar_release, "ler_versao", lambda: "0.13.2")
+    monkeypatch.setattr("sys.argv", ["verificar_release", "v0.13.2"])
+    monkeypatch.setenv("GITHUB_REPOSITORY", "otavioxx/main-erp")
+    monkeypatch.setenv("GH_TOKEN", "token-de-teste")
+    verificar_release.main()
+    with pytest.raises(SystemExit, match="deve ser superior"):
+        verificar_release.main()
+    assert len(requisicoes) == 2
+
+
+@pytest.mark.parametrize(
+    "releases",
+    [[], [{"draft": True, "prerelease": False}, {"draft": False, "prerelease": True}]],
+)
+def test_publicacao_permite_primeira_release_se_api_confirma(monkeypatch, releases):
+    from publicacao import verificar_release
+
+    requisicoes = _simular_api_releases(monkeypatch, verificar_release, [404, releases])
+    assert (
+        verificar_release.ultima_release("otavioxx/main-erp", "token-de-teste") is None
+    )
+    assert requisicoes[1].full_url.endswith("/releases?per_page=100&page=1")
+
+
+def test_publicacao_recusa_latest_ausente_se_ha_release_em_outra_pagina(monkeypatch):
+    from publicacao import verificar_release
+
+    rascunhos = [{"draft": True, "prerelease": False}] * 100
+    requisicoes = _simular_api_releases(
+        monkeypatch,
+        verificar_release,
+        [404, rascunhos, [{"draft": False, "prerelease": False}]],
+    )
+    with pytest.raises(RuntimeError, match="há uma release publicada"):
+        verificar_release.ultima_release("otavioxx/main-erp", "token-de-teste")
+    assert requisicoes[2].full_url.endswith("/releases?per_page=100&page=2")
+
+
+@pytest.mark.parametrize(
+    "respostas",
+    [
+        [302],
+        [403],
+        [500],
+        [urllib.error.URLError("conexão indisponível")],
+        [b"{invalido"],
+        [b"null"],
+        [{"tag_name": "v0.13.1"}],
+        [404, 404],
+        [404, [{"draft": "false", "prerelease": False}]],
+    ],
+)
+def test_publicacao_recusa_erro_ou_resposta_invalida(monkeypatch, respostas):
+    from publicacao import verificar_release
+
+    _simular_api_releases(monkeypatch, verificar_release, respostas)
+    with pytest.raises(RuntimeError) as erro:
+        verificar_release.ultima_release("otavioxx/main-erp", "token-de-teste")
+    assert "token-de-teste" not in str(erro.value)
+
+
+@pytest.mark.parametrize(
+    ("repositorio", "token"),
+    [
+        ("", "token"),
+        ("../repo", "token"),
+        ("otavioxx/main-erp", ""),
+        ("otavioxx/main-erp", "token\0invalido"),
+    ],
+)
+def test_publicacao_exige_repositorio_e_token_validos(repositorio, token):
+    from publicacao import verificar_release
+
+    with pytest.raises(ValueError):
+        verificar_release.ultima_release(repositorio, token)
+
+
+@pytest.mark.parametrize("codigo", [0, 1])
+def test_workflow_nao_publica_quando_verificacao_falha(tmp_path, codigo):
+    bash = shutil.which("bash")
+    if os.name == "nt":
+        git = shutil.which("git")
+        candidato = Path(git).parent.parent / "bin" / "bash.exe" if git else None
+        bash = str(candidato) if candidato and candidato.is_file() else None
+    if not bash:
+        pytest.skip("Bash indisponível para verificar o passo de publicação")
+
+    workflow = (PROJECT_ROOT / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8"
+    )
+    passo = workflow.split("      - name: Publish GitHub Release\n", 1)[1]
+    script = textwrap.dedent(passo.split("        run: |\n", 1)[1])
+    funcoes = (
+        "python() { printf 'verificacao\\n' >> fluxo.txt; return \"$CODIGO\"; }\n"
+        "gh() { printf 'publicacao\\n' >> fluxo.txt; }\n"
+    )
+    (tmp_path / "CHANGELOG.md").write_text(
+        "## [0.13.2] - 2026-01-01\n\n### Corrigido\n\n- Correção.\n",
+        encoding="utf-8",
+    )
+    env = {**os.environ, "RELEASE_TAG": "v0.13.2", "CODIGO": str(codigo)}
+    env.pop("GH_TOKEN", None)
+    env.pop("GITHUB_TOKEN", None)
+    resultado = subprocess.run(
+        [bash, "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", funcoes + script],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    fluxo = (tmp_path / "fluxo.txt").read_text(encoding="utf-8").splitlines()
+    if codigo == 0:
+        assert resultado.returncode == 0, resultado.stderr
+        assert fluxo == ["verificacao", "publicacao"]
+    else:
+        assert resultado.returncode != 0
+        assert fluxo == ["verificacao"]
 
 
 def test_builds_current_project_with_consistent_version(criador, tmp_path, monkeypatch):
