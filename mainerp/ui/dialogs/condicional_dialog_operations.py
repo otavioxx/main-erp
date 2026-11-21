@@ -96,6 +96,11 @@ class _CondicionalDialogOperations(ComponentMixin):
                 self.observacao = nova_observacao
                 self._marcar_como_modificado()
 
+    def _calcular_estoque_disponivel(self, produto) -> int:
+        """Estoque livre de outras condicionais; na edição, ignora a própria reserva."""
+        condicional_id = getattr(self.condicional_id, "id", self.condicional_id)
+        return produto.calcular_estoque_disponivel(condicional_id)
+
     def _processar_produto(self, produto):
         """Processa produto selecionado com validações"""
         if produto.preco_venda <= 0:
@@ -106,11 +111,12 @@ class _CondicionalDialogOperations(ComponentMixin):
             )
             return
 
-        if produto.estoque <= 0:
+        estoque_disponivel = self._calcular_estoque_disponivel(produto)
+        if estoque_disponivel <= 0:
             QMessageBox.warning(
                 self,
                 "Produto sem estoque",
-                f"O produto '{produto.nome}' está sem estoque e não pode ser vendido.",
+                f"O produto '{produto.nome}' está sem estoque disponível e não pode ser vendido.",
             )
             return
 
@@ -126,7 +132,7 @@ class _CondicionalDialogOperations(ComponentMixin):
         quantidade_dialog.setLabelText(f"{nome_produto}")
         quantidade_dialog.setIntValue(1)
         quantidade_dialog.setIntMinimum(1)
-        quantidade_dialog.setIntMaximum(produto.estoque)
+        quantidade_dialog.setIntMaximum(estoque_disponivel)
         quantidade_dialog.setIntStep(1)
         spinbox_quantidade = quantidade_dialog.findChild(QSpinBox)
         if spinbox_quantidade is None:
@@ -151,11 +157,11 @@ class _CondicionalDialogOperations(ComponentMixin):
         if quantidade_dialog.exec() == QDialog.DialogCode.Accepted:
             quantidade = quantidade_dialog.intValue()
 
-            if quantidade <= 0 or quantidade > produto.estoque:
+            if quantidade <= 0 or quantidade > estoque_disponivel:
                 QMessageBox.warning(
                     self,
                     "Quantidade inválida",
-                    f"Quantidade deve estar entre 1 e {produto.estoque}.",
+                    f"Quantidade deve estar entre 1 e {estoque_disponivel}.",
                 )
                 return
 
@@ -183,14 +189,15 @@ class _CondicionalDialogOperations(ComponentMixin):
 
     def _adicionar_produto(self, produto, quantidade):
         """Adiciona produto à condicional"""
-        if produto.preco_venda <= 0 or produto.estoque <= 0:
+        if produto.preco_venda <= 0:
             return
 
-        if quantidade > produto.estoque:
+        estoque_disponivel = self._calcular_estoque_disponivel(produto)
+        if quantidade > estoque_disponivel:
             QMessageBox.warning(
                 self,
                 "Estoque insuficiente",
-                f"Quantidade solicitada maior que o estoque disponível ({produto.estoque}).",
+                f"Quantidade solicitada maior que o estoque disponível ({estoque_disponivel}).",
             )
             return
 
@@ -200,11 +207,11 @@ class _CondicionalDialogOperations(ComponentMixin):
         for i, prod in enumerate(self.produtos_selecionados):
             if prod["id"] == produto.id:
                 nova_quantidade = prod["quantidade"] + quantidade
-                if nova_quantidade > produto.estoque:
+                if nova_quantidade > estoque_disponivel:
                     QMessageBox.warning(
                         self,
                         "Estoque insuficiente",
-                        f"Quantidade total ({nova_quantidade}) excede o estoque disponível ({produto.estoque}).",
+                        f"Quantidade total ({nova_quantidade}) excede o estoque disponível ({estoque_disponivel}).",
                     )
                     return
                 self.produtos_selecionados[i]["quantidade"] = nova_quantidade

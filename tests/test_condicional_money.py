@@ -11,8 +11,9 @@ def test_condicional_persiste_e_le_valores_em_centavos(tmp_path, monkeypatch):
             cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
             cursor.execute(
                 """
-                INSERT INTO produtos (id, nome, preco_custo_centavos, preco_venda_centavos)
-                VALUES (1, 'Produto', 100, 200)
+                INSERT INTO produtos
+                (id, nome, preco_custo_centavos, preco_venda_centavos, estoque)
+                VALUES (1, 'Produto', 100, 200, 2)
                 """
             )
 

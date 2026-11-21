@@ -27,6 +27,7 @@ As alterações são organizadas nas categorias:
 - Uniformizados os botões de logo, aparência e backup nas configurações.
 - Destinos alternativos do instalador exigem execução sem atalhos e um local de dados explícito.
 - Pedidos registram apenas valor de compra e quantidade; o recebimento atualiza somente o estoque.
+- Itens em condicionais ativas ficam reservados: vendas e novas condicionais usam apenas o estoque disponível, e a devolução libera a reserva.
 
 ### Corrigido
 

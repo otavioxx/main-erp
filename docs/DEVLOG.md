@@ -2,6 +2,14 @@
 
 ## 2026-11-21
 
+### Estoque reservado em condicionais
+
+- Regra adotada: estoque disponível = `produtos.estoque` − itens de condicionais com status `ativa`. O campo `estoque` continua sendo o físico; a condicional não baixa estoque e a devolução só libera a reserva ao mudar o status.
+- `Produto.buscar_quantidade_em_condicionais()` e `Produto.calcular_estoque_disponivel()` centralizam o cálculo; o disponível nunca fica negativo.
+- `Condicional.salvar()` valida a reserva na mesma transação. Aumentos acima do disponível são recusados; quantidades iguais ou menores às já reservadas são aceitas para não bloquear condicionais antigas. Produto inexistente continua falhando pela chave estrangeira.
+- Telas de venda e condicional (seleção, entrada rápida e rótulo) usam o disponível. A conversão informa `condicional_origem_id` à venda, e a edição de condicional ignora a própria reserva.
+- Sem alteração no esquema do banco. Pendentes: atomicidade da conversão (venda e status) e revalidação do estoque ao finalizar a venda, já previstas no ROADMAP.
+
 ### Validação e gravação de pedidos
 
 - Validados produto, quantidade inteira positiva, valor de compra positivo e subtotal correspondente em centavos antes de gravar itens.

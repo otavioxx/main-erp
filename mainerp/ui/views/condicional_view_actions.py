@@ -119,6 +119,7 @@ class _CondicionalViewActions(ComponentMixin):
         if resposta == QMessageBox.StandardButton.Yes:
             try:
                 dialog = ProdutoVendaDialog(self)
+                dialog.condicional_origem_id = condicional.id
 
                 # Configurar cliente na venda
                 from mainerp.data.models.cliente import Cliente

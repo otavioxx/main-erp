@@ -38,6 +38,7 @@ class ProdutoVendaDialog(
         super().__init__(parent)
         self.produtos_selecionados = []
         self.cliente_selecionado: Cliente | None = None
+        self.condicional_origem_id: int | None = None
         self.desconto_total = 0.0
         self.observacao = ""
         self._primeira_exibicao = True

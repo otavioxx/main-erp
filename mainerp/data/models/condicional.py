@@ -3,6 +3,7 @@ import logging
 from datetime import datetime
 
 from mainerp.data.database import obter_database
+from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ class Condicional:
 
     def salvar(self):
         with obter_database().transacao() as cursor:
+            self._validar_estoque_disponivel(cursor)
             cliente_id = self.cliente_id
             data_condicional = self.data_condicional
             data_prevista_devolucao = self.data_prevista_devolucao
@@ -77,6 +79,62 @@ class Condicional:
 
             self.salvar_itens(cursor)
             return self.id
+
+    def _validar_estoque_disponivel(self, cursor):
+        """Impede reservar mais unidades do que o estoque livre de outras condicionais.
+
+        Quantidades que não aumentam em relação ao que já estava reservado nesta
+        condicional são aceitas, para não bloquear condicionais antigas.
+        """
+        if self.status != "ativa":
+            return
+
+        quantidades: dict[int, int] = {}
+        for item in self.itens:
+            produto_id = item["produto_id"]
+            quantidades[produto_id] = quantidades.get(produto_id, 0) + int(
+                item["quantidade"]
+            )
+
+        reservadas_antes: dict[int, int] = {}
+        if self.id:
+            cursor.execute(
+                """
+                SELECT ic.produto_id, SUM(ic.quantidade)
+                FROM itens_condicional ic
+                INNER JOIN condicionais c ON c.id = ic.condicional_id
+                WHERE ic.condicional_id = ? AND c.status = 'ativa'
+                GROUP BY ic.produto_id
+            """,
+                (self.id,),
+            )
+            reservadas_antes = {
+                produto_id: int(quantidade)
+                for produto_id, quantidade in cursor.fetchall()
+            }
+
+        for produto_id, quantidade in quantidades.items():
+            if quantidade <= reservadas_antes.get(produto_id, 0):
+                continue
+
+            cursor.execute(
+                "SELECT nome, estoque FROM produtos WHERE id = ?", (produto_id,)
+            )
+            produto = cursor.fetchone()
+            if produto is None:
+                # A chave estrangeira de itens_condicional rejeita o produto inexistente.
+                continue
+
+            nome, estoque = produto
+            reservado = Produto.buscar_quantidade_em_condicionais(
+                produto_id, self.id, cursor=cursor
+            )
+            disponivel = max(0, int(estoque or 0) - reservado)
+            if quantidade > disponivel:
+                raise ValueError(
+                    f"Estoque disponível insuficiente para '{nome}': "
+                    f"{disponivel} unidade(s) livre(s), {quantidade} solicitada(s)."
+                )
 
     def salvar_itens(self, cursor):
         cursor.execute(
