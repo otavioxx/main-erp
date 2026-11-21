@@ -46,6 +46,8 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 ### Distribuição e compatibilidade
 
 - [ ] Recusar publicação de versão igual ou inferior à última release antes de marcar como `latest`.
+  - [x] Validar a versão no workflow atual antes do empacotamento e novamente antes da publicação.
+  - [ ] Definir proteção para tags que apontem para workflows anteriores e para publicações externas.
 - [x] Restringir `--destino` alternativo a instalações sem atalhos com `MAINERP_DATA` explícito.
 - [x] Definir procedimento seguro para a trava legada `.update.lock`, sem apagar trava em uso.
 - [x] Adotar centavos como fonte única e remover as colunas `REAL` pela migração 4, validada em cópia do banco.

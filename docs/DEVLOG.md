@@ -2,6 +2,8 @@
 
 ## 2026-11-20
 
+- A simulação de erro HTTP nos testes de publicação usa cabeçalhos `Message`, compatíveis com a assinatura de `HTTPError`.
+
 ### Total dos pedidos
 
 - Unificado o cálculo em centavos de subtotal - desconto + frete, preservando o limite mínimo zero, entre modelo, utilitários, resumo da tela e finalização.

@@ -14,6 +14,7 @@ import sys
 import textwrap
 import urllib.error
 import zipfile
+from email.message import Message
 from pathlib import Path
 from typing import Any, cast
 
@@ -554,7 +555,7 @@ def _simular_api_releases(monkeypatch, verificador, respostas):
             resposta = next(respostas)
             if isinstance(resposta, int):
                 raise urllib.error.HTTPError(
-                    requisicao.full_url, resposta, "erro", {}, None
+                    requisicao.full_url, resposta, "erro", Message(), None
                 )
             if isinstance(resposta, Exception):
                 raise resposta
@@ -798,9 +799,9 @@ def test_builds_current_project_with_consistent_version(criador, tmp_path, monke
             if "__pycache__" not in caminho.parts
         }
         assert codigo <= set(archive.namelist())
-        assert {
-            f"mainerp/ui/icons/{nome}" for nome in criador.ICONES
-        } <= set(archive.namelist())
+        assert {f"mainerp/ui/icons/{nome}" for nome in criador.ICONES} <= set(
+            archive.namelist()
+        )
 
 
 def test_release_recusa_icone_ausente(criador, tmp_path, monkeypatch):
@@ -1094,7 +1095,9 @@ def _release_com_esquema(releases, versao, esquema, main=""):
     codigo = pasta / "mainerp" / "data" / "database.py"
     codigo.parent.mkdir(parents=True)
     migracoes = [(numero, f"_migracao_{numero}") for numero in range(1, esquema + 1)]
-    codigo.write_text(f"class Database:\n    MIGRACOES: list = {migracoes!r}\n", encoding="utf-8")
+    codigo.write_text(
+        f"class Database:\n    MIGRACOES: list = {migracoes!r}\n", encoding="utf-8"
+    )
     (pasta / "main.py").write_text(main, encoding="utf-8")
     return pasta
 
@@ -1119,7 +1122,9 @@ def instalacao_para_recuperacao(launcher, tmp_path, monkeypatch):
         monkeypatch.setattr(launcher, atributo, caminho)
     avisos = []
     monkeypatch.setattr(launcher, "atualizar", lambda aviso: None)
-    monkeypatch.setattr(launcher, "mensagem", lambda titulo, texto: avisos.append(texto))
+    monkeypatch.setattr(
+        launcher, "mensagem", lambda titulo, texto: avisos.append(texto)
+    )
     monkeypatch.setattr(launcher, "python_da_release", lambda versao: sys.executable)
     return banco, avisos
 
@@ -1129,7 +1134,10 @@ def test_falha_apos_migracao_bloqueia_rollback_e_recupera_com_versao_compativel(
 ):
     banco, avisos = instalacao_para_recuperacao
     legado = _release_com_esquema(
-        launcher.RELEASES, "1.0.0", 3, "from pathlib import Path\nPath('abriu').touch()\n"
+        launcher.RELEASES,
+        "1.0.0",
+        3,
+        "from pathlib import Path\nPath('abriu').touch()\n",
     )
     candidata = _release_com_esquema(
         launcher.RELEASES,
