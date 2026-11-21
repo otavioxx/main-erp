@@ -2,6 +2,7 @@
 
 ## 2026-11-20
 
+- O teste do diálogo de pedido verifica a existência do cabeçalho e das células antes de acessar seus textos, compatibilizando-o com o Pylance.
 - A simulação de erro HTTP nos testes de publicação usa cabeçalhos `Message`, compatíveis com a assinatura de `HTTPError`.
 
 ### Total dos pedidos
