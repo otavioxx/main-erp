@@ -10,6 +10,12 @@
 - Telas de venda e condicional (seleção, entrada rápida e rótulo) usam o disponível. A conversão informa `condicional_origem_id` à venda, e a edição de condicional ignora a própria reserva.
 - Sem alteração no esquema do banco. Pendentes: atomicidade da conversão (venda e status) e revalidação do estoque ao finalizar a venda, já previstas no ROADMAP.
 
+### Validação do modelo de condicionais
+
+- O modelo agora exige produto válido, quantidade inteira positiva, preço não negativo e desconto entre zero e o subtotal antes de gravar, sem persistir alterações inválidas.
+- Edição, devolução, conversão e exclusão ficam restritas a condicionais ativas; transições finais são atualizadas condicionalmente na transação.
+- Cobertos dados inválidos, preservação da gravação anterior, transições repetidas e proteção contra edição ou exclusão de condicionais encerradas. Sem alteração no esquema do banco.
+
 ### Validação e gravação de pedidos
 
 - Validados produto, quantidade inteira positiva, valor de compra positivo e subtotal correspondente em centavos antes de gravar itens.
