@@ -64,9 +64,9 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Adicionar testes para transições de status, recebimento duplicado e validação dos itens.
 - [x] Definir como itens em condicionais ativas afetam o estoque disponível e aplicar a regra na venda, devolução e conversão.
 - [x] Validar no modelo das condicionais quantidades, preços, descontos e transições de status.
-- [ ] Unificar o prazo padrão de devolução e validar as datas informadas na condicional.
-- [ ] Adicionar testes para estoque, validações, estados e prazos de condicionais.
-- [ ] Definir a regra para desconto total e venda com valor zero, alinhando as formas de pagamento.
+- [x] Unificar o prazo padrão de devolução e validar as datas informadas na condicional.
+- [x] Adicionar testes para estoque, validações, estados e prazos de condicionais.
+- [x] Definir a regra para desconto total e venda com valor zero: mínimo de R$ 0,01 em todas as formas de pagamento.
 - [ ] Centralizar as validações da venda no fluxo comum e revalidar o estoque ao finalizar.
 - [ ] Unificar as regras de cancelamento e exclusão, impedindo devolução duplicada de estoque e exclusão com parcelas pagas.
 - [ ] Adicionar testes para validações, valor zero, estoque e transições de cancelamento/exclusão.

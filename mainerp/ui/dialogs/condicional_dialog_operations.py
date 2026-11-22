@@ -1,6 +1,6 @@
 """Componentes de CondicionalDialog."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -392,6 +392,7 @@ class _CondicionalDialogOperations(ComponentMixin):
 
                 condicional = Condicional.buscar_por_id(condicional_id)
                 if condicional:
+                    self.data_condicional = condicional.data_condicional
                     self.cliente_selecionado = Cliente.buscar_por_id(
                         condicional.cliente_id
                     )
@@ -403,6 +404,11 @@ class _CondicionalDialogOperations(ComponentMixin):
                             "%d/%m/%Y"
                         )
                         self.date_devolucao.setText(data_str)
+                    else:
+                        data_padrao = Condicional.calcular_data_padrao_devolucao(
+                            condicional.data_condicional
+                        )
+                        self.date_devolucao.setText(data_padrao.strftime("%d/%m/%Y"))
 
                     self.observacao = condicional.observacao or ""
                     self.desconto_total = condicional.desconto or 0.0
@@ -429,33 +435,45 @@ class _CondicionalDialogOperations(ComponentMixin):
                     self, "Erro", f"Erro ao carregar condicional: {e!s}"
                 )
 
+    def _obter_data_prevista_devolucao(self):
+        data_texto = self.date_devolucao.text().strip()
+        if data_texto:
+            try:
+                data_devolucao = datetime.strptime(data_texto, "%d/%m/%Y").date()
+            except ValueError as erro:
+                raise ValueError("Formato de data deve ser DD/MM/AAAA.") from erro
+        else:
+            data_devolucao = Condicional.calcular_data_padrao_devolucao(
+                self.data_condicional
+            )
+
+        if data_devolucao < self.data_condicional:
+            raise ValueError(
+                "A data prevista de devolução não pode ser anterior à data da condicional."
+            )
+        return data_devolucao
+
     def _salvar_condicional(self):
         """F5 - Salvar condicional"""
         if self.cliente_selecionado is None:
             QMessageBox.warning(
                 self, "Aviso", "Selecione um cliente para a condicional."
             )
-            return
+            return False
 
         if not self.produtos_selecionados:
             QMessageBox.warning(
                 self, "Aviso", "Adicione pelo menos um produto à condicional."
             )
-            return
+            return False
 
         try:
-            data_texto = self.date_devolucao.text().strip()
-            if data_texto:
-                try:
-                    data_devolucao = datetime.strptime(data_texto, "%d/%m/%Y").date()
-                except ValueError:
-                    QMessageBox.warning(
-                        self, "Data Inválida", "Formato de data deve ser DD/MM/AAAA"
-                    )
-                    return
-            else:
-                data_devolucao = datetime.now().date() + timedelta(days=3)
+            data_devolucao = self._obter_data_prevista_devolucao()
+        except ValueError as erro:
+            QMessageBox.warning(self, "Data Inválida", str(erro))
+            return False
 
+        try:
             cliente_id = (
                 self.cliente_selecionado.id
                 if hasattr(self.cliente_selecionado, "id")
@@ -465,7 +483,7 @@ class _CondicionalDialogOperations(ComponentMixin):
             condicional = Condicional(
                 id=self.condicional_id,
                 cliente_id=cliente_id,
-                data_condicional=datetime.now().date(),
+                data_condicional=self.data_condicional,
                 data_prevista_devolucao=data_devolucao,
                 observacao=self.observacao,
                 status="ativa",
@@ -497,25 +515,18 @@ class _CondicionalDialogOperations(ComponentMixin):
             self._modificacoes_nao_salvas = False
             self._atualizar_indicador_modificacoes()
             self.condicional_salva.emit()
+            return True
 
         except Exception as e:
             QMessageBox.critical(self, "Erro", f"Erro ao salvar condicional: {e!s}")
+            return False
 
     def get_dados_condicional(self):
         """Retorna os dados da condicional para conversão em venda"""
-        data_texto = self.date_devolucao.text().strip()
-        if data_texto:
-            try:
-                data_devolucao = datetime.strptime(data_texto, "%d/%m/%Y").date()
-            except ValueError:
-                data_devolucao = datetime.now().date() + timedelta(days=3)
-        else:
-            data_devolucao = datetime.now().date() + timedelta(days=3)
-
         return {
             "cliente": self.cliente_selecionado,
             "produtos": self.produtos_selecionados.copy(),
-            "data_devolucao": data_devolucao,
+            "data_devolucao": self._obter_data_prevista_devolucao(),
             "observacao": self.observacao,
             "desconto": self.desconto_total,
         }

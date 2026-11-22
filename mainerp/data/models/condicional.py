@@ -1,6 +1,6 @@
 # \erp\model\condicional.py
 import logging
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from mainerp.data.database import obter_database
 from mainerp.data.models.produto import Produto
@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 class Condicional:
     STATUS_ATIVA = "ativa"
     STATUS_ENCERRADOS = frozenset({"devolvida", "convertida"})
+    PRAZO_PADRAO_DEVOLUCAO_DIAS = 2
 
     def __init__(
         self,
@@ -25,15 +26,33 @@ class Condicional:
     ):
         self.id = id
         self.cliente_id = cliente_id
-        self.data_condicional = data_condicional or datetime.now().date()
+        self.data_condicional = (
+            data_condicional if data_condicional is not None else datetime.now().date()
+        )
+        if data_prevista_devolucao is None and id is None:
+            data_prevista_devolucao = self.calcular_data_padrao_devolucao(
+                self.data_condicional
+            )
         self.data_prevista_devolucao = data_prevista_devolucao
         self.status = status
         self.observacao = observacao
         self.desconto = desconto
         self.itens = []
 
+    @classmethod
+    def calcular_data_padrao_devolucao(
+        cls, data_condicional: date | None = None
+    ) -> date:
+        data_saida = (
+            data_condicional if data_condicional is not None else datetime.now().date()
+        )
+        if not isinstance(data_saida, date) or isinstance(data_saida, datetime):
+            raise ValueError("A data da condicional deve ser uma data válida.")
+        return data_saida + timedelta(days=cls.PRAZO_PADRAO_DEVOLUCAO_DIAS)
+
     def salvar(self):
         with obter_database().transacao() as cursor:
+            self._validar_datas()
             self._validar_para_salvar(cursor)
             self._validar_estoque_disponivel(cursor)
             cliente_id = self.cliente_id
@@ -83,6 +102,20 @@ class Condicional:
 
             self.salvar_itens(cursor)
             return self.id
+
+    def _validar_datas(self):
+        if not isinstance(self.data_condicional, date) or isinstance(
+            self.data_condicional, datetime
+        ):
+            raise ValueError("A data da condicional deve ser uma data válida.")
+        if not isinstance(self.data_prevista_devolucao, date) or isinstance(
+            self.data_prevista_devolucao, datetime
+        ):
+            raise ValueError("A data prevista de devolução deve ser uma data válida.")
+        if self.data_prevista_devolucao < self.data_condicional:
+            raise ValueError(
+                "A data prevista de devolução não pode ser anterior à data da condicional."
+            )
 
     def _validar_para_salvar(self, cursor):
         if self.status != self.STATUS_ATIVA:

@@ -1,7 +1,5 @@
 """Componentes de CondicionalDialog."""
 
-from datetime import datetime, timedelta
-
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QFrame,
@@ -17,6 +15,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.data.models.condicional import Condicional
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.tabela import fixar_altura_linhas
 
@@ -124,7 +123,9 @@ class _CondicionalDialogLayout(ComponentMixin):
         data_layout.addWidget(QLabel("Data prevista:"))
 
         self.date_devolucao = QLineEdit()
-        data_futura = (datetime.now() + timedelta(days=2)).strftime("%d/%m/%Y")
+        data_futura = Condicional.calcular_data_padrao_devolucao(
+            self.data_condicional
+        ).strftime("%d/%m/%Y")
         self.date_devolucao.setText(data_futura)
         self.date_devolucao.setPlaceholderText("DD/MM/AAAA")
         self.date_devolucao.setMaximumWidth(100)

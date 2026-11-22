@@ -66,12 +66,30 @@ class Venda(BaseModel):
     def salvar(self) -> int:
         """Salva venda no banco de dados"""
         try:
+            self._validar_total()
             if self.id:
                 return self._atualizar()
             else:
                 return self._inserir()
         except Exception as e:
             raise ErroERP(f"Erro ao salvar venda: {e!s}") from e
+
+    def _validar_total(self):
+        from mainerp.domain.utils.venda_utils import VendaValidator
+
+        total_centavos = para_centavos(self.total)
+        valido, erro = VendaValidator.validar_total_centavos(total_centavos)
+        if valido:
+            return
+
+        if self.id:
+            resultado = DatabaseUtils.executar_query(
+                "SELECT total_centavos FROM vendas WHERE id = ?", (self.id,)
+            )
+            if resultado and resultado[0][0] == total_centavos:
+                return
+
+        raise ValueError(erro)
 
     def _inserir(self) -> int:
         """Insere nova venda"""
@@ -168,8 +186,11 @@ class Venda(BaseModel):
             # Importar aqui para evitar import circular
             from mainerp.domain.utils.venda_utils import VendaUtils
 
+            venda_id = self._obter_id()
+            self._validar_total()
+
             # Devolver estoque
-            VendaUtils.devolver_estoque(self._obter_id())
+            VendaUtils.devolver_estoque(venda_id)
 
             # Atualizar status
             self.status = VendaStatus.CANCELADA

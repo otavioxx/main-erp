@@ -1,7 +1,25 @@
 import pytest
 
+from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import Database
 from mainerp.data.models.venda import Venda, VendaStatus
+
+
+@pytest.fixture
+def banco_vendas(tmp_path, monkeypatch):
+    banco = Database(str(tmp_path / "venda_valor_minimo.db"))
+    monkeypatch.setattr("mainerp.data.database_utils.obter_database", lambda: banco)
+    with banco.transacao() as cursor:
+        cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
+        cursor.execute(
+            """
+            INSERT INTO produtos
+            (id, nome, preco_custo_centavos, preco_venda_centavos, estoque)
+            VALUES (1, 'Produto', 500, 1000, 3)
+            """
+        )
+    yield banco
+    banco.close_connection()
 
 
 @pytest.mark.parametrize(
@@ -116,3 +134,106 @@ def test_venda_salva_e_recarrega_centavos_no_banco(tmp_path, monkeypatch):
         ).fetchone() == (2000,)
     finally:
         banco.close_connection()
+
+
+@pytest.mark.parametrize("total", [0, -0.01, 0.004])
+def test_nova_venda_recusa_total_inferior_a_um_centavo(banco_vendas, total):
+    with pytest.raises(ErroERP, match="0,01"):
+        Venda(cliente_id=1, total=total).salvar()
+
+    assert banco_vendas.get_connection().execute(
+        "SELECT COUNT(*) FROM vendas"
+    ).fetchone() == (0,)
+
+
+def test_venda_aceita_um_centavo_apos_arredondamento(banco_vendas):
+    venda = Venda(cliente_id=1, total=0.005)
+
+    venda.salvar()
+
+    assert banco_vendas.get_connection().execute(
+        "SELECT total_centavos FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == (1,)
+
+
+@pytest.mark.parametrize("desconto", [10, 10.01])
+def test_venda_completa_recusa_desconto_que_zera_total_sem_alterar_estoque(
+    banco_vendas, desconto
+):
+    produtos = [
+        {"id": 1, "nome": "Produto", "preco": 10, "quantidade": 1, "subtotal": 10}
+    ]
+
+    with pytest.raises(ErroERP, match="0,01"):
+        Venda.criar_venda_completa(1, produtos, "Pix", desconto=desconto)
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (0,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+def test_atualizacao_nao_pode_zerar_venda_existente(banco_vendas):
+    venda = Venda(cliente_id=1, total=10)
+    venda.salvar()
+    venda.total = 0
+
+    with pytest.raises(ErroERP, match="0,01"):
+        venda.salvar()
+
+    assert banco_vendas.get_connection().execute(
+        "SELECT total_centavos FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == (1000,)
+
+
+def test_cancelar_com_total_zerado_em_memoria_nao_altera_estoque(banco_vendas):
+    venda = Venda(cliente_id=1, total=10)
+    venda.salvar()
+    with banco_vendas.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO itens_venda
+            (venda_id, produto_id, quantidade, preco_unitario_centavos)
+            VALUES (?, 1, 1, 1000)
+            """,
+            (venda.id,),
+        )
+    venda.total = 0
+
+    with pytest.raises(ErroERP, match="0,01"):
+        venda.cancelar()
+
+    assert banco_vendas.get_connection().execute(
+        "SELECT estoque FROM produtos WHERE id = 1"
+    ).fetchone() == (3,)
+
+
+def test_venda_antiga_de_valor_zero_pode_ser_cancelada(banco_vendas):
+    with banco_vendas.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO vendas
+            (id, cliente_id, total_centavos, forma_pagamento, status)
+            VALUES (1, 1, 0, 'Dinheiro', 'concluida')
+            """
+        )
+        cursor.execute(
+            """
+            INSERT INTO itens_venda
+            (venda_id, produto_id, quantidade, preco_unitario_centavos)
+            VALUES (1, 1, 1, 1000)
+            """
+        )
+
+    venda = Venda.buscar_por_id(1)
+    assert venda is not None
+    venda.cancelar()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute(
+        "SELECT total_centavos, status FROM vendas WHERE id = 1"
+    ).fetchone() == (0, "cancelada")
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )

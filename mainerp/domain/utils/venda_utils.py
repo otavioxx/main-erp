@@ -17,6 +17,12 @@ class VendaValidator:
     """Validador para regras de negócio de vendas"""
 
     @staticmethod
+    def validar_total_centavos(total_centavos: int) -> tuple[bool, str]:
+        if total_centavos < 1:
+            return False, "O total da venda deve ser de pelo menos R$ 0,01."
+        return True, ""
+
+    @staticmethod
     def validar_produto_para_venda(produto) -> tuple[bool, str]:
         """Valida se produto pode ser vendido"""
         if not produto:

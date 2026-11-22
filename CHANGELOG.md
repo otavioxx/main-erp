@@ -28,6 +28,7 @@ As alterações são organizadas nas categorias:
 - Destinos alternativos do instalador exigem execução sem atalhos e um local de dados explícito.
 - Pedidos registram apenas valor de compra e quantidade; o recebimento atualiza somente o estoque.
 - Itens em condicionais ativas ficam reservados: vendas e novas condicionais usam apenas o estoque disponível, e a devolução libera a reserva.
+- Vendas exigem total mínimo de R$ 0,01 em todas as formas de pagamento; o crediário exige pelo menos R$ 0,01 por parcela.
 
 ### Corrigido
 
@@ -35,6 +36,7 @@ As alterações são organizadas nas categorias:
 - Pedidos já recebidos ou cancelados não podem mais ser recebidos novamente nem cancelados, evitando entrada de estoque em duplicidade; falhas no recebimento não deixam o estoque parcialmente atualizado.
 - Validados quantidade e valor dos itens dos pedidos na gravação; criação e edição agora salvam cabeçalho e itens atomicamente.
 - Validados quantidades, preços e descontos de condicionais no modelo; condicionais encerradas não podem ser editadas, excluídas nem ter o status alterado novamente.
+- Unificado o prazo padrão de devolução das condicionais em dois dias; datas inválidas ou anteriores à saída são recusadas.
 
 ## [0.13.1] - 2026-11-20
 

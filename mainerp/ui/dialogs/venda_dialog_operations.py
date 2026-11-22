@@ -20,7 +20,7 @@ from mainerp.domain.utils.helpers import (
     formatar_moeda,
     validar_quantidade,
 )
-from mainerp.domain.utils.venda_utils import VendaUtils
+from mainerp.domain.utils.venda_utils import VendaUtils, VendaValidator
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
@@ -56,8 +56,6 @@ class _VendaDialogOperations(ComponentMixin):
                 # Tenta finalizar
                 try:
                     self._finalizar_venda()
-                    # Se salvou com sucesso, fecha a janela
-                    self.reject()
                 except Exception as e:
                     # Se houver erro ao salvar, não fecha
                     registrar_excecao(
@@ -267,6 +265,13 @@ class _VendaDialogOperations(ComponentMixin):
         total_sem_desconto_centavos = sum(
             para_centavos(prod["subtotal"]) for prod in self.produtos_selecionados
         )
+        valido, erro = VendaValidator.validar_total_centavos(
+            total_sem_desconto_centavos
+        )
+        if not valido:
+            QMessageBox.warning(self, "Total inválido", erro)
+            return
+
         total_sem_desconto = float(de_centavos(total_sem_desconto_centavos))
 
         desconto_dialog = QInputDialog(self)
@@ -275,9 +280,11 @@ class _VendaDialogOperations(ComponentMixin):
             f"Valor total: R$ {total_sem_desconto:.2f}\n\nDigite o valor do desconto:"
         )
         desconto_dialog.setInputMode(QInputDialog.InputMode.DoubleInput)
-        desconto_dialog.setDoubleValue(self.desconto_total)
         desconto_dialog.setDoubleMinimum(0.0)
-        desconto_dialog.setDoubleMaximum(total_sem_desconto)
+        desconto_dialog.setDoubleMaximum(
+            float(de_centavos(total_sem_desconto_centavos - 1))
+        )
+        desconto_dialog.setDoubleValue(self.desconto_total)
         desconto_dialog.setDoubleDecimals(2)
         desconto_dialog.setDoubleStep(1.0)
 
@@ -387,23 +394,29 @@ class _VendaDialogOperations(ComponentMixin):
         )
         self.btn_finalizar.setEnabled(pode_finalizar)
 
-    def _finalizar_venda(self):
+    def _finalizar_venda(self) -> bool:
         """F5 - Finalizar venda"""
         if self.cliente_selecionado is None:
             QMessageBox.warning(self, "Aviso", "Selecione um cliente para a venda.")
-            return
+            return False
 
         if not self.produtos_selecionados:
             QMessageBox.warning(
                 self, "Aviso", "Adicione pelo menos um produto à venda."
             )
-            return
+            return False
 
         total_produtos_centavos = sum(
             para_centavos(prod["subtotal"]) for prod in self.produtos_selecionados
         )
         total_produtos = float(de_centavos(total_produtos_centavos))
         total_venda = aplicar_desconto_total(total_produtos, self.desconto_total)
+        valido, erro = VendaValidator.validar_total_centavos(para_centavos(total_venda))
+        if not valido:
+            QMessageBox.warning(
+                self, "Total inválido", f"{erro}\nRevise o desconto e os produtos."
+            )
+            return False
 
         pagamento_dialog = PagamentoDialog(
             total_venda, self.cliente_selecionado.id, self
@@ -468,6 +481,9 @@ class _VendaDialogOperations(ComponentMixin):
                 self._atualizar_indicador_modificacoes()
 
                 self.accept()
+                return True
 
             except Exception as e:
                 QMessageBox.critical(self, "Erro", f"Erro ao processar venda: {e!s}")
+
+        return False

@@ -76,7 +76,9 @@ class ProdutoVendaDialog(
             if reply == QMessageBox.StandardButton.Save:
                 # Tenta finalizar a venda
                 try:
-                    self._finalizar_venda()
+                    if not self._finalizar_venda():
+                        event.ignore()
+                        return
                     event.accept()  # Fecha após salvar
                 except Exception as e:
                     registrar_excecao(

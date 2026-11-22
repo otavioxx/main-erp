@@ -1,8 +1,15 @@
+from datetime import date, datetime
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
 
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import condicional as condicional_model
+from mainerp.ui.dialogs.condicional_dialog_operations import (
+    _CondicionalDialogOperations,
+)
 
 
 @pytest.fixture
@@ -158,3 +165,73 @@ def test_excluir_condicional_ativa_remove_cabecalho_e_itens(database):
         "SELECT COUNT(*) FROM itens_condicional WHERE condicional_id = ?",
         (condicional.id,),
     ).fetchone() == (0,)
+
+
+def test_condicional_define_prazo_padrao_de_dois_dias():
+    data_saida = date(2026, 11, 21)
+
+    condicional = condicional_model.Condicional(
+        cliente_id=1, data_condicional=data_saida
+    )
+
+    assert condicional.data_prevista_devolucao == date(2026, 11, 23)
+
+
+@pytest.mark.parametrize(
+    ("data_condicional", "data_prevista"),
+    [
+        ("21/11/2026", date(2026, 11, 22)),
+        (date(2026, 11, 21), "22/11/2026"),
+        (datetime(2026, 11, 21), date(2026, 11, 22)),
+        (date(2026, 11, 21), datetime(2026, 11, 22)),
+        (date(2026, 11, 21), date(2026, 11, 20)),
+    ],
+)
+def test_salvar_recusa_datas_invalidas(database, data_condicional, data_prevista):
+    condicional = _criar_condicional(
+        data_condicional=data_condicional,
+        data_prevista_devolucao=data_prevista,
+    )
+
+    with pytest.raises(ValueError, match="data"):
+        condicional.salvar()
+
+    assert database.get_connection().execute(
+        "SELECT COUNT(*) FROM condicionais"
+    ).fetchone() == (0,)
+
+
+def test_salvar_aceita_devolucao_na_data_da_condicional(database):
+    data_saida = date(2026, 11, 21)
+    condicional = _criar_condicional(
+        data_condicional=data_saida,
+        data_prevista_devolucao=data_saida,
+    )
+
+    condicional.salvar()
+
+    assert condicional.data_prevista_devolucao == data_saida
+
+
+def _tela_condicional(data_texto, data_condicional):
+    campo_data = SimpleNamespace(text=lambda: data_texto)
+    return cast(
+        _CondicionalDialogOperations,
+        SimpleNamespace(date_devolucao=campo_data, data_condicional=data_condicional),
+    )
+
+
+def test_tela_usa_prazo_padrao_compartilhado_e_aceita_mesmo_dia():
+    obter_data = _CondicionalDialogOperations._obter_data_prevista_devolucao
+    data_saida = date(2026, 11, 21)
+
+    assert obter_data(_tela_condicional("", data_saida)) == date(2026, 11, 23)
+    assert obter_data(_tela_condicional("21/11/2026", data_saida)) == data_saida
+
+
+@pytest.mark.parametrize("data_texto", ["31/02/2026", "20/11/2026"])
+def test_tela_recusa_data_invalida_ou_anterior_a_saida(data_texto):
+    obter_data = _CondicionalDialogOperations._obter_data_prevista_devolucao
+
+    with pytest.raises(ValueError):
+        obter_data(_tela_condicional(data_texto, date(2026, 11, 21)))

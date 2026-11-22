@@ -16,6 +16,18 @@
 - Edição, devolução, conversão e exclusão ficam restritas a condicionais ativas; transições finais são atualizadas condicionalmente na transação.
 - Cobertos dados inválidos, preservação da gravação anterior, transições repetidas e proteção contra edição ou exclusão de condicionais encerradas. Sem alteração no esquema do banco.
 
+### Prazo de devolução das condicionais
+
+- Centralizado no modelo o prazo padrão de dois dias, usado pela tela, pelo salvamento e pelos dados apresentados na conversão.
+- O modelo aceita data de devolução igual ou posterior à data da condicional; datas malformadas, tipos que não sejam `date` e datas anteriores são recusadas. Edição preserva a data original de saída.
+- A edição de registros legados sem prazo usa a data padrão calculada a partir da saída original. Nenhuma migração foi necessária.
+
+### Valor mínimo das vendas
+
+- Definido total mínimo de um centavo após o desconto. A tela limita o desconto e revalida o total ao finalizar; o modelo e o diálogo de pagamento também recusam novos totais inferiores ao mínimo.
+- O crediário exige saldo suficiente para parcelas de pelo menos um centavo, inclusive sem entrada. Ao tentar salvar e fechar, falha na validação ou cancelamento do pagamento mantém a venda aberta.
+- Vendas antigas com total zero continuam disponíveis para consulta e cancelamento, sem alteração retroativa dos registros nem migração do banco.
+
 ### Validação e gravação de pedidos
 
 - Validados produto, quantidade inteira positiva, valor de compra positivo e subtotal correspondente em centavos antes de gravar itens.

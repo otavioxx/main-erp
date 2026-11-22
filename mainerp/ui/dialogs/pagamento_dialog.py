@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import (
 
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import SelectAllDoubleSpinBox, formatar_moeda
-from mainerp.domain.utils.venda_utils import VendaCalculator
+from mainerp.domain.utils.venda_utils import VendaCalculator, VendaValidator
 from mainerp.ui.theme_tokens import DIMENSOES
 
 
@@ -255,6 +255,13 @@ class PagamentoDialog(QDialog):
 
     def _validar_e_aceitar(self):
         """Valida dados antes de aceitar"""
+        valido, erro = VendaValidator.validar_total_centavos(
+            para_centavos(self.valor_total)
+        )
+        if not valido:
+            QMessageBox.warning(self, "Erro", erro)
+            return
+
         if self.rb_crediario.isChecked():
             try:
                 financiado = VendaCalculator.calcular_financiado_centavos(
@@ -265,10 +272,7 @@ class PagamentoDialog(QDialog):
                 QMessageBox.warning(self, "Erro", str(erro))
                 return
 
-            if (
-                self.entrada_input.value() > 0
-                and financiado < self.parcelas_spinner.value()
-            ):
+            if financiado < self.parcelas_spinner.value():
                 QMessageBox.warning(
                     self,
                     "Erro",
