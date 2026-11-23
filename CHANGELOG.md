@@ -37,6 +37,8 @@ As alterações são organizadas nas categorias:
 - Validados quantidade e valor dos itens dos pedidos na gravação; criação e edição agora salvam cabeçalho e itens atomicamente.
 - Validados quantidades, preços e descontos de condicionais no modelo; condicionais encerradas não podem ser editadas, excluídas nem ter o status alterado novamente.
 - Unificado o prazo padrão de devolução das condicionais em dois dias; datas inválidas ou anteriores à saída são recusadas.
+- O estoque disponível, incluindo reservas de condicionais, é conferido novamente após a confirmação do pagamento.
+- Alinhado o preço ao subtotal ao adicionar novamente um produto com preço diferente à venda.
 
 ## [0.13.1] - 2026-11-20
 

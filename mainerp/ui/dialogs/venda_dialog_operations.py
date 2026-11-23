@@ -215,6 +215,7 @@ class _VendaDialogOperations(ComponentMixin):
                     )
                     return
                 self.produtos_selecionados[i]["quantidade"] = nova_quantidade
+                self.produtos_selecionados[i]["preco"] = produto.preco_venda
                 self.produtos_selecionados[i]["subtotal"] = calcular_subtotal(
                     produto.preco_venda, nova_quantidade
                 )
@@ -406,84 +407,109 @@ class _VendaDialogOperations(ComponentMixin):
             )
             return False
 
-        total_produtos_centavos = sum(
-            para_centavos(prod["subtotal"]) for prod in self.produtos_selecionados
-        )
-        total_produtos = float(de_centavos(total_produtos_centavos))
-        total_venda = aplicar_desconto_total(total_produtos, self.desconto_total)
-        valido, erro = VendaValidator.validar_total_centavos(para_centavos(total_venda))
-        if not valido:
-            QMessageBox.warning(
-                self, "Total inválido", f"{erro}\nRevise o desconto e os produtos."
+        try:
+            valido, erro = VendaUtils.validar_finalizacao(
+                self.cliente_selecionado,
+                self.produtos_selecionados,
+                self.desconto_total,
+                self.condicional_origem_id,
             )
-            return False
+            if not valido:
+                QMessageBox.warning(self, "Venda não finalizada", erro)
+                return False
 
-        pagamento_dialog = PagamentoDialog(
-            total_venda, self.cliente_selecionado.id, self
-        )
-        if pagamento_dialog.exec():
+            _, total_venda = VendaUtils.calcular_totais_venda(
+                self.produtos_selecionados, self.desconto_total
+            )
+            pagamento_dialog = PagamentoDialog(
+                total_venda, self.cliente_selecionado.id, self
+            )
+            if not pagamento_dialog.exec():
+                return False
+
+            valido, erro = VendaUtils.validar_finalizacao(
+                self.cliente_selecionado,
+                self.produtos_selecionados,
+                self.desconto_total,
+                self.condicional_origem_id,
+            )
+            if not valido:
+                QMessageBox.warning(self, "Venda não finalizada", erro)
+                return False
+
+            _, total_revalidado = VendaUtils.calcular_totais_venda(
+                self.produtos_selecionados, self.desconto_total
+            )
+            if para_centavos(total_revalidado) != para_centavos(total_venda):
+                QMessageBox.warning(
+                    self,
+                    "Venda não finalizada",
+                    "O total da venda foi alterado durante o pagamento. "
+                    "Revise os itens e o desconto antes de continuar.",
+                )
+                return False
+
             dados_pagamento = pagamento_dialog.get_dados()
-
             forma_pagamento = dados_pagamento["forma_pagamento"]
             parcelas = dados_pagamento["parcelas"]
             data_primeiro_vencimento = dados_pagamento["data_primeiro_vencimento"]
             valor_entrada = dados_pagamento["valor_entrada"]
             valor_financiado = dados_pagamento["valor_financiado"]
 
-            try:
-                from mainerp.data.models.duplicata import Duplicata
-                from mainerp.data.models.venda import Venda
+            from mainerp.data.models.duplicata import Duplicata
+            from mainerp.data.models.venda import Venda
 
-                observacao = self.observacao
+            observacao = self.observacao
 
-                venda = Venda(
-                    cliente_id=self.cliente_selecionado.id,
-                    total=total_venda,
-                    forma_pagamento=forma_pagamento,
-                    status=(
-                        "concluida"
-                        if forma_pagamento in ["Dinheiro", "Pix", "Cartão"]
-                        else "parcelada"
-                    ),
-                    parcelas=parcelas,
-                    desconto=self.desconto_total,
-                    observacao=observacao,
-                    valor_entrada=valor_entrada,
-                    valor_financiado=valor_financiado,
+            venda = Venda(
+                cliente_id=self.cliente_selecionado.id,
+                total=total_venda,
+                forma_pagamento=forma_pagamento,
+                status=(
+                    "concluida"
+                    if forma_pagamento in ["Dinheiro", "Pix", "Cartão"]
+                    else "parcelada"
+                ),
+                parcelas=parcelas,
+                desconto=self.desconto_total,
+                observacao=observacao,
+                valor_entrada=valor_entrada,
+                valor_financiado=valor_financiado,
+            )
+            venda_id = venda.salvar()
+
+            VendaUtils.salvar_itens_venda(venda_id, self.produtos_selecionados)
+
+            # Atualizar estoque
+            for produto in self.produtos_selecionados:
+                produto_obj = Produto.buscar_por_id(produto["id"])
+                if produto_obj:
+                    produto_obj.estoque -= produto["quantidade"]
+                    produto_obj.salvar()
+
+            # Criar parcelas se crediário - usar valor financiado
+            if forma_pagamento == "Crediario":
+                Duplicata.criar_parcelas(
+                    venda_id,
+                    self.cliente_selecionado.id,
+                    valor_financiado,
+                    parcelas,
+                    data_primeiro_vencimento,
                 )
-                venda_id = venda.salvar()
+                self.venda_crediario_realizada.emit(self.cliente_selecionado.id)
 
-                VendaUtils.salvar_itens_venda(venda_id, self.produtos_selecionados)
+            QMessageBox.information(self, "Sucesso", "Venda realizada com sucesso!")
+            self.venda_realizada.emit()
 
-                # Atualizar estoque
-                for produto in self.produtos_selecionados:
-                    produto_obj = Produto.buscar_por_id(produto["id"])
-                    if produto_obj:
-                        produto_obj.estoque -= produto["quantidade"]
-                        produto_obj.salvar()
+            # Limpar flag de modificações após salvar com sucesso
+            self._modificacoes_nao_salvas = False
+            self._atualizar_indicador_modificacoes()
 
-                # Criar parcelas se crediário - usar valor financiado
-                if forma_pagamento == "Crediario":
-                    Duplicata.criar_parcelas(
-                        venda_id,
-                        self.cliente_selecionado.id,
-                        valor_financiado,
-                        parcelas,
-                        data_primeiro_vencimento,
-                    )
-                    self.venda_crediario_realizada.emit(self.cliente_selecionado.id)
+            self.accept()
+            return True
 
-                QMessageBox.information(self, "Sucesso", "Venda realizada com sucesso!")
-                self.venda_realizada.emit()
-
-                # Limpar flag de modificações após salvar com sucesso
-                self._modificacoes_nao_salvas = False
-                self._atualizar_indicador_modificacoes()
-
-                self.accept()
-                return True
-
-            except Exception as e:
-                QMessageBox.critical(self, "Erro", f"Erro ao processar venda: {e!s}")
+        except Exception as e:
+            registrar_excecao(__name__, "Erro ao finalizar venda")
+            QMessageBox.critical(self, "Erro", f"Erro ao processar venda: {e!s}")
 
         return False

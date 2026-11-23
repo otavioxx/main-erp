@@ -67,7 +67,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Unificar o prazo padrão de devolução e validar as datas informadas na condicional.
 - [x] Adicionar testes para estoque, validações, estados e prazos de condicionais.
 - [x] Definir a regra para desconto total e venda com valor zero: mínimo de R$ 0,01 em todas as formas de pagamento.
-- [ ] Centralizar as validações da venda no fluxo comum e revalidar o estoque ao finalizar.
+- [x] Centralizar as validações da venda no fluxo comum e revalidar o estoque ao finalizar.
 - [ ] Unificar as regras de cancelamento e exclusão, impedindo devolução duplicada de estoque e exclusão com parcelas pagas.
 - [ ] Adicionar testes para validações, valor zero, estoque e transições de cancelamento/exclusão.
 - [ ] Definir a regra para pagamentos parciais e excedentes no crediário, incluindo valores acima do saldo devedor.

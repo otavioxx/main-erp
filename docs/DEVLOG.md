@@ -1,5 +1,13 @@
 # Histórico de Desenvolvimento
 
+## 2026-11-22
+
+### Validação e estoque nas vendas
+
+- `VendaUtils.validar_finalizacao()` centraliza cliente, itens, desconto, total e estoque disponível. Quantidades repetidas são somadas e a conversão desconsidera a reserva da própria condicional.
+- A tela valida antes e após o pagamento, rejeita alterações no total e informa falhas de consulta. Ao repetir um produto com outro preço, preço e subtotal usam o valor mais recente.
+- Validação em bancos isolados: 132 testes de vendas, pagamentos e condicionais passaram. Sem migração; a revalidação e a gravação ainda não são atômicas, conforme pendência no ROADMAP.
+
 ## 2026-11-21
 
 ### Estoque reservado em condicionais

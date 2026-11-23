@@ -380,15 +380,10 @@ class Venda(BaseModel):
 
             # Validar dados
             valido, erro = VendaUtils.validar_finalizacao(
-                {"id": cliente_id} if cliente_id else None, produtos
+                {"id": cliente_id} if cliente_id else None, produtos, desconto
             )
             if not valido:
                 raise ValueError(erro)
-
-            # Verificar estoque
-            estoque_ok, erro_estoque = VendaUtils.verificar_estoque_disponivel(produtos)
-            if not estoque_ok:
-                raise ValueError(erro_estoque)
 
             # Calcular totais
             _subtotal, total = VendaUtils.calcular_totais_venda(produtos, desconto)

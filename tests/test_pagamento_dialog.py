@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -65,6 +66,26 @@ def _preparar_venda():
         {"id": 1, "nome": "Produto", "quantidade": 1, "preco": 10, "subtotal": 10}
     ]
     return venda
+
+
+def _criar_condicional_ativa(database, condicional_id, quantidade):
+    with database.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO condicionais
+            (id, cliente_id, data_condicional, status)
+            VALUES (?, 1, '2026-11-22', 'ativa')
+            """,
+            (condicional_id,),
+        )
+        cursor.execute(
+            """
+            INSERT INTO itens_condicional
+            (condicional_id, produto_id, quantidade, preco_unitario_centavos)
+            VALUES (?, 1, ?, 1000)
+            """,
+            (condicional_id, quantidade),
+        )
 
 
 def test_entrada_no_crediario_e_troca_de_forma(app):
@@ -404,6 +425,172 @@ def test_finalizacao_recusa_total_zero_sem_abrir_pagamento(
     )
 
 
+@pytest.mark.parametrize("alteracao", ["reserva", "estoque"])
+@pytest.mark.usefixtures("app")
+def test_finalizacao_revalida_estoque_depois_do_pagamento(
+    banco_vendas, monkeypatch, alteracao
+):
+    avisos = []
+    erros = []
+
+    def executar_pagamento(_dialogo):
+        if alteracao == "reserva":
+            _criar_condicional_ativa(banco_vendas, 7, 3)
+        else:
+            with banco_vendas.transacao() as cursor:
+                cursor.execute("UPDATE produtos SET estoque = 0 WHERE id = 1")
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(PagamentoDialog, "exec", executar_pagamento)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args[2]))
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: erros.append(args[2]))
+    venda = _preparar_venda()
+
+    resultado = venda._finalizar_venda()
+
+    assert not resultado
+    assert avisos and "Estoque insuficiente" in avisos[-1]
+    assert not erros
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (0,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3 if alteracao == "reserva" else 0,
+    )
+
+
+@pytest.mark.usefixtures("app")
+def test_finalizacao_de_condicional_ignora_sua_propria_reserva(
+    banco_vendas, monkeypatch
+):
+    _criar_condicional_ativa(banco_vendas, 7, 1)
+    with banco_vendas.transacao() as cursor:
+        cursor.execute("UPDATE produtos SET estoque = 1 WHERE id = 1")
+
+    def executar_pagamento(dialogo):
+        dialogo.rb_pix.setChecked(True)
+        dialogo._validar_e_aceitar()
+        return dialogo.result()
+
+    erros = []
+    monkeypatch.setattr(PagamentoDialog, "exec", executar_pagamento)
+    monkeypatch.setattr(QMessageBox, "information", lambda *_args: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: erros.append(args[2]))
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: erros.append(args[2]))
+    venda = _preparar_venda()
+    venda.condicional_origem_id = 7
+
+    resultado = venda._finalizar_venda()
+
+    assert resultado
+    assert not erros
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT total_centavos FROM vendas").fetchone() == (1000,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        0,
+    )
+
+
+@pytest.mark.parametrize("subtotal", [None, "inválido"])
+@pytest.mark.usefixtures("app")
+def test_finalizacao_exibe_erro_para_subtotal_ausente_ou_invalido(
+    banco_vendas, monkeypatch, subtotal
+):
+    avisos = []
+    pagamentos = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args[2]))
+    monkeypatch.setattr(
+        PagamentoDialog, "exec", lambda _dialogo: pagamentos.append(True) or 0
+    )
+    venda = _preparar_venda()
+    if subtotal is None:
+        del venda.produtos_selecionados[0]["subtotal"]
+    else:
+        venda.produtos_selecionados[0]["subtotal"] = subtotal
+
+    assert not venda._finalizar_venda()
+    assert avisos and "subtotal" in avisos[-1].lower()
+    assert not pagamentos
+    assert banco_vendas.get_connection().execute(
+        "SELECT COUNT(*) FROM vendas"
+    ).fetchone() == (0,)
+
+
+@pytest.mark.usefixtures("app")
+def test_finalizacao_exibe_falha_ao_consultar_estoque(banco_vendas, monkeypatch):
+    erros = []
+    pagamentos = []
+
+    def falhar_consulta(_produto_id):
+        raise sqlite3.OperationalError("falha simulada")
+
+    monkeypatch.setattr(Produto, "buscar_por_id", falhar_consulta)
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: erros.append(args[2]))
+    monkeypatch.setattr(
+        PagamentoDialog, "exec", lambda _dialogo: pagamentos.append(True) or 0
+    )
+    venda = _preparar_venda()
+
+    assert not venda._finalizar_venda()
+    assert erros and "falha simulada" in erros[-1]
+    assert not pagamentos
+    assert banco_vendas.get_connection().execute(
+        "SELECT COUNT(*) FROM vendas"
+    ).fetchone() == (0,)
+
+
+@pytest.mark.usefixtures("app")
+def test_finalizacao_recusa_total_alterado_durante_pagamento(banco_vendas, monkeypatch):
+    avisos = []
+    venda = _preparar_venda()
+
+    def alterar_itens(_dialogo):
+        venda.produtos_selecionados[0]["quantidade"] = 2
+        venda.produtos_selecionados[0]["subtotal"] = 20
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(PagamentoDialog, "exec", alterar_itens)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args[2]))
+    monkeypatch.setattr(QMessageBox, "information", lambda *_args: None)
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: avisos.append(args[2]))
+
+    assert not venda._finalizar_venda()
+    assert avisos and "alterado" in avisos[-1].lower()
+    assert banco_vendas.get_connection().execute(
+        "SELECT COUNT(*) FROM vendas"
+    ).fetchone() == (0,)
+
+
+@pytest.mark.usefixtures("app")
+def test_adicionar_mesmo_produto_com_novo_preco_mantem_total_coerente(
+    banco_vendas, monkeypatch
+):
+    erros = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: erros.append(args[2]))
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: erros.append(args[2]))
+    monkeypatch.setattr(QMessageBox, "information", lambda *_args: None)
+
+    def confirmar_pagamento(dialogo):
+        dialogo._validar_e_aceitar()
+        return dialogo.result()
+
+    monkeypatch.setattr(PagamentoDialog, "exec", confirmar_pagamento)
+    venda = ProdutoVendaDialog()
+    venda.cliente_selecionado = Cliente(id=1, nome="Cliente")
+    produto = Produto.buscar_por_id(1)
+    assert produto is not None
+    venda._adicionar_produto(produto, 1)
+    produto.preco_venda = 8
+    venda._adicionar_produto(produto, 1)
+
+    assert venda._finalizar_venda()
+    assert not erros
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT total_centavos FROM vendas").fetchone() == (1600,)
+    assert conexao.execute(
+        "SELECT quantidade, preco_unitario_centavos FROM itens_venda"
+    ).fetchone() == (2, 800)
+
+
 @pytest.mark.usefixtures("app")
 def test_remover_produto_exige_revisar_desconto_que_passou_do_subtotal(
     banco_vendas, monkeypatch
@@ -462,7 +649,7 @@ def test_venda_invalida_nao_e_descartada_ao_tentar_salvar_e_fechar(monkeypatch, 
 
 
 @pytest.mark.parametrize("fechar", ["janela", "cancelar"])
-@pytest.mark.usefixtures("app")
+@pytest.mark.usefixtures("app", "banco_vendas")
 def test_cancelar_pagamento_nao_descarta_venda(monkeypatch, fechar):
     monkeypatch.setattr(
         QMessageBox, "question", lambda *_args: QMessageBox.StandardButton.Save
