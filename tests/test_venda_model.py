@@ -1,8 +1,15 @@
+import sqlite3
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
+from PyQt6.QtWidgets import QMessageBox
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import Database
+from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.venda import Venda, VendaStatus
+from mainerp.ui.views.venda_view import VendaView
 
 
 @pytest.fixture
@@ -10,6 +17,7 @@ def banco_vendas(tmp_path, monkeypatch):
     banco = Database(str(tmp_path / "venda_valor_minimo.db"))
     monkeypatch.setattr("mainerp.data.database_utils.obter_database", lambda: banco)
     monkeypatch.setattr("mainerp.data.models.base_model.obter_database", lambda: banco)
+    monkeypatch.setattr("mainerp.data.models.venda.obter_database", lambda: banco)
     with banco.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
         cursor.execute(
@@ -40,10 +48,13 @@ def banco_vendas(tmp_path, monkeypatch):
     ],
 )
 def test_pode_ser_excluida_respeita_pagamentos_e_status(
-    monkeypatch, status, parcelas_pagas, esperado
+    banco_vendas, status, parcelas_pagas, esperado
 ):
-    venda = Venda(id=1, status=status)
-    monkeypatch.setattr(venda, "tem_parcelas_pagas", lambda: parcelas_pagas)
+    venda = _criar_venda_com_item(banco_vendas)
+    with banco_vendas.transacao() as cursor:
+        cursor.execute("UPDATE vendas SET status = ? WHERE id = ?", (status, venda.id))
+    if parcelas_pagas:
+        _registrar_parcela_paga(banco_vendas, venda.id)
 
     assert venda.pode_ser_excluida() == esperado
 
@@ -101,6 +112,7 @@ def test_buscar_por_id_le_os_valores_das_colunas_em_centavos(monkeypatch):
 def test_venda_salva_e_recarrega_centavos_no_banco(tmp_path, monkeypatch):
     banco = Database(str(tmp_path / "venda_centavos.db"))
     monkeypatch.setattr("mainerp.data.database_utils.obter_database", lambda: banco)
+    monkeypatch.setattr("mainerp.data.models.venda.obter_database", lambda: banco)
 
     try:
         venda = Venda(
@@ -300,3 +312,451 @@ def test_venda_antiga_de_valor_zero_pode_ser_cancelada(banco_vendas):
     assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
         4,
     )
+
+
+def _criar_venda_com_item(banco, entrada=0):
+    venda = Venda(
+        cliente_id=1,
+        total=10,
+        status=VendaStatus.PARCELADA if entrada else VendaStatus.CONCLUIDA,
+        forma_pagamento="Crediario" if entrada else "Pix",
+        valor_entrada=entrada,
+        valor_financiado=10 - entrada,
+    )
+    venda.salvar()
+    with banco.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO itens_venda
+            (venda_id, produto_id, quantidade, preco_unitario_centavos)
+            VALUES (?, 1, 1, 1000)
+            """,
+            (venda.id,),
+        )
+    return venda
+
+
+def _registrar_parcela_paga(banco, venda_id):
+    with banco.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO duplicatas_pagas
+            (venda_id, cliente_id, numero_parcela, valor_original_centavos,
+             valor_recebido_centavos, data_vencimento, data_pagamento, forma_pagamento)
+            VALUES (?, 1, 1, 1000, 500, '2026-11-23', '2026-11-23', 'Pix')
+            """,
+            (venda_id,),
+        )
+
+
+def _registrar_parcela_aberta(banco, venda_id):
+    with banco.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO duplicatas
+            (venda_id, cliente_id, numero_parcela, valor_parcela_centavos,
+             data_vencimento, status)
+            VALUES (?, 1, 1, 800, '2026-12-23', 'aberto')
+            """,
+            (venda_id,),
+        )
+
+
+def test_cancelar_novamente_ou_excluir_cancelada_nao_duplica_estoque(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+    assert venda.id is not None
+    venda_desatualizada = Venda.buscar_por_id(venda.id)
+    assert venda_desatualizada is not None
+
+    assert venda.cancelar()
+    with pytest.raises(ErroERP, match="cancelada"):
+        venda_desatualizada.cancelar()
+    with pytest.raises(ErroERP, match="cancelada"):
+        venda_desatualizada.excluir()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == ("cancelada",)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )
+    assert conexao.execute("SELECT COUNT(*) FROM itens_venda").fetchone() == (1,)
+
+
+def test_excluir_novamente_ou_cancelar_excluida_nao_duplica_estoque(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+
+    assert venda.excluir()
+    with pytest.raises(ErroERP, match="Venda não encontrada"):
+        venda.excluir()
+    with pytest.raises(ErroERP, match="Venda não encontrada"):
+        venda.cancelar()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (0,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )
+
+
+def test_salvar_venda_desatualizada_nao_reativa_cancelamento(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+    assert venda.id is not None
+    desatualizada = Venda.buscar_por_id(venda.id)
+    assert desatualizada is not None
+    venda.cancelar()
+
+    with pytest.raises(ErroERP, match="cancelada"):
+        desatualizada.salvar()
+    with pytest.raises(ErroERP, match="cancelada"):
+        desatualizada.excluir()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == ("cancelada",)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )
+
+
+def test_salvar_nao_pode_cancelar_venda_sem_devolver_estoque(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+    venda.status = VendaStatus.CANCELADA
+
+    with pytest.raises(ErroERP, match="cancelar"):
+        venda.salvar()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == ("concluida",)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+def test_salvar_venda_cancelada_preserva_status_e_estoque(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+    venda.cancelar()
+    venda.observacao = "Observação atualizada"
+
+    venda.salvar()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute(
+        "SELECT status, observacao FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == ("cancelada", "Observação atualizada")
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )
+
+
+@pytest.mark.parametrize("acao", ["cancelar", "excluir"])
+def test_parcela_paga_impede_operacao_e_preserva_dados(banco_vendas, acao):
+    venda = _criar_venda_com_item(banco_vendas)
+    _registrar_parcela_paga(banco_vendas, venda.id)
+
+    with pytest.raises(ErroERP, match="parcelas pagas"):
+        getattr(venda, acao)()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == ("concluida",)
+    assert conexao.execute("SELECT COUNT(*) FROM duplicatas_pagas").fetchone() == (1,)
+    assert conexao.execute("SELECT COUNT(*) FROM itens_venda").fetchone() == (1,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+@pytest.mark.parametrize("acao", ["cancelar", "excluir"])
+@pytest.mark.parametrize(
+    ("status", "data_pagamento"),
+    [("pago", None), ("aberto", "2026-11-23")],
+)
+def test_parcela_com_pagamento_na_tabela_de_abertas_impede_operacao(
+    banco_vendas, acao, status, data_pagamento
+):
+    venda = _criar_venda_com_item(banco_vendas)
+    with banco_vendas.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO duplicatas
+            (venda_id, cliente_id, numero_parcela, valor_parcela_centavos,
+             data_vencimento, status, data_pagamento)
+            VALUES (?, 1, 1, 1000, '2026-11-23', ?, ?)
+            """,
+            (venda.id, status, data_pagamento),
+        )
+
+    with pytest.raises(ErroERP, match="parcelas pagas"):
+        getattr(venda, acao)()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (1,)
+    assert conexao.execute(
+        "SELECT status, data_pagamento FROM duplicatas"
+    ).fetchone() == (status, data_pagamento)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+def test_cancelar_com_parcelas_abertas_cancela_cobranca(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas, entrada=2)
+    _registrar_parcela_aberta(banco_vendas, venda.id)
+    _registrar_parcela_aberta(banco_vendas, venda.id)
+
+    assert venda.cancelar()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == ("cancelada",)
+    assert conexao.execute("SELECT DISTINCT status FROM duplicatas").fetchall() == [
+        ("cancelado",)
+    ]
+    assert conexao.execute(
+        "SELECT COUNT(*) FROM duplicatas WHERE status = 'aberto'"
+    ).fetchone() == (0,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )
+
+
+def test_parcela_paga_entre_abertas_impede_cancelamento(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas, entrada=2)
+    _registrar_parcela_aberta(banco_vendas, venda.id)
+    _registrar_parcela_paga(banco_vendas, venda.id)
+
+    with pytest.raises(ErroERP, match="parcelas pagas"):
+        venda.cancelar()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == ("parcelada",)
+    assert conexao.execute("SELECT status FROM duplicatas").fetchone() == ("aberto",)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+@pytest.mark.parametrize("acao", ["cancelar", "excluir"])
+def test_entrada_nao_impede_operacao_sem_parcela_paga(banco_vendas, acao):
+    venda = _criar_venda_com_item(banco_vendas, entrada=2)
+    if acao == "excluir":
+        _registrar_parcela_aberta(banco_vendas, venda.id)
+
+    assert getattr(venda, acao)()
+
+    conexao = banco_vendas.get_connection()
+    resultado = conexao.execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone()
+    assert resultado == (("cancelada",) if acao == "cancelar" else None)
+    assert conexao.execute("SELECT COUNT(*) FROM duplicatas").fetchone() == (0,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )
+
+
+def test_falha_ao_devolver_estoque_reverte_cancelamento(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+    with banco_vendas.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO produtos
+            (id, nome, preco_custo_centavos, preco_venda_centavos, estoque)
+            VALUES (2, 'Segundo produto', 500, 1000, 2)
+            """
+        )
+        cursor.execute(
+            """
+            INSERT INTO itens_venda
+            (venda_id, produto_id, quantidade, preco_unitario_centavos)
+            VALUES (?, 2, 1, 1000)
+            """,
+            (venda.id,),
+        )
+        cursor.execute("""
+            CREATE TRIGGER falhar_devolucao
+            BEFORE UPDATE OF estoque ON produtos WHEN OLD.id = 2
+            BEGIN
+                SELECT RAISE(ABORT, 'falha simulada');
+            END
+        """)
+
+    with pytest.raises(ErroERP, match="falha simulada"):
+        venda.cancelar()
+
+    conexao = banco_vendas.get_connection()
+    assert venda.status == "concluida"
+    assert conexao.execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda.id,)
+    ).fetchone() == ("concluida",)
+    assert conexao.execute(
+        "SELECT id, estoque FROM produtos ORDER BY id"
+    ).fetchall() == [(1, 3), (2, 2)]
+
+
+def test_falha_ao_excluir_venda_reverte_estoque_e_relacionamentos(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+    _registrar_parcela_aberta(banco_vendas, venda.id)
+    with banco_vendas.transacao() as cursor:
+        cursor.execute("""
+            CREATE TRIGGER falhar_exclusao
+            BEFORE DELETE ON vendas
+            BEGIN
+                SELECT RAISE(ABORT, 'falha simulada');
+            END
+        """)
+
+    with pytest.raises(ErroERP, match="falha simulada"):
+        venda.excluir()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (1,)
+    assert conexao.execute("SELECT COUNT(*) FROM itens_venda").fetchone() == (1,)
+    assert conexao.execute("SELECT COUNT(*) FROM duplicatas").fetchone() == (1,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+@pytest.mark.parametrize("resultado_vazio", [False, True])
+def test_falha_ao_verificar_pagamentos_impede_exclusao(
+    banco_vendas, monkeypatch, resultado_vazio
+):
+    venda = _criar_venda_com_item(banco_vendas)
+    executar_query = DatabaseUtils.executar_query
+
+    def consultar(query, params=None):
+        if "COUNT(*) FROM duplicatas_pagas" in query:
+            if resultado_vazio:
+                return []
+            raise sqlite3.OperationalError("falha simulada")
+        return executar_query(query, params)
+
+    monkeypatch.setattr(DatabaseUtils, "executar_query", consultar)
+
+    with pytest.raises(ErroERP, match="parcelas pagas|falha simulada"):
+        venda.excluir()
+
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (1,)
+    assert conexao.execute("SELECT COUNT(*) FROM itens_venda").fetchone() == (1,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+def _criar_view_vendas(venda, confirmar):
+    avisos = []
+    erros = []
+    sucessos = []
+    view = cast(
+        VendaView,
+        SimpleNamespace(
+            _get_venda_selecionada=lambda: venda,
+            _confirmar_exclusao=confirmar,
+            _mostrar_aviso=avisos.append,
+            _mostrar_erro=lambda _titulo, mensagem: erros.append(mensagem),
+            _mostrar_sucesso=sucessos.append,
+            _carregar_vendas=lambda: None,
+            tabela_vendas=SimpleNamespace(clearSelection=lambda: None),
+        ),
+    )
+    return view, avisos, erros, sucessos
+
+
+def test_exclusao_pela_tela_devolve_estoque_uma_vez(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+    view, avisos, erros, sucessos = _criar_view_vendas(venda, lambda _venda: True)
+
+    VendaView._excluir_venda(view)
+
+    assert not avisos and not erros and sucessos
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (0,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )
+
+
+def test_tela_recusa_exclusao_de_venda_cancelada(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+    venda.cancelar()
+    view, avisos, erros, sucessos = _criar_view_vendas(venda, lambda _venda: True)
+
+    VendaView._excluir_venda(view)
+
+    assert avisos and "cancelada" in avisos[-1]
+    assert not erros and not sucessos
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (1,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        4,
+    )
+
+
+def test_tela_revalida_pagamento_ocorrido_durante_confirmacao(banco_vendas):
+    venda = _criar_venda_com_item(banco_vendas)
+
+    def confirmar(_venda):
+        _registrar_parcela_paga(banco_vendas, venda.id)
+        return True
+
+    view, avisos, erros, sucessos = _criar_view_vendas(venda, confirmar)
+
+    VendaView._excluir_venda(view)
+
+    assert not avisos and erros and "parcelas pagas" in erros[-1]
+    assert not sucessos
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (1,)
+    assert conexao.execute("SELECT COUNT(*) FROM duplicatas_pagas").fetchone() == (1,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+def test_tela_informa_falha_ao_verificar_pagamentos(banco_vendas, monkeypatch):
+    venda = _criar_venda_com_item(banco_vendas)
+
+    def falhar():
+        raise sqlite3.OperationalError("falha simulada")
+
+    monkeypatch.setattr(venda, "tem_parcelas_pagas", falhar)
+    view, avisos, erros, sucessos = _criar_view_vendas(venda, lambda _venda: True)
+
+    VendaView._excluir_venda(view)
+
+    assert not avisos and erros and "falha simulada" in erros[-1]
+    assert not sucessos
+    conexao = banco_vendas.get_connection()
+    assert conexao.execute("SELECT COUNT(*) FROM vendas").fetchone() == (1,)
+    assert conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone() == (
+        3,
+    )
+
+
+def test_confirmacao_de_exclusao_informa_que_entrada_nao_e_estornada(monkeypatch):
+    mensagens = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda _parent, _titulo, mensagem, _botoes: (
+            mensagens.append(mensagem) or QMessageBox.StandardButton.No
+        ),
+    )
+    venda = Venda(id=1, total=10, valor_entrada=2)
+    view = cast(VendaView, object())
+
+    assert not VendaView._confirmar_exclusao(view, venda)
+    assert "entrada" in mensagens[-1].lower()
+    assert "estorn" in mensagens[-1].lower()
+    assert "remove o registro" in mensagens[-1].lower()

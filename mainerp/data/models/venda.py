@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 from mainerp.core.exceptions import ErroERP
+from mainerp.data.database import obter_database
 from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.base_model import BaseModel
 from mainerp.data.money import de_centavos, para_centavos
@@ -143,7 +144,23 @@ class Venda(BaseModel):
             venda_id,
         )
 
-        DatabaseUtils.executar_query(query, params)
+        with obter_database().transacao() as cursor:
+            cursor.execute("SELECT status FROM vendas WHERE id = ?", (venda_id,))
+            resultado = cursor.fetchone()
+            if resultado is None:
+                raise ValueError("Venda não encontrada")
+            status_atual = resultado[0]
+            if status_atual == VendaStatus.CANCELADA and self.status != status_atual:
+                raise ValueError("Venda cancelada não pode ser reativada")
+            if (
+                status_atual != VendaStatus.CANCELADA
+                and self.status == VendaStatus.CANCELADA
+            ):
+                raise ValueError("Use cancelar() para cancelar a venda")
+
+            cursor.execute(query, params)
+            if cursor.rowcount != 1:
+                raise ValueError("Venda não encontrada")
         return venda_id
 
     def _obter_id(self) -> int:
@@ -157,23 +174,19 @@ class Venda(BaseModel):
             raise ValueError("Não é possível excluir venda sem ID")
 
         try:
-            # Excluir itens da venda
-            DatabaseUtils.executar_query(
-                "DELETE FROM itens_venda WHERE venda_id = ?", (self.id,)
-            )
+            from mainerp.domain.utils.venda_utils import VendaUtils
 
-            # Excluir duplicatas
-            DatabaseUtils.executar_query(
-                "DELETE FROM duplicatas WHERE venda_id = ?", (self.id,)
-            )
+            with obter_database().transacao() as cursor:
+                pode_excluir, motivo = self.pode_ser_excluida()
+                if not pode_excluir:
+                    raise ValueError(motivo)
 
-            # Excluir duplicatas pagas
-            DatabaseUtils.executar_query(
-                "DELETE FROM duplicatas_pagas WHERE venda_id = ?", (self.id,)
-            )
-
-            # Excluir a venda
-            DatabaseUtils.executar_query("DELETE FROM vendas WHERE id = ?", (self.id,))
+                VendaUtils.devolver_estoque(self.id)
+                cursor.execute("DELETE FROM itens_venda WHERE venda_id = ?", (self.id,))
+                cursor.execute("DELETE FROM duplicatas WHERE venda_id = ?", (self.id,))
+                cursor.execute("DELETE FROM vendas WHERE id = ?", (self.id,))
+                if cursor.rowcount != 1:
+                    raise ValueError("Venda não encontrada")
 
             return True
 
@@ -187,15 +200,32 @@ class Venda(BaseModel):
             from mainerp.domain.utils.venda_utils import VendaUtils
 
             venda_id = self._obter_id()
-            self._validar_total()
+            with obter_database().transacao() as cursor:
+                self._validar_total()
+                pode_cancelar, motivo = self._verificar_encerramento(cancelamento=True)
+                if not pode_cancelar:
+                    raise ValueError(motivo)
 
-            # Devolver estoque
-            VendaUtils.devolver_estoque(venda_id)
+                cursor.execute(
+                    """
+                    UPDATE vendas SET status = ?
+                    WHERE id = ? AND (status IS NULL OR status <> ?)
+                    """,
+                    (VendaStatus.CANCELADA, venda_id, VendaStatus.CANCELADA),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("Venda já está cancelada ou não foi encontrada")
 
-            # Atualizar status
+                cursor.execute(
+                    """
+                    UPDATE duplicatas SET status = 'cancelado'
+                    WHERE venda_id = ? AND status = 'aberto'
+                    """,
+                    (venda_id,),
+                )
+                VendaUtils.devolver_estoque(venda_id)
+
             self.status = VendaStatus.CANCELADA
-            self.salvar()
-
             return True
 
         except Exception as e:
@@ -246,10 +276,21 @@ class Venda(BaseModel):
 
     def pode_ser_excluida(self) -> tuple[bool, str]:
         """Verifica se venda pode ser excluída"""
-        if self.tem_parcelas_pagas():
-            return False, "Venda possui parcelas pagas e não pode ser excluída"
+        return self._verificar_encerramento(cancelamento=False)
 
-        if self.status == VendaStatus.CANCELADA:
+    def _verificar_encerramento(self, *, cancelamento: bool) -> tuple[bool, str]:
+        venda_id = self._obter_id()
+        resultado = DatabaseUtils.executar_query(
+            "SELECT status FROM vendas WHERE id = ?", (venda_id,)
+        )
+        if not resultado:
+            return False, "Venda não encontrada"
+
+        if self.tem_parcelas_pagas():
+            operacao = "cancelada" if cancelamento else "excluída"
+            return False, f"Venda possui parcelas pagas e não pode ser {operacao}"
+
+        if resultado[0][0] == VendaStatus.CANCELADA:
             return False, "Venda já está cancelada"
 
         return True, ""

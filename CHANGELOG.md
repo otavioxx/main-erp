@@ -39,6 +39,8 @@ As alterações são organizadas nas categorias:
 - Unificado o prazo padrão de devolução das condicionais em dois dias; datas inválidas ou anteriores à saída são recusadas.
 - O estoque disponível, incluindo reservas de condicionais, é conferido novamente após a confirmação do pagamento.
 - Alinhado o preço ao subtotal ao adicionar novamente um produto com preço diferente à venda.
+- Cancelamento e exclusão protegem parcelas pagas e devolvem o estoque apenas uma vez; vendas canceladas não podem ser excluídas.
+- Vendas com parcelas em aberto podem ser canceladas se nenhuma parcela tiver sido paga; as parcelas abertas deixam de ser cobradas. Ao excluir uma venda com entrada, o sistema avisa que ela não será estornada.
 
 ## [0.13.1] - 2026-11-20
 

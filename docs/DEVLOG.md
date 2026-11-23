@@ -1,5 +1,15 @@
 # Histórico de Desenvolvimento
 
+## 2026-11-23
+
+### Cancelamento e exclusão de vendas
+
+- As duas operações verificam o status persistido e impedem alterações com parcelas pagas; vendas canceladas não podem ser excluídas.
+- No cancelamento, as parcelas ainda em aberto passam ao status `cancelado` na mesma transação, saindo das contas a receber e preservando o histórico. Sem alteração estrutural do banco.
+- Pagamentos registrados em `duplicatas_pagas` ou indicados por status pago ou data de pagamento em `duplicatas` impedem as operações. A entrada não bloqueia; na exclusão, a tela informa que não há estorno automático e que seu registro será removido.
+- Estoque, status e exclusão dos relacionamentos são alterados na mesma transação, com revalidação após a confirmação. O salvamento comum não pode cancelar uma venda nem reativar uma cancelada. Sem migração ou alteração retroativa; a atomicidade dos demais fluxos continua pendente.
+- Validação em bancos isolados: 144 testes de vendas, pagamentos, recebimentos, reservas e interface passaram.
+
 ## 2026-11-22
 
 ### Validação e estoque nas vendas

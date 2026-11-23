@@ -354,7 +354,21 @@ class VendaRepository:
         """Verifica se venda possui parcelas pagas"""
         query = "SELECT COUNT(*) FROM duplicatas_pagas WHERE venda_id = ?"
         resultado = DatabaseUtils.executar_query(query, (venda_id,))
-        return resultado[0][0] > 0 if resultado else False
+        if not resultado:
+            raise ErroERP("Não foi possível verificar as parcelas pagas da venda")
+        if resultado[0][0] > 0:
+            return True
+
+        resultado = DatabaseUtils.executar_query(
+            """
+            SELECT 1 FROM duplicatas
+            WHERE venda_id = ?
+              AND (status = 'pago' OR (data_pagamento IS NOT NULL AND data_pagamento <> ''))
+            LIMIT 1
+            """,
+            (venda_id,),
+        )
+        return bool(resultado)
 
     @staticmethod
     def obter_resumo_periodo(data_inicio: str, data_fim: str) -> dict[str, Any]:
