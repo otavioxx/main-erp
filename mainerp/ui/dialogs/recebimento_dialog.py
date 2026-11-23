@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.cliente import Cliente
+from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
     SelectAllDoubleSpinBox,
@@ -235,6 +236,16 @@ class RecebimentoDialog(QDialog):
             QMessageBox.warning(self, "Aviso", "Valor deve ser maior que zero.")
             return
 
+        saldo_centavos = para_centavos(Duplicata.saldo_devedor_venda(self.duplicata[2]))
+        if valor_recebido_centavos > saldo_centavos:
+            QMessageBox.warning(
+                self,
+                "Aviso",
+                "O valor recebido excede o saldo devedor da venda.\n"
+                f"Valor máximo: {formatar_moeda(float(de_centavos(saldo_centavos)))}",
+            )
+            return
+
         # Verificar se há diferença significativa
         diferenca_centavos = abs(valor_recebido_centavos - self.valor_original_centavos)
 
@@ -258,12 +269,18 @@ class RecebimentoDialog(QDialog):
         # Determinar o tipo de diferença
         if diferenca_centavos > 0:
             tipo = "maior"
-            acao = "reduzidos"
             simbolo = "+"
+            explicacao = (
+                "O excedente quitará as próximas parcelas por ordem<br>"
+                "de vencimento e reduzirá a seguinte."
+            )
         else:
             tipo = "menor"
-            acao = "aumentados"
             simbolo = "-"
+            explicacao = (
+                "A diferença será dividida entre as próximas parcelas<br>"
+                "ou gerará uma nova parcela, se esta for a última."
+            )
 
         # Título único
         titulo_janela = "Valor Divergente"
@@ -275,8 +292,7 @@ class RecebimentoDialog(QDialog):
     <code>Valor recebido: {formatar_moeda(valor_recebido)}</code><br>
     <code>Diferença:      {simbolo}{formatar_moeda(diferenca)}</code><br><br>
 
-    As próximas parcelas terão seus valores {acao}<br>
-    proporcionalmente para compensar esta diferença.<br><br>
+    {explicacao}<br><br>
 
     Deseja continuar com o recebimento?"""
 

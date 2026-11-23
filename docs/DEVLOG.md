@@ -2,6 +2,13 @@
 
 ## 2026-11-23
 
+### Pagamentos parciais e excedentes no crediário
+
+- `marcar_como_paga` e `ajustar_parcelas_restantes` usam a mesma rotina em centavos. A falta é dividida entre as parcelas abertas, com o resto nas últimas, ou gera nova parcela quando não há restantes.
+- O excedente quita parcelas por ordem de vencimento, cada uma registrada pelo próprio valor e vencimento, e reduz a seguinte; a parcela recebida registra o restante. Assim, a soma registrada é igual ao valor pago.
+- O modelo recusa valor zero, valor acima do saldo devedor da venda e parcelas que não estejam em aberto; a tela informa o valor máximo antes de confirmar. Recebimentos antigos não foram corrigidos e não há alteração estrutural.
+- Validação em bancos isolados: 483 testes passaram; as 3 falhas restantes (diálogos na área útil e ícones do instalador) já existiam.
+
 ### Filtro de pedidos
 
 - Alterações no período e no status voltaram a consultar o banco imediatamente; antes, a tela reaplicava apenas os dados carregados com o período de 30 dias e só atualizava ao trocar de módulo.

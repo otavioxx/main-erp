@@ -42,6 +42,8 @@ As alterações são organizadas nas categorias:
 - Alinhado o preço ao subtotal ao adicionar novamente um produto com preço diferente à venda.
 - Cancelamento e exclusão protegem parcelas pagas e devolvem o estoque apenas uma vez; vendas canceladas não podem ser excluídas.
 - Vendas com parcelas em aberto podem ser canceladas se nenhuma parcela tiver sido paga; as parcelas abertas deixam de ser cobradas. Ao excluir uma venda com entrada, o sistema avisa que ela não será estornada.
+- Recebimentos acima do valor da parcela quitam as próximas parcelas por ordem de vencimento sem contar o valor recebido em duplicidade; valores acima do saldo devedor da venda são recusados.
+- Diferenças de recebimentos parciais são divididas entre as parcelas sem sobra de centavos, e parcelas canceladas não podem ser recebidas.
 
 ## [0.13.1] - 2026-11-20
 
