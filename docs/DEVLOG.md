@@ -12,6 +12,7 @@
 ### Filtro de pedidos
 
 - Alterações no período e no status voltaram a consultar o banco imediatamente; antes, a tela reaplicava apenas os dados carregados com o período de 30 dias e só atualizava ao trocar de módulo.
+- O diálogo de restauração foi recalibrado para caber na área útil a 150%, mantendo as três áreas com altura fixa. O botão de salvar tema ganhou largura mínima operacional contra compressão do layout.
 
 ### Cancelamento e exclusão de vendas
 

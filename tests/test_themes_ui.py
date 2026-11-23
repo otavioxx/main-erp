@@ -266,7 +266,7 @@ def test_configuracoes_da_empresa_padroniza_layout_e_modos(tema, monkeypatch):
     assert view.btn_cancelar.property("class") == "secondary"
     assert view.btn_salvar.property("class") == "primary"
     botoes = {botao.text(): botao for botao in view.findChildren(QPushButton)}
-    assert botoes["Salvar tema"].width() == 120
+    assert botoes["Salvar tema"].width() >= 120
     assert botoes["Salvar tema"].property("class") == "primary"
     assert not botoes["Salvar tema"].icon().isNull()
     assert botoes["Criar Backup"].width() == 150

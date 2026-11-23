@@ -244,7 +244,7 @@ class RestoreBackupDialog(DialogBase):
     def _init_ui(self):
         """Inicializa interface do diálogo"""
         self.setWindowTitle("Restauração de Backup")
-        self.setMinimumSize(820, 720)
+        self.setMinimumSize(760, 620)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
@@ -258,7 +258,7 @@ class RestoreBackupDialog(DialogBase):
         layout.addWidget(subtitulo)
 
         self.selecao_panel = QWidget()
-        self.selecao_panel.setFixedHeight(270)
+        self.selecao_panel.setFixedHeight(200)
         selecao_layout = QVBoxLayout(self.selecao_panel)
         selecao_layout.setContentsMargins(0, 0, 0, 0)
         selecao_layout.setSpacing(8)
@@ -309,7 +309,7 @@ class RestoreBackupDialog(DialogBase):
         selecao_layout.addWidget(self.backups_table)
 
         self.info_panel = QWidget()
-        self.info_panel.setFixedHeight(245)
+        self.info_panel.setFixedHeight(175)
         info_layout = QVBoxLayout(self.info_panel)
         info_layout.setContentsMargins(0, 0, 0, 0)
         info_layout.setSpacing(6)
@@ -354,7 +354,7 @@ class RestoreBackupDialog(DialogBase):
         self.status_label.setWordWrap(True)
 
         self.status_panel = QWidget()
-        self.status_panel.setFixedHeight(72)
+        self.status_panel.setFixedHeight(48)
         status_layout = QVBoxLayout(self.status_panel)
         status_layout.setContentsMargins(0, 0, 0, 0)
         status_layout.setSpacing(6)

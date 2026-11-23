@@ -260,9 +260,9 @@ def test_interface_de_restauracao_prioriza_leitura_e_fluxo(tmp_path, monkeypatch
     dialogo.show()
     app.processEvents()
 
-    assert dialogo.selecao_panel.height() == 270
-    assert dialogo.info_panel.height() == 245
-    assert dialogo.status_panel.height() == 72
+    assert dialogo.selecao_panel.height() == 200
+    assert dialogo.info_panel.height() == 175
+    assert dialogo.status_panel.height() == 48
     assert not dialogo.findChildren(QSplitter)
     cabecalho_vertical = dialogo.backups_table.verticalHeader()
     assert cabecalho_vertical is not None and cabecalho_vertical.isHidden()
