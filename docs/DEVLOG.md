@@ -2,6 +2,10 @@
 
 ## 2026-11-23
 
+### Filtro de pedidos
+
+- Alterações no período e no status voltaram a consultar o banco imediatamente; antes, a tela reaplicava apenas os dados carregados com o período de 30 dias e só atualizava ao trocar de módulo.
+
 ### Cancelamento e exclusão de vendas
 
 - As duas operações verificam o status persistido e impedem alterações com parcelas pagas; vendas canceladas não podem ser excluídas.

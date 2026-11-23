@@ -104,6 +104,43 @@ CASES = [
 ]
 
 
+def test_pedido_limpar_periodo_reconsulta_todos_os_registros(monkeypatch):
+    consultas = []
+    pedidos = [
+        (
+            10,
+            1,
+            "2025-01-10",
+            None,
+            100.0,
+            0.0,
+            "",
+            "pendente",
+            0.0,
+            "Fornecedor",
+        )
+    ]
+
+    def buscar(data_inicio, data_fim, fornecedor_id, status):
+        consultas.append((data_inicio, data_fim, fornecedor_id, status))
+        return pedidos
+
+    monkeypatch.setattr(pedido_view.Pedido, "buscar_para_listagem", buscar)
+    app = QApplication.instance() or QApplication([])
+    view = pedido_view.PedidoView()
+
+    view.data_inicio.clear()
+    view.data_fim.clear()
+    view.combo_status.setCurrentText("Todos")
+    app.processEvents()
+
+    assert consultas[-1] == (None, None, None, None)
+    assert view.tabela_pedidos.rowCount() == 1
+    assert view.tabela_pedidos.item(0, 0).text() == "10"
+    view.deleteLater()
+    app.processEvents()
+
+
 @pytest.fixture(scope="module")
 def app():
     return QApplication.instance() or QApplication([])

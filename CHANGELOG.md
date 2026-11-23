@@ -32,6 +32,7 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- Corrigida a atualização da listagem de pedidos ao alterar período ou status dos filtros.
 - Unificado o total dos pedidos, incluindo desconto e frete também nas atualizações pelos utilitários.
 - Pedidos já recebidos ou cancelados não podem mais ser recebidos novamente nem cancelados, evitando entrada de estoque em duplicidade; falhas no recebimento não deixam o estoque parcialmente atualizado.
 - Validados quantidade e valor dos itens dos pedidos na gravação; criação e edição agora salvam cabeçalho e itens atomicamente.
