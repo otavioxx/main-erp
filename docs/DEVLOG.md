@@ -2,6 +2,12 @@
 
 ## 2026-11-23
 
+### Validação de data e forma dos recebimentos
+
+- `marcar_como_paga` aceita apenas Dinheiro, Pix ou Cartão e datas válidas, não futuras e não anteriores à data da venda. A data é aceita como `date` ou texto em DD/MM/AAAA, DD-MM-AAAA ou AAAA-MM-DD; a interface continua em DD/MM/AAAA e o banco mantém AAAA-MM-DD, formato usado pelos filtros por período.
+- A tela usa a mesma validação antes de confirmar. `ajustar_parcelas_restantes` recebe data e forma opcionais, aplicadas às parcelas quitadas pelo excedente. Sem migração; registros antigos não são alterados.
+- Validação em bancos isolados: 495 testes passaram; as 2 falhas de ícones do instalador já existiam.
+
 ### Pagamentos parciais e excedentes no crediário
 
 - `marcar_como_paga` e `ajustar_parcelas_restantes` usam a mesma rotina em centavos. A falta é dividida entre as parcelas abertas, com o resto nas últimas, ou gera nova parcela quando não há restantes.

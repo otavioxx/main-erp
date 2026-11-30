@@ -71,7 +71,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Unificar as regras de cancelamento e exclusão, impedindo devolução duplicada de estoque e exclusão com parcelas pagas.
 - [x] Adicionar testes para validações, valor zero, estoque e transições de cancelamento/exclusão.
 - [x] Definir a regra para pagamentos parciais e excedentes no crediário, incluindo valores acima do saldo devedor.
-- [ ] Validar no modelo valor, data e forma de pagamento dos recebimentos.
+- [x] Validar no modelo valor, data e forma de pagamento dos recebimentos.
 - [x] Redistribuir diferenças entre parcelas em centavos, sem perda por arredondamento.
 - [ ] Definir e padronizar o intervalo mensal dos vencimentos das parcelas.
 - [ ] Adicionar testes para pagamentos parciais/excedentes, validações, arredondamento e vencimentos.
@@ -139,7 +139,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 ### C2. Aparência
 
-- [ ] Definir o padrão visual dos relatórios, alinhado a `docs/identidade_visual.md`: cabeçalho, tipografia, cores de tabela e rodapé.
+- [ ] Definir o padrão visual dos relatórios, alinhado a `docs/identidade_visual.md`: cabeçalho, tipografia, cores de tabela e rodapé, otimizados para impressão em impressora toner.
 - [ ] Registrar uma fonte TTF livre, com licença verificada, no ReportLab no lugar da Helvetica padrão, e incluí-la no gerador de release.
 - [ ] Extrair componentes compartilhados (cabeçalho, estilos, tabelas, rodapé com paginação).
 

@@ -1,6 +1,6 @@
 # \erp\model\duplicata.py
 import logging
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import obter_database
@@ -419,6 +419,60 @@ class Duplicata:
             )
 
     @staticmethod
+    def _normalizar_forma_pagamento(forma_pagamento):
+        from mainerp.data.models.venda import FormaPagamento
+
+        formas = (FormaPagamento.DINHEIRO, FormaPagamento.PIX, FormaPagamento.CARTAO)
+        if forma_pagamento not in formas:
+            raise ErroERP(
+                "Forma de pagamento inválida para recebimento. Use Dinheiro, Pix ou Cartão."
+            )
+        return forma_pagamento
+
+    @staticmethod
+    def _normalizar_data_pagamento(cursor, venda_id, data_pagamento):
+        """Converte a data recebida e valida contra hoje e a data da venda.
+
+        Aceita `date` ou texto em DD/MM/AAAA, DD-MM-AAAA ou AAAA-MM-DD; o retorno é
+        `date`, gravado pelo banco no padrão AAAA-MM-DD usado nos filtros.
+        """
+        if isinstance(data_pagamento, datetime):
+            data = data_pagamento.date()
+        elif isinstance(data_pagamento, date):
+            data = data_pagamento
+        else:
+            data = None
+            texto = str(data_pagamento or "").strip()
+            for formato in ("%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d"):
+                try:
+                    data = datetime.strptime(texto, formato).date()
+                    break
+                except ValueError:
+                    continue
+            if data is None:
+                raise ErroERP("Data de recebimento inválida. Use DD/MM/AAAA.")
+
+        if data > date.today():
+            raise ErroERP("A data de recebimento não pode ser futura.")
+
+        cursor.execute("SELECT date(data_venda) FROM vendas WHERE id = ?", (venda_id,))
+        linha = cursor.fetchone()
+        if linha and linha[0] and data.isoformat() < linha[0]:
+            data_venda = datetime.strptime(linha[0], "%Y-%m-%d").strftime("%d/%m/%Y")
+            raise ErroERP(
+                f"A data de recebimento não pode ser anterior à venda ({data_venda})."
+            )
+        return data
+
+    @staticmethod
+    def validar_data_recebimento(venda_id, data_pagamento):
+        """Valida a data de recebimento; lança ErroERP com o motivo."""
+        with obter_database().transacao() as cursor:
+            return Duplicata._normalizar_data_pagamento(
+                cursor, venda_id, data_pagamento
+            )
+
+    @staticmethod
     def _aplicar_diferenca(
         cursor,
         venda_id,
@@ -519,6 +573,10 @@ class Duplicata:
             if status != "aberto":
                 raise ErroERP("Apenas parcelas em aberto podem ser recebidas.")
 
+            forma_pagamento = Duplicata._normalizar_forma_pagamento(forma_pagamento)
+            data_pagamento = Duplicata._normalizar_data_pagamento(
+                cursor, venda_id, data_pagamento
+            )
             valor_recebido_centavos = para_centavos(valor_recebido)
             restantes = Duplicata._buscar_parcelas_restantes(
                 cursor, venda_id, duplicata_id
@@ -555,11 +613,21 @@ class Duplicata:
 
     @staticmethod
     def ajustar_parcelas_restantes(
-        venda_id, duplicata_id, valor_pago, valor_original=None
+        venda_id,
+        duplicata_id,
+        valor_pago,
+        valor_original=None,
+        data_pagamento=None,
+        forma_pagamento=None,
     ):
         try:
             return Duplicata._ajustar_parcelas_restantes(
-                venda_id, duplicata_id, valor_pago, valor_original
+                venda_id,
+                duplicata_id,
+                valor_pago,
+                valor_original,
+                data_pagamento,
+                forma_pagamento,
             )
         except Exception:
             logger.exception("Erro ao redistribuir diferença de pagamento")
@@ -567,11 +635,17 @@ class Duplicata:
 
     @staticmethod
     def _ajustar_parcelas_restantes(
-        venda_id, duplicata_id, valor_pago, valor_original=None
+        venda_id,
+        duplicata_id,
+        valor_pago,
+        valor_original=None,
+        data_pagamento=None,
+        forma_pagamento=None,
     ):
-        """Ajusta as parcelas restantes pela mesma regra do recebimento."""
-        from datetime import date
+        """Ajusta as parcelas restantes pela mesma regra do recebimento.
 
+        Parcelas quitadas pelo excedente recebem a data e a forma informadas.
+        """
         with obter_database().transacao() as cursor:
             cursor.execute(
                 """
@@ -607,12 +681,18 @@ class Duplicata:
                 logger.debug("Nenhuma parcela restante para redistribuir")
                 return
 
+            if diferenca_centavos > 0:
+                forma_pagamento = Duplicata._normalizar_forma_pagamento(forma_pagamento)
+                data_pagamento = Duplicata._normalizar_data_pagamento(
+                    cursor, venda_id, data_pagamento or date.today()
+                )
+
             Duplicata._aplicar_diferenca(
                 cursor,
                 venda_id,
                 parcela,
                 restantes,
                 diferenca_centavos,
-                date.today(),
-                None,
+                data_pagamento,
+                forma_pagamento,
             )
