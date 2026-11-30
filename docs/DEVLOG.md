@@ -1,5 +1,11 @@
 # Histórico de Desenvolvimento
 
+## 2026-11-30
+
+### Compatibilidade dos testes com o Pylance
+
+- Os testes da listagem de pedidos e do diálogo de restauração verificam a existência das células antes de acessar seus textos, eliminando os avisos `reportOptionalMemberAccess`. Sem alteração de comportamento; 29 testes dos dois arquivos passaram.
+
 ## 2026-11-23
 
 ### Validação de data e forma dos recebimentos

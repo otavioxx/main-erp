@@ -267,11 +267,16 @@ def test_interface_de_restauracao_prioriza_leitura_e_fluxo(tmp_path, monkeypatch
     cabecalho_vertical = dialogo.backups_table.verticalHeader()
     assert cabecalho_vertical is not None and cabecalho_vertical.isHidden()
     assert dialogo.backups_table.rowCount() == 3
-    assert dialogo.backups_table.item(0, 0).text() == arquivos[2].name
-    assert dialogo.backups_table.item(0, 2).text().count("/") == 1
-    assert dialogo.backups_table.item(0, 3).text() == "Pré-restore"
-    assert dialogo.backups_table.item(1, 3).text() == "ZIP"
-    assert dialogo.backups_table.item(2, 3).text() == "Automático"
+    textos = {}
+    for linha, coluna in ((0, 0), (0, 2), (0, 3), (1, 3), (2, 3)):
+        item = dialogo.backups_table.item(linha, coluna)
+        assert item is not None
+        textos[linha, coluna] = item.text()
+    assert textos[0, 0] == arquivos[2].name
+    assert textos[0, 2].count("/") == 1
+    assert textos[0, 3] == "Pré-restore"
+    assert textos[1, 3] == "ZIP"
+    assert textos[2, 3] == "Automático"
 
     dialogo.filtro_backup.setText("automatico")
     assert [dialogo.backups_table.isRowHidden(i) for i in range(3)] == [

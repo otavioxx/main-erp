@@ -136,7 +136,9 @@ def test_pedido_limpar_periodo_reconsulta_todos_os_registros(monkeypatch):
 
     assert consultas[-1] == (None, None, None, None)
     assert view.tabela_pedidos.rowCount() == 1
-    assert view.tabela_pedidos.item(0, 0).text() == "10"
+    item = view.tabela_pedidos.item(0, 0)
+    assert item is not None
+    assert item.text() == "10"
     view.deleteLater()
     app.processEvents()
 
