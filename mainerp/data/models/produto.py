@@ -104,6 +104,38 @@ class Produto(BaseModel):
         self.estoque = nova_quantidade
         self.salvar()
 
+    @staticmethod
+    def buscar_quantidade_em_condicionais(
+        produto_id, ignorar_condicional_id=None, cursor=None
+    ) -> int:
+        """Soma as unidades do produto reservadas em condicionais ativas."""
+        query = """
+            SELECT COALESCE(SUM(ic.quantidade), 0)
+            FROM itens_condicional ic
+            INNER JOIN condicionais c ON c.id = ic.condicional_id
+            WHERE ic.produto_id = ? AND c.status = 'ativa'
+              AND (? IS NULL OR c.id <> ?)
+        """
+        params = (produto_id, ignorar_condicional_id, ignorar_condicional_id)
+        if cursor is None:
+            resultado = Produto.executar_query(query, params)
+        else:
+            cursor.execute(query, params)
+            resultado = cursor.fetchall()
+        if not isinstance(resultado, list):
+            raise TypeError("A consulta de condicionais ativas não retornou uma lista.")
+        return int(resultado[0][0]) if resultado else 0
+
+    def calcular_estoque_disponivel(self, ignorar_condicional_id=None) -> int:
+        """Estoque que pode ser vendido ou entregue: físico menos condicionais ativas."""
+        estoque = int(self.estoque or 0)
+        if self.id is None:
+            return max(0, estoque)
+        reservado = self.buscar_quantidade_em_condicionais(
+            self.id, ignorar_condicional_id
+        )
+        return max(0, estoque - reservado)
+
     def pode_ser_inativado(self):
         """
         Verifica se o produto pode ser inativado.
@@ -187,6 +219,30 @@ class Produto(BaseModel):
     def reativar(self):
         self.ativo = True
         self.salvar()
+
+    def buscar_entradas(self):
+        """Retorna compras recebidas deste produto, da mais recente para a mais antiga."""
+        if self.id is None:
+            return []
+
+        query = """
+            SELECT p.data_recebimento, ip.quantidade, ip.preco_custo_centavos
+            FROM itens_pedido ip
+            INNER JOIN pedidos p ON p.id = ip.pedido_id
+            WHERE ip.produto_id = ? AND p.status = 'recebido'
+            ORDER BY p.data_recebimento DESC, p.id DESC, ip.id DESC
+        """
+        resultados = self.executar_query(query, (self.id,))
+        if not isinstance(resultados, list):
+            raise TypeError("A consulta de entradas não retornou uma lista.")
+        return [
+            {
+                "data": data,
+                "quantidade": quantidade,
+                "valor_unitario": float(de_centavos(valor_centavos)),
+            }
+            for data, quantidade, valor_centavos in resultados
+        ]
 
     @staticmethod
     def buscar_todos(apenas_ativos=True):

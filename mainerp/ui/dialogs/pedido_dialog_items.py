@@ -18,6 +18,7 @@ from mainerp.domain.utils.helpers import (
     calcular_subtotal,
     formatar_moeda,
 )
+from mainerp.domain.utils.pedido_utils import PedidoUtils
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.theme_tokens import DIMENSOES
@@ -67,35 +68,27 @@ class _PedidoDialogItems(ComponentMixin):
                 self._marcar_como_modificado()  # NOVO: Marca como modificado
 
     def _processar_produto(self, produto):
-        """Processa produto selecionado - ATUALIZADO COM DIÁLOGOS CORRIGIDOS E SELEÇÃO TOTAL"""
-        # Validação básica
+        """Solicita quantidade e valor unitário de compra do produto."""
         if not hasattr(produto, "nome"):
             QMessageBox.warning(
                 self, "Produto inválido", "Produto selecionado é inválido."
             )
             return
 
-        # ========== DIÁLOGO DE QUANTIDADE (IGUAL AO MÓDULO VENDAS) ==========
-        quantidade_dialog = QInputDialog(self)
-
-        # Configurar propriedades do diálogo
-        quantidade_dialog.setWindowTitle("Quantidade")
-
-        # Montar nome do produto com cor e tamanho se disponíveis
         nome_produto = produto.nome
-        if hasattr(produto, "cor") and produto.cor:
+        if getattr(produto, "cor", None):
             nome_produto += f" {produto.cor}"
-        if hasattr(produto, "tamanho") and produto.tamanho:
+        if getattr(produto, "tamanho", None):
             nome_produto += f" {produto.tamanho}"
 
-        quantidade_dialog.setLabelText(f"{nome_produto}")
+        quantidade_dialog = QInputDialog(self)
+        quantidade_dialog.setWindowTitle("Quantidade")
+        quantidade_dialog.setLabelText(nome_produto)
         quantidade_dialog.setIntValue(1)
         quantidade_dialog.setIntMinimum(1)
-        quantidade_dialog.setIntMaximum(10000)  # Limite razoável para pedidos
+        quantidade_dialog.setIntMaximum(10000)
         quantidade_dialog.setIntStep(1)
         _ajustar_recuo_dialogo(quantidade_dialog)
-
-        # Configurar flags da janela (idêntico ao módulo vendas)
         quantidade_dialog.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.CustomizeWindowHint
@@ -103,197 +96,81 @@ class _PedidoDialogItems(ComponentMixin):
             | Qt.WindowType.WindowCloseButtonHint
             | Qt.WindowType.MSWindowsFixedSizeDialogHint
         )
-
-        # Tamanho fixo (idêntico ao módulo vendas)
         quantidade_dialog.setFixedSize(400, 150)
+        if quantidade_dialog.exec() != QDialog.DialogCode.Accepted:
+            return
 
-        # Executar o diálogo e verificar se foi aceito
-        if quantidade_dialog.exec() == QDialog.DialogCode.Accepted:
-            quantidade = quantidade_dialog.intValue()
+        quantidade = quantidade_dialog.intValue()
+        if quantidade <= 0:
+            QMessageBox.warning(self, "Aviso", "A quantidade deve ser maior que zero.")
+            return
 
-            if quantidade <= 0:
-                QMessageBox.warning(
-                    self, "Aviso", "A quantidade deve ser maior que zero."
-                )
-                return
+        valor_sugerido = getattr(produto, "preco_custo", 0) or 10.0
+        if valor_sugerido <= 0:
+            valor_sugerido = 10.0
+        valor_compra_dialog = QInputDialog(self)
+        valor_compra_dialog.setWindowTitle("Valor de Compra")
+        valor_compra_dialog.setLabelText("Digite o valor unitário de compra:")
+        valor_compra_dialog.setDoubleValue(valor_sugerido)
+        valor_compra_dialog.setDoubleMinimum(0.01)
+        valor_compra_dialog.setDoubleMaximum(9999999.99)
+        valor_compra_dialog.setDoubleDecimals(2)
+        _ajustar_recuo_dialogo(valor_compra_dialog)
+        valor_compra_dialog.setWindowFlags(
+            Qt.WindowType.Dialog
+            | Qt.WindowType.CustomizeWindowHint
+            | Qt.WindowType.WindowTitleHint
+            | Qt.WindowType.WindowCloseButtonHint
+            | Qt.WindowType.MSWindowsFixedSizeDialogHint
+        )
+        valor_compra_dialog.setFixedSize(450, 220)
 
-            # ========== DIÁLOGO DE PREÇO DE CUSTO (CORRIGIDO COM SELEÇÃO TOTAL) ==========
-            preco_custo_dialog = QInputDialog(self)
+        from PyQt6.QtCore import QTimer
+        from PyQt6.QtWidgets import QDoubleSpinBox
 
-            # Configurar propriedades do diálogo
-            preco_custo_dialog.setWindowTitle("Preço de Custo")
-            preco_custo_dialog.setLabelText("Digite o preço de custo:")
+        def configurar_spinbox_valor_compra():
+            spinboxes = valor_compra_dialog.findChildren(QDoubleSpinBox)
+            for spinbox in spinboxes:
+                spinbox.setRange(0.01, 9999999.99)
+                spinbox.setFixedWidth(220)
+                spinbox.setGroupSeparatorShown(True)
+                spinbox.setValue(valor_sugerido)
+                spinbox.selectAll()
+                QTimer.singleShot(100, spinbox.selectAll)
 
-            # Usar preço de custo existente ou sugerir um valor
-            valor_sugerido = getattr(produto, "preco_custo", 0) or 0
-            if valor_sugerido <= 0:
-                valor_sugerido = 10.0  # Valor padrão sugerido
+                def selecionar_tudo_ao_focar(
+                    event: QFocusEvent | None, sb: QDoubleSpinBox = spinbox
+                ) -> None:
+                    QDoubleSpinBox.focusInEvent(sb, event)
+                    sb.selectAll()
 
-            # CORREÇÃO: Configurar o valor máximo para um número alto
-            VALOR_MAXIMO = 9999999.99
+                spinbox.focusInEvent = selecionar_tudo_ao_focar
+                break
 
-            preco_custo_dialog.setDoubleValue(valor_sugerido)
-            preco_custo_dialog.setDoubleMinimum(0.01)
-            preco_custo_dialog.setDoubleMaximum(VALOR_MAXIMO)  # <-- CORREÇÃO PRINCIPAL
-            preco_custo_dialog.setDoubleDecimals(2)
-            _ajustar_recuo_dialogo(preco_custo_dialog)
+        QTimer.singleShot(50, configurar_spinbox_valor_compra)
+        if valor_compra_dialog.exec() != QDialog.DialogCode.Accepted:
+            return
 
-            # Configurar flags da janela (igual ao módulo vendas)
-            preco_custo_dialog.setWindowFlags(
-                Qt.WindowType.Dialog
-                | Qt.WindowType.CustomizeWindowHint
-                | Qt.WindowType.WindowTitleHint
-                | Qt.WindowType.WindowCloseButtonHint
-                | Qt.WindowType.MSWindowsFixedSizeDialogHint
+        valor_compra = valor_compra_dialog.doubleValue()
+        if valor_compra <= 0:
+            QMessageBox.warning(
+                self, "Aviso", "O valor de compra deve ser maior que zero."
             )
+            return
+        self._adicionar_produto(produto, valor_compra, quantidade)
 
-            # Aumentar tamanho para acomodar números maiores
-            preco_custo_dialog.setFixedSize(450, 220)
-
-            # ===== SOLUÇÃO COMPLETA: Configurar o QDoubleSpinBox interno com seleção total =====
-            from PyQt6.QtCore import QTimer
-            from PyQt6.QtWidgets import QDoubleSpinBox
-
-            def configurar_spinbox_custo():
-                # Encontrar o QDoubleSpinBox dentro do diálogo
-                spinboxes = preco_custo_dialog.findChildren(QDoubleSpinBox)
-                for spinbox in spinboxes:
-                    spinbox.setRange(0.01, VALOR_MAXIMO)  # Aumentar limite máximo
-                    spinbox.setFixedWidth(220)  # Aumentar largura para números grandes
-                    spinbox.setGroupSeparatorShown(True)  # Mostra separador de milhar
-                    spinbox.setValue(valor_sugerido)
-
-                    # CORREÇÃO: Forçar seleção total do texto quando o spinbox receber foco
-                    spinbox.selectAll()
-
-                    # Usar um timer para garantir que a seleção ocorra após o diálogo ser totalmente exibido
-                    QTimer.singleShot(100, spinbox.selectAll)
-
-                    # Conectar ao sinal de foco para sempre selecionar tudo quando ganhar foco
-                    def selecionar_tudo_ao_focar(
-                        event: QFocusEvent | None,
-                        sb: QDoubleSpinBox = spinbox,
-                    ) -> None:
-                        QDoubleSpinBox.focusInEvent(sb, event)
-                        sb.selectAll()
-
-                    spinbox.focusInEvent = selecionar_tudo_ao_focar
-
-                    break
-
-            # Configurar após o diálogo ser mostrado
-            QTimer.singleShot(50, configurar_spinbox_custo)
-            # ===== FIM DA SOLUÇÃO =====
-
-            # Executar e verificar se foi aceito
-            if preco_custo_dialog.exec() == QDialog.DialogCode.Accepted:
-                preco_custo = preco_custo_dialog.doubleValue()
-
-                if preco_custo <= 0:
-                    QMessageBox.warning(
-                        self, "Aviso", "O preço de custo deve ser maior que zero."
-                    )
-                    return
-
-                # ========== DIÁLOGO DE PREÇO DE VENDA (CORRIGIDO COM SELEÇÃO TOTAL) ==========
-                preco_venda_dialog = QInputDialog(self)
-
-                # Configurar propriedades do diálogo
-                preco_venda_dialog.setWindowTitle("Preço de Venda")
-                preco_venda_dialog.setLabelText("Digite o preço de venda:")
-
-                # Calcular sugestão de preço de venda (30% sobre custo)
-                sugestao_venda = preco_custo * 1.3
-
-                # Se o produto já tem preço de venda, usar como referência
-                if hasattr(produto, "preco_venda") and produto.preco_venda > 0:
-                    sugestao_venda = produto.preco_venda
-
-                preco_venda_dialog.setDoubleValue(sugestao_venda)
-                preco_venda_dialog.setDoubleMinimum(0.01)
-                preco_venda_dialog.setDoubleMaximum(
-                    VALOR_MAXIMO
-                )  # <-- CORREÇÃO PRINCIPAL
-                preco_venda_dialog.setDoubleDecimals(2)
-                _ajustar_recuo_dialogo(preco_venda_dialog)
-
-                # Configurar flags da janela (igual ao módulo vendas)
-                preco_venda_dialog.setWindowFlags(
-                    Qt.WindowType.Dialog
-                    | Qt.WindowType.CustomizeWindowHint
-                    | Qt.WindowType.WindowTitleHint
-                    | Qt.WindowType.WindowCloseButtonHint
-                    | Qt.WindowType.MSWindowsFixedSizeDialogHint
-                )
-
-                # Aumentar tamanho para acomodar números maiores
-                preco_venda_dialog.setFixedSize(450, 220)
-
-                # ===== SOLUÇÃO COMPLETA: Configurar o QDoubleSpinBox interno com seleção total =====
-                def configurar_spinbox_venda():
-                    spinboxes = preco_venda_dialog.findChildren(QDoubleSpinBox)
-                    for spinbox in spinboxes:
-                        spinbox.setRange(0.01, VALOR_MAXIMO)  # Aumentar limite máximo
-                        spinbox.setFixedWidth(
-                            220
-                        )  # Aumentar largura para números grandes
-                        spinbox.setGroupSeparatorShown(
-                            True
-                        )  # Mostra separador de milhar
-                        spinbox.setValue(sugestao_venda)
-
-                        # CORREÇÃO: Forçar seleção total do texto quando o spinbox receber foco
-                        spinbox.selectAll()
-
-                        # Usar um timer para garantir que a seleção ocorra após o diálogo ser totalmente exibido
-                        QTimer.singleShot(100, spinbox.selectAll)
-
-                        # Conectar ao sinal de foco para sempre selecionar tudo quando ganhar foco
-                        def selecionar_tudo_ao_focar(
-                            event: QFocusEvent | None,
-                            sb: QDoubleSpinBox = spinbox,
-                        ) -> None:
-                            QDoubleSpinBox.focusInEvent(sb, event)
-                            sb.selectAll()
-
-                        spinbox.focusInEvent = selecionar_tudo_ao_focar
-
-                        break
-
-                QTimer.singleShot(50, configurar_spinbox_venda)
-                # ===== FIM DA SOLUÇÃO =====
-
-                # Executar e verificar se foi aceito
-                if preco_venda_dialog.exec() == QDialog.DialogCode.Accepted:
-                    preco_venda = preco_venda_dialog.doubleValue()
-
-                    if preco_venda <= 0:
-                        QMessageBox.warning(
-                            self, "Aviso", "O preço de venda deve ser maior que zero."
-                        )
-                        return
-
-                    self._adicionar_produto(
-                        produto, preco_custo, preco_venda, quantidade
-                    )
-
-    def _adicionar_produto(self, produto, preco_custo, preco_venda, quantidade):
-        """Adiciona produto ao pedido - MODIFICADO para incluir valor de venda"""
-        subtotal = calcular_subtotal(preco_custo, quantidade)
+    def _adicionar_produto(self, produto, valor_compra, quantidade):
+        """Adiciona um item com quantidade e valor unitário de compra."""
+        subtotal = calcular_subtotal(valor_compra, quantidade)
 
         # Verificar se produto já existe
         for i, prod in enumerate(self.produtos_selecionados):
             if prod["id"] == produto.id:
                 nova_quantidade = prod["quantidade"] + quantidade
                 self.produtos_selecionados[i]["quantidade"] = nova_quantidade
-                self.produtos_selecionados[i]["preco_custo"] = (
-                    preco_custo  # Atualizar preço
-                )
-                self.produtos_selecionados[i]["preco_venda"] = (
-                    preco_venda  # Atualizar preço de venda
-                )
+                self.produtos_selecionados[i]["valor_compra"] = valor_compra
                 self.produtos_selecionados[i]["subtotal"] = calcular_subtotal(
-                    preco_custo, nova_quantidade
+                    valor_compra, nova_quantidade
                 )
                 self._atualizar_tabela()
                 self._marcar_como_modificado()  # NOVO: Marca como modificado
@@ -304,8 +181,7 @@ class _PedidoDialogItems(ComponentMixin):
             {
                 "id": produto.id,
                 "nome": produto.nome,
-                "preco_custo": preco_custo,
-                "preco_venda": preco_venda,  # NOVO CAMPO
+                "valor_compra": valor_compra,
                 "quantidade": quantidade,
                 "subtotal": subtotal,
             }
@@ -440,19 +316,11 @@ class _PedidoDialogItems(ComponentMixin):
 
     def _calcular_total(self):
         """Calcula total do pedido - ATUALIZADO com desconto"""
-        subtotal_centavos = sum(
-            para_centavos(prod["subtotal"]) for prod in self.produtos_selecionados
+        subtotal, total = PedidoUtils.calcular_totais_pedido(
+            self.produtos_selecionados,
+            frete=self.valor_frete,
+            desconto=self.valor_desconto,
         )
-        total_centavos = max(
-            0,
-            subtotal_centavos
-            - para_centavos(self.valor_desconto)
-            + para_centavos(self.valor_frete),
-        )
-        subtotal = float(de_centavos(subtotal_centavos))
-        total = float(de_centavos(total_centavos))
-        # Garantir que o total não seja negativo
-        total = max(0, total)
 
         self.label_subtotal.setText(formatar_moeda(subtotal))
         self.label_desconto.setText(formatar_moeda(self.valor_desconto))
@@ -509,25 +377,21 @@ class _PedidoDialogItems(ComponentMixin):
             ref_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_produtos.setItem(row, 4, ref_item)
 
-            # Preço Custo
-            custo_item = QTableWidgetItem(formatar_moeda(produto["preco_custo"]))
-            custo_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft)
-            self.tabela_produtos.setItem(row, 5, custo_item)
-
-            # Preço Venda
-            venda_item = QTableWidgetItem(formatar_moeda(produto["preco_venda"]))
-            venda_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft)
-            self.tabela_produtos.setItem(row, 6, venda_item)
+            valor_compra_item = QTableWidgetItem(
+                formatar_moeda(produto["valor_compra"])
+            )
+            valor_compra_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft)
+            self.tabela_produtos.setItem(row, 5, valor_compra_item)
 
             # Quantidade
             qtde_item = QTableWidgetItem(str(produto["quantidade"]))
             qtde_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.tabela_produtos.setItem(row, 7, qtde_item)
+            self.tabela_produtos.setItem(row, 6, qtde_item)
 
             # Subtotal
             subtotal_item = QTableWidgetItem(formatar_moeda(produto["subtotal"]))
             subtotal_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.tabela_produtos.setItem(row, 8, subtotal_item)
+            self.tabela_produtos.setItem(row, 7, subtotal_item)
 
         # Rolar para o final da tabela para mostrar o produto recém-adicionado
         if self.produtos_selecionados:

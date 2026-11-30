@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import Database
 from mainerp.data.models import duplicata as duplicata_model
 
@@ -248,3 +249,196 @@ def test_ajustar_parcelas_persiste_novo_valor_em_centavos(database):
     assert database.get_connection().execute(
         "SELECT valor_parcela_centavos FROM duplicatas WHERE id = 6"
     ).fetchone() == (12000,)
+
+
+def _criar_crediario(database, valores, status_primeira="aberto"):
+    with database.transacao() as cursor:
+        cursor.execute("INSERT INTO clientes (id, nome) VALUES (7, 'Cliente')")
+        cursor.execute("INSERT INTO vendas (id, cliente_id) VALUES (42, 7)")
+        for numero, valor in enumerate(valores, 1):
+            cursor.execute(
+                """
+                INSERT INTO duplicatas
+                (id, venda_id, cliente_id, numero_parcela,
+                 valor_parcela_centavos, data_vencimento, status)
+                VALUES (?, 42, 7, ?, ?, date('2026-01-15', ?), ?)
+                """,
+                (
+                    numero,
+                    numero,
+                    valor,
+                    f"+{30 * (numero - 1)} days",
+                    status_primeira if numero == 1 else "aberto",
+                ),
+            )
+
+
+def _receber(valor):
+    return duplicata_model.Duplicata.marcar_como_paga(
+        1, valor, date(2026, 1, 15), "Pix"
+    )
+
+
+def _situacao(database):
+    conexao = database.get_connection()
+    abertas = conexao.execute(
+        "SELECT numero_parcela, valor_parcela_centavos FROM duplicatas "
+        "WHERE status = 'aberto' ORDER BY numero_parcela"
+    ).fetchall()
+    pagas = conexao.execute(
+        "SELECT numero_parcela, valor_original_centavos, valor_recebido_centavos "
+        "FROM duplicatas_pagas ORDER BY numero_parcela"
+    ).fetchall()
+    return abertas, pagas
+
+
+def test_excedente_quita_proximas_parcelas_e_reduz_a_seguinte(database):
+    _criar_crediario(database, [10000, 10000, 10000, 10000])
+
+    assert _receber(250)
+
+    abertas, pagas = _situacao(database)
+    assert abertas == [(3, 5000), (4, 10000)]
+    assert pagas == [(1, 10000, 15000), (2, 10000, 10000)]
+    assert sum(p[2] for p in pagas) == 25000
+
+
+def test_excedente_igual_ao_saldo_quita_venda_sem_duplicar_recebido(database):
+    _criar_crediario(database, [10000, 1000, 10000])
+
+    assert _receber(210)
+
+    abertas, pagas = _situacao(database)
+    assert abertas == []
+    assert sum(p[2] for p in pagas) == 21000
+
+
+def test_pagamento_parcial_divide_diferenca_em_centavos(database):
+    _criar_crediario(database, [10000, 10000, 10000, 10000])
+
+    assert _receber(0.01)
+
+    abertas, pagas = _situacao(database)
+    assert abertas == [(2, 13333), (3, 13333), (4, 13333)]
+    assert sum(a[1] for a in abertas) + pagas[0][2] == 40000
+
+
+@pytest.mark.parametrize(
+    ("valores", "valor", "mensagem"),
+    [
+        ([10000, 10000], 200.01, "R\\$ 200,00"),
+        ([10000], 150, "R\\$ 100,00"),
+        ([10000], 0, "maior que zero"),
+    ],
+)
+def test_recebimento_invalido_nao_altera_parcelas(database, valores, valor, mensagem):
+    _criar_crediario(database, valores)
+    antes = _situacao(database)
+
+    with pytest.raises(ErroERP, match=mensagem):
+        _receber(valor)
+
+    assert _situacao(database) == antes
+
+
+def test_parcela_que_nao_esta_aberta_nao_pode_ser_recebida(database):
+    _criar_crediario(database, [10000, 10000], status_primeira="cancelado")
+
+    with pytest.raises(ErroERP, match="em aberto"):
+        _receber(100)
+
+    assert _situacao(database) == ([(2, 10000)], [])
+
+
+def test_tela_recusa_valor_acima_do_saldo(monkeypatch):
+    from PyQt6.QtWidgets import QApplication
+
+    from mainerp.ui.dialogs import recebimento_dialog
+
+    app = QApplication.instance() or QApplication([])
+    avisos = []
+    monkeypatch.setattr(
+        recebimento_dialog.Duplicata, "saldo_devedor_venda", lambda _venda_id: 200.0
+    )
+    monkeypatch.setattr(
+        recebimento_dialog.Duplicata,
+        "validar_data_recebimento",
+        lambda _venda_id, _data: None,
+    )
+    monkeypatch.setattr(
+        recebimento_dialog.QMessageBox,
+        "warning",
+        lambda *args: avisos.append(args[2]),
+    )
+    dialogo = recebimento_dialog.RecebimentoDialog((1, 7, 42, 1, 100, "2026-01-15"))
+    dialogo.valor_recebido_input.setValue(200.01)
+
+    dialogo._verificar_e_aceitar()
+
+    assert dialogo.result() == 0
+    assert "R$ 200,00" in avisos[0]
+    dialogo.deleteLater()
+    app.processEvents()
+
+
+@pytest.mark.parametrize("data", ["15/01/2026", "15-01-2026", "2026-01-15"])
+def test_recebimento_aceita_datas_no_padrao_brasileiro(database, data):
+    _criar_crediario(database, [10000])
+
+    assert duplicata_model.Duplicata.marcar_como_paga(1, 100, data, "Pix")
+
+    assert database.get_connection().execute(
+        "SELECT data_pagamento, forma_pagamento FROM duplicatas_pagas"
+    ).fetchone() == ("2026-01-15", "Pix")
+
+
+@pytest.mark.parametrize(
+    ("data", "forma", "mensagem"),
+    [
+        ("31/02/2026", "Pix", "Data de recebimento inválida"),
+        ("", "Pix", "Data de recebimento inválida"),
+        (date.today() + timedelta(days=1), "Pix", "futura"),
+        (date(2026, 1, 9), "Pix", "anterior à venda \\(10/01/2026\\)"),
+        (date(2026, 1, 15), "Crediario", "Forma de pagamento inválida"),
+        (date(2026, 1, 15), None, "Forma de pagamento inválida"),
+    ],
+)
+def test_recebimento_recusa_data_ou_forma_invalida(database, data, forma, mensagem):
+    _criar_crediario(database, [10000, 10000])
+    with database.transacao() as cursor:
+        cursor.execute("UPDATE vendas SET data_venda = '2026-01-10' WHERE id = 42")
+    antes = _situacao(database)
+
+    with pytest.raises(ErroERP, match=mensagem):
+        duplicata_model.Duplicata.marcar_como_paga(1, 100, data, forma)
+
+    assert _situacao(database) == antes
+
+
+def test_ajuste_com_excedente_registra_data_e_forma_informadas(database):
+    _criar_crediario(database, [10000, 10000, 10000])
+
+    duplicata_model.Duplicata.ajustar_parcelas_restantes(
+        42, 1, 200, data_pagamento="15/01/2026", forma_pagamento="Dinheiro"
+    )
+
+    assert database.get_connection().execute(
+        "SELECT numero_parcela, data_pagamento, forma_pagamento FROM duplicatas_pagas"
+    ).fetchall() == [(2, "2026-01-15", "Dinheiro")]
+
+
+def test_tela_exibe_dd_mm_aaaa_e_aceita_hifen():
+    from PyQt6.QtWidgets import QApplication
+
+    from mainerp.ui.dialogs import recebimento_dialog
+
+    app = QApplication.instance() or QApplication([])
+    dialogo = recebimento_dialog.RecebimentoDialog((1, 7, 42, 1, 100, "2026-01-15"))
+
+    assert dialogo.data_recebimento.placeholderText() == "DD/MM/AAAA"
+    assert dialogo.data_recebimento.text() == date.today().strftime("%d/%m/%Y")
+    for texto in ("15-01-2026", "15/01/2026"):
+        dialogo.data_recebimento.setText(texto)
+        assert dialogo.get_dados()[1] == date(2026, 1, 15)
+    dialogo.deleteLater()
+    app.processEvents()

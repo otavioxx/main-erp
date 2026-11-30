@@ -19,7 +19,9 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.cliente import Cliente
+from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
     SelectAllDoubleSpinBox,
@@ -27,13 +29,24 @@ from mainerp.domain.utils.helpers import (
     aplicar_maiuscula_formulario,
     formatar_data,
     formatar_moeda,
-    validar_data,
 )
 from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.styles import definir_estado_visual
 from mainerp.ui.theme_tokens import DIMENSOES
 
 logger = logging.getLogger(__name__)
+
+FORMATO_DATA = "%d/%m/%Y"
+
+
+def _converter_data(texto):
+    """Lê a data em DD/MM/AAAA, aceitando também DD-MM-AAAA."""
+    for formato in (FORMATO_DATA, "%d-%m-%Y"):
+        try:
+            return datetime.strptime(texto, formato).date()
+        except ValueError:
+            continue
+    return None
 
 
 class RecebimentoDialog(QDialog):
@@ -125,7 +138,7 @@ class RecebimentoDialog(QDialog):
         valor_layout.addWidget(QLabel("Data do Recebimento:"))
         self.data_recebimento = SelectAllLineEdit()
         self.data_recebimento.setPlaceholderText("DD/MM/AAAA")
-        self.data_recebimento.setText(datetime.now().strftime("%d/%m/%Y"))
+        self.data_recebimento.setText(datetime.now().strftime(FORMATO_DATA))
         self.data_recebimento.textChanged.connect(self._validar_data_input)
         valor_layout.addWidget(self.data_recebimento)
 
@@ -200,7 +213,7 @@ class RecebimentoDialog(QDialog):
     def _validar_data_input(self):
         """Valida data em tempo real"""
         data_texto = self.data_recebimento.text().strip()
-        if data_texto and not validar_data(data_texto):
+        if data_texto and _converter_data(data_texto) is None:
             self._marcar_campo_erro(self.data_recebimento)
         else:
             self._limpar_campo_erro(self.data_recebimento)
@@ -225,14 +238,31 @@ class RecebimentoDialog(QDialog):
             QMessageBox.warning(self, "Aviso", "Informe a data de recebimento.")
             return
 
-        if not validar_data(data_texto):
+        data_recebimento = _converter_data(data_texto)
+        if data_recebimento is None:
             QMessageBox.warning(self, "Aviso", "Data inválida. Use DD/MM/AAAA.")
+            return
+
+        try:
+            Duplicata.validar_data_recebimento(self.duplicata[2], data_recebimento)
+        except ErroERP as erro:
+            QMessageBox.warning(self, "Aviso", str(erro))
             return
 
         valor_recebido_centavos = para_centavos(self.valor_recebido_input.value())
 
         if valor_recebido_centavos <= 0:
             QMessageBox.warning(self, "Aviso", "Valor deve ser maior que zero.")
+            return
+
+        saldo_centavos = para_centavos(Duplicata.saldo_devedor_venda(self.duplicata[2]))
+        if valor_recebido_centavos > saldo_centavos:
+            QMessageBox.warning(
+                self,
+                "Aviso",
+                "O valor recebido excede o saldo devedor da venda.\n"
+                f"Valor máximo: {formatar_moeda(float(de_centavos(saldo_centavos)))}",
+            )
             return
 
         # Verificar se há diferença significativa
@@ -258,12 +288,18 @@ class RecebimentoDialog(QDialog):
         # Determinar o tipo de diferença
         if diferenca_centavos > 0:
             tipo = "maior"
-            acao = "reduzidos"
             simbolo = "+"
+            explicacao = (
+                "O excedente quitará as próximas parcelas por ordem<br>"
+                "de vencimento e reduzirá a seguinte."
+            )
         else:
             tipo = "menor"
-            acao = "aumentados"
             simbolo = "-"
+            explicacao = (
+                "A diferença será dividida entre as próximas parcelas<br>"
+                "ou gerará uma nova parcela, se esta for a última."
+            )
 
         # Título único
         titulo_janela = "Valor Divergente"
@@ -275,8 +311,7 @@ class RecebimentoDialog(QDialog):
     <code>Valor recebido: {formatar_moeda(valor_recebido)}</code><br>
     <code>Diferença:      {simbolo}{formatar_moeda(diferenca)}</code><br><br>
 
-    As próximas parcelas terão seus valores {acao}<br>
-    proporcionalmente para compensar esta diferença.<br><br>
+    {explicacao}<br><br>
 
     Deseja continuar com o recebimento?"""
 
@@ -349,7 +384,9 @@ class RecebimentoDialog(QDialog):
     def get_dados(self):
         """Retorna dados do recebimento"""
         data_texto = self.data_recebimento.text().strip()
-        data_recebimento = datetime.strptime(data_texto, "%d/%m/%Y").date()
+        data_recebimento = _converter_data(data_texto)
+        if data_recebimento is None:
+            raise ValueError("Data de recebimento inválida. Use DD/MM/AAAA.")
 
         if self.rb_dinheiro.isChecked():
             forma = "Dinheiro"

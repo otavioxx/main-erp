@@ -1,12 +1,87 @@
 import pytest
 
 from mainerp.data.database import Database
+from mainerp.data.models import base_model
 from mainerp.data.money import para_centavos
 from mainerp.domain.utils.venda_utils import (
     VendaCalculator,
     VendaRepository,
+    VendaUtils,
     VendaValidator,
 )
+
+
+@pytest.fixture
+def database_para_validacao(tmp_path, monkeypatch):
+    database = Database(str(tmp_path / "venda_validacao.db"))
+    monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    with database.transacao() as cursor:
+        cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
+        cursor.execute(
+            """
+            INSERT INTO produtos
+            (id, nome, preco_custo_centavos, preco_venda_centavos, estoque)
+            VALUES (1, 'Produto', 500, 1000, 5)
+            """
+        )
+    yield database
+    database.close_connection()
+
+
+@pytest.mark.parametrize(
+    ("produto", "desconto", "mensagem"),
+    [
+        ({"id": True, "preco": 10, "quantidade": 1, "subtotal": 10}, 0, "Produto"),
+        ({"id": 1, "preco": 10, "quantidade": 0, "subtotal": 0}, 0, "quantidade"),
+        ({"id": 1, "preco": 10, "quantidade": 1.5, "subtotal": 15}, 0, "quantidade"),
+        ({"id": 1, "preco": 0, "quantidade": 1, "subtotal": 0}, 0, "preço"),
+        ({"id": 1, "preco": 10, "quantidade": 1}, 0, "Subtotal"),
+        ({"id": 1, "preco": 10, "quantidade": 1, "subtotal": 9}, 0, "Subtotal"),
+        ({"id": 1, "preco": 10, "quantidade": 1, "subtotal": 10}, -1, "negativo"),
+        ({"id": 1, "preco": 10, "quantidade": 1, "subtotal": 10}, 10, "0,01"),
+        ({"id": 1, "preco": 10, "quantidade": 1, "subtotal": 10}, 11, "superar"),
+    ],
+)
+def test_validar_venda_para_finalizacao_recusa_dados_invalidos(
+    produto, desconto, mensagem
+):
+    valido, erro = VendaValidator.validar_venda_para_finalizacao(
+        {"id": 1}, [produto], desconto
+    )
+
+    assert not valido
+    assert mensagem.casefold() in erro.casefold()
+
+
+@pytest.mark.parametrize("cliente", [{"id": 0}, {"id": True}, {"id": None}])
+def test_validar_venda_recusa_cliente_com_identificador_invalido(cliente):
+    produtos = [{"id": 1, "preco": 10, "quantidade": 1, "subtotal": 10}]
+
+    valido, erro = VendaValidator.validar_venda_para_finalizacao(cliente, produtos)
+
+    assert not valido
+    assert "Cliente inválido" in erro
+
+
+def test_validar_finalizacao_reune_dados_desconto_e_estoque(
+    database_para_validacao,
+):
+    produtos = [{"id": 1, "preco": 10, "quantidade": 1, "subtotal": 10}]
+
+    assert VendaUtils.validar_finalizacao({"id": 1}, produtos, desconto=9.99) == (
+        True,
+        "",
+    )
+    assert VendaUtils.validar_finalizacao({"id": 1}, produtos, desconto=10) == (
+        False,
+        "O total da venda deve ser de pelo menos R$ 0,01.",
+    )
+    with database_para_validacao.transacao() as cursor:
+        cursor.execute("UPDATE produtos SET estoque = 0 WHERE id = 1")
+    assert VendaUtils.validar_finalizacao({"id": 1}, produtos) == (
+        False,
+        "Estoque insuficiente para produto ID 1: 0 disponível(is), 1 solicitado(s)",
+    )
 
 
 @pytest.mark.parametrize(

@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: pluma-release-publicacao
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -23,6 +28,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify tag matches application version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python instalador/criar_release.py --verificar-tag "$RELEASE_TAG"
+
+      - name: Verify release is newer than latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python -m publicacao.verificar_release "$RELEASE_TAG"
+
       - name: Install Qt system libraries
         run: |
           sudo apt-get update
@@ -30,11 +46,6 @@ jobs:
 
       - name: Install development dependencies
         run: python -m pip install -r requirements-dev.txt
-
-      - name: Verify tag matches application version
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: python instalador/criar_release.py --verificar-tag "$RELEASE_TAG"
 
       - name: Run Ruff
         run: python -m ruff check .
@@ -75,6 +86,8 @@ jobs:
             echo "Seção da versão ausente ou sem alterações em CHANGELOG.md" >&2
             exit 1
           }
+
+          python -m publicacao.verificar_release "$RELEASE_TAG"
 
           gh release create "$RELEASE_TAG" \
             "dist/MainERP-${RELEASE_TAG#v}.zip" \

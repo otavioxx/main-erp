@@ -519,49 +519,41 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             self._mostrar_erro("Erro ao excluir venda", "ID da venda não encontrado")
             return
 
-        # Verificar parcelas pagas
-        if self._tem_parcelas_pagas(venda_id):
-            self._mostrar_aviso(
-                f"Não é possível excluir a venda #{venda_id}.\n"
-                "Existem parcelas pagas associadas a esta venda."
-            )
-            return
+        try:
+            pode_excluir, motivo = venda.pode_ser_excluida()
+            if not pode_excluir:
+                self._mostrar_aviso(
+                    f"Não é possível excluir a venda #{venda_id}.\n{motivo}"
+                )
+                return
 
-        # Confirmar exclusão
-        if self._confirmar_exclusao(venda):
-            try:
-                VendaUtils.devolver_estoque(venda_id)
+            if self._confirmar_exclusao(venda):
                 venda.excluir()
                 self._carregar_vendas()
                 self.tabela_vendas.clearSelection()
                 self._mostrar_sucesso("Venda excluída com sucesso!")
-            except Exception as e:
-                registrar_excecao(
-                    __name__,
-                    "Exception handled in VendaView._excluir_venda in views/venda_view.py",
-                )
-                self._mostrar_erro("Erro ao excluir venda", str(e))
-
-    def _tem_parcelas_pagas(self, venda_id):
-        """Verifica se a venda tem parcelas pagas"""
-        try:
-            return VendaUtils.verificar_parcelas_pagas(venda_id)
         except Exception as e:
             registrar_excecao(
                 __name__,
-                "Exception handled in VendaView._tem_parcelas_pagas in views/venda_view.py",
+                "Exception handled in VendaView._excluir_venda in views/venda_view.py",
             )
-            self._mostrar_erro("Erro ao verificar parcelas pagas", str(e))
-            return True  # Em caso de erro, assume que tem parcelas para segurança
+            self._mostrar_erro("Erro ao excluir venda", str(e))
 
     def _confirmar_exclusao(self, venda):
         """Confirma a exclusão da venda"""
+        aviso_entrada = (
+            f"Entrada registrada: {formatar_moeda(venda.valor_entrada)}\n"
+            "A exclusão não estorna esse valor e remove o registro da entrada.\n\n"
+            if venda.valor_entrada > 0
+            else ""
+        )
         resposta = QMessageBox.question(
             self,
             "Confirmar Exclusão",
             f"Tem certeza que deseja excluir a venda #{venda.id}?\n"
             f"Data: {formatar_data(venda.data_venda)}\n"
             f"Total: {formatar_moeda(venda.total)}\n\n"
+            f"{aviso_entrada}"
             "Esta ação não pode ser desfeita!",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )

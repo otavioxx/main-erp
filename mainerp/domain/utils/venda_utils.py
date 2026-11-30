@@ -6,7 +6,6 @@ Centraliza toda a lógica de negócio relacionada a vendas
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.money import de_centavos, para_centavos
@@ -15,6 +14,12 @@ from mainerp.domain.utils.helpers import converter_data_string
 
 class VendaValidator:
     """Validador para regras de negócio de vendas"""
+
+    @staticmethod
+    def validar_total_centavos(total_centavos: int) -> tuple[bool, str]:
+        if total_centavos < 1:
+            return False, "O total da venda deve ser de pelo menos R$ 0,01."
+        return True, ""
 
     @staticmethod
     def validar_produto_para_venda(produto) -> tuple[bool, str]:
@@ -50,30 +55,89 @@ class VendaValidator:
 
     @staticmethod
     def validar_venda_para_finalizacao(
-        cliente, produtos: list[dict]
+        cliente, produtos: list[dict], desconto: float = 0
     ) -> tuple[bool, str]:
         """Valida se venda pode ser finalizada"""
         if not cliente:
             return False, "Cliente deve ser selecionado"
 
+        cliente_id = (
+            cliente.get("id")
+            if isinstance(cliente, dict)
+            else getattr(cliente, "id", None)
+        )
+        if (
+            not isinstance(cliente_id, int)
+            or isinstance(cliente_id, bool)
+            or cliente_id <= 0
+        ):
+            return False, "Cliente inválido"
+
         if not produtos:
             return False, "Adicione pelo menos um produto à venda"
 
-        # Validar produtos individualmente
-        for produto in produtos:
-            if produto.get("quantidade", 0) <= 0:
+        subtotal_centavos = 0
+        for indice, produto in enumerate(produtos, start=1):
+            if not isinstance(produto, dict):
+                return False, f"Item {indice} da venda inválido"
+
+            produto_id = produto.get("id")
+            if (
+                not isinstance(produto_id, int)
+                or isinstance(produto_id, bool)
+                or produto_id <= 0
+            ):
+                return False, f"Produto inválido no item {indice} da venda"
+
+            quantidade = produto.get("quantidade")
+            if (
+                not isinstance(quantidade, int)
+                or isinstance(quantidade, bool)
+                or quantidade <= 0
+            ):
                 return (
                     False,
                     f"Produto '{produto.get('nome', 'Desconhecido')}' com quantidade inválida",
                 )
 
-            if produto.get("preco", 0) <= 0:
+            try:
+                preco_centavos = para_centavos(produto["preco"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                return (
+                    False,
+                    f"Produto '{produto.get('nome', 'Desconhecido')}' com preço inválido",
+                )
+            if preco_centavos <= 0:
                 return (
                     False,
                     f"Produto '{produto.get('nome', 'Desconhecido')}' com preço inválido",
                 )
 
-        return True, ""
+            subtotal_item_centavos = preco_centavos * quantidade
+            try:
+                subtotal_informado = para_centavos(produto["subtotal"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                return False, f"Subtotal inválido no item {indice} da venda"
+            if subtotal_informado != subtotal_item_centavos:
+                return False, f"Subtotal divergente no item {indice} da venda"
+
+            subtotal_centavos += subtotal_item_centavos
+
+        try:
+            desconto_centavos = para_centavos(desconto)
+        except (TypeError, ValueError, OverflowError):
+            return False, "Desconto da venda inválido"
+        if desconto_centavos < 0:
+            return False, "Desconto da venda não pode ser negativo"
+        if desconto_centavos > subtotal_centavos:
+            return (
+                False,
+                "Desconto da venda não pode superar o subtotal; "
+                "o total deve ser de pelo menos R$ 0,01.",
+            )
+
+        total_centavos = max(0, subtotal_centavos - desconto_centavos)
+        return VendaValidator.validar_total_centavos(total_centavos)
 
 
 class VendaCalculator:
@@ -290,7 +354,21 @@ class VendaRepository:
         """Verifica se venda possui parcelas pagas"""
         query = "SELECT COUNT(*) FROM duplicatas_pagas WHERE venda_id = ?"
         resultado = DatabaseUtils.executar_query(query, (venda_id,))
-        return resultado[0][0] > 0 if resultado else False
+        if not resultado:
+            raise ErroERP("Não foi possível verificar as parcelas pagas da venda")
+        if resultado[0][0] > 0:
+            return True
+
+        resultado = DatabaseUtils.executar_query(
+            """
+            SELECT 1 FROM duplicatas
+            WHERE venda_id = ?
+              AND (status = 'pago' OR (data_pagamento IS NOT NULL AND data_pagamento <> ''))
+            LIMIT 1
+            """,
+            (venda_id,),
+        )
+        return bool(resultado)
 
     @staticmethod
     def obter_resumo_periodo(data_inicio: str, data_fim: str) -> dict[str, Any]:
@@ -378,31 +456,32 @@ class VendaEstoqueManager:
 
     @staticmethod
     def verificar_disponibilidade_produtos(
-        produtos: list[dict[str, Any]],
+        produtos: list[dict[str, Any]], condicional_origem_id: int | None = None
     ) -> tuple[bool, str]:
-        """Verifica se todos os produtos têm estoque suficiente"""
-        try:
-            for produto in produtos:
-                query = "SELECT estoque FROM produtos WHERE id = ?"
-                resultado = DatabaseUtils.executar_query(query, (produto["id"],))
+        """Verifica estoque disponível, descontando reservas de condicionais."""
+        from mainerp.data.models.produto import Produto
 
-                if not resultado:
-                    return False, f"Produto ID {produto['id']} não encontrado"
-
-                estoque_atual = resultado[0][0]
-                if produto["quantidade"] > estoque_atual:
-                    return (
-                        False,
-                        f"Estoque insuficiente para produto ID {produto['id']}",
-                    )
-
-            return True, ""
-        except Exception as e:
-            registrar_excecao(
-                __name__,
-                "Exception handled in VendaEstoqueManager.verificar_disponibilidade_produtos in utils/venda_utils.py",
+        quantidades: dict[int, int] = {}
+        for produto in produtos:
+            produto_id = produto["id"]
+            quantidades[produto_id] = (
+                quantidades.get(produto_id, 0) + produto["quantidade"]
             )
-            return False, f"Erro ao verificar estoque: {e!s}"
+
+        for produto_id, quantidade in quantidades.items():
+            produto = Produto.buscar_por_id(produto_id)
+            if produto is None:
+                return False, f"Produto ID {produto_id} não encontrado"
+
+            disponivel = produto.calcular_estoque_disponivel(condicional_origem_id)
+            if quantidade > disponivel:
+                return (
+                    False,
+                    f"Estoque insuficiente para produto ID {produto_id}: "
+                    f"{disponivel} disponível(is), {quantidade} solicitado(s)",
+                )
+
+        return True, ""
 
 
 class VendaUtils:
@@ -489,9 +568,20 @@ class VendaUtils:
         )
 
     @classmethod
-    def validar_finalizacao(cls, cliente, produtos: list[dict]) -> tuple[bool, str]:
-        """Valida se venda pode ser finalizada"""
-        return cls.validator.validar_venda_para_finalizacao(cliente, produtos)
+    def validar_finalizacao(
+        cls,
+        cliente,
+        produtos: list[dict],
+        desconto: float = 0,
+        condicional_origem_id: int | None = None,
+    ) -> tuple[bool, str]:
+        """Valida os dados e o estoque disponível antes de finalizar a venda."""
+        valido, erro = cls.validator.validar_venda_para_finalizacao(
+            cliente, produtos, desconto
+        )
+        if not valido:
+            return valido, erro
+        return cls.verificar_estoque_disponivel(produtos, condicional_origem_id)
 
     @classmethod
     def calcular_subtotal_item(cls, preco: float, quantidade: int) -> float:
@@ -515,7 +605,11 @@ class VendaUtils:
 
     @classmethod
     def verificar_estoque_disponivel(
-        cls, produtos: list[dict[str, Any]]
+        cls,
+        produtos: list[dict[str, Any]],
+        condicional_origem_id: int | None = None,
     ) -> tuple[bool, str]:
         """Verifica estoque disponível"""
-        return cls.estoque_manager.verificar_disponibilidade_produtos(produtos)
+        return cls.estoque_manager.verificar_disponibilidade_produtos(
+            produtos, condicional_origem_id
+        )

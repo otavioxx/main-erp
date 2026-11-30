@@ -3,6 +3,8 @@ Dialog de Condicional - Versão com Frame de Entrada Rápida - LAYOUT AJUSTADO
 Com suporte a redimensionamento inteligente via DialogSizeMixin
 """
 
+from datetime import datetime
+
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication,
@@ -38,6 +40,7 @@ class CondicionalDialog(
     def __init__(self, condicional_id=None, parent=None):
         super().__init__(parent)
         self.condicional_id = condicional_id
+        self.data_condicional = datetime.now().date()
         self.produtos_selecionados = []
         self.cliente_selecionado: Cliente | None = None
         self.desconto_total = 0.0
@@ -79,7 +82,9 @@ class CondicionalDialog(
             if reply == QMessageBox.StandardButton.Save:
                 # Tenta salvar
                 try:
-                    self._salvar_condicional()
+                    if not self._salvar_condicional():
+                        event.ignore()
+                        return
                     event.accept()  # Fecha após salvar
                 except Exception as e:
                     registrar_excecao(

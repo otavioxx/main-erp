@@ -61,9 +61,18 @@ launcher e recria os atalhos, sem apagar dados.
 
 ### Local de instalação
 
-Use o destino padrão. A opção `--destino` altera a pasta do sistema, mas não altera
-automaticamente o local de dados usado pelo aplicativo; instalações existentes podem depender
-desse comportamento. Não use essa opção para uma instalação nova do cliente.
+Use o destino padrão para instalações de clientes. Destinos alternativos de `--destino` são
+restritos a testes sem atalhos: exigem `--sem-atalhos` e `MAINERP_DATA` com caminho absoluto
+fora da pasta de dados padrão e separado da pasta `sistema`. Defina uma pasta de dados
+exclusiva para o teste antes de executar o instalador e mantenha a variável definida sempre
+que abrir esse launcher. A opção não altera o local de dados de instalações existentes nem
+configura atalhos para ele.
+
+Instalações anteriores em destinos alternativos não são migradas automaticamente. Para
+atualizar seu launcher com este instalador, use `--sem-atalhos` e informe explicitamente o
+local de dados existente em `MAINERP_DATA`; o instalador recusa a pasta de dados padrão.
+Se o atalho anterior depender de outra configuração de ambiente, preserve-a. Em caso de
+dúvida sobre o local dos dados, interrompa e procure suporte.
 
 ### Atalhos
 
@@ -182,6 +191,35 @@ sido removidas. Os backups pré-migração ficam em `dados\backups\`.
   remoção; confirme `current.txt` e o espaço livre em disco.
 - **Não apague `.ruim` esperando reinstalar o mesmo ZIP:** releases já existentes não são
   instaladas novamente. Corrija o problema, aumente a versão e gere um novo pacote.
+
+### Trava legada de atualização
+
+Se `launcher.log` registrar `Trava de launcher antigo encontrada; atualização adiada.`,
+o launcher encontrou `sistema\.update.lock` e não processou as atualizações nessa abertura.
+A trava legada era uma pasta e não identifica de forma confiável quem a está usando. A data
+de modificação, por si só, não prova que ela esteja abandonada.
+
+Para recuperar uma instalação local, somente com acesso exclusivo ao computador e à pasta
+de instalação:
+
+1. Feche o PLUMA e aguarde o término de qualquer instalador ou atualização. Impeça novas
+   aberturas por atalhos, tarefas agendadas e outras sessões de usuário.
+2. Reinicie o Windows em modo de segurança, sem rede, e não abra o PLUMA nem o instalador.
+   Confirme que nenhum processo, tarefa ou outra sessão possa acessar a instalação enquanto
+   o procedimento é realizado. Se a pasta for compartilhada ou não for possível garantir
+   acesso exclusivo, interrompa e procure suporte.
+3. Na pasta `sistema` da instalação afetada, confira se `.update.lock` é uma pasta vazia.
+   Se for arquivo, link, não estiver vazia ou houver dúvida sobre sua origem, não a altere
+   e procure suporte. Não altere `.update.lockfile`: ela pertence à trava atual.
+4. Renomeie somente `.update.lock` para `.update.lock.inativa`, preservando a pasta para
+   diagnóstico. Se o nome de destino já existir ou a renomeação falhar, interrompa; não
+   sobrescreva nem remova arquivos.
+5. Reinicie o Windows normalmente, abra o PLUMA pelo atalho e confira o resultado em
+   `sistema\logs\launcher.log`. A ausência da mensagem de trava não confirma, por si só,
+   que uma atualização foi instalada.
+
+Não execute esse procedimento durante uma atualização, nem remova a trava automaticamente
+por idade. A renomeação não altera `dados\`, releases ou runtimes.
 
 ### Mensagem `No module named 'cryptography'`
 

@@ -46,31 +46,33 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 ### Distribuição e compatibilidade
 
 - [ ] Recusar publicação de versão igual ou inferior à última release antes de marcar como `latest`.
-- [ ] `--destino` do instalador: corrigir (definir `MAINERP_DATA`) ou restringir explicitamente. Até lá, usar o destino padrão.
-- [ ] Definir procedimento seguro para a trava legada `.update.lock`, sem apagar trava em uso.
+  - [x] Validar a versão no workflow atual antes do empacotamento e novamente antes da publicação.
+  - [ ] Definir proteção para tags que apontem para workflows anteriores e para publicações externas.
+- [x] Restringir `--destino` alternativo a instalações sem atalhos com `MAINERP_DATA` explícito.
+- [x] Definir procedimento seguro para a trava legada `.update.lock`, sem apagar trava em uso.
 - [x] Adotar centavos como fonte única e remover as colunas `REAL` pela migração 4, validada em cópia do banco.
   - [x] Validar pelo instalador o launcher compatível e o bloqueio da migração 4 com launcher antigo.
   - [x] Atualizar o launcher das instalações em uso antes de distribuir a migração 4.
-- [ ] SQLite: o adaptador de datas padrão está obsoleto desde o Python 3.12. Hoje funciona, mas pode ser removido numa versão futura. Vale registrar adaptadores de data explicitamente.
+- [x] Registrar adaptadores explícitos de `date` e `datetime` no SQLite, preservando o formato ISO existente.
 
 ### Regras de negócio e validações
 
-- [ ] Unificar o cálculo do total do pedido (subtotal - desconto + frete) entre modelo, utilitários e tela.
-- [ ] Restringir recebimento e cancelamento a pedidos pendentes, impedindo recebimento duplicado.
-- [ ] Definir se o recebimento substitui custo e preço de venda do produto e se deve manter a margem padrão de 30%.
-- [ ] Validar no modelo quantidades e valores dos itens do pedido, além das validações da tela.
-- [ ] Adicionar testes para transições de status, recebimento duplicado e validação dos itens.
-- [ ] Definir como itens em condicionais ativas afetam o estoque disponível e aplicar a regra na venda, devolução e conversão.
-- [ ] Validar no modelo das condicionais quantidades, preços, descontos e transições de status.
-- [ ] Unificar o prazo padrão de devolução e validar as datas informadas na condicional.
-- [ ] Adicionar testes para estoque, validações, estados e prazos de condicionais.
-- [ ] Definir a regra para desconto total e venda com valor zero, alinhando as formas de pagamento.
-- [ ] Centralizar as validações da venda no fluxo comum e revalidar o estoque ao finalizar.
-- [ ] Unificar as regras de cancelamento e exclusão, impedindo devolução duplicada de estoque e exclusão com parcelas pagas.
-- [ ] Adicionar testes para validações, valor zero, estoque e transições de cancelamento/exclusão.
-- [ ] Definir a regra para pagamentos parciais e excedentes no crediário, incluindo valores acima do saldo devedor.
-- [ ] Validar no modelo valor, data e forma de pagamento dos recebimentos.
-- [ ] Redistribuir diferenças entre parcelas em centavos, sem perda por arredondamento.
+- [x] Unificar o cálculo do total do pedido (subtotal - desconto + frete) entre modelo, utilitários e tela.
+- [x] Restringir recebimento e cancelamento a pedidos pendentes, impedindo recebimento duplicado.
+- [x] Registrar nos pedidos apenas valor de compra e quantidade; recebimento altera só o estoque e o produto exibe o histórico de entradas.
+- [x] Validar no modelo quantidades e valores dos itens do pedido, além das validações da tela.
+- [x] Adicionar testes para transições de status, recebimento duplicado e validação dos itens.
+- [x] Definir como itens em condicionais ativas afetam o estoque disponível e aplicar a regra na venda, devolução e conversão.
+- [x] Validar no modelo das condicionais quantidades, preços, descontos e transições de status.
+- [x] Unificar o prazo padrão de devolução e validar as datas informadas na condicional.
+- [x] Adicionar testes para estoque, validações, estados e prazos de condicionais.
+- [x] Definir a regra para desconto total e venda com valor zero: mínimo de R$ 0,01 em todas as formas de pagamento.
+- [x] Centralizar as validações da venda no fluxo comum e revalidar o estoque ao finalizar.
+- [x] Unificar as regras de cancelamento e exclusão, impedindo devolução duplicada de estoque e exclusão com parcelas pagas.
+- [x] Adicionar testes para validações, valor zero, estoque e transições de cancelamento/exclusão.
+- [x] Definir a regra para pagamentos parciais e excedentes no crediário, incluindo valores acima do saldo devedor.
+- [x] Validar no modelo valor, data e forma de pagamento dos recebimentos.
+- [x] Redistribuir diferenças entre parcelas em centavos, sem perda por arredondamento.
 - [ ] Definir e padronizar o intervalo mensal dos vencimentos das parcelas.
 - [ ] Adicionar testes para pagamentos parciais/excedentes, validações, arredondamento e vencimentos.
 - [ ] Definir regras para devolução parcial, valor líquido após descontos, destino do item e opções de ressarcimento, respeitando os direitos do consumidor.
@@ -137,7 +139,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 ### C2. Aparência
 
-- [ ] Definir o padrão visual dos relatórios, alinhado a `docs/identidade_visual.md`: cabeçalho, tipografia, cores de tabela e rodapé.
+- [ ] Definir o padrão visual dos relatórios, alinhado a `docs/identidade_visual.md`: cabeçalho, tipografia, cores de tabela e rodapé, otimizados para impressão em impressora toner.
 - [ ] Registrar uma fonte TTF livre, com licença verificada, no ReportLab no lugar da Helvetica padrão, e incluí-la no gerador de release.
 - [ ] Extrair componentes compartilhados (cabeçalho, estilos, tabelas, rodapé com paginação).
 

@@ -1,6 +1,6 @@
 # \erp\model\duplicata.py
 import logging
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import obter_database
@@ -394,13 +394,167 @@ class Duplicata:
             ) + _converter_valores_duplicatas(pagas, aberta=False)
 
     @staticmethod
-    def marcar_como_paga(duplicata_id, valor_recebido, data_pagamento, forma_pagamento):
+    def _buscar_parcelas_restantes(cursor, venda_id, duplicata_id):
+        cursor.execute(
+            """
+            SELECT id, numero_parcela, valor_parcela_centavos, cliente_id,
+                   data_vencimento
+            FROM duplicatas
+            WHERE venda_id = ? AND id != ? AND status = 'aberto'
+            ORDER BY data_vencimento, numero_parcela
+            """,
+            (venda_id, duplicata_id),
+        )
+        return cursor.fetchall()
+
+    @staticmethod
+    def _validar_valor_recebido(valor_recebido_centavos, saldo_centavos):
+        if valor_recebido_centavos <= 0:
+            raise ErroERP("O valor recebido deve ser maior que zero.")
+        if valor_recebido_centavos > saldo_centavos:
+            saldo = f"{de_centavos(saldo_centavos):.2f}".replace(".", ",")
+            raise ErroERP(
+                "O valor recebido excede o saldo devedor da venda. "
+                f"Valor máximo: R$ {saldo}"
+            )
+
+    @staticmethod
+    def _normalizar_forma_pagamento(forma_pagamento):
+        from mainerp.data.models.venda import FormaPagamento
+
+        formas = (FormaPagamento.DINHEIRO, FormaPagamento.PIX, FormaPagamento.CARTAO)
+        if forma_pagamento not in formas:
+            raise ErroERP(
+                "Forma de pagamento inválida para recebimento. Use Dinheiro, Pix ou Cartão."
+            )
+        return forma_pagamento
+
+    @staticmethod
+    def _normalizar_data_pagamento(cursor, venda_id, data_pagamento):
+        """Converte a data recebida e valida contra hoje e a data da venda.
+
+        Aceita `date` ou texto em DD/MM/AAAA, DD-MM-AAAA ou AAAA-MM-DD; o retorno é
+        `date`, gravado pelo banco no padrão AAAA-MM-DD usado nos filtros.
+        """
+        if isinstance(data_pagamento, datetime):
+            data = data_pagamento.date()
+        elif isinstance(data_pagamento, date):
+            data = data_pagamento
+        else:
+            data = None
+            texto = str(data_pagamento or "").strip()
+            for formato in ("%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d"):
+                try:
+                    data = datetime.strptime(texto, formato).date()
+                    break
+                except ValueError:
+                    continue
+            if data is None:
+                raise ErroERP("Data de recebimento inválida. Use DD/MM/AAAA.")
+
+        if data > date.today():
+            raise ErroERP("A data de recebimento não pode ser futura.")
+
+        cursor.execute("SELECT date(data_venda) FROM vendas WHERE id = ?", (venda_id,))
+        linha = cursor.fetchone()
+        if linha and linha[0] and data.isoformat() < linha[0]:
+            data_venda = datetime.strptime(linha[0], "%Y-%m-%d").strftime("%d/%m/%Y")
+            raise ErroERP(
+                f"A data de recebimento não pode ser anterior à venda ({data_venda})."
+            )
+        return data
+
+    @staticmethod
+    def validar_data_recebimento(venda_id, data_pagamento):
+        """Valida a data de recebimento; lança ErroERP com o motivo."""
         with obter_database().transacao() as cursor:
-            # Buscar duplicata
+            return Duplicata._normalizar_data_pagamento(
+                cursor, venda_id, data_pagamento
+            )
+
+    @staticmethod
+    def _aplicar_diferenca(
+        cursor,
+        venda_id,
+        parcela,
+        restantes,
+        diferenca_centavos,
+        data_pagamento,
+        forma_pagamento,
+    ):
+        """Aplica nas parcelas restantes a diferença do recebimento.
+
+        A falta é dividida entre as restantes; o excedente quita parcelas por ordem
+        de vencimento e reduz a seguinte. Retorna, em centavos, o valor registrado
+        nas parcelas quitadas pelo excedente.
+        """
+        cliente_id, numero_parcela, data_vencimento = parcela
+        if diferenca_centavos < 0:
+            falta = -diferenca_centavos
+            if not restantes:
+                Duplicata._criar_parcela_pendente(
+                    cursor, venda_id, cliente_id, numero_parcela, data_vencimento, falta
+                )
+                return 0
+            base, resto = divmod(falta, len(restantes))
+            for indice, (parcela_id, _numero, valor, _cliente, _venc) in enumerate(
+                restantes
+            ):
+                acrescimo = base + (1 if indice >= len(restantes) - resto else 0)
+                cursor.execute(
+                    "UPDATE duplicatas SET valor_parcela_centavos = ? WHERE id = ?",
+                    (valor + acrescimo, parcela_id),
+                )
+            return 0
+
+        excedente = diferenca_centavos
+        quitado = 0
+        for parcela_id, numero, valor, cliente, vencimento in restantes:
+            if excedente <= 0:
+                break
+            if excedente >= valor:
+                Duplicata._registrar_pagamento(
+                    cursor,
+                    venda_id,
+                    cliente if cliente is not None else cliente_id,
+                    numero,
+                    valor,
+                    valor,
+                    vencimento,
+                    data_pagamento,
+                    forma_pagamento,
+                )
+                cursor.execute("DELETE FROM duplicatas WHERE id = ?", (parcela_id,))
+                excedente -= valor
+                quitado += valor
+            else:
+                cursor.execute(
+                    "UPDATE duplicatas SET valor_parcela_centavos = ? WHERE id = ?",
+                    (valor - excedente, parcela_id),
+                )
+                excedente = 0
+        return quitado
+
+    @staticmethod
+    def saldo_devedor_venda(venda_id):
+        """Soma, em reais, as parcelas em aberto da venda."""
+        with obter_database().transacao() as cursor:
             cursor.execute(
                 """
-                SELECT id, venda_id, cliente_id, numero_parcela,
-                       valor_parcela_centavos, data_vencimento
+                SELECT COALESCE(SUM(valor_parcela_centavos), 0) FROM duplicatas
+                WHERE venda_id = ? AND status = 'aberto'
+                """,
+                (venda_id,),
+            )
+            return float(de_centavos(cursor.fetchone()[0]))
+
+    @staticmethod
+    def marcar_como_paga(duplicata_id, valor_recebido, data_pagamento, forma_pagamento):
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                SELECT venda_id, cliente_id, numero_parcela,
+                       valor_parcela_centavos, data_vencimento, status
                 FROM duplicatas WHERE id = ?
                 """,
                 (duplicata_id,),
@@ -408,156 +562,72 @@ class Duplicata:
             duplicata = cursor.fetchone()
             if not duplicata:
                 raise ErroERP("Duplicata não encontrada")
+            (
+                venda_id,
+                cliente_id,
+                numero_parcela,
+                valor_original_centavos,
+                data_vencimento,
+                status,
+            ) = duplicata
+            if status != "aberto":
+                raise ErroERP("Apenas parcelas em aberto podem ser recebidas.")
 
-            valor_original_centavos = duplicata[4]
-            venda_id = duplicata[1]
-            cliente_id = duplicata[2]
-            numero_parcela = duplicata[3]
-            data_vencimento = duplicata[5]
-
-            # Calcular diferença
+            forma_pagamento = Duplicata._normalizar_forma_pagamento(forma_pagamento)
+            data_pagamento = Duplicata._normalizar_data_pagamento(
+                cursor, venda_id, data_pagamento
+            )
             valor_recebido_centavos = para_centavos(valor_recebido)
-            diferenca_centavos = valor_recebido_centavos - valor_original_centavos
-            diferenca = float(de_centavos(diferenca_centavos))
-
-            # Buscar parcelas restantes
-            cursor.execute(
-                """
-                SELECT id, numero_parcela, valor_parcela_centavos FROM duplicatas
-                WHERE venda_id = ? AND id != ? AND status = 'aberto'
-                ORDER BY numero_parcela
-            """,
-                (venda_id, duplicata_id),
+            restantes = Duplicata._buscar_parcelas_restantes(
+                cursor, venda_id, duplicata_id
+            )
+            Duplicata._validar_valor_recebido(
+                valor_recebido_centavos,
+                valor_original_centavos + sum(p[2] for p in restantes),
             )
 
-            parcelas_restantes = cursor.fetchall()
-            qtd_restantes = len(parcelas_restantes)
+            quitado = Duplicata._aplicar_diferenca(
+                cursor,
+                venda_id,
+                (cliente_id, numero_parcela, data_vencimento),
+                restantes,
+                valor_recebido_centavos - valor_original_centavos,
+                data_pagamento,
+                forma_pagamento,
+            )
 
-            if qtd_restantes == 0 and diferenca_centavos < 0:
-                Duplicata._criar_parcela_pendente(
-                    cursor,
-                    venda_id,
-                    cliente_id,
-                    numero_parcela,
-                    data_vencimento,
-                    -diferenca_centavos,
-                )
-
-            # Se há diferença e parcelas restantes, redistribuir
-            if qtd_restantes > 0 and abs(diferenca) > 1e-9:
-                ajuste_por_parcela = round(diferenca / qtd_restantes, 2)
-
-                # Verificar se precisa quitar parcelas automaticamente
-                if diferenca > 0:  # Pagou a mais
-                    # Calcular o total das parcelas restantes
-                    total_parcelas_restantes = sum(
-                        float(de_centavos(p[2])) for p in parcelas_restantes
-                    )
-
-                    if diferenca >= total_parcelas_restantes:
-                        # O valor pago é suficiente para quitar todas as parcelas restantes
-                        for (
-                            parcela_id,
-                            num_parcela,
-                            valor_parcela,
-                        ) in parcelas_restantes:
-                            # Inserir na tabela de pagas
-                            Duplicata._registrar_pagamento(
-                                cursor,
-                                venda_id,
-                                cliente_id,
-                                num_parcela,
-                                valor_parcela,
-                                valor_parcela,
-                                data_vencimento,
-                                data_pagamento,
-                                forma_pagamento,
-                            )
-
-                            # Remover da tabela duplicatas
-                            cursor.execute(
-                                "DELETE FROM duplicatas WHERE id = ?", (parcela_id,)
-                            )
-                    else:
-                        # Redistribuir a diferença normalmente
-                        for (
-                            parcela_id,
-                            num_parcela,
-                            valor_parcela,
-                        ) in parcelas_restantes:
-                            valor_parcela_reais = float(de_centavos(valor_parcela))
-                            novo_valor = valor_parcela_reais - ajuste_por_parcela
-
-                            if novo_valor <= 0:
-                                # Parcela quitada automaticamente
-                                Duplicata._registrar_pagamento(
-                                    cursor,
-                                    venda_id,
-                                    cliente_id,
-                                    num_parcela,
-                                    valor_parcela,
-                                    valor_parcela,
-                                    data_vencimento,
-                                    data_pagamento,
-                                    forma_pagamento,
-                                )
-
-                                cursor.execute(
-                                    "DELETE FROM duplicatas WHERE id = ?", (parcela_id,)
-                                )
-                            else:
-                                # Atualizar valor da parcela
-                                cursor.execute(
-                                    """
-                                    UPDATE duplicatas
-                                    SET valor_parcela_centavos = ?
-                                    WHERE id = ?
-                                    """,
-                                    (
-                                        para_centavos(novo_valor),
-                                        parcela_id,
-                                    ),
-                                )
-                else:
-                    # Pagou a menos - aumentar o valor das parcelas restantes
-                    for parcela_id, _num_parcela, valor_parcela in parcelas_restantes:
-                        novo_valor = float(de_centavos(valor_parcela)) + abs(
-                            ajuste_por_parcela
-                        )
-                        cursor.execute(
-                            """
-                            UPDATE duplicatas
-                            SET valor_parcela_centavos = ?
-                            WHERE id = ?
-                            """,
-                            (para_centavos(novo_valor), parcela_id),
-                        )
-
-            # Inserir a parcela atual em duplicatas_pagas
             Duplicata._registrar_pagamento(
                 cursor,
                 venda_id,
                 cliente_id,
                 numero_parcela,
                 valor_original_centavos,
-                valor_recebido_centavos,
+                valor_recebido_centavos - quitado,
                 data_vencimento,
                 data_pagamento,
                 forma_pagamento,
             )
-
-            # Remover da tabela duplicatas
             cursor.execute("DELETE FROM duplicatas WHERE id = ?", (duplicata_id,))
 
             return True
 
     @staticmethod
     def ajustar_parcelas_restantes(
-        venda_id, duplicata_id, valor_pago, valor_original=None
+        venda_id,
+        duplicata_id,
+        valor_pago,
+        valor_original=None,
+        data_pagamento=None,
+        forma_pagamento=None,
     ):
         try:
             return Duplicata._ajustar_parcelas_restantes(
-                venda_id, duplicata_id, valor_pago, valor_original
+                venda_id,
+                duplicata_id,
+                valor_pago,
+                valor_original,
+                data_pagamento,
+                forma_pagamento,
             )
         except Exception:
             logger.exception("Erro ao redistribuir diferença de pagamento")
@@ -565,142 +635,64 @@ class Duplicata:
 
     @staticmethod
     def _ajustar_parcelas_restantes(
-        venda_id, duplicata_id, valor_pago, valor_original=None
+        venda_id,
+        duplicata_id,
+        valor_pago,
+        valor_original=None,
+        data_pagamento=None,
+        forma_pagamento=None,
     ):
-        """
-        Ajusta as duplicatas restantes redistribuindo a diferença igualmente.
-        Se pagar a menos -> aumenta as parcelas.
-        Se pagar a mais -> reduz as parcelas (quitando se valor ficar <= 0).
-        """
-        from datetime import datetime
+        """Ajusta as parcelas restantes pela mesma regra do recebimento.
 
+        Parcelas quitadas pelo excedente recebem a data e a forma informadas.
+        """
         with obter_database().transacao() as cursor:
-            # Obter dados da duplicata original se necessário.
-            if valor_original is None:
-                cursor.execute(
-                    """
-                    SELECT valor_parcela_centavos, cliente_id, numero_parcela,
-                           data_vencimento
-                    FROM duplicatas WHERE id = ?
-                    """,
-                    (duplicata_id,),
-                )
-                row = cursor.fetchone()
-                if not row:
-                    raise ErroERP(
-                        "Não foi possível obter o valor da duplicata original para ajuste."
-                    )
-                valor_original_centavos = row[0]
-                valor_original = float(de_centavos(valor_original_centavos))
-                cliente_id, numero_parcela, data_vencimento = row[1:]
-            else:
-                cursor.execute(
-                    """
-                    SELECT cliente_id, numero_parcela, data_vencimento
-                    FROM duplicatas WHERE id = ? AND venda_id = ?
-                    """,
-                    (duplicata_id, venda_id),
-                )
-                row = cursor.fetchone()
-                if row:
-                    cliente_id, numero_parcela, data_vencimento = row
-                else:
-                    cliente_id = numero_parcela = data_vencimento = None
-                valor_original_centavos = para_centavos(valor_original)
-
-            diferenca = float(valor_pago) - float(valor_original)
-            diferenca_centavos = para_centavos(valor_pago) - para_centavos(
-                valor_original
-            )
-            if diferenca_centavos == 0:
-                # Nada a ajustar
-                return
-
-            logger.debug("Redistribuindo diferença de pagamento: %.2f", diferenca)
-
-            # Buscar parcelas restantes abertas
             cursor.execute(
                 """
-                SELECT id, numero_parcela, valor_parcela_centavos,
-                       cliente_id, data_vencimento
-                FROM duplicatas
-                WHERE venda_id = ? AND id != ? AND status = 'aberto'
-                ORDER BY numero_parcela
-            """,
-                (venda_id, duplicata_id),
+                SELECT valor_parcela_centavos, cliente_id, numero_parcela,
+                       data_vencimento
+                FROM duplicatas WHERE id = ? AND venda_id = ?
+                """,
+                (duplicata_id, venda_id),
             )
-            parcelas_restantes = cursor.fetchall()
+            row = cursor.fetchone()
+            if valor_original is None and not row:
+                raise ErroERP(
+                    "Não foi possível obter o valor da duplicata original para ajuste."
+                )
+            valor_original_centavos = (
+                row[0] if valor_original is None else para_centavos(valor_original)
+            )
+            parcela = tuple(row[1:]) if row else (None, None, None)
 
-            if not parcelas_restantes:
-                if diferenca_centavos < 0 and cliente_id is not None:
-                    Duplicata._criar_parcela_pendente(
-                        cursor,
-                        venda_id,
-                        cliente_id,
-                        numero_parcela,
-                        data_vencimento,
-                        -diferenca_centavos,
-                    )
-                    logger.info(
-                        "Criada parcela para saldo pendente de venda %s", venda_id
-                    )
-                    return
+            valor_pago_centavos = para_centavos(valor_pago)
+            diferenca_centavos = valor_pago_centavos - valor_original_centavos
+            if diferenca_centavos == 0:
+                return
 
+            restantes = Duplicata._buscar_parcelas_restantes(
+                cursor, venda_id, duplicata_id
+            )
+            Duplicata._validar_valor_recebido(
+                valor_pago_centavos,
+                valor_original_centavos + sum(p[2] for p in restantes),
+            )
+            if not restantes and parcela[0] is None:
                 logger.debug("Nenhuma parcela restante para redistribuir")
                 return
 
-            qtd = len(parcelas_restantes)
-            ajuste = round(diferenca / qtd, 2)  # diferença distribuída igualmente
-            hoje = datetime.now().date()
-
-            for parcela in parcelas_restantes:
-                (
-                    parcela_id,
-                    numero_parcela,
-                    valor_parcela_centavos,
-                    cliente_id,
-                    data_venc,
-                ) = parcela
-                valor_parcela = float(de_centavos(valor_parcela_centavos))
-
-                novo_valor = (
-                    round(valor_parcela - ajuste, 2)
-                    if diferenca > 0
-                    else round(valor_parcela + abs(ajuste), 2)
+            if diferenca_centavos > 0:
+                forma_pagamento = Duplicata._normalizar_forma_pagamento(forma_pagamento)
+                data_pagamento = Duplicata._normalizar_data_pagamento(
+                    cursor, venda_id, data_pagamento or date.today()
                 )
 
-                if novo_valor <= 0:
-                    # Parcela quitada automaticamente
-                    Duplicata._registrar_pagamento(
-                        cursor,
-                        venda_id,
-                        cliente_id,
-                        numero_parcela,
-                        valor_parcela_centavos,
-                        valor_parcela_centavos,
-                        data_venc,
-                        hoje,
-                        None,
-                    )
-                    cursor.execute("DELETE FROM duplicatas WHERE id = ?", (parcela_id,))
-                    logger.debug(
-                        "Parcela %s quitada automaticamente (id %s)",
-                        numero_parcela,
-                        parcela_id,
-                    )
-                else:
-                    cursor.execute(
-                        """
-                        UPDATE duplicatas
-                        SET valor_parcela_centavos = ?
-                        WHERE id = ? AND status = 'aberto'
-                    """,
-                        (para_centavos(novo_valor), parcela_id),
-                    )
-                    logger.debug(
-                        "Parcela %s ajustada para R$ %.2f",
-                        numero_parcela,
-                        novo_valor,
-                    )
-
-            logger.debug("Redistribuição concluída e commitada")
+            Duplicata._aplicar_diferenca(
+                cursor,
+                venda_id,
+                parcela,
+                restantes,
+                diferenca_centavos,
+                data_pagamento,
+                forma_pagamento,
+            )

@@ -38,6 +38,7 @@ class ProdutoVendaDialog(
         super().__init__(parent)
         self.produtos_selecionados = []
         self.cliente_selecionado: Cliente | None = None
+        self.condicional_origem_id: int | None = None
         self.desconto_total = 0.0
         self.observacao = ""
         self._primeira_exibicao = True
@@ -75,7 +76,9 @@ class ProdutoVendaDialog(
             if reply == QMessageBox.StandardButton.Save:
                 # Tenta finalizar a venda
                 try:
-                    self._finalizar_venda()
+                    if not self._finalizar_venda():
+                        event.ignore()
+                        return
                     event.accept()  # Fecha após salvar
                 except Exception as e:
                     registrar_excecao(

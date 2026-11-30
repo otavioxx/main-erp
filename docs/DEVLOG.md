@@ -1,6 +1,138 @@
 # Histórico de Desenvolvimento
 
+## 2026-11-23
+
+### Validação de data e forma dos recebimentos
+
+- `marcar_como_paga` aceita apenas Dinheiro, Pix ou Cartão e datas válidas, não futuras e não anteriores à data da venda. A data é aceita como `date` ou texto em DD/MM/AAAA, DD-MM-AAAA ou AAAA-MM-DD; a interface continua em DD/MM/AAAA e o banco mantém AAAA-MM-DD, formato usado pelos filtros por período.
+- A tela usa a mesma validação antes de confirmar. `ajustar_parcelas_restantes` recebe data e forma opcionais, aplicadas às parcelas quitadas pelo excedente. Sem migração; registros antigos não são alterados.
+- Validação em bancos isolados: 495 testes passaram; as 2 falhas de ícones do instalador já existiam.
+
+### Pagamentos parciais e excedentes no crediário
+
+- `marcar_como_paga` e `ajustar_parcelas_restantes` usam a mesma rotina em centavos. A falta é dividida entre as parcelas abertas, com o resto nas últimas, ou gera nova parcela quando não há restantes.
+- O excedente quita parcelas por ordem de vencimento, cada uma registrada pelo próprio valor e vencimento, e reduz a seguinte; a parcela recebida registra o restante. Assim, a soma registrada é igual ao valor pago.
+- O modelo recusa valor zero, valor acima do saldo devedor da venda e parcelas que não estejam em aberto; a tela informa o valor máximo antes de confirmar. Recebimentos antigos não foram corrigidos e não há alteração estrutural.
+- Validação em bancos isolados: 483 testes passaram; as 3 falhas restantes (diálogos na área útil e ícones do instalador) já existiam.
+
+### Filtro de pedidos
+
+- Alterações no período e no status voltaram a consultar o banco imediatamente; antes, a tela reaplicava apenas os dados carregados com o período de 30 dias e só atualizava ao trocar de módulo.
+- O diálogo de restauração foi recalibrado para caber na área útil a 150%, mantendo as três áreas com altura fixa. O botão de salvar tema ganhou largura mínima operacional contra compressão do layout.
+
+### Cancelamento e exclusão de vendas
+
+- As duas operações verificam o status persistido e impedem alterações com parcelas pagas; vendas canceladas não podem ser excluídas.
+- No cancelamento, as parcelas ainda em aberto passam ao status `cancelado` na mesma transação, saindo das contas a receber e preservando o histórico. Sem alteração estrutural do banco.
+- Pagamentos registrados em `duplicatas_pagas` ou indicados por status pago ou data de pagamento em `duplicatas` impedem as operações. A entrada não bloqueia; na exclusão, a tela informa que não há estorno automático e que seu registro será removido.
+- Estoque, status e exclusão dos relacionamentos são alterados na mesma transação, com revalidação após a confirmação. O salvamento comum não pode cancelar uma venda nem reativar uma cancelada. Sem migração ou alteração retroativa; a atomicidade dos demais fluxos continua pendente.
+- Validação em bancos isolados: 144 testes de vendas, pagamentos, recebimentos, reservas e interface passaram.
+
+## 2026-11-22
+
+### Validação e estoque nas vendas
+
+- `VendaUtils.validar_finalizacao()` centraliza cliente, itens, desconto, total e estoque disponível. Quantidades repetidas são somadas e a conversão desconsidera a reserva da própria condicional.
+- A tela valida antes e após o pagamento, rejeita alterações no total e informa falhas de consulta. Ao repetir um produto com outro preço, preço e subtotal usam o valor mais recente.
+- Validação em bancos isolados: 132 testes de vendas, pagamentos e condicionais passaram. Sem migração; a revalidação e a gravação ainda não são atômicas, conforme pendência no ROADMAP.
+
+## 2026-11-21
+
+### Estoque reservado em condicionais
+
+- Regra adotada: estoque disponível = `produtos.estoque` − itens de condicionais com status `ativa`. O campo `estoque` continua sendo o físico; a condicional não baixa estoque e a devolução só libera a reserva ao mudar o status.
+- `Produto.buscar_quantidade_em_condicionais()` e `Produto.calcular_estoque_disponivel()` centralizam o cálculo; o disponível nunca fica negativo.
+- `Condicional.salvar()` valida a reserva na mesma transação. Aumentos acima do disponível são recusados; quantidades iguais ou menores às já reservadas são aceitas para não bloquear condicionais antigas. Produto inexistente continua falhando pela chave estrangeira.
+- Telas de venda e condicional (seleção, entrada rápida e rótulo) usam o disponível. A conversão informa `condicional_origem_id` à venda, e a edição de condicional ignora a própria reserva.
+- Sem alteração no esquema do banco. Pendentes: atomicidade da conversão (venda e status) e revalidação do estoque ao finalizar a venda, já previstas no ROADMAP.
+
+### Validação do modelo de condicionais
+
+- O modelo agora exige produto válido, quantidade inteira positiva, preço não negativo e desconto entre zero e o subtotal antes de gravar, sem persistir alterações inválidas.
+- Edição, devolução, conversão e exclusão ficam restritas a condicionais ativas; transições finais são atualizadas condicionalmente na transação.
+- Cobertos dados inválidos, preservação da gravação anterior, transições repetidas e proteção contra edição ou exclusão de condicionais encerradas. Sem alteração no esquema do banco.
+
+### Prazo de devolução das condicionais
+
+- Centralizado no modelo o prazo padrão de dois dias, usado pela tela, pelo salvamento e pelos dados apresentados na conversão.
+- O modelo aceita data de devolução igual ou posterior à data da condicional; datas malformadas, tipos que não sejam `date` e datas anteriores são recusadas. Edição preserva a data original de saída.
+- A edição de registros legados sem prazo usa a data padrão calculada a partir da saída original. Nenhuma migração foi necessária.
+
+### Valor mínimo das vendas
+
+- Definido total mínimo de um centavo após o desconto. A tela limita o desconto e revalida o total ao finalizar; o modelo e o diálogo de pagamento também recusam novos totais inferiores ao mínimo.
+- O crediário exige saldo suficiente para parcelas de pelo menos um centavo, inclusive sem entrada. Ao tentar salvar e fechar, falha na validação ou cancelamento do pagamento mantém a venda aberta.
+- Vendas antigas com total zero continuam disponíveis para consulta e cancelamento, sem alteração retroativa dos registros nem migração do banco.
+
+### Validação e gravação de pedidos
+
+- Validados produto, quantidade inteira positiva, valor de compra positivo e subtotal correspondente em centavos antes de gravar itens.
+- Criação e edição passaram a persistir cabeçalho e itens em uma transação; edições pela tela agora usam a regra de status pendente, protegendo pedidos recebidos.
+- Testes cobrem itens inválidos, rollback de criação/edição e bloqueio de alteração após recebimento. Sem alteração no esquema do banco.
+
 ## 2026-11-20
+
+### Configurações da empresa
+
+- Removidos o botão `Avançadas` e o `ConfigSelectionDialog`. O diálogo apenas listava valores, misturava dados reais com valores fixos e não permitia alterar configurações; seu resultado não era consumido por nenhuma tela.
+- Removida a aba única e reorganizado o conteúdo em grade proporcional, com divisões simples e rolagem da página.
+- Campos de empresa usam estados de leitura/edição, CNPJ e telefone são formatados apenas na exibição, o logo ocupa a coluna lateral e Cancelar restaura inclusive o estado do logo.
+- Aparência e backup/restauração passaram a ficar lado a lado; ações e ícones reutilizam os tokens e componentes PLUMA. O acesso a configurações avançadas foi mantido como `Avançadas`, pois abre um diálogo funcional.
+- O botão Editar das configurações passou a usar a classe secundária, igual às demais listagens.
+- Botões de logo, tema e backup passaram a ter largura, ícones e classes semânticas padronizadas na tela de configurações.
+- Corrigido o fundo dos botões dentro da área rolável, que herdava transparência; agora permanecem sólidos em repouso e mantêm apenas o hover próprio do QSS.
+
+### Interface de backup e restauração
+
+- Os diálogos foram simplificados: título curto, conteúdo principal sem cartões, status em texto, progresso discreto e ações no rodapé.
+- A restauração prioriza a tabela de backups, com filtro e ordenação, caminho elidido e resumo simples da verificação e da versão do banco.
+- Barra de restauração reutiliza o componente fino da criação, com percentual ao lado; mensagens de status ficaram menores.
+- No diálogo de restauração, a área de backups locais foi reduzida e a área de dados verificados foi ampliada.
+
+- O teste do diálogo de pedido verifica a existência do cabeçalho e das células antes de acessar seus textos, compatibilizando-o com o Pylance.
+- A simulação de erro HTTP nos testes de publicação usa cabeçalhos `Message`, compatíveis com a assinatura de `HTTPError`.
+
+### Total dos pedidos
+
+- Unificado o cálculo em centavos de subtotal - desconto + frete, preservando o limite mínimo zero, entre modelo, utilitários, resumo da tela e finalização.
+- A atualização pelo utilitário aplica o desconto existente quando omitido e permite substituí-lo explicitamente, inclusive por zero. Sem migração do banco ou recálculo de pedidos antigos.
+- Validados cálculos, criação e edição pela tela, persistência e consultas de relatórios: 20 testes passaram em bancos isolados.
+
+### Recebimento e cancelamento de pedidos
+
+- `PedidoUtils.receber_pedido()` e `cancelar_pedido()` só alteram pedidos `pendente` (`UPDATE ... WHERE status = 'pendente'`); nos demais casos lançam `ErroERP`. O recebimento ocorre em uma única transação, com status e estoque revertidos juntos em caso de falha; pedido sem itens é recusado e continua pendente.
+- `Pedido.marcar_como_recebido()` e `cancelar()` delegam a esses métodos. A checagem da tela foi mantida como aviso amigável. Sem migração; recebimentos duplicados anteriores não são corrigidos.
+- 22 testes de pedidos passaram. Suíte completa: 346 passaram; falhas apenas por ambiente (`cryptography` ausente e PyQt6 ausente em `C:\Python315` nos testes do instalador).
+
+### Compras e histórico de entradas
+
+- Pedidos registram somente quantidade e valor unitário de compra; o recebimento atualiza o estoque, sem modificar custo ou preço de venda do cadastro. Preços de venda antigos dos itens permanecem no banco, mas não são mais exibidos ou usados.
+- O cadastro do produto lista data, quantidade e valor unitário das entradas de pedidos recebidos. Atualizações de pedidos recebidos são recusadas pela regra de negócio para preservar o histórico. Sem migração.
+- Validação direcionada: 42 testes passaram e Ruff aprovou lint e formatação dos arquivos alterados.
+
+### Proteção da release `latest`
+
+- O workflow atual compara a tag com a `latest` pela API do GitHub antes do empacotamento e novamente antes de publicar. Falhas de consulta e respostas inválidas interrompem a publicação; a ausência de `latest` é confirmada pela lista de releases.
+- As execuções do workflow atualizado são serializadas. A proteção não cobre publicações externas nem workflows de commits antigos; a consulta e a publicação não são uma operação atômica.
+- Ruff e 120 testes de release e instalador passaram. Em consulta real à API, a tag `v0.13.1` foi recusada por ser igual à `latest`; nenhuma release foi publicada no teste.
+
+### Destino alternativo do instalador
+
+- Restringido o destino alternativo a instalações sem atalhos, com `MAINERP_DATA` absoluto, fora dos dados padrão e separado de `sistema`. O instalador informa e prepara o local de dados efetivamente configurado, sem migrar dados existentes.
+- Validados os cenários do instalador, launcher e pacote: 86 testes passaram; Ruff aprovado nos arquivos Python alterados.
+
+### Trava legada de atualização
+
+- Documentado procedimento manual de diagnóstico e recuperação com acesso exclusivo, sem usar a idade da trava como prova de abandono e sem alterar `.update.lockfile` ou dados.
+
+### Adaptadores explícitos de data no SQLite
+
+- Registrados adaptadores para `date` e `datetime`, preservando a serialização ISO existente e evitando depender dos adaptadores padrão obsoletos.
+- Adicionado teste que confere o formato persistido, incluindo microssegundos e fuso horário.
+
+## Histórico de entradas em produtos
+
+- O diálogo de edição de produto agora usa duas colunas: histórico de entradas à esquerda, ocupando toda a altura dos demais grupos, e formulário à direita.
 
 ### Preparação da release 0.13.1
 

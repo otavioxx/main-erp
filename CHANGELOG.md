@@ -13,6 +13,40 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- Histórico de entradas de compra no cadastro do produto, com data, quantidade e valor unitário.
+
+### Alterado
+
+- Removida a tela de configurações avançadas, que apenas exibia valores sem permitir edição.
+- Ajustadas a barra de progresso e a distribuição de espaço nos diálogos de backup e restauração.
+- Redesenhada a tela de configurações da empresa com layout simples, alinhado e responsivo.
+- Simplificados os diálogos de backup e restauração, priorizando formulário, tabela, status em texto e ações no rodapé.
+- Padronizado o botão Editar da tela de configurações como ação secundária.
+- Uniformizados os botões de logo, aparência e backup nas configurações.
+- Destinos alternativos do instalador exigem execução sem atalhos e um local de dados explícito.
+- Pedidos registram apenas valor de compra e quantidade; o recebimento atualiza somente o estoque.
+- Itens em condicionais ativas ficam reservados: vendas e novas condicionais usam apenas o estoque disponível, e a devolução libera a reserva.
+- Vendas exigem total mínimo de R$ 0,01 em todas as formas de pagamento; o crediário exige pelo menos R$ 0,01 por parcela.
+
+### Corrigido
+
+- Corrigido o dimensionamento do diálogo de restauração em 150% e a largura do botão de tema nas configurações.
+- Corrigida a atualização da listagem de pedidos ao alterar período ou status dos filtros.
+- Unificado o total dos pedidos, incluindo desconto e frete também nas atualizações pelos utilitários.
+- Pedidos já recebidos ou cancelados não podem mais ser recebidos novamente nem cancelados, evitando entrada de estoque em duplicidade; falhas no recebimento não deixam o estoque parcialmente atualizado.
+- Validados quantidade e valor dos itens dos pedidos na gravação; criação e edição agora salvam cabeçalho e itens atomicamente.
+- Validados quantidades, preços e descontos de condicionais no modelo; condicionais encerradas não podem ser editadas, excluídas nem ter o status alterado novamente.
+- Unificado o prazo padrão de devolução das condicionais em dois dias; datas inválidas ou anteriores à saída são recusadas.
+- O estoque disponível, incluindo reservas de condicionais, é conferido novamente após a confirmação do pagamento.
+- Alinhado o preço ao subtotal ao adicionar novamente um produto com preço diferente à venda.
+- Cancelamento e exclusão protegem parcelas pagas e devolvem o estoque apenas uma vez; vendas canceladas não podem ser excluídas.
+- Vendas com parcelas em aberto podem ser canceladas se nenhuma parcela tiver sido paga; as parcelas abertas deixam de ser cobradas. Ao excluir uma venda com entrada, o sistema avisa que ela não será estornada.
+- Recebimentos acima do valor da parcela quitam as próximas parcelas por ordem de vencimento sem contar o valor recebido em duplicidade; valores acima do saldo devedor da venda são recusados.
+- Diferenças de recebimentos parciais são divididas entre as parcelas sem sobra de centavos, e parcelas canceladas não podem ser recebidas.
+- Recebimentos com data futura, anterior à venda ou inválida e formas de pagamento diferentes de Dinheiro, Pix ou Cartão são recusados.
+
 ## [0.13.1] - 2026-11-20
 
 ### Corrigido
@@ -30,6 +64,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- O histórico de entradas do produto agora aparece ao lado esquerdo do formulário.
 - Padronizado o nome visível do produto como PLUMA na interface, no instalador e nas mensagens.
 
 ### Corrigido

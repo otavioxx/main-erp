@@ -696,7 +696,50 @@ class ConstrutorEstilos:
             font-weight: bold;
         }}
         QLabel[estiloVisual="backup-status"] {{
-            font-size: {self.fonte.tamanho_base + 4}px;
+            font-size: {self.fonte.tamanho_pequeno}px;
+        }}
+        QLabel[class="configuracao-title"] {{
+            color: {self.cores.text_primary};
+            font-size: 18px;
+            font-weight: 500;
+        }}
+        QScrollArea[estiloVisual="config-page-scroll"] {{
+            border: none;
+            background-color: transparent;
+        }}
+        QScrollArea[estiloVisual="config-page-scroll"]::viewport {{
+            background-color: {self.cores.background_primary};
+        }}
+        QLabel[class="config-section-title"] {{
+            color: {self.cores.text_primary};
+            font-size: {self.fonte.tamanho_base}px;
+            font-weight: 500;
+            padding-bottom: 4px;
+            border-bottom: {self.dimensoes.borda}px solid {self.cores.border_primary};
+        }}
+        QLabel[class="config-field-label"] {{
+            color: {self.cores.text_secondary};
+            font-size: 12px;
+            font-weight: 400;
+        }}
+        QLineEdit[modoEmpresa="leitura"] {{
+            background-color: {self.cores.tokens.surface_alt};
+            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+            color: {self.cores.text_primary};
+        }}
+        QLineEdit[modoEmpresa="edicao"] {{
+            background-color: {self.cores.tokens.surface};
+            border: {self.dimensoes.borda}px solid {self.cores.border_secondary};
+            color: {self.cores.text_primary};
+        }}
+        QLineEdit[modoEmpresa="edicao"]:focus {{
+            background-color: {self.cores.tokens.surface};
+            border: {self.dimensoes.borda}px solid {self.cores.border_focus};
+        }}
+        QLabel[estiloVisual="configuracao-logo"] {{
+            background-color: {self.cores.tokens.surface_alt};
+            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+            color: {self.cores.text_muted};
         }}
         QTextEdit[estiloVisual="backup-detalhes"] {{
             font-family: Consolas, monospace;

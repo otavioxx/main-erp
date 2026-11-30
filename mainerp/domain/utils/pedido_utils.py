@@ -1,8 +1,9 @@
 # \erp\utils\pedido_utils.py
 import logging
-from decimal import Decimal
 from typing import Any
 
+from mainerp.core.exceptions import ErroERP
+from mainerp.data import database_utils
 from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import converter_data_string
@@ -13,28 +14,134 @@ logger = logging.getLogger(__name__)
 class PedidoUtils:
     @staticmethod
     def salvar_itens_pedido(pedido_id: int, itens: list[dict[str, Any]]) -> bool:
-        """Salva os itens do pedido no banco - MODIFICADO para incluir valor de venda"""
-        for item in itens:
-            query = """
-                INSERT INTO itens_pedido
-                (pedido_id, produto_id, quantidade, preco_custo_centavos,
-                 preco_venda_centavos, subtotal_centavos)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """
-            custo_centavos = para_centavos(item["preco_custo"])
-            venda_centavos = para_centavos(item["preco_venda"])
-            subtotal_centavos = para_centavos(item["subtotal"])
-            params = (
-                pedido_id,
-                item["id"],
-                item["quantidade"],
-                custo_centavos,
-                venda_centavos,
-                subtotal_centavos,
-            )
-            DatabaseUtils.executar_query(query, params)
-
+        """Salva quantidade e valores de compra dos itens do pedido."""
+        itens_normalizados = PedidoUtils._normalizar_itens(itens)
+        with database_utils.obter_database().transacao() as cursor:
+            cursor.execute("SELECT status FROM pedidos WHERE id = ?", (pedido_id,))
+            pedido = cursor.fetchone()
+            if pedido is None:
+                raise ErroERP("Pedido não encontrado.")
+            if pedido[0] != "pendente":
+                raise ErroERP(PedidoUtils._mensagem_status_invalido(pedido_id))
+            PedidoUtils._inserir_itens(cursor, pedido_id, itens_normalizados)
         return True
+
+    @staticmethod
+    def _normalizar_itens(
+        itens: list[dict[str, Any]],
+    ) -> list[tuple[int, int, int, int]]:
+        """Valida itens e retorna produto, quantidade, valor unitário e subtotal em centavos."""
+        if not itens:
+            raise ValueError("O pedido deve conter pelo menos um item.")
+
+        normalizados = []
+        for item in itens:
+            try:
+                produto_id = item["id"]
+                quantidade = item["quantidade"]
+                valor_compra = item["valor_compra"]
+                subtotal = item["subtotal"]
+            except (KeyError, TypeError) as erro:
+                raise ValueError("Os dados do item do pedido são inválidos.") from erro
+
+            if type(produto_id) is not int or produto_id <= 0:
+                raise ValueError("O produto do item deve ser válido.")
+            if type(quantidade) is not int or quantidade <= 0:
+                raise ValueError("A quantidade deve ser um inteiro maior que zero.")
+
+            try:
+                valor_compra_centavos = para_centavos(valor_compra)
+                subtotal_centavos = para_centavos(subtotal)
+            except (TypeError, ValueError, OverflowError) as erro:
+                raise ValueError("O valor do item deve ser válido.") from erro
+
+            if valor_compra_centavos <= 0:
+                raise ValueError("O valor de compra deve ser maior que zero.")
+            if subtotal_centavos != valor_compra_centavos * quantidade:
+                raise ValueError(
+                    "O subtotal do item deve corresponder à quantidade "
+                    "multiplicada pelo valor de compra."
+                )
+
+            normalizados.append(
+                (
+                    produto_id,
+                    quantidade,
+                    valor_compra_centavos,
+                    subtotal_centavos,
+                )
+            )
+
+        return normalizados
+
+    @staticmethod
+    def _inserir_itens(
+        cursor, pedido_id: int, itens: list[tuple[int, int, int, int]]
+    ) -> None:
+        cursor.executemany(
+            """
+            INSERT INTO itens_pedido
+                (pedido_id, produto_id, quantidade, preco_custo_centavos,
+                 subtotal_centavos)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    pedido_id,
+                    produto_id,
+                    quantidade,
+                    valor_compra_centavos,
+                    subtotal_centavos,
+                )
+                for (
+                    produto_id,
+                    quantidade,
+                    valor_compra_centavos,
+                    subtotal_centavos,
+                ) in itens
+            ],
+        )
+
+    @staticmethod
+    def criar_pedido(
+        fornecedor_id: int,
+        itens: list[dict[str, Any]],
+        valor_frete: float,
+        observacao: str | None = None,
+        desconto: float = 0,
+    ) -> int:
+        """Cria o pedido e seus itens na mesma transação."""
+        itens_normalizados = PedidoUtils._normalizar_itens(itens)
+        subtotal_centavos = sum(item[3] for item in itens_normalizados)
+        frete_centavos = para_centavos(valor_frete)
+        desconto_centavos = para_centavos(desconto)
+        total_centavos = PedidoUtils.calcular_total_pedido_centavos(
+            subtotal_centavos, frete_centavos, desconto_centavos
+        )
+
+        with database_utils.obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO pedidos (
+                    fornecedor_id, data_pedido, valor_total_centavos,
+                    valor_frete_centavos, desconto_centavos, observacao, status
+                )
+                VALUES (?, date('now', 'localtime'), ?, ?, ?, ?, 'pendente')
+                """,
+                (
+                    fornecedor_id,
+                    total_centavos,
+                    frete_centavos,
+                    desconto_centavos,
+                    observacao,
+                ),
+            )
+            pedido_id = cursor.lastrowid
+            if pedido_id is None:
+                raise RuntimeError("Não foi possível identificar o pedido criado.")
+            PedidoUtils._inserir_itens(cursor, pedido_id, itens_normalizados)
+
+        return pedido_id
 
     @staticmethod
     def filtrar_pedidos(
@@ -97,70 +204,54 @@ class PedidoUtils:
     @staticmethod
     def receber_pedido(pedido_id: int) -> bool:
         """
-        Marca pedido como recebido e atualiza estoque, preço de custo E preço de venda
-        MODIFICADO: Agora atualiza tanto preço de custo quanto preço de venda no produto
+        Marca pedido pendente como recebido e atualiza somente o estoque.
+
+        Tudo ocorre em uma única transação; o status só muda se o pedido ainda
+        estiver pendente, evitando somar o estoque mais de uma vez.
         """
         try:
-            # Buscar itens do pedido - INCLUINDO PRECO_VENDA
-            query_itens = """
-                SELECT produto_id, quantidade, preco_custo_centavos,
-                       preco_venda_centavos
-                FROM itens_pedido
-                WHERE pedido_id = ?
-            """
-            itens = DatabaseUtils.executar_query(query_itens, (pedido_id,))
+            with database_utils.obter_database().transacao() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE pedidos
+                    SET status = 'recebido', data_recebimento = date('now')
+                    WHERE id = ? AND status = 'pendente'
+                    """,
+                    (pedido_id,),
+                )
+                if cursor.rowcount != 1:
+                    raise ErroERP(PedidoUtils._mensagem_status_invalido(pedido_id))
 
-            if not itens:
-                logger.warning("Nenhum item encontrado para o pedido %s", pedido_id)
-                return False
+                cursor.execute(
+                    """
+                    SELECT produto_id, quantidade
+                    FROM itens_pedido
+                    WHERE pedido_id = ?
+                    """,
+                    (pedido_id,),
+                )
+                itens = cursor.fetchall()
 
-            # Atualizar cada produto individualmente
-            produtos_atualizados = 0
-            for produto_id, quantidade, custo_centavos, venda_centavos in itens:
-                # Verificar se preco_venda existe, senão usar fallback
-                if venda_centavos is None or venda_centavos <= 0:
-                    venda_centavos = para_centavos(
-                        de_centavos(custo_centavos) * Decimal("1.3")
+                if not itens:
+                    raise ErroERP("O pedido não possui itens para receber.")
+
+                produtos_atualizados = 0
+                for produto_id, quantidade in itens:
+                    cursor.execute(
+                        """
+                        UPDATE produtos
+                        SET estoque = estoque + ?
+                        WHERE id = ?
+                        """,
+                        (quantidade, produto_id),
                     )
+
+                    produtos_atualizados += 1
                     logger.debug(
-                        "Produto %s: usando preço de venda calculado (R$ %.2f)",
+                        "Produto %s recebeu +%s unidades no estoque",
                         produto_id,
-                        de_centavos(venda_centavos),
-                    )
-
-                # Atualizar produto: preço de custo, preço de venda e estoque
-                query_update = """
-                    UPDATE produtos
-                    SET preco_custo_centavos = ?, preco_venda_centavos = ?,
-                        estoque = estoque + ?
-                    WHERE id = ?
-                """
-                DatabaseUtils.executar_query(
-                    query_update,
-                    (
-                        custo_centavos,
-                        venda_centavos,
                         quantidade,
-                        produto_id,
-                    ),
-                )
-
-                produtos_atualizados += 1
-                logger.debug(
-                    "Produto %s atualizado: custo=R$%.2f, venda=R$%.2f, +%s estoque",
-                    produto_id,
-                    de_centavos(custo_centavos),
-                    de_centavos(venda_centavos),
-                    quantidade,
-                )
-
-            # Marcar pedido como recebido
-            query_pedido = """
-                UPDATE pedidos
-                SET status = 'recebido', data_recebimento = date('now')
-                WHERE id = ?
-            """
-            DatabaseUtils.executar_query(query_pedido, (pedido_id,))
+                    )
 
             logger.info(
                 "Pedido %s marcado como recebido; %s produtos atualizados",
@@ -175,18 +266,47 @@ class PedidoUtils:
 
     @staticmethod
     def cancelar_pedido(pedido_id: int) -> bool:
-        """Cancela o pedido"""
-        query = "UPDATE pedidos SET status = 'cancelado' WHERE id = ?"
-        DatabaseUtils.executar_query(query, (pedido_id,))
+        """Cancela o pedido somente se ele ainda estiver pendente."""
+        with database_utils.obter_database().transacao() as cursor:
+            cursor.execute(
+                "UPDATE pedidos SET status = 'cancelado' "
+                "WHERE id = ? AND status = 'pendente'",
+                (pedido_id,),
+            )
+            if cursor.rowcount != 1:
+                raise ErroERP(PedidoUtils._mensagem_status_invalido(pedido_id))
         return True
 
     @staticmethod
+    def _mensagem_status_invalido(pedido_id: int) -> str:
+        resultado = DatabaseUtils.executar_query(
+            "SELECT status FROM pedidos WHERE id = ?", (pedido_id,)
+        )
+        if not resultado:
+            return "Pedido não encontrado."
+        status = resultado[0][0]
+        if status == "recebido":
+            return "Este pedido já foi recebido."
+        if status == "cancelado":
+            return "Este pedido está cancelado."
+        return f"Pedido com status '{status}' não pode ser alterado."
+
+    @staticmethod
+    def calcular_total_pedido_centavos(
+        subtotal: int, frete: int = 0, desconto: int = 0
+    ) -> int:
+        """Calcula o total líquido em centavos, preservando o limite mínimo zero."""
+        return max(0, subtotal - desconto + frete)
+
+    @staticmethod
     def calcular_totais_pedido(
-        itens: list[dict[str, Any]], frete: float = 0
+        itens: list[dict[str, Any]], frete: float = 0, desconto: float = 0
     ) -> tuple[float, float]:
         """Calcula totais do pedido"""
         subtotal_centavos = sum(para_centavos(item["subtotal"]) for item in itens)
-        total_centavos = subtotal_centavos + para_centavos(frete)
+        total_centavos = PedidoUtils.calcular_total_pedido_centavos(
+            subtotal_centavos, para_centavos(frete), para_centavos(desconto)
+        )
         return (
             float(de_centavos(subtotal_centavos)),
             float(de_centavos(total_centavos)),
@@ -199,56 +319,53 @@ class PedidoUtils:
         itens: list[dict[str, Any]],
         valor_frete: float,
         observacao: str | None = None,
+        desconto: float | None = None,
     ) -> bool:
-        """Atualiza um pedido existente - MODIFICADO para incluir valor de venda"""
-        # Calcular total
-        subtotal_centavos = sum(para_centavos(item["subtotal"]) for item in itens)
-        frete_centavos = para_centavos(valor_frete)
-        total_centavos = subtotal_centavos + frete_centavos
-        # Atualizar pedido
-        query_pedido = """
-            UPDATE pedidos
-            SET fornecedor_id = ?, valor_total_centavos = ?,
-                valor_frete_centavos = ?, observacao = ?
-            WHERE id = ?
-        """
-        DatabaseUtils.executar_query(
-            query_pedido,
-            (
-                fornecedor_id,
-                total_centavos,
-                frete_centavos,
-                observacao,
-                pedido_id,
-            ),
-        )
+        """Atualiza somente um pedido pendente; desconto omitido é preservado."""
+        itens_normalizados = PedidoUtils._normalizar_itens(itens)
+        with database_utils.obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                SELECT status, COALESCE(desconto_centavos, 0)
+                FROM pedidos WHERE id = ?
+                """,
+                (pedido_id,),
+            )
+            pedido = cursor.fetchone()
+            if pedido is None:
+                raise ErroERP("Pedido não encontrado.")
+            if pedido[0] != "pendente":
+                raise ErroERP(PedidoUtils._mensagem_status_invalido(pedido_id))
+            desconto_centavos = (
+                pedido[1] if desconto is None else para_centavos(desconto)
+            )
 
-        # Remover itens antigos e adicionar novos
-        DatabaseUtils.executar_query(
-            "DELETE FROM itens_pedido WHERE pedido_id = ?", (pedido_id,)
-        )
-
-        for item in itens:
-            query_item = """
-                INSERT INTO itens_pedido
-                (pedido_id, produto_id, quantidade, preco_custo_centavos,
-                 preco_venda_centavos, subtotal_centavos)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """
-            custo_centavos = para_centavos(item["preco_custo"])
-            venda_centavos = para_centavos(item["preco_venda"])
-            subtotal_centavos = para_centavos(item["subtotal"])
-            DatabaseUtils.executar_query(
-                query_item,
+            subtotal_centavos = sum(item[3] for item in itens_normalizados)
+            frete_centavos = para_centavos(valor_frete)
+            total_centavos = PedidoUtils.calcular_total_pedido_centavos(
+                subtotal_centavos, frete_centavos, desconto_centavos
+            )
+            cursor.execute(
+                """
+                UPDATE pedidos
+                SET fornecedor_id = ?, valor_total_centavos = ?,
+                    valor_frete_centavos = ?, desconto_centavos = ?, observacao = ?
+                WHERE id = ? AND status = 'pendente'
+                """,
                 (
+                    fornecedor_id,
+                    total_centavos,
+                    frete_centavos,
+                    desconto_centavos,
+                    observacao,
                     pedido_id,
-                    item["id"],
-                    item["quantidade"],
-                    custo_centavos,
-                    venda_centavos,
-                    subtotal_centavos,
                 ),
             )
+            if cursor.rowcount != 1:
+                raise ErroERP(PedidoUtils._mensagem_status_invalido(pedido_id))
+
+            cursor.execute("DELETE FROM itens_pedido WHERE pedido_id = ?", (pedido_id,))
+            PedidoUtils._inserir_itens(cursor, pedido_id, itens_normalizados)
 
         return True
 
@@ -263,11 +380,8 @@ class PedidoUtils:
                 SELECT
                     ip.produto_id,
                     p.nome as produto_nome,
-                    p.preco_custo_centavos as custo_atual_centavos,
-                    p.preco_venda_centavos as venda_atual_centavos,
                     p.estoque as estoque_atual,
-                    ip.preco_custo_centavos as novo_custo_centavos,
-                    ip.preco_venda_centavos as nova_venda_centavos,
+                    ip.preco_custo_centavos as valor_compra_centavos,
                     ip.quantidade
                 FROM itens_pedido ip
                 JOIN produtos p ON ip.produto_id = p.id
@@ -283,31 +397,17 @@ class PedidoUtils:
             total_investimento_centavos = 0
 
             for item in itens:
-                custo_atual = float(de_centavos(item[2]))
-                venda_atual = float(de_centavos(item[3]))
-                novo_custo = float(de_centavos(item[5]))
-                nova_venda = (
-                    float(de_centavos(item[6]))
-                    if item[6]
-                    else float(
-                        de_centavos(
-                            para_centavos(de_centavos(item[5]) * Decimal("1.3"))
-                        )
-                    )
-                )
+                valor_compra = float(de_centavos(item[3]))
                 produto_info = {
                     "id": item[0],
                     "nome": item[1],
-                    "custo_atual": custo_atual,
-                    "venda_atual": venda_atual,
-                    "estoque_atual": item[4],
-                    "novo_custo": novo_custo,
-                    "nova_venda": nova_venda,
-                    "quantidade": item[7],
-                    "investimento": float(de_centavos(item[5] * item[7])),
+                    "estoque_atual": item[2],
+                    "valor_compra": valor_compra,
+                    "quantidade": item[4],
+                    "investimento": float(de_centavos(item[3] * item[4])),
                 }
                 resumo["produtos"].append(produto_info)
-                total_investimento_centavos += item[5] * item[7]
+                total_investimento_centavos += item[3] * item[4]
 
             resumo["total_investimento"] = float(
                 de_centavos(total_investimento_centavos)

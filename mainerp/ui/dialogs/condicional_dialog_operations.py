@@ -1,6 +1,6 @@
 """Componentes de CondicionalDialog."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -96,6 +96,11 @@ class _CondicionalDialogOperations(ComponentMixin):
                 self.observacao = nova_observacao
                 self._marcar_como_modificado()
 
+    def _calcular_estoque_disponivel(self, produto) -> int:
+        """Estoque livre de outras condicionais; na edição, ignora a própria reserva."""
+        condicional_id = getattr(self.condicional_id, "id", self.condicional_id)
+        return produto.calcular_estoque_disponivel(condicional_id)
+
     def _processar_produto(self, produto):
         """Processa produto selecionado com validações"""
         if produto.preco_venda <= 0:
@@ -106,11 +111,12 @@ class _CondicionalDialogOperations(ComponentMixin):
             )
             return
 
-        if produto.estoque <= 0:
+        estoque_disponivel = self._calcular_estoque_disponivel(produto)
+        if estoque_disponivel <= 0:
             QMessageBox.warning(
                 self,
                 "Produto sem estoque",
-                f"O produto '{produto.nome}' está sem estoque e não pode ser vendido.",
+                f"O produto '{produto.nome}' está sem estoque disponível e não pode ser vendido.",
             )
             return
 
@@ -126,7 +132,7 @@ class _CondicionalDialogOperations(ComponentMixin):
         quantidade_dialog.setLabelText(f"{nome_produto}")
         quantidade_dialog.setIntValue(1)
         quantidade_dialog.setIntMinimum(1)
-        quantidade_dialog.setIntMaximum(produto.estoque)
+        quantidade_dialog.setIntMaximum(estoque_disponivel)
         quantidade_dialog.setIntStep(1)
         spinbox_quantidade = quantidade_dialog.findChild(QSpinBox)
         if spinbox_quantidade is None:
@@ -151,11 +157,11 @@ class _CondicionalDialogOperations(ComponentMixin):
         if quantidade_dialog.exec() == QDialog.DialogCode.Accepted:
             quantidade = quantidade_dialog.intValue()
 
-            if quantidade <= 0 or quantidade > produto.estoque:
+            if quantidade <= 0 or quantidade > estoque_disponivel:
                 QMessageBox.warning(
                     self,
                     "Quantidade inválida",
-                    f"Quantidade deve estar entre 1 e {produto.estoque}.",
+                    f"Quantidade deve estar entre 1 e {estoque_disponivel}.",
                 )
                 return
 
@@ -183,14 +189,15 @@ class _CondicionalDialogOperations(ComponentMixin):
 
     def _adicionar_produto(self, produto, quantidade):
         """Adiciona produto à condicional"""
-        if produto.preco_venda <= 0 or produto.estoque <= 0:
+        if produto.preco_venda <= 0:
             return
 
-        if quantidade > produto.estoque:
+        estoque_disponivel = self._calcular_estoque_disponivel(produto)
+        if quantidade > estoque_disponivel:
             QMessageBox.warning(
                 self,
                 "Estoque insuficiente",
-                f"Quantidade solicitada maior que o estoque disponível ({produto.estoque}).",
+                f"Quantidade solicitada maior que o estoque disponível ({estoque_disponivel}).",
             )
             return
 
@@ -200,11 +207,11 @@ class _CondicionalDialogOperations(ComponentMixin):
         for i, prod in enumerate(self.produtos_selecionados):
             if prod["id"] == produto.id:
                 nova_quantidade = prod["quantidade"] + quantidade
-                if nova_quantidade > produto.estoque:
+                if nova_quantidade > estoque_disponivel:
                     QMessageBox.warning(
                         self,
                         "Estoque insuficiente",
-                        f"Quantidade total ({nova_quantidade}) excede o estoque disponível ({produto.estoque}).",
+                        f"Quantidade total ({nova_quantidade}) excede o estoque disponível ({estoque_disponivel}).",
                     )
                     return
                 self.produtos_selecionados[i]["quantidade"] = nova_quantidade
@@ -385,6 +392,7 @@ class _CondicionalDialogOperations(ComponentMixin):
 
                 condicional = Condicional.buscar_por_id(condicional_id)
                 if condicional:
+                    self.data_condicional = condicional.data_condicional
                     self.cliente_selecionado = Cliente.buscar_por_id(
                         condicional.cliente_id
                     )
@@ -396,6 +404,11 @@ class _CondicionalDialogOperations(ComponentMixin):
                             "%d/%m/%Y"
                         )
                         self.date_devolucao.setText(data_str)
+                    else:
+                        data_padrao = Condicional.calcular_data_padrao_devolucao(
+                            condicional.data_condicional
+                        )
+                        self.date_devolucao.setText(data_padrao.strftime("%d/%m/%Y"))
 
                     self.observacao = condicional.observacao or ""
                     self.desconto_total = condicional.desconto or 0.0
@@ -422,33 +435,45 @@ class _CondicionalDialogOperations(ComponentMixin):
                     self, "Erro", f"Erro ao carregar condicional: {e!s}"
                 )
 
+    def _obter_data_prevista_devolucao(self):
+        data_texto = self.date_devolucao.text().strip()
+        if data_texto:
+            try:
+                data_devolucao = datetime.strptime(data_texto, "%d/%m/%Y").date()
+            except ValueError as erro:
+                raise ValueError("Formato de data deve ser DD/MM/AAAA.") from erro
+        else:
+            data_devolucao = Condicional.calcular_data_padrao_devolucao(
+                self.data_condicional
+            )
+
+        if data_devolucao < self.data_condicional:
+            raise ValueError(
+                "A data prevista de devolução não pode ser anterior à data da condicional."
+            )
+        return data_devolucao
+
     def _salvar_condicional(self):
         """F5 - Salvar condicional"""
         if self.cliente_selecionado is None:
             QMessageBox.warning(
                 self, "Aviso", "Selecione um cliente para a condicional."
             )
-            return
+            return False
 
         if not self.produtos_selecionados:
             QMessageBox.warning(
                 self, "Aviso", "Adicione pelo menos um produto à condicional."
             )
-            return
+            return False
 
         try:
-            data_texto = self.date_devolucao.text().strip()
-            if data_texto:
-                try:
-                    data_devolucao = datetime.strptime(data_texto, "%d/%m/%Y").date()
-                except ValueError:
-                    QMessageBox.warning(
-                        self, "Data Inválida", "Formato de data deve ser DD/MM/AAAA"
-                    )
-                    return
-            else:
-                data_devolucao = datetime.now().date() + timedelta(days=3)
+            data_devolucao = self._obter_data_prevista_devolucao()
+        except ValueError as erro:
+            QMessageBox.warning(self, "Data Inválida", str(erro))
+            return False
 
+        try:
             cliente_id = (
                 self.cliente_selecionado.id
                 if hasattr(self.cliente_selecionado, "id")
@@ -458,7 +483,7 @@ class _CondicionalDialogOperations(ComponentMixin):
             condicional = Condicional(
                 id=self.condicional_id,
                 cliente_id=cliente_id,
-                data_condicional=datetime.now().date(),
+                data_condicional=self.data_condicional,
                 data_prevista_devolucao=data_devolucao,
                 observacao=self.observacao,
                 status="ativa",
@@ -490,25 +515,18 @@ class _CondicionalDialogOperations(ComponentMixin):
             self._modificacoes_nao_salvas = False
             self._atualizar_indicador_modificacoes()
             self.condicional_salva.emit()
+            return True
 
         except Exception as e:
             QMessageBox.critical(self, "Erro", f"Erro ao salvar condicional: {e!s}")
+            return False
 
     def get_dados_condicional(self):
         """Retorna os dados da condicional para conversão em venda"""
-        data_texto = self.date_devolucao.text().strip()
-        if data_texto:
-            try:
-                data_devolucao = datetime.strptime(data_texto, "%d/%m/%Y").date()
-            except ValueError:
-                data_devolucao = datetime.now().date() + timedelta(days=3)
-        else:
-            data_devolucao = datetime.now().date() + timedelta(days=3)
-
         return {
             "cliente": self.cliente_selecionado,
             "produtos": self.produtos_selecionados.copy(),
-            "data_devolucao": data_devolucao,
+            "data_devolucao": self._obter_data_prevista_devolucao(),
             "observacao": self.observacao,
             "desconto": self.desconto_total,
         }

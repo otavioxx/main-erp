@@ -169,8 +169,11 @@ class _CondicionalDialogQuickEntry(ComponentMixin):
             )
             return
 
-        if produto.estoque <= 0:
-            self.label_produto_encontrado.setText(f"Atenção: {produto.nome} - Sem estoque!")
+        estoque_disponivel = self._calcular_estoque_disponivel(produto)
+        if estoque_disponivel <= 0:
+            self.label_produto_encontrado.setText(
+                f"Atenção: {produto.nome} - Sem estoque disponível!"
+            )
             return
 
         # Produto válido
@@ -179,7 +182,7 @@ class _CondicionalDialogQuickEntry(ComponentMixin):
             info_produto += f" - {produto.cor}"
         if produto.tamanho:
             info_produto += f" - {produto.tamanho}"
-        info_produto += f" (Estoque: {produto.estoque})"
+        info_produto += f" (Disponível: {estoque_disponivel})"
 
         self.label_produto_encontrado.setText(info_produto)
 
@@ -236,19 +239,20 @@ class _CondicionalDialogQuickEntry(ComponentMixin):
                 return
 
             # Validações de estoque
-            if produto.estoque <= 0:
+            estoque_disponivel = self._calcular_estoque_disponivel(produto)
+            if estoque_disponivel <= 0:
                 QMessageBox.warning(
                     self,
                     "Produto sem estoque",
-                    f"O produto '{produto.nome}' está sem estoque e não pode ser vendido.",
+                    f"O produto '{produto.nome}' está sem estoque disponível e não pode ser vendido.",
                 )
                 return
 
-            if quantidade > produto.estoque:
+            if quantidade > estoque_disponivel:
                 QMessageBox.warning(
                     self,
                     "Estoque insuficiente",
-                    f"Quantidade solicitada ({quantidade}) maior que o estoque disponível ({produto.estoque}).",
+                    f"Quantidade solicitada ({quantidade}) maior que o estoque disponível ({estoque_disponivel}).",
                 )
                 self.entry_quantidade.setFocus()
                 self.entry_quantidade.selectAll()

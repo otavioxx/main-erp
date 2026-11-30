@@ -147,7 +147,7 @@ def main():
         "--destino",
         type=Path,
         default=base_padrao(),
-        help="pasta base da instalação (padrão: %%LOCALAPPDATA%%\\MainERP)",
+        help="pasta base; destino alternativo exige --sem-atalhos e MAINERP_DATA de teste",
     )
     ap.add_argument(
         "--sem-atalhos",
@@ -159,9 +159,46 @@ def main():
     if sys.version_info < (3, 10):  # noqa: UP036 - mensagem amigável ao rodar em Python antigo
         sys.exit("É necessário Python 3.10 ou superior (recomendado 3.12).")
 
-    base = args.destino
+    base = args.destino.expanduser().absolute()
+    local_appdata = os.environ.get("LOCALAPPDATA")
+    dados_padrao = (
+        Path(local_appdata) / "MainERP" / "dados"
+        if local_appdata
+        else Path.home() / ".mainerp" / "dados"
+    )
+    dados_configurados = os.environ.get("MAINERP_DATA")
+    dados = (
+        Path(dados_configurados).expanduser().absolute()
+        if dados_configurados
+        else dados_padrao.absolute()
+    )
     sistema = base / "sistema"
-    dados = base / "dados"
+    if base.resolve() != base_padrao().expanduser().resolve():
+        if not args.sem_atalhos:
+            ap.error(
+                "destino alternativo exige --sem-atalhos; use-o apenas para testes"
+            )
+        if (
+            not dados_configurados
+            or not Path(dados_configurados).expanduser().is_absolute()
+        ):
+            ap.error(
+                "destino alternativo exige MAINERP_DATA com caminho absoluto de teste"
+            )
+        dados_resolvidos = dados.resolve()
+        dados_padrao_resolvidos = dados_padrao.resolve()
+        if dados_resolvidos == dados_padrao_resolvidos or (
+            dados_padrao_resolvidos in dados_resolvidos.parents
+        ):
+            ap.error("MAINERP_DATA de teste não pode apontar para os dados padrão")
+        sistema_resolvido = sistema.resolve()
+        if (
+            dados_resolvidos == sistema_resolvido
+            or sistema_resolvido in dados_resolvidos.parents
+            or dados_resolvidos in sistema_resolvido.parents
+        ):
+            ap.error("MAINERP_DATA e sistema devem ficar em pastas separadas")
+
     runtime = sistema / "runtime"
     sistema.mkdir(parents=True, exist_ok=True)
     dados.mkdir(parents=True, exist_ok=True)
@@ -221,8 +258,8 @@ def main():
     print(f"  Sistema (código e atualizações):    {sistema}")
     if not args.sem_atalhos:
         print(
-            "Abra o PLUMA pelo atalho. Na primeira abertura o banco estará vazio: "
-            "restaure seu backup pela tela de Configurações."
+            "Abra o PLUMA pelo atalho. Se necessário, restaure seu backup "
+            "pela tela de Configurações."
         )
 
 

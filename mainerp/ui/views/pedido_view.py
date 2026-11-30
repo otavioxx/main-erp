@@ -136,7 +136,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         self.combo_status.addItems(["Todos", "Pendentes", "Recebidos", "Cancelados"])
         self.combo_status.setCurrentText("Todos")
         self.combo_status.setMaximumWidth(120)
-        self.combo_status.currentTextChanged.connect(self._filtrar_pedidos)
+        self.combo_status.currentTextChanged.connect(self._recarregar_filtros)
         filtro_layout.addWidget(self.combo_status)
 
         filtro_layout.addStretch()
@@ -165,7 +165,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         self.data_inicio.setText(
             (datetime.now() - timedelta(days=30)).strftime("%d/%m/%Y")
         )
-        self.data_inicio.textChanged.connect(self._filtrar_pedidos)
+        self.data_inicio.textChanged.connect(self._recarregar_filtros)
         layout.addWidget(self.data_inicio)
 
         layout.addWidget(QLabel("até:"))
@@ -174,7 +174,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         self.data_fim.setPlaceholderText("DD/MM/AAAA")
         self.data_fim.setMaximumWidth(100)
         self.data_fim.setText(datetime.now().strftime("%d/%m/%Y"))
-        self.data_fim.textChanged.connect(self._filtrar_pedidos)
+        self.data_fim.textChanged.connect(self._recarregar_filtros)
         layout.addWidget(self.data_fim)
 
     def _criar_grupo_acoes(self, layout):
@@ -312,6 +312,8 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
     ):
         """Normaliza datas da interface e delega a consulta ao model Pedido."""
         try:
+            data_inicio_str = data_inicio_str or None
+            data_fim_str = data_fim_str or None
             if data_inicio_str:
                 try:
                     data_inicio_str = datetime.strptime(
@@ -362,6 +364,28 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
 
         except Exception as e:
             QMessageBox.critical(self, "Erro", f"Erro ao carregar pedidos: {e!s}")
+
+    def _recarregar_filtros(self):
+        """Reconsulta o banco quando datas ou status mudam."""
+        data_inicio = self.data_inicio.text().strip()
+        data_fim = self.data_fim.text().strip()
+
+        if data_inicio and not validar_data(data_inicio):
+            self._marcar_campo_erro(self.data_inicio)
+            return
+        self._limpar_campo_erro(self.data_inicio)
+
+        if data_fim and not validar_data(data_fim):
+            self._marcar_campo_erro(self.data_fim)
+            return
+        self._limpar_campo_erro(self.data_fim)
+
+        self._carregar_dados(
+            data_inicio,
+            data_fim,
+            self.fornecedor_filtro.id if self.fornecedor_filtro is not None else None,
+            self._get_status_selecionado(),
+        )
 
     def _filtrar_pedidos(self):
         """CORREÇÃO: Filtra pedidos com validação - sempre usa dados originais"""
@@ -646,7 +670,8 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             f"Marcar pedido #{pedido.id} como recebido?\n"
             f"Fornecedor: {pedido.obter_fornecedor().nome if pedido.obter_fornecedor() else 'N/A'}\n"
             f"Total: {formatar_moeda(pedido.valor_total)}\n\n"
-            "Esta ação irá atualizar o estoque dos produtos.",
+            "Esta ação irá atualizar o estoque dos produtos. "
+            "Os preços do produto não serão alterados.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         return resposta == QMessageBox.StandardButton.Yes

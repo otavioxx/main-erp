@@ -1,14 +1,19 @@
 # \erp\model\condicional.py
 import logging
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from mainerp.data.database import obter_database
+from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
 
 logger = logging.getLogger(__name__)
 
 
 class Condicional:
+    STATUS_ATIVA = "ativa"
+    STATUS_ENCERRADOS = frozenset({"devolvida", "convertida"})
+    PRAZO_PADRAO_DEVOLUCAO_DIAS = 2
+
     def __init__(
         self,
         id=None,
@@ -21,15 +26,35 @@ class Condicional:
     ):
         self.id = id
         self.cliente_id = cliente_id
-        self.data_condicional = data_condicional or datetime.now().date()
+        self.data_condicional = (
+            data_condicional if data_condicional is not None else datetime.now().date()
+        )
+        if data_prevista_devolucao is None and id is None:
+            data_prevista_devolucao = self.calcular_data_padrao_devolucao(
+                self.data_condicional
+            )
         self.data_prevista_devolucao = data_prevista_devolucao
         self.status = status
         self.observacao = observacao
         self.desconto = desconto
         self.itens = []
 
+    @classmethod
+    def calcular_data_padrao_devolucao(
+        cls, data_condicional: date | None = None
+    ) -> date:
+        data_saida = (
+            data_condicional if data_condicional is not None else datetime.now().date()
+        )
+        if not isinstance(data_saida, date) or isinstance(data_saida, datetime):
+            raise ValueError("A data da condicional deve ser uma data válida.")
+        return data_saida + timedelta(days=cls.PRAZO_PADRAO_DEVOLUCAO_DIAS)
+
     def salvar(self):
         with obter_database().transacao() as cursor:
+            self._validar_datas()
+            self._validar_para_salvar(cursor)
+            self._validar_estoque_disponivel(cursor)
             cliente_id = self.cliente_id
             data_condicional = self.data_condicional
             data_prevista_devolucao = self.data_prevista_devolucao
@@ -78,6 +103,129 @@ class Condicional:
             self.salvar_itens(cursor)
             return self.id
 
+    def _validar_datas(self):
+        if not isinstance(self.data_condicional, date) or isinstance(
+            self.data_condicional, datetime
+        ):
+            raise ValueError("A data da condicional deve ser uma data válida.")
+        if not isinstance(self.data_prevista_devolucao, date) or isinstance(
+            self.data_prevista_devolucao, datetime
+        ):
+            raise ValueError("A data prevista de devolução deve ser uma data válida.")
+        if self.data_prevista_devolucao < self.data_condicional:
+            raise ValueError(
+                "A data prevista de devolução não pode ser anterior à data da condicional."
+            )
+
+    def _validar_para_salvar(self, cursor):
+        if self.status != self.STATUS_ATIVA:
+            raise ValueError("Apenas condicionais ativas podem ser salvas.")
+
+        if self.id:
+            cursor.execute("SELECT status FROM condicionais WHERE id = ?", (self.id,))
+            resultado = cursor.fetchone()
+            if resultado is None:
+                raise ValueError("Condicional não encontrada.")
+            if resultado[0] != self.STATUS_ATIVA:
+                raise ValueError("Apenas condicionais ativas podem ser editadas.")
+
+        subtotal_centavos = 0
+        for indice, item in enumerate(self.itens, start=1):
+            if not isinstance(item, dict):
+                raise ValueError(f"Item {indice} da condicional é inválido.")
+
+            produto_id = item.get("produto_id")
+            if (
+                not isinstance(produto_id, int)
+                or isinstance(produto_id, bool)
+                or produto_id <= 0
+            ):
+                raise ValueError(f"Produto inválido no item {indice} da condicional.")
+
+            quantidade = item.get("quantidade")
+            if (
+                not isinstance(quantidade, int)
+                or isinstance(quantidade, bool)
+                or quantidade <= 0
+            ):
+                raise ValueError(
+                    f"A quantidade do item {indice} deve ser um inteiro positivo."
+                )
+
+            try:
+                preco_centavos = para_centavos(item["preco_unitario"])
+            except (KeyError, TypeError, ValueError, OverflowError) as erro:
+                raise ValueError(f"O preço do item {indice} é inválido.") from erro
+            if preco_centavos < 0:
+                raise ValueError(f"O preço do item {indice} não pode ser negativo.")
+
+            subtotal_centavos += preco_centavos * quantidade
+
+        try:
+            desconto_centavos = para_centavos(self.desconto)
+        except (TypeError, ValueError, OverflowError) as erro:
+            raise ValueError("O desconto da condicional é inválido.") from erro
+        if desconto_centavos < 0:
+            raise ValueError("O desconto da condicional não pode ser negativo.")
+        if desconto_centavos > subtotal_centavos:
+            raise ValueError("O desconto não pode superar o subtotal da condicional.")
+
+    def _validar_estoque_disponivel(self, cursor):
+        """Impede reservar mais unidades do que o estoque livre de outras condicionais.
+
+        Quantidades que não aumentam em relação ao que já estava reservado nesta
+        condicional são aceitas, para não bloquear condicionais antigas.
+        """
+        if self.status != "ativa":
+            return
+
+        quantidades: dict[int, int] = {}
+        for item in self.itens:
+            produto_id = item["produto_id"]
+            quantidades[produto_id] = quantidades.get(produto_id, 0) + int(
+                item["quantidade"]
+            )
+
+        reservadas_antes: dict[int, int] = {}
+        if self.id:
+            cursor.execute(
+                """
+                SELECT ic.produto_id, SUM(ic.quantidade)
+                FROM itens_condicional ic
+                INNER JOIN condicionais c ON c.id = ic.condicional_id
+                WHERE ic.condicional_id = ? AND c.status = 'ativa'
+                GROUP BY ic.produto_id
+            """,
+                (self.id,),
+            )
+            reservadas_antes = {
+                produto_id: int(quantidade)
+                for produto_id, quantidade in cursor.fetchall()
+            }
+
+        for produto_id, quantidade in quantidades.items():
+            if quantidade <= reservadas_antes.get(produto_id, 0):
+                continue
+
+            cursor.execute(
+                "SELECT nome, estoque FROM produtos WHERE id = ?", (produto_id,)
+            )
+            produto = cursor.fetchone()
+            if produto is None:
+                # A chave estrangeira de itens_condicional rejeita o produto inexistente.
+                continue
+
+            nome, estoque = produto
+            reservado = Produto.buscar_quantidade_em_condicionais(
+                produto_id, self.id, cursor=cursor
+            )
+            disponivel = max(0, int(estoque or 0) - reservado)
+            if quantidade > disponivel:
+                raise ValueError(
+                    f"Estoque disponível insuficiente para '{nome}': "
+                    f"{disponivel} unidade(s) livre(s), {quantidade} solicitada(s)."
+                )
+
     def salvar_itens(self, cursor):
         cursor.execute(
             "DELETE FROM itens_condicional WHERE condicional_id = ?", (self.id,)
@@ -102,10 +250,11 @@ class Condicional:
     def excluir_por_id(condicional_id):
         with obter_database().transacao() as cursor:
             cursor.execute(
-                "DELETE FROM itens_condicional WHERE condicional_id = ?",
+                "DELETE FROM condicionais WHERE id = ? AND status = 'ativa'",
                 (condicional_id,),
             )
-            cursor.execute("DELETE FROM condicionais WHERE id = ?", (condicional_id,))
+            if cursor.rowcount != 1:
+                raise ValueError("Apenas condicionais ativas podem ser excluídas.")
 
     @staticmethod
     def buscar_nome_cliente(cliente_id):
@@ -214,13 +363,33 @@ class Condicional:
             logger.exception("Erro ao buscar todas as condicionais")
             return []
 
+    def _marcar_como_encerrada(self, novo_status):
+        if novo_status not in self.STATUS_ENCERRADOS:
+            raise ValueError("Status final da condicional inválido.")
+        if not self.id:
+            raise ValueError("Condicional precisa estar salva para ser encerrada.")
+        if self.status != self.STATUS_ATIVA:
+            raise ValueError("Apenas condicionais ativas podem ser encerradas.")
+
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                UPDATE condicionais
+                SET status = ?
+                WHERE id = ? AND status = 'ativa'
+                """,
+                (novo_status, self.id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Apenas condicionais ativas podem ser encerradas.")
+
+        self.status = novo_status
+
     def marcar_como_devolvida(self):
-        self.status = "devolvida"
-        self.salvar()
+        self._marcar_como_encerrada("devolvida")
 
     def marcar_como_convertida(self):
-        self.status = "convertida"
-        self.salvar()
+        self._marcar_como_encerrada("convertida")
 
     def esta_vencida(self):
         if not self.data_prevista_devolucao or self.status != "ativa":

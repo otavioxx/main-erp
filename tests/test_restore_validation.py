@@ -1,11 +1,13 @@
+import os
 import sqlite3
 import zipfile
+from datetime import datetime
 from types import SimpleNamespace
 from typing import cast
 
 import pytest
 from PyQt6.QtGui import QCloseEvent
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication, QMessageBox, QSplitter
 
 from mainerp.data.database import Database
 from mainerp.data.db_utils import DatabaseManager
@@ -183,8 +185,6 @@ def test_rejeita_referencia_orfa_em_backup(tmp_path):
 
 @pytest.mark.parametrize("atividade", ["verify_thread", "restore_thread"])
 def test_nao_interrompe_thread_ao_fechar(atividade, monkeypatch):
-    avisos = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args))
     dialogo = cast(
         RestoreBackupDialog,
         SimpleNamespace(verify_thread=None, restore_thread=None),
@@ -194,14 +194,11 @@ def test_nao_interrompe_thread_ao_fechar(atividade, monkeypatch):
     evento = QCloseEvent()
     RestoreBackupDialog.closeEvent(dialogo, evento)
     assert not evento.isAccepted()
-    assert len(avisos) == 1
 
 
 @pytest.mark.parametrize("atividade", ["verify_thread", "restore_thread"])
 def test_nao_interrompe_thread_ao_cancelar(atividade, monkeypatch):
     app = QApplication.instance() or QApplication([])
-    avisos = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args))
     monkeypatch.setattr(
         RestoreBackupDialog, "_carregar_backups_locais", lambda self: None
     )
@@ -212,7 +209,7 @@ def test_nao_interrompe_thread_ao_cancelar(atividade, monkeypatch):
     dialogo.reject()
 
     assert dialogo.isVisible()
-    assert len(avisos) == 1
+    assert "Aguarde" in dialogo.status_label.text()
     setattr(dialogo, atividade, None)
     dialogo.close()
     app.processEvents()
@@ -234,5 +231,80 @@ def test_launcher_antigo_nao_prepara_restauracao(monkeypatch):
 
     assert len(avisos) == 1
     assert "launcher" in avisos[0][2]
+    dialogo.close()
+    app.processEvents()
+
+
+def test_interface_de_restauracao_prioriza_leitura_e_fluxo(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    atual = tmp_path / "dados" / "erp.db"
+    pasta_backups = atual.parent / "backups"
+    pasta_backups.mkdir(parents=True)
+    arquivos = [
+        pasta_backups / "backup_automatico_antigo.db",
+        pasta_backups / "backup_manual_recente.zip",
+        pasta_backups / "pre_restore_anterior.db",
+    ]
+    arquivos[0].write_bytes(b"db")
+    with zipfile.ZipFile(arquivos[1], "w") as backup:
+        backup.writestr("erp.db", b"db")
+    arquivos[2].write_bytes(b"db")
+    for indice, arquivo in enumerate(arquivos):
+        os.utime(arquivo, (1_700_000_000 + indice, 1_700_000_000 + indice))
+
+    monkeypatch.setattr(
+        "mainerp.ui.dialogs.restore_backup_dialog.obter_config",
+        lambda: SimpleNamespace(obter_caminho_banco=lambda: str(atual)),
+    )
+    dialogo = RestoreBackupDialog()
+    dialogo.show()
+    app.processEvents()
+
+    assert dialogo.selecao_panel.height() == 200
+    assert dialogo.info_panel.height() == 175
+    assert dialogo.status_panel.height() == 48
+    assert not dialogo.findChildren(QSplitter)
+    cabecalho_vertical = dialogo.backups_table.verticalHeader()
+    assert cabecalho_vertical is not None and cabecalho_vertical.isHidden()
+    assert dialogo.backups_table.rowCount() == 3
+    assert dialogo.backups_table.item(0, 0).text() == arquivos[2].name
+    assert dialogo.backups_table.item(0, 2).text().count("/") == 1
+    assert dialogo.backups_table.item(0, 3).text() == "Pré-restore"
+    assert dialogo.backups_table.item(1, 3).text() == "ZIP"
+    assert dialogo.backups_table.item(2, 3).text() == "Automático"
+
+    dialogo.filtro_backup.setText("automatico")
+    assert [dialogo.backups_table.isRowHidden(i) for i in range(3)] == [
+        True,
+        True,
+        False,
+    ]
+    dialogo.filtro_backup.clear()
+
+    caminho = str(arquivos[1])
+    dialogo._processar_arquivo_selecionado(caminho)
+    assert dialogo.file_label.toolTip() == caminho
+    assert dialogo.file_label.text() != caminho
+
+    dialogo._verificacao_concluida(
+        {
+            "is_valid": True,
+            "path": caminho,
+            "size_mb": 1.25,
+            "modified": datetime(2026, 11, 20, 23, 48),
+            "type": "zip",
+            "schema_version": 4,
+            "tables": ["clientes", "produtos"],
+            "record_counts": {"clientes": 12, "produtos": 8},
+        }
+    )
+    assert dialogo.btn_restore.isEnabled()
+    assert dialogo.status_label.property("estadoVisual") == "sucesso"
+    assert dialogo.resumo_label.text() == "2 tabelas · 20 registros · 0 erros · ZIP"
+    assert dialogo.info_table.rowCount() == 6
+    assert dialogo.progress_bar.width() == 260
+    assert dialogo.progress_bar.height() == 4
+    assert dialogo.status_label.font().pixelSize() <= 12
+
     dialogo.close()
     app.processEvents()

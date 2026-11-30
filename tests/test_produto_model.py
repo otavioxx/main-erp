@@ -1,9 +1,11 @@
 import pytest
+from PyQt6.QtWidgets import QApplication, QGroupBox
 
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.produto_utils import ProdutoUtils
+from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 
 
 @pytest.fixture
@@ -42,6 +44,92 @@ def test_salvar_e_buscar_produto_preserva_precos_em_centavos(database):
             (produto.id,),
         )
         assert cursor.fetchone() == (1002, 2003)
+
+
+def test_historico_de_entradas_mostra_compras_recebidas_no_dialogo(database):
+    with database.transacao() as cursor:
+        cursor.executemany(
+            "INSERT INTO produtos (id, nome) VALUES (?, ?)",
+            [(1, "Camisa"), (2, "Outro produto")],
+        )
+        cursor.executemany(
+            """
+            INSERT INTO pedidos
+                (id, fornecedor_id, data_pedido, data_recebimento, status)
+            VALUES (?, 1, ?, ?, ?)
+            """,
+            [
+                (1, "2026-01-01", "2026-01-05", "recebido"),
+                (2, "2026-03-01", "2026-03-20", "recebido"),
+                (3, "2026-04-01", None, "pendente"),
+                (4, "2026-04-02", None, "cancelado"),
+            ],
+        )
+        cursor.executemany(
+            """
+            INSERT INTO itens_pedido
+                (pedido_id, produto_id, quantidade, preco_custo_centavos,
+                 preco_venda_centavos, subtotal_centavos)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (1, 1, 3, 1000, 1300, 3000),
+                (2, 1, 2, 1250, 1625, 2500),
+                (3, 1, 9, 900, 1170, 8100),
+                (4, 1, 9, 900, 1170, 8100),
+                (2, 2, 1, 500, 650, 500),
+            ],
+        )
+
+    produto = Produto(id=1)
+    assert produto.buscar_entradas() == [
+        {"data": "2026-03-20", "quantidade": 2, "valor_unitario": 12.5},
+        {"data": "2026-01-05", "quantidade": 3, "valor_unitario": 10.0},
+    ]
+
+    app = QApplication.instance() or QApplication([])
+    dialogo = ProdutoDialog(produto)
+    tabela = dialogo.tabela_entradas
+    assert tabela.columnCount() == 3
+    cabecalho_valor = tabela.horizontalHeaderItem(2)
+    data_item = tabela.item(0, 0)
+    quantidade_item = tabela.item(0, 1)
+    valor_item = tabela.item(0, 2)
+    assert cabecalho_valor is not None and data_item is not None
+    assert quantidade_item is not None and valor_item is not None
+    cabecalho_quantidade = tabela.horizontalHeaderItem(1)
+    assert cabecalho_quantidade is not None
+    assert cabecalho_quantidade.text() == "Quant."
+    assert cabecalho_valor.text() == "Custo R$"
+    assert data_item.text() == "05/01/2026"
+    assert quantidade_item.text() == "3"
+    assert valor_item.text() == "R$ 10,00"
+    data_recente = tabela.item(1, 0)
+    assert data_recente is not None
+    assert data_recente.text() == "20/03/2026"
+
+    dialogo.show()
+    app.processEvents()
+    grupo_valores = next(
+        grupo
+        for grupo in dialogo.findChildren(QGroupBox)
+        if grupo.title() == "Valores e Estoque"
+    )
+    grupos_formulario = [
+        grupo
+        for grupo in dialogo.findChildren(QGroupBox)
+        if grupo is not dialogo.grupo_entradas
+    ]
+    assert dialogo.grupo_entradas.minimumWidth() == 280
+    assert dialogo.grupo_entradas.geometry().right() < grupo_valores.geometry().left()
+    assert dialogo.grupo_entradas.geometry().top() == min(
+        grupo.geometry().top() for grupo in grupos_formulario
+    )
+    assert dialogo.grupo_entradas.geometry().bottom() >= max(
+        grupo.geometry().bottom() for grupo in grupos_formulario
+    )
+    dialogo.close()
+    app.processEvents()
 
 
 @pytest.mark.parametrize(

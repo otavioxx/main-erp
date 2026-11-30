@@ -117,9 +117,7 @@ class _PedidoDialogLayout(ComponentMixin):
     def _criar_tabela_produtos(self):
         """Configura tabela de produtos - VERSÃO COM ALTURA FIXA"""
         self.tabela_produtos = QTableWidget()
-        self.tabela_produtos.setColumnCount(
-            9
-        )  # Aumentado para incluir Cor, Tamanho, Referência
+        self.tabela_produtos.setColumnCount(8)
         self.tabela_produtos.setHorizontalHeaderLabels(
             [
                 "ID",
@@ -127,8 +125,7 @@ class _PedidoDialogLayout(ComponentMixin):
                 "Cor",
                 "Tamanho",
                 "Referência",
-                "Preço Custo",
-                "Preço Venda",
+                "Valor de Compra",
                 "Qtd",
                 "Subtotal",
             ]
@@ -142,20 +139,18 @@ class _PedidoDialogLayout(ComponentMixin):
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)  # Cor
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Tamanho
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Referência
-        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # Preço Custo
-        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)  # Preço Venda
-        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)  # Qtd
-        header.setSectionResizeMode(8, QHeaderView.ResizeMode.Fixed)  # Subtotal
+        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # Valor de compra
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)  # Qtd
+        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)  # Subtotal
 
         # Definir larguras das colunas
         self.tabela_produtos.setColumnWidth(0, 50)  # ID
         self.tabela_produtos.setColumnWidth(2, 120)  # Cor
         self.tabela_produtos.setColumnWidth(3, 70)  # Tamanho
         self.tabela_produtos.setColumnWidth(4, 100)  # Referência
-        self.tabela_produtos.setColumnWidth(5, 80)  # Preço Custo
-        self.tabela_produtos.setColumnWidth(6, 80)  # Preço Venda
-        self.tabela_produtos.setColumnWidth(7, 60)  # Qtd
-        self.tabela_produtos.setColumnWidth(8, 90)  # Subtotal
+        self.tabela_produtos.setColumnWidth(5, 105)  # Valor de compra
+        self.tabela_produtos.setColumnWidth(6, 60)  # Qtd
+        self.tabela_produtos.setColumnWidth(7, 90)  # Subtotal
 
         # ========== CONFIGURAÇÃO DE ALTURA ==========
         # Configurar VERTICAL HEADER para altura fixa

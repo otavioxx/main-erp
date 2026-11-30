@@ -43,7 +43,9 @@ def test_teste_de_escrita_preserva_arquivo_existente_no_destino(tmp_path):
     assert existente.read_text(encoding="utf-8") == "dados existentes"
 
 
-def test_destino_ausente_avisa_e_pode_ser_reutilizado(tmp_path, monkeypatch, aplicacao_qt):
+def test_destino_ausente_avisa_e_pode_ser_reutilizado(
+    tmp_path, monkeypatch, aplicacao_qt
+):
     banco = tmp_path / "erp.db"
     database = Database(str(banco))
     database.close_connection()
@@ -633,40 +635,19 @@ def test_backup_informa_falha_ao_salvar_metadados(tmp_path, monkeypatch):
     arquivo = tmp_path / "backup.zip"
     with zipfile.ZipFile(arquivo, "w") as zipf:
         zipf.writestr("erp.db", "dados")
-    emitidos, estados, mensagens = [], [], []
-
-    monkeypatch.setattr(
-        "mainerp.ui.dialogs.backup_dialog.definir_estado_visual",
-        lambda _widget, estado: estados.append(estado),
-    )
+    emitidos = []
     monkeypatch.setattr(BackupConfig, "save_last_backup_date", lambda **_kwargs: False)
-    status = SimpleNamespace(
-        setText=mensagens.append,
-        setVisible=lambda _visible: None,
-    )
-    botao = SimpleNamespace(
-        setText=lambda texto: mensagens.append(texto), setEnabled=lambda _value: None
-    )
-    dialogo = SimpleNamespace(
-        status_label=status,
-        btn_backup=botao,
-        aviso_preferencia="",
-        backup_verificado=False,
-        backup_realizado=SimpleNamespace(emit=emitidos.append),
-        _mostrar_status=lambda mensagem, estado: (
-            mensagens.append(mensagem),
-            estados.append(estado),
-        ),
-    )
+    dialogo = BackupDialog(force_show=True)
+    dialogo.backup_realizado.connect(emitidos.append)
 
-    BackupDialog._backup_concluido(cast(BackupDialog, dialogo), str(arquivo))
+    dialogo._backup_concluido(str(arquivo))
 
     assert dialogo.backup_verificado
-    assert estados == ["sucesso"]
+    assert dialogo.status_label.property("estadoVisual") == "sucesso"
     assert emitidos == [str(arquivo)]
-    assert "Backup criado e verificado" in mensagens[0]
-    assert "data e o local" in mensagens[0]
-    assert "Fechar" in mensagens
+    assert "Backup criado e verificado" in dialogo.status_label.text()
+    assert "data e o local" in dialogo.status_label.text()
+    assert dialogo.btn_backup.text() == "Fechar"
 
 
 def test_icone_backup_independe_da_pasta_de_execucao(tmp_path, monkeypatch):
@@ -715,9 +696,9 @@ def test_barra_backup_usa_trilho_e_acento_do_splash(tema):
         assert barra.height() == 4
         assert imagem.pixelColor(64, 2) == QColor(cores.accent_text)
         assert imagem.pixelColor(195, 2) == QColor(cores.border)
-        assert dialogo.minimumWidth() >= 640
-        assert dialogo.minimumHeight() >= 500
-        assert dialogo.status_label.font().pixelSize() >= 16
+        assert dialogo.minimumWidth() >= 600
+        assert dialogo.minimumHeight() >= 430
+        assert dialogo.status_label.font().pixelSize() >= 11
     finally:
         if dialogo is not None:
             dialogo.deleteLater()

@@ -118,7 +118,7 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
         print_condicional.PrintCondicional.buscar_itens_condicional_detalhados(1)[0]
     )
 
-    assert item_pedido[7:10] == (3.21, 4.32, 6.42)
+    assert item_pedido[7:9] == (3.21, 6.42)
     assert item_venda[6] == 5.01
     assert [parcela[1] for parcela in parcelas] == [5.01, 5.02]
     assert pedido[4:6] == (8.64, 1.23)

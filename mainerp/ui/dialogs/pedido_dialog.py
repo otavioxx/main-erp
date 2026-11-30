@@ -150,11 +150,9 @@ class PedidoDialog(
         """Método público para compatibilidade"""
         self._processar_produto(produto)
 
-    def adicionar_produto(self, produto, preco_custo, quantidade, preco_venda=None):
-        """Método público para compatibilidade - MODIFICADO"""
-        if preco_venda is None:
-            preco_venda = preco_custo * 1.3  # Margem padrão de 30%
-        self._adicionar_produto(produto, preco_custo, preco_venda, quantidade)
+    def adicionar_produto(self, produto, valor_compra, quantidade):
+        """Método público para compatibilidade"""
+        self._adicionar_produto(produto, valor_compra, quantidade)
 
     def remover_produto(self):
         """Método público para compatibilidade"""
