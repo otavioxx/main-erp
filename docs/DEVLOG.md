@@ -2,6 +2,19 @@
 
 ## 2026-12-01
 
+### Regras do módulo de devoluções
+
+Definidas as regras; a implementação ainda não começou.
+
+- Toda devolução é vinculada a uma venda do sistema. Pode ser parcial e repetida até a quantidade vendida de cada item. Não há motivo: a devolução é aceita da mesma forma em qualquer caso. Uma devolução não pode ser cancelada, e a venda com devolução não pode ser cancelada nem excluída.
+- O valor de cada item é preço × quantidade menos a parte do desconto da venda, rateado proporcionalmente ao valor dos itens, com o resto de centavos no último. Vendas novas passam a gravar o rateio em `itens_venda.desconto_centavos`; nas antigas, o rateio é calculado na devolução pela mesma regra.
+- O item devolvido sempre volta ao estoque. Se tiver defeito, o usuário ajusta o estoque depois no cadastro do produto.
+- No crediário, o valor devolvido abate primeiro as parcelas em aberto, das últimas para as primeiras; parcelas zeradas passam a `cancelado`. Só o que exceder o saldo em aberto é ressarcido.
+- Ressarcimento: dinheiro/Pix (o estorno de cartão é feito na maquininha e apenas registrado) ou vale-troca. Não há troca imediata: o cliente recebe o vale e o usa em uma compra futura.
+- Vale-troca: nominal ao cliente da venda e de uso exclusivo do titular, uso parcial com saldo remanescente, sem validade e sem conversão posterior em dinheiro. Na venda, o vale abate o total e o restante é pago pela forma de pagamento da venda. Se uma venda paga com vale for cancelada, o valor volta ao saldo do vale.
+- O prazo para devolução é configurável em Configurações. Depois do prazo, o sistema avisa e pede confirmação, sem bloquear a devolução.
+- Entrega em etapas: regras e banco (migração aditiva 5, cálculos e testes); devolução de venda à vista; abatimento no crediário; vale-troca; relatório. Tudo em transação única.
+
 ### Testes do crediário
 
 - Ampliada a cobertura de `Duplicata`: resto de centavos na criação e na divisão da falta, excedente igual à próxima parcela, pagamento exato, arredondamento comercial do valor recebido e recebimentos sucessivos com conservação do total e da numeração.
