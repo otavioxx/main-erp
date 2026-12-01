@@ -427,6 +427,200 @@ def test_ajuste_com_excedente_registra_data_e_forma_informadas(database):
     ).fetchall() == [(2, "2026-01-15", "Dinheiro")]
 
 
+def _criar_venda(database):
+    with database.transacao() as cursor:
+        cursor.execute("INSERT INTO clientes (id, nome) VALUES (7, 'Cliente')")
+        cursor.execute("INSERT INTO vendas (id, cliente_id) VALUES (42, 7)")
+
+
+def _valores_criados(database):
+    return [
+        linha[0]
+        for linha in database.get_connection().execute(
+            "SELECT valor_parcela_centavos FROM duplicatas ORDER BY numero_parcela"
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("valor", "parcelas", "esperado"),
+    [
+        (0.03, 3, [1, 1, 1]),
+        (10, 3, [333, 333, 334]),
+        (0.1 + 0.2, 3, [10, 10, 10]),
+        (1234.56, 7, [17636] * 6 + [17640]),
+    ],
+)
+def test_criar_parcelas_concentra_resto_na_ultima_sem_perder_centavos(
+    database, valor, parcelas, esperado
+):
+    _criar_venda(database)
+
+    duplicata_model.Duplicata.criar_parcelas(42, 7, valor, parcelas, date(2026, 1, 15))
+
+    valores = _valores_criados(database)
+    assert valores == esperado
+    assert sum(valores) == sum(esperado)
+
+
+@pytest.mark.parametrize(
+    ("primeiro", "esperado"),
+    [
+        (date(2026, 12, 15), ["2026-12-15", "2027-01-14", "2027-02-13"]),
+        (date(2027, 1, 31), ["2027-01-31", "2027-03-02", "2027-04-01"]),
+        (date(2028, 1, 31), ["2028-01-31", "2028-03-01", "2028-03-31"]),
+    ],
+)
+def test_vencimentos_seguem_intervalo_de_30_dias_na_virada_de_mes_e_ano(
+    database, primeiro, esperado
+):
+    _criar_venda(database)
+
+    duplicata_model.Duplicata.criar_parcelas(42, 7, 300, 3, primeiro)
+
+    assert [
+        linha[0]
+        for linha in database.get_connection().execute(
+            "SELECT data_vencimento FROM duplicatas ORDER BY numero_parcela"
+        )
+    ] == esperado
+
+
+def test_parcela_do_saldo_vence_30_dias_apos_a_parcela_na_virada_do_ano(database):
+    _criar_venda(database)
+    with database.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO duplicatas
+            (id, venda_id, cliente_id, numero_parcela,
+             valor_parcela_centavos, data_vencimento, status)
+            VALUES (1, 42, 7, 1, 10000, '2026-12-15', 'aberto')
+            """
+        )
+
+    assert _receber(80)
+
+    assert database.get_connection().execute(
+        "SELECT numero_parcela, valor_parcela_centavos, data_vencimento FROM duplicatas"
+    ).fetchall() == [(2, 2000, "2027-01-14")]
+
+
+def test_falta_com_resto_acrescenta_centavos_nas_ultimas_parcelas(database):
+    _criar_crediario(database, [10000, 10000, 10000, 10000])
+
+    assert _receber(99.90)
+
+    abertas, pagas = _situacao(database)
+    assert abertas == [(2, 10003), (3, 10003), (4, 10004)]
+    assert pagas == [(1, 10000, 9990)]
+    assert sum(a[1] for a in abertas) + pagas[0][2] == 40000
+
+
+def test_pagamento_exato_nao_altera_as_demais_parcelas(database):
+    _criar_crediario(database, [10000, 10000])
+
+    assert _receber(100)
+
+    assert _situacao(database) == ([(2, 10000)], [(1, 10000, 10000)])
+
+
+def test_excedente_igual_a_proxima_parcela_quita_sem_alterar_a_seguinte(database):
+    _criar_crediario(database, [10000, 10000, 10000])
+
+    assert _receber(200)
+
+    assert _situacao(database) == (
+        [(3, 10000)],
+        [(1, 10000, 10000), (2, 10000, 10000)],
+    )
+
+
+def test_valor_recebido_usa_arredondamento_comercial(database):
+    _criar_crediario(database, [10000, 10000])
+
+    assert _receber(100.005)
+
+    assert _situacao(database) == ([(2, 9999)], [(1, 10000, 10001)])
+
+
+def test_recebimentos_sucessivos_preservam_total_e_numeracao(database):
+    _criar_crediario(database, [10000, 10000])
+
+    assert _receber(150)
+    assert duplicata_model.Duplicata.marcar_como_paga(2, 30, date(2026, 1, 15), "Pix")
+    conexao = database.get_connection()
+    assert conexao.execute(
+        "SELECT numero_parcela, valor_parcela_centavos, data_vencimento FROM duplicatas"
+    ).fetchall() == [(3, 2000, "2026-03-16")]
+    nova_id = conexao.execute("SELECT id FROM duplicatas").fetchone()[0]
+
+    assert duplicata_model.Duplicata.marcar_como_paga(
+        nova_id, 20, date(2026, 1, 15), "Pix"
+    )
+
+    abertas, pagas = _situacao(database)
+    assert abertas == []
+    assert pagas == [(1, 10000, 15000), (2, 5000, 3000), (3, 2000, 2000)]
+    assert sum(p[2] for p in pagas) == 20000
+
+
+@pytest.mark.parametrize("forma", ["Dinheiro", "Pix", "Cartão"])
+def test_recebimento_aceita_formas_permitidas(database, forma):
+    _criar_crediario(database, [10000])
+
+    assert duplicata_model.Duplicata.marcar_como_paga(1, 100, date(2026, 1, 15), forma)
+
+    assert database.get_connection().execute(
+        "SELECT forma_pagamento FROM duplicatas_pagas"
+    ).fetchone() == (forma,)
+
+
+@pytest.mark.parametrize(
+    ("duplicata_id", "valor", "mensagem"),
+    [(999, 100, "não encontrada"), (1, -10, "maior que zero")],
+)
+def test_recebimento_recusa_parcela_inexistente_ou_valor_negativo(
+    database, duplicata_id, valor, mensagem
+):
+    _criar_crediario(database, [10000, 10000])
+    antes = _situacao(database)
+
+    with pytest.raises(ErroERP, match=mensagem):
+        duplicata_model.Duplicata.marcar_como_paga(
+            duplicata_id, valor, date(2026, 1, 15), "Pix"
+        )
+
+    assert _situacao(database) == antes
+
+
+def test_ajuste_sem_diferenca_nao_altera_parcelas(database):
+    _criar_crediario(database, [10000, 10000])
+    antes = _situacao(database)
+
+    duplicata_model.Duplicata.ajustar_parcelas_restantes(42, 1, 100)
+
+    assert _situacao(database) == antes
+
+
+def test_ajuste_sem_parcela_nem_valor_original_e_recusado(database):
+    _criar_crediario(database, [10000])
+
+    with pytest.raises(ErroERP, match="valor da duplicata original"):
+        duplicata_model.Duplicata.ajustar_parcelas_restantes(42, 999, 50)
+
+
+def test_ajuste_com_excedente_recusa_forma_invalida_sem_alterar(database):
+    _criar_crediario(database, [10000, 10000, 10000])
+    antes = _situacao(database)
+
+    with pytest.raises(ErroERP, match="Forma de pagamento inválida"):
+        duplicata_model.Duplicata.ajustar_parcelas_restantes(
+            42, 1, 200, data_pagamento="15/01/2026", forma_pagamento="Crediario"
+        )
+
+    assert _situacao(database) == antes
+
+
 def test_tela_exibe_dd_mm_aaaa_e_aceita_hifen():
     from PyQt6.QtWidgets import QApplication
 
