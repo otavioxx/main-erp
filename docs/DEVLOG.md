@@ -12,7 +12,7 @@ Definidas as regras; a implementação ainda não começou.
 - No crediário, o valor devolvido abate primeiro as parcelas em aberto, das últimas para as primeiras; parcelas zeradas passam a `cancelado`. Só o que exceder o saldo em aberto é ressarcido.
 - Ressarcimento: dinheiro/Pix (o estorno de cartão é feito na maquininha e apenas registrado) ou vale-troca. Não há troca imediata: o cliente recebe o vale e o usa em uma compra futura.
 - Vale-troca: nominal ao cliente da venda e de uso exclusivo do titular, uso parcial com saldo remanescente, sem validade e sem conversão posterior em dinheiro. Na venda, o vale abate o total e o restante é pago pela forma de pagamento da venda. Se uma venda paga com vale for cancelada, o valor volta ao saldo do vale.
-- O prazo para devolução é configurável em Configurações.
+- O prazo para devolução é configurável em Configurações. Depois do prazo, o sistema avisa e pede confirmação, sem bloquear a devolução.
 - Entrega em etapas: regras e banco (migração aditiva 5, cálculos e testes); devolução de venda à vista; abatimento no crediário; vale-troca; relatório. Tudo em transação única.
 
 ### Testes do crediário
