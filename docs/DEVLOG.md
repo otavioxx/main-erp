@@ -2,6 +2,10 @@
 
 ## 2026-11-30
 
+### Intervalo dos vencimentos das parcelas
+
+- Decidido manter o intervalo de 30 dias entre parcelas, em vez do mesmo dia de cada mês: primeira parcela sugerida em 30 dias, demais a cada 30 dias e parcela gerada por pagamento parcial 30 dias após a parcela paga. Sem alteração de código.
+
 ### Preparação da release 0.14.0
 
 - Versão definida como 0.14.0 (MINOR, pelo histórico de entradas adicionado). Sem migração: o banco permanece no esquema 4.

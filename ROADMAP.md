@@ -73,7 +73,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Definir a regra para pagamentos parciais e excedentes no crediário, incluindo valores acima do saldo devedor.
 - [x] Validar no modelo valor, data e forma de pagamento dos recebimentos.
 - [x] Redistribuir diferenças entre parcelas em centavos, sem perda por arredondamento.
-- [ ] Definir e padronizar o intervalo mensal dos vencimentos das parcelas.
+- [x] Manter os vencimentos das parcelas a cada 30 dias (decisão de 30/11/2026).
 - [ ] Adicionar testes para pagamentos parciais/excedentes, validações, arredondamento e vencimentos.
 - [ ] Definir regras para devolução parcial, valor líquido após descontos, destino do item e opções de ressarcimento, respeitando os direitos do consumidor.
 - [ ] Definir como devoluções de vendas a prazo reduzem parcelas em aberto antes de gerar crédito sobre valores já pagos.
