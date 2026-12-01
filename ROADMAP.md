@@ -75,9 +75,9 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Redistribuir diferenças entre parcelas em centavos, sem perda por arredondamento.
 - [x] Manter os vencimentos das parcelas a cada 30 dias (decisão de 30/11/2026).
 - [x] Adicionar testes para pagamentos parciais/excedentes, validações, arredondamento e vencimentos.
-- [ ] Definir regras para devolução parcial, valor líquido após descontos, destino do item e opções de ressarcimento, respeitando os direitos do consumidor.
-- [ ] Definir como devoluções de vendas a prazo reduzem parcelas em aberto antes de gerar crédito sobre valores já pagos.
-- [ ] Definir regras do vale-troca: titularidade, uso parcial, saldo remanescente, validade e estorno em cancelamentos.
+- [x] Definir regras para devolução parcial, valor líquido após descontos, destino do item e opções de ressarcimento, respeitando os direitos do consumidor.
+- [x] Definir como devoluções de vendas a prazo reduzem parcelas em aberto antes de gerar crédito sobre valores já pagos.
+- [x] Definir regras do vale-troca: titularidade, uso parcial, saldo remanescente, validade e estorno em cancelamentos.
 - [ ] Persistir o desconto da venda rateado por item para calcular corretamente devoluções parciais.
 - [ ] Definir uma regra única para preço de venda zero, alinhando cadastro de produtos e validação da venda.
 - [ ] Rejeitar estoque negativo no modelo de produto, inclusive em atualizações diretas.
@@ -187,7 +187,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 **Objetivo:** priorizar recursos que melhorem a operação diária das pequenas empresas.
 
-- [ ] **Prioridade alta:** registrar devoluções parciais vinculadas à venda original, com recebimento e destino explícito dos itens.
+- [ ] **Prioridade alta:** registrar devoluções parciais vinculadas à venda original, com retorno dos itens ao estoque.
 - [ ] **Prioridade alta:** emitir e resgatar vales-troca vinculados ao cliente, com saldo auditável, uso parcial e reversão em vendas canceladas.
 - [ ] **Prioridade alta:** conciliar devoluções de vendas a prazo com parcelas em aberto e o valor já pago antes de emitir crédito.
 - [ ] **Prioridade alta:** testar devolução, estoque, crediário, saldo do vale e cancelamento da venda.
