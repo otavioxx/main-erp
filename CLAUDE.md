@@ -39,12 +39,32 @@ Estas instruções definem os padrões que devem ser seguidos pelo GitHub Copilo
 - Não reescreva arquivos inteiros sem necessidade.
 - Não remova funcionalidades sem autorização.
 - Não crie abstrações, dependências ou arquivos desnecessários.
-- Não altere arquivos fora do escopo solicitado.
+- Não altere arquivos fora do escopo solicitado, exceto pelas melhorias autorizadas em "Melhoria do código existente".
 - Preserve a compatibilidade com dados, funcionalidades e versões anteriores.
 - Não introduza soluções temporárias sem justificativa.
 - Evite duplicação de código e responsabilidades.
 - Não presuma a existência de funções, classes, módulos ou arquivos sem verificar.
 - Antes de alterar uma implementação, verifique onde ela é utilizada e quais componentes dependem dela.
+
+### Melhoria do código existente
+
+Há autorização para alterar código já existente, inclusive escrito por outras pessoas ou fora da tarefa atual, com estes objetivos:
+
+- reaproveitamento de funções, componentes e serviços;
+- refatoração;
+- remoção de código sem uso;
+- otimização;
+- aperfeiçoamento;
+- padronização, incluindo formatação pelo Ruff.
+
+Condições:
+
+- Preserve o comportamento visível ao usuário, as regras de negócio e a compatibilidade com dados e versões anteriores. Mudanças de comportamento continuam exigindo aprovação.
+- Confirme que o código removido não é usado antes de removê-lo.
+- Mantenha os testes passando e crie testes quando a alteração não estiver coberta.
+- Separe essas melhorias da funcionalidade em andamento, em commits próprios (por exemplo, `refactor:` ou `style:`), sempre que possível.
+- Registre no DEVLOG as melhorias relevantes e informe na resposta o que foi alterado.
+- Esta autorização não se aplica a migrações e estrutura do banco, launcher, instalador, atualização, assinaturas e licenciamento: alterações nessas áreas continuam exigindo a análise e a aprovação descritas nas seções 4, 7 e 8.
 
 ### Entrega de código
 
@@ -65,7 +85,7 @@ Para cada tarefa:
 2. Analise as implementações relacionadas.
 3. Identifique dependências e possíveis efeitos colaterais.
 4. Avalie a solução mais simples e adequada.
-5. Implemente somente o escopo solicitado ou aprovado.
+5. Implemente o escopo solicitado ou aprovado e, quando útil, as melhorias autorizadas na seção 2.
 6. Execute os testes pertinentes.
 7. Verifique se a implementação funcionou.
 8. Atualize o DEVLOG.md e, quando aplicável, o CHANGELOG.md.
@@ -75,8 +95,8 @@ Para cada tarefa:
 
 - Trabalhe uma etapa por vez.
 - Conclua e valide a etapa atual antes de iniciar outra.
-- Não misture refatorações não relacionadas à tarefa.
-- Não amplie o escopo por iniciativa própria.
+- Separe refatorações não relacionadas à tarefa em commits próprios.
+- Não amplie o escopo funcional por iniciativa própria; as melhorias de código autorizadas na seção 2 são permitidas.
 - Não considere uma alteração concluída enquanto houver falhas relacionadas a ela.
 - Quando uma tarefa depender de decisões importantes, apresente as alternativas e aguarde aprovação.
 - Não execute operações irreversíveis sem autorização.
