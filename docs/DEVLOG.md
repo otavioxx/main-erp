@@ -2,12 +2,21 @@
 
 ## 2026-12-01
 
+### Devoluções: etapa 1 (banco e cálculos)
+
+- Migração 5, aditiva: tabelas `devolucoes`, `itens_devolucao`, `devolucao_parcelas`, `vales_troca` e `movimentos_vale`, com índices e restrições de valores. `devolucao_parcelas` guarda o id e o número da parcela sem chave estrangeira, porque parcelas recebidas são removidas de `duplicatas`. A chave de `itens_devolucao` para `itens_venda` impede apagar itens de venda com devolução.
+- `devolucao_utils`: rateio do desconto pelo maior resto (a soma é exata e nenhum item recebe mais desconto que o próprio valor; empates favorecem os últimos itens), valor de devolução parcial pelo acumulado (devoluções sucessivas somam o valor líquido da linha) e plano de abatimento das parcelas em aberto, das últimas para as primeiras. A função antiga `distribuir_desconto_proporcional`, sem uso, podia gerar desconto negativo e não foi reaproveitada.
+- `Devolucao` (modelo) lista itens devolvíveis, simula valor, abatimento e ressarcimento sem gravar, e calcula o saldo dos vales pela soma dos movimentos. O registro da devolução fica para as próximas etapas.
+- A validação de backups passou a exigir as tabelas do esquema do próprio backup; antes, um backup do esquema 4 seria recusado após a migração 5. As colunas continuam conferidas contra o esquema atual após migrar a cópia.
+- Testes da migração 4 e de índices passaram a fixar o esquema 4. A migração muda o esquema para 5: versões anteriores do aplicativo não abrem o banco migrado, e o launcher não volta para elas após a migração.
+- Validação: Ruff e 675 testes aprovados em bancos isolados.
+
 ### Regras do módulo de devoluções
 
 Definidas as regras; a implementação ainda não começou.
 
 - Toda devolução é vinculada a uma venda do sistema. Pode ser parcial e repetida até a quantidade vendida de cada item. Não há motivo: a devolução é aceita da mesma forma em qualquer caso. Uma devolução não pode ser cancelada, e a venda com devolução não pode ser cancelada nem excluída.
-- O valor de cada item é preço × quantidade menos a parte do desconto da venda, rateado proporcionalmente ao valor dos itens, com o resto de centavos no último. Vendas novas passam a gravar o rateio em `itens_venda.desconto_centavos`; nas antigas, o rateio é calculado na devolução pela mesma regra.
+- O valor de cada item é preço × quantidade menos a parte do desconto da venda, rateada proporcionalmente ao valor dos itens. O rateio é calculado na devolução a partir dos itens e do desconto da venda; se houver rateio gravado em `itens_venda.desconto_centavos` que some o desconto da venda, ele é usado.
 - O item devolvido sempre volta ao estoque. Se tiver defeito, o usuário ajusta o estoque depois no cadastro do produto.
 - No crediário, o valor devolvido abate primeiro as parcelas em aberto, das últimas para as primeiras; parcelas zeradas passam a `cancelado`. Só o que exceder o saldo em aberto é ressarcido.
 - Ressarcimento: dinheiro/Pix (o estorno de cartão é feito na maquininha e apenas registrado) ou vale-troca. Não há troca imediata: o cliente recebe o vale e o usa em uma compra futura.

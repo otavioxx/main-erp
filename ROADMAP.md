@@ -100,7 +100,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 ### Persistência e tratamento de falhas
 
-- [ ] Criar migração SQLite aditiva para registrar devoluções e movimentações de vale-troca vinculadas às vendas e clientes.
+- [x] Criar migração SQLite aditiva para registrar devoluções e movimentações de vale-troca vinculadas às vendas e clientes.
 - [ ] Tornar atômicas as operações de venda, devolução, estoque, parcelas e vale-troca, além do recebimento de pedidos e conversão de condicionais; qualquer falha deve reverter todas as etapas.
 - [ ] Remover ou alinhar o método legado de criação de tabelas de condicionais ao esquema versionado.
 - [ ] Validar identificadores dinâmicos (tabelas, campos e ordenação) nos utilitários SQL; valores já devem continuar parametrizados.

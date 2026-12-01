@@ -35,6 +35,29 @@ class DatabaseManager:
         return backup_file
 
     @staticmethod
+    def _tabelas_do_esquema(caminho, versao_backup):
+        """Lista as tabelas que um banco no esquema do backup deve conter.
+
+        Tabelas criadas por migrações posteriores ao backup não são exigidas;
+        elas são criadas quando o backup restaurado é migrado.
+        """
+
+        class _Referencia(Database):
+            MIGRACOES = Database.MIGRACOES[: max(versao_backup, 1)]
+
+        referencia = _Referencia(str(caminho))
+        try:
+            return {
+                row[0]
+                for row in referencia.get_connection().execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' "
+                    "AND name NOT LIKE 'sqlite_%'"
+                )
+            }
+        finally:
+            referencia.close_connection()
+
+    @staticmethod
     def _verify_database(db_path):
         """Verifica se o arquivo do banco é válido"""
         if not os.path.exists(db_path):
@@ -46,7 +69,8 @@ class DatabaseManager:
             try:
                 if conn.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
                     return False
-                if conn.execute("PRAGMA user_version").fetchone()[0] > Database.MIGRACOES[-1][0]:
+                versao_backup = conn.execute("PRAGMA user_version").fetchone()[0]
+                if versao_backup > Database.MIGRACOES[-1][0]:
                     return False
                 with tempfile.TemporaryDirectory() as pasta:
                     candidato = Path(pasta) / "candidato.db"
@@ -55,6 +79,9 @@ class DatabaseManager:
                         conn.backup(copia)
                     finally:
                         copia.close()
+                    exigidas = DatabaseManager._tabelas_do_esquema(
+                        Path(pasta) / "esquema_backup.db", versao_backup
+                    )
                     referencia = Database(str(Path(pasta) / "referencia.db"))
                     try:
                         referencia_conn = referencia.get_connection()
@@ -69,7 +96,7 @@ class DatabaseManager:
                                 "SELECT name FROM sqlite_master WHERE type='table'"
                             )
                         }
-                        if not tabelas <= existentes:
+                        if not exigidas <= existentes:
                             return False
                         banco = Database(str(candidato))
                         try:

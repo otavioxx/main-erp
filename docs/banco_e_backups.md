@@ -9,7 +9,10 @@ prático de cópia externa e teste de restauração em ambiente isolado, veja
 
 O esquema é versionado por `PRAGMA user_version`. A migração 4 remove as colunas
 monetárias `REAL` e seus gatilhos, preservando os valores em centavos existentes.
-Versões anteriores não são compatíveis com o banco migrado.
+Versões anteriores não são compatíveis com o banco migrado. A migração 5
+adiciona as tabelas de devoluções e vales-troca sem alterar os dados existentes;
+backups de esquemas anteriores continuam válidos e recebem essas tabelas ao
+serem migrados.
 
 Antes de migrar um banco existente com tabelas, é criado um backup em
 `dados\backups\pre_migracao_*.db`.

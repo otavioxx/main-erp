@@ -313,3 +313,31 @@ def test_interface_de_restauracao_prioriza_leitura_e_fluxo(tmp_path, monkeypatch
 
     dialogo.close()
     app.processEvents()
+
+
+class _DatabaseEsquema4(Database):
+    MIGRACOES = Database.MIGRACOES[:4]
+
+
+def test_aceita_backup_do_esquema_anterior_as_devolucoes(tmp_path):
+    arquivo = tmp_path / "esquema4.db"
+    banco = _DatabaseEsquema4(str(arquivo))
+    conn = banco.get_connection()
+    conn.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
+    conn.commit()
+    banco.close_connection()
+
+    assert DatabaseManager._verify_database(arquivo)
+    with sqlite3.connect(arquivo) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone() == (4,)
+
+
+def test_rejeita_backup_do_esquema_5_sem_tabela_de_devolucoes(tmp_path):
+    arquivo = tmp_path / "esquema5.db"
+    banco = Database(str(arquivo))
+    conn = banco.get_connection()
+    conn.execute("DROP TABLE movimentos_vale")
+    conn.commit()
+    banco.close_connection()
+
+    assert not DatabaseManager._verify_database(arquivo)
