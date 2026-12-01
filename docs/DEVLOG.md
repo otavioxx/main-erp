@@ -7,6 +7,7 @@
 - Versão definida como 0.14.0 (MINOR, pelo histórico de entradas adicionado). Sem migração: o banco permanece no esquema 4.
 - Ruff e pytest passaram no Windows: 610 testes aprovados e 1 ignorado. A extração das notas da versão no formato do workflow retornou 25 itens.
 - Em instalação isolada, o instalador publicado da 0.13.1 (hash conferido) criou o banco no esquema 4; o pacote local da 0.14.0 foi aplicado pelo launcher, com runtime próprio e marcação `.ok`, preservando o registro de teste, a integridade e as chaves estrangeiras. Atualização online e assinatura Ed25519 não foram exercitadas, pois dependem da release publicada.
+- A release 0.14.0 foi publicada como `latest` pelo GitHub Actions. Os seis artefatos foram baixados anonimamente; manifesto, hashes e assinaturas Ed25519 (conferidas com a chave pública do launcher) conferiram. Em nova instalação isolada pelo instalador da 0.13.1, o launcher baixou a 0.14.0 pelo manifesto padrão e o aplicativo abriu com marcação `.ok`, banco no esquema 4 e integridade preservada.
 
 ### Compatibilidade dos testes com o Pylance
 
