@@ -1,5 +1,13 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-01
+
+### Testes do crediário
+
+- Ampliada a cobertura de `Duplicata`: resto de centavos na criação e na divisão da falta, excedente igual à próxima parcela, pagamento exato, arredondamento comercial do valor recebido e recebimentos sucessivos com conservação do total e da numeração.
+- Vencimentos verificados a cada 30 dias na virada de mês, de ano e em ano bissexto, inclusive na parcela gerada pelo saldo de pagamento parcial.
+- Validações cobertas: formas aceitas, parcela inexistente, valor negativo e, no ajuste, diferença zero, ausência da parcela original e forma inválida com excedente. Sem alteração de código de produção; 631 testes passaram em bancos isolados.
+
 ## 2026-11-30
 
 ### Intervalo dos vencimentos das parcelas
