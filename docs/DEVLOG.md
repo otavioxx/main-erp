@@ -1,5 +1,17 @@
 # Histórico de Desenvolvimento
 
+## 2026-11-30
+
+### Preparação da release 0.14.0
+
+- Versão definida como 0.14.0 (MINOR, pelo histórico de entradas adicionado). Sem migração: o banco permanece no esquema 4.
+- Ruff e pytest passaram no Windows: 610 testes aprovados e 1 ignorado. A extração das notas da versão no formato do workflow retornou 25 itens.
+- Em instalação isolada, o instalador publicado da 0.13.1 (hash conferido) criou o banco no esquema 4; o pacote local da 0.14.0 foi aplicado pelo launcher, com runtime próprio e marcação `.ok`, preservando o registro de teste, a integridade e as chaves estrangeiras. Atualização online e assinatura Ed25519 não foram exercitadas, pois dependem da release publicada.
+
+### Compatibilidade dos testes com o Pylance
+
+- Os testes da listagem de pedidos e do diálogo de restauração verificam a existência das células antes de acessar seus textos, eliminando os avisos `reportOptionalMemberAccess`. Sem alteração de comportamento; 29 testes dos dois arquivos passaram.
+
 ## 2026-11-23
 
 ### Validação de data e forma dos recebimentos

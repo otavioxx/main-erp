@@ -13,6 +13,8 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-30
+
 ### Adicionado
 
 - Histórico de entradas de compra no cadastro do produto, com data, quantidade e valor unitário.
