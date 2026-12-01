@@ -19,8 +19,9 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from mainerp.core.config import obter_config
+from mainerp.core.config import Config, obter_config
 from mainerp.data.models.empresa import Empresa
+from mainerp.domain.utils.helpers import SelectAllSpinBox
 from mainerp.ui.dialogs.backup_dialog import BackupConfig, BackupDialog
 from mainerp.ui.dialogs.restore_backup_dialog import RestoreBackupDialog
 from mainerp.ui.icones import icone
@@ -242,6 +243,40 @@ class ConfigView(QWidget):
         backup_layout.addWidget(self.ultimo_backup_label)
         apoio_layout.addWidget(secao_backup, 1)
         content_layout.addLayout(apoio_layout)
+
+        devolucoes_layout = QHBoxLayout()
+        devolucoes_layout.setSpacing(16)
+        secao_devolucoes, prazo_layout = self._criar_secao("Devoluções", "rotate-ccw")
+        prazo_linha = QHBoxLayout()
+        prazo_linha.addWidget(self._criar_rotulo("Prazo (dias)"))
+        self.prazo_devolucao_spin = SelectAllSpinBox()
+        self.prazo_devolucao_spin.setRange(
+            Config.PRAZO_DEVOLUCAO_MINIMO, Config.PRAZO_DEVOLUCAO_MAXIMO
+        )
+        self.prazo_devolucao_spin.setValue(obter_config().obter_prazo_devolucao())
+        prazo_linha.addWidget(self.prazo_devolucao_spin, 1)
+        self.btn_prazo_devolucao = QPushButton("Salvar prazo")
+        self.btn_prazo_devolucao.setProperty("class", "primary")
+        self.btn_prazo_devolucao.setIcon(
+            icone("check", cores_ativas().button_semantic_text)
+        )
+        self.btn_prazo_devolucao.setIconSize(QSize(16, 16))
+        self.btn_prazo_devolucao.setFixedWidth(140)
+        self.btn_prazo_devolucao.setSizePolicy(
+            QSizePolicy.Policy.Fixed,
+            self.btn_prazo_devolucao.sizePolicy().verticalPolicy(),
+        )
+        self.btn_prazo_devolucao.clicked.connect(self.salvar_prazo_devolucao)
+        prazo_linha.addWidget(self.btn_prazo_devolucao)
+        prazo_layout.addLayout(prazo_linha)
+        ajuda_prazo = QLabel(
+            "Após o prazo, a devolução pede confirmação antes de ser registrada."
+        )
+        ajuda_prazo.setProperty("estiloVisual", "ajuda")
+        prazo_layout.addWidget(ajuda_prazo)
+        devolucoes_layout.addWidget(secao_devolucoes, 1)
+        devolucoes_layout.addStretch(1)
+        content_layout.addLayout(devolucoes_layout)
         content_layout.addStretch()
 
         self.scroll_area.setWidget(content_widget)
@@ -251,6 +286,7 @@ class ConfigView(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self.btn_tema.setFixedWidth(140)
+        self.btn_prazo_devolucao.setFixedWidth(140)
         self.btn_backup.setFixedWidth(150)
         self.btn_restore.setFixedWidth(150)
         self.btn_selecionar_logo.setFixedWidth(96)
@@ -320,6 +356,20 @@ class ConfigView(QWidget):
             return
         QMessageBox.information(
             self, "Tema salvo", "O tema será aplicado na próxima abertura do ERP."
+        )
+
+    def salvar_prazo_devolucao(self):
+        dias = self.prazo_devolucao_spin.value()
+        if not obter_config().salvar_prazo_devolucao(dias):
+            QMessageBox.warning(
+                self,
+                "Prazo não salvo",
+                "Não foi possível salvar o prazo de devolução. "
+                "Verifique o acesso à pasta de dados.",
+            )
+            return
+        QMessageBox.information(
+            self, "Prazo salvo", f"Prazo de devolução definido em {dias} dias."
         )
 
     def atualizar_header_logo(self):

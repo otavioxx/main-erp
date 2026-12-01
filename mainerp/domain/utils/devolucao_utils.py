@@ -1,6 +1,24 @@
 """Cálculos das devoluções em centavos, sem acesso ao banco de dados."""
 
+from datetime import date, datetime
 from typing import NamedTuple
+
+
+def dias_desde_venda(data_venda, hoje: date) -> int:
+    """Dias corridos entre a venda e ``hoje``.
+
+    Aceita ``date``, ``datetime`` ou texto iniciado por AAAA-MM-DD.
+    """
+    if isinstance(data_venda, datetime):
+        data = data_venda.date()
+    elif isinstance(data_venda, date):
+        data = data_venda
+    else:
+        try:
+            data = datetime.strptime(str(data_venda or "")[:10], "%Y-%m-%d").date()
+        except ValueError as erro:
+            raise ValueError(f"Data da venda inválida: {data_venda!r}") from erro
+    return (hoje - data).days
 
 
 class AjusteParcela(NamedTuple):

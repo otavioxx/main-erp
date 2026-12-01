@@ -13,6 +13,16 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- Devolução de itens de vendas à vista, total ou parcial, pelo botão Devolver em Vendas. O valor considera o desconto da venda, os itens voltam ao estoque e o ressarcimento é registrado em dinheiro, Pix ou cartão.
+- Tela Devoluções, com consulta por período e cliente e reimpressão do comprovante.
+- Prazo de devolução configurável em Configurações. Após o prazo, o sistema pede confirmação antes de registrar a devolução.
+
+### Alterado
+
+- Vendas com devolução não podem ser excluídas.
+
 ## [0.14.0] - 2026-11-30
 
 ### Adicionado

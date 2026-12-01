@@ -18,6 +18,9 @@ class Config:
     APP_NAME = "PLUMA"
     APP_VERSION = "0.14.0"
     DEBUG_MODE = False
+    PRAZO_DEVOLUCAO_PADRAO = 30
+    PRAZO_DEVOLUCAO_MINIMO = 1
+    PRAZO_DEVOLUCAO_MAXIMO = 365
 
     def __init__(self, config_file: str | None = None):
         # config.json fica na pasta de dados, fora do código das releases
@@ -132,15 +135,54 @@ class Config:
     def salvar_tema(self, tema: str) -> bool:
         if tema not in ("light", "dark"):
             raise ValueError(f"Tema desconhecido: {tema!r}")
+        return self._salvar_preferencia("appearance", "theme", tema, "tema")
+
+    def obter_prazo_devolucao(self) -> int:
+        """Prazo, em dias, após o qual a devolução pede confirmação."""
+        prazo = self.get("returns.deadline_days", self.PRAZO_DEVOLUCAO_PADRAO)
+        if (
+            not isinstance(prazo, int)
+            or isinstance(prazo, bool)
+            or not self.PRAZO_DEVOLUCAO_MINIMO <= prazo <= self.PRAZO_DEVOLUCAO_MAXIMO
+        ):
+            logger.warning(
+                "Prazo de devolução inválido %r; usando %s dias.",
+                prazo,
+                self.PRAZO_DEVOLUCAO_PADRAO,
+            )
+            return self.PRAZO_DEVOLUCAO_PADRAO
+        return prazo
+
+    def salvar_prazo_devolucao(self, dias: int) -> bool:
+        if (
+            not isinstance(dias, int)
+            or isinstance(dias, bool)
+            or not self.PRAZO_DEVOLUCAO_MINIMO <= dias <= self.PRAZO_DEVOLUCAO_MAXIMO
+        ):
+            raise ValueError(f"Prazo de devolução inválido: {dias!r}")
+        return self._salvar_preferencia(
+            "returns", "deadline_days", dias, "prazo de devolução"
+        )
+
+    def _salvar_preferencia(
+        self, secao: str, chave: str, valor: Any, nome: str
+    ) -> bool:
+        """Grava uma preferência por arquivo temporário e substituição atômica.
+
+        Não grava se a configuração original não pôde ser lida, para não
+        sobrescrever o arquivo do usuário com valores padrão.
+        """
         nova = deepcopy(self.config)
         if self._carregamento_falhou or not isinstance(nova, dict):
-            logger.error("Não é possível salvar tema: configuração original inválida.")
+            logger.error(
+                "Não é possível salvar %s: configuração original inválida.", nome
+            )
             return False
-        appearance = nova.setdefault("appearance", {})
-        if not isinstance(appearance, dict):
-            logger.error("Não é possível salvar tema: appearance não é um objeto.")
+        grupo = nova.setdefault(secao, {})
+        if not isinstance(grupo, dict):
+            logger.error("Não é possível salvar %s: %s não é um objeto.", nome, secao)
             return False
-        appearance["theme"] = tema
+        grupo[chave] = valor
         diretorio = os.path.dirname(os.path.abspath(self.config_file))
         temporario = None
         try:
@@ -152,7 +194,7 @@ class Config:
                 json.dump(nova, arquivo, indent=4, ensure_ascii=False)
             os.replace(temporario, self.config_file)
         except OSError:
-            logger.exception("Erro ao salvar preferência de tema")
+            logger.exception("Erro ao salvar preferência de %s", nome)
             return False
         finally:
             if temporario and os.path.exists(temporario):

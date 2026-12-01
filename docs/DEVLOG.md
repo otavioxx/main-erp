@@ -2,6 +2,14 @@
 
 ## 2026-12-01
 
+### Devoluções: etapa 2 (vendas à vista)
+
+- `Devolucao.registrar` grava devolução e itens e devolve as quantidades ao estoque em uma transação, recalculando os valores no momento da gravação. Aceita ressarcimento em Dinheiro, Pix ou Cartão; vendas no crediário e com parcelas em aberto são recusadas até a etapa 3. Também foram adicionadas a listagem por período e os dados do comprovante.
+- Venda com devolução não pode ser excluída, cancelada nem alterada: a regra está em `_verificar_encerramento` e na atualização do modelo; a chave estrangeira dos itens devolvidos continua como proteção adicional.
+- Interface: botão Devolver em Vendas, diálogo com quantidades, valor por item, total, forma de ressarcimento, observação e confirmação; tela Devoluções no menu (após Recebimentos) com filtros e reimpressão; comprovante em PDF com assinatura do cliente.
+- Prazo de devolução em Configurações (padrão de 30 dias, entre 1 e 365), gravado em `returns.deadline_days` pela mesma escrita atômica do tema, agora compartilhada em `_salvar_preferencia`. Após o prazo, o diálogo avisa e pede confirmação.
+- Testes: registro, devoluções parciais, recusas, reversão em falha, listagem, PDF, bloqueios da venda, prazo e interface. Os testes de navegação passaram a considerar nove telas. Validação: Ruff e 697 testes aprovados em bancos isolados.
+
 ### Devoluções: etapa 1 (banco e cálculos)
 
 - Migração 5, aditiva: tabelas `devolucoes`, `itens_devolucao`, `devolucao_parcelas`, `vales_troca` e `movimentos_vale`, com índices e restrições de valores. `devolucao_parcelas` guarda o id e o número da parcela sem chave estrangeira, porque parcelas recebidas são removidas de `duplicatas`. A chave de `itens_devolucao` para `itens_venda` impede apagar itens de venda com devolução.

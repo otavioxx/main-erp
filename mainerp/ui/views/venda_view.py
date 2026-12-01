@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
+from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.venda import Venda
 from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import (
@@ -30,8 +31,10 @@ from mainerp.domain.utils.helpers import (
     validar_data,
 )
 from mainerp.domain.utils.venda_utils import VendaUtils
+from mainerp.reports.print_devolucao import PrintDevolucao
 from mainerp.reports.print_relat_venda import PrintRelatVenda
 from mainerp.reports.print_venda import PrintVenda
+from mainerp.ui.dialogs.devolucao_dialog import DevolucaoDialog
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
 from mainerp.ui.listagem_modelo import configurar_modelo
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
@@ -54,6 +57,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             [
                 (self.btn_nova_venda, "plus", "Ctrl+N"),
                 (self.btn_excluir, "trash-2", None),
+                (self.btn_devolver, "rotate-ccw", None),
                 (self.btn_imprimir, "printer", "Ctrl+P"),
                 (self.btn_exportar, "printer", None),
             ],
@@ -171,8 +175,13 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         self.btn_excluir.setProperty("class", "danger")
         self.btn_excluir.clicked.connect(self._excluir_venda)
 
+        self.btn_devolver = QPushButton("Devolver")
+        self.btn_devolver.setProperty("class", "secondary")
+        self.btn_devolver.clicked.connect(self._devolver_venda)
+
         btn_layout.addWidget(self.btn_nova_venda)
         btn_layout.addWidget(self.btn_excluir)
+        btn_layout.addWidget(self.btn_devolver)
         btn_layout.addStretch()
 
         # Botões de relatório (direita)
@@ -538,6 +547,53 @@ class VendaView(TableScrollNavigationMixin, QWidget):
                 "Exception handled in VendaView._excluir_venda in views/venda_view.py",
             )
             self._mostrar_erro("Erro ao excluir venda", str(e))
+
+    def _devolver_venda(self):
+        """Abre a devolução de itens da venda selecionada."""
+        venda = self._get_venda_selecionada()
+        if not venda:
+            self._mostrar_aviso("Selecione uma venda para registrar a devolução")
+            return
+        if venda.status == "cancelada":
+            self._mostrar_aviso("Vendas canceladas não podem ter devolução.")
+            return
+        if venda.forma_pagamento == "Crediario":
+            self._mostrar_aviso(
+                "A devolução de vendas no crediário ainda não está disponível."
+            )
+            return
+
+        linha = self.tabela_vendas.currentRow()
+        celula_cliente = self.tabela_vendas.item(linha, 1)
+        nome_cliente = celula_cliente.text() if celula_cliente is not None else ""
+        try:
+            dialogo = DevolucaoDialog(venda, nome_cliente, self)
+        except ErroERP as erro:
+            self._mostrar_aviso(str(erro))
+            return
+        if not dialogo.itens:
+            self._mostrar_aviso("Todos os itens desta venda já foram devolvidos.")
+            return
+        if not dialogo.exec() or dialogo.devolucao_id is None:
+            return
+
+        self._carregar_vendas()
+        resposta = QMessageBox.question(
+            self,
+            "Devolução registrada",
+            f"Devolução #{dialogo.devolucao_id} registrada.\n\n"
+            "Deseja imprimir o comprovante?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if resposta != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            filename = PrintDevolucao.gerar_comprovante(
+                dialogo.devolucao_id, "relatorios"
+            )
+            self._tratar_arquivo_gerado(filename, "Comprovante gerado")
+        except ErroERP as erro:
+            self._mostrar_erro("Erro na Impressão", str(erro))
 
     def _confirmar_exclusao(self, venda):
         """Confirma a exclusão da venda"""

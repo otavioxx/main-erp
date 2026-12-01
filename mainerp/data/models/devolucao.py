@@ -1,9 +1,11 @@
-"""Consultas e simulação de devoluções e saldo de vales-troca.
+"""Devoluções de vendas e saldo de vales-troca.
 
-Esta etapa apenas calcula; o registro da devolução fica para as próximas.
+Nesta etapa são registradas apenas devoluções de vendas à vista, com
+ressarcimento em dinheiro, Pix ou cartão.
 """
 
-from typing import NamedTuple
+from datetime import date
+from typing import Any, NamedTuple
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import obter_database
@@ -50,6 +52,161 @@ class SimulacaoDevolucao(NamedTuple):
 
 
 class Devolucao:
+    FORMAS_RESSARCIMENTO = ("Dinheiro", "Pix", "Cartão")
+
+    @staticmethod
+    def registrar(
+        venda_id,
+        quantidades: dict[int, int],
+        forma_ressarcimento,
+        observacao: str = "",
+    ) -> int:
+        """Registra a devolução, devolve os itens ao estoque e retorna o id.
+
+        Tudo é gravado na mesma transação: se qualquer etapa falhar, nada é
+        alterado. Vendas no crediário ainda não são aceitas.
+        """
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                "SELECT forma_pagamento FROM vendas WHERE id = ?", (venda_id,)
+            )
+            venda = cursor.fetchone()
+            if venda and venda[0] == "Crediario":
+                raise ErroERP(
+                    "A devolução de vendas no crediário ainda não está disponível."
+                )
+            simulacao = Devolucao._simular(cursor, venda_id, quantidades)
+            if simulacao.ajustes_parcelas:
+                raise ErroERP(
+                    "A devolução de vendas com parcelas em aberto ainda não está "
+                    "disponível."
+                )
+            valor = simulacao.valor_total_centavos
+            if valor > 0 and forma_ressarcimento not in Devolucao.FORMAS_RESSARCIMENTO:
+                raise ErroERP(
+                    "Forma de ressarcimento inválida. Use Dinheiro, Pix ou Cartão."
+                )
+
+            cursor.execute(
+                """
+                INSERT INTO devolucoes
+                (venda_id, cliente_id, data_devolucao, valor_total_centavos,
+                 valor_abatido_centavos, valor_ressarcido_centavos,
+                 forma_ressarcimento, observacao)
+                VALUES (?, ?, ?, ?, 0, ?, ?, ?)
+                """,
+                (
+                    venda_id,
+                    simulacao.cliente_id,
+                    date.today(),
+                    valor,
+                    valor,
+                    forma_ressarcimento if valor > 0 else None,
+                    (observacao or "").strip(),
+                ),
+            )
+            devolucao_id = cursor.lastrowid
+            if not isinstance(devolucao_id, int):
+                raise ErroERP("Não foi possível registrar a devolução.")
+            for item in simulacao.itens:
+                cursor.execute(
+                    """
+                    INSERT INTO itens_devolucao
+                    (devolucao_id, item_venda_id, produto_id, quantidade,
+                     valor_centavos)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        devolucao_id,
+                        item.item_venda_id,
+                        item.produto_id,
+                        item.quantidade,
+                        item.valor_centavos,
+                    ),
+                )
+                cursor.execute(
+                    "UPDATE produtos SET estoque = COALESCE(estoque, 0) + ? "
+                    "WHERE id = ?",
+                    (item.quantidade, item.produto_id),
+                )
+                if cursor.rowcount != 1:
+                    raise ErroERP("Produto da devolução não encontrado.")
+            return devolucao_id
+
+    @staticmethod
+    def listar(data_inicio=None, data_fim=None) -> list[tuple]:
+        """Lista devoluções no período (datas ``date``), da mais recente.
+
+        Cada linha: id, data, venda, cliente, valor em centavos, ressarcimento.
+        """
+        condicoes, parametros = [], []
+        if data_inicio:
+            condicoes.append("d.data_devolucao >= ?")
+            parametros.append(data_inicio)
+        if data_fim:
+            condicoes.append("d.data_devolucao <= ?")
+            parametros.append(data_fim)
+        filtro = f"WHERE {' AND '.join(condicoes)}" if condicoes else ""
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                f"""
+                SELECT d.id, d.data_devolucao, d.venda_id, COALESCE(c.nome, ''),
+                       d.valor_total_centavos, d.forma_ressarcimento
+                FROM devolucoes d
+                LEFT JOIN clientes c ON c.id = d.cliente_id
+                {filtro}
+                ORDER BY d.data_devolucao DESC, d.id DESC
+                """,
+                parametros,
+            )
+            return cursor.fetchall()
+
+    @staticmethod
+    def dados_comprovante(devolucao_id) -> dict[str, Any]:
+        """Reúne os dados do comprovante de uma devolução."""
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                SELECT d.id, d.data_devolucao, d.venda_id, v.data_venda,
+                       COALESCE(c.nome, ''), c.cpf_cnpj, d.valor_total_centavos,
+                       d.valor_abatido_centavos, d.valor_ressarcido_centavos,
+                       d.forma_ressarcimento, d.observacao
+                FROM devolucoes d
+                LEFT JOIN vendas v ON v.id = d.venda_id
+                LEFT JOIN clientes c ON c.id = d.cliente_id
+                WHERE d.id = ?
+                """,
+                (devolucao_id,),
+            )
+            linha = cursor.fetchone()
+            if not linha:
+                raise ErroERP("Devolução não encontrada.")
+            cursor.execute(
+                """
+                SELECT COALESCE(p.nome, ''), i.quantidade, i.valor_centavos
+                FROM itens_devolucao i
+                LEFT JOIN produtos p ON p.id = i.produto_id
+                WHERE i.devolucao_id = ?
+                ORDER BY i.id
+                """,
+                (devolucao_id,),
+            )
+            itens = cursor.fetchall()
+        chaves = (
+            "id",
+            "data_devolucao",
+            "venda_id",
+            "data_venda",
+            "cliente_nome",
+            "cpf_cnpj",
+            "valor_total_centavos",
+            "valor_abatido_centavos",
+            "valor_ressarcido_centavos",
+            "forma_ressarcimento",
+            "observacao",
+        )
+        return dict(zip(chaves, linha, strict=True)) | {"itens": itens}
+
     @staticmethod
     def _buscar_venda(cursor, venda_id):
         cursor.execute(
