@@ -26,7 +26,13 @@ from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import formatar_data, formatar_moeda, validar_data
 from mainerp.reports.print_devolucao import PrintDevolucao
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
-from mainerp.ui.listagem_modelo import configurar_modelo
+from mainerp.ui.listagem_modelo import (
+    Acao,
+    acompanhar_selecao,
+    configurar_modelo,
+    habilitar,
+    linha_selecionada,
+)
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
 from mainerp.ui.table_items import NumericTableWidgetItem
@@ -45,8 +51,11 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
             self,
             self.tabela,
             self.busca_cliente,
-            [(self.btn_imprimir, "printer", "Ctrl+P")],
+            saidas=[
+                Acao(self.btn_imprimir, "printer", "Ctrl+P", "Imprimir comprovante")
+            ],
         )
+        acompanhar_selecao(self.tabela, self._atualizar_acoes)
         self.carregar_dados()
 
     def _init_ui(self):
@@ -62,6 +71,9 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         self.label_info.setProperty("class", "muted")
         header.addWidget(self.label_info)
         header.addStretch()
+        ajuda = QLabel("Para registrar uma devolução, use Devolver em Vendas.")
+        ajuda.setProperty("class", "muted")
+        header.addWidget(ajuda)
         layout.addLayout(header)
 
         filtros = QGroupBox("Filtros")
@@ -98,14 +110,8 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         acoes_layout = QHBoxLayout(acoes)
         acoes_layout.setContentsMargins(8, 12, 8, 12)
         acoes_layout.setSpacing(8)
-        acoes_layout.addStretch()
-        ajuda = QLabel("Para registrar uma devolução, use Devolver em Vendas.")
-        ajuda.setProperty("class", "muted")
-        acoes_layout.addWidget(ajuda)
-        self.btn_imprimir = QPushButton("Imprimir Comprovante")
-        self.btn_imprimir.setProperty("class", "warning")
+        self.btn_imprimir = QPushButton("Imprimir")
         self.btn_imprimir.clicked.connect(self._imprimir_comprovante)
-        acoes_layout.addWidget(self.btn_imprimir)
         layout.addWidget(acoes)
 
         container = QFrame()
@@ -221,6 +227,10 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         linha = self.tabela.currentRow()
         item = self.tabela.item(linha, 0) if linha >= 0 else None
         return int(item.text()) if item is not None else None
+
+    def _atualizar_acoes(self):
+        """Habilita a impressão somente com uma devolução selecionada."""
+        habilitar(linha_selecionada(self.tabela) is not None, self.btn_imprimir)
 
     def _imprimir_comprovante(self):
         devolucao_id = self._devolucao_selecionada()

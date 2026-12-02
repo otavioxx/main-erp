@@ -37,7 +37,14 @@ from mainerp.reports.print_venda import PrintVenda
 from mainerp.ui.dialogs.devolucao_dialog import DevolucaoDialog
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
-from mainerp.ui.listagem_modelo import configurar_modelo
+from mainerp.ui.listagem_modelo import (
+    ATALHO_DESTRUTIVO,
+    Acao,
+    acompanhar_selecao,
+    configurar_modelo,
+    habilitar,
+    linha_selecionada,
+)
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_interacao_listagem
 from mainerp.ui.table_items import NumericTableWidgetItem
@@ -55,14 +62,19 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             self,
             self.tabela_vendas,
             self.busca_cliente,
-            [
-                (self.btn_nova_venda, "plus", "Ctrl+N"),
-                (self.btn_excluir, "trash-2", None),
-                (self.btn_devolver, "rotate-ccw", None),
-                (self.btn_imprimir, "printer", "Ctrl+P"),
-                (self.btn_exportar, "printer", None),
+            acoes=[
+                Acao(self.btn_nova_venda, "plus", "Ctrl+N"),
+                Acao(self.btn_devolver, "rotate-ccw", dica="Devolver itens da venda"),
+            ],
+            destrutivas=[
+                Acao(self.btn_excluir, "trash-2", ATALHO_DESTRUTIVO, "Excluir venda")
+            ],
+            saidas=[
+                Acao(self.btn_imprimir, "printer", "Ctrl+P", "Imprimir venda"),
+                Acao(self.btn_exportar, "file-text", dica="Relatório de vendas"),
             ],
         )
+        acompanhar_selecao(self.tabela_vendas, self._atualizar_acoes)
         self._carregar_vendas()
         criar_pasta_se_nao_existir("relatorios")
 
@@ -160,42 +172,23 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         layout.addWidget(self.data_fim)
 
     def _criar_grupo_acoes(self, layout):
-        """Cria o grupo de ações com botões semânticos"""
+        """Cria os botões; a barra é montada por configurar_modelo."""
         grupo_acoes = QGroupBox("Ações")
 
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(8, 12, 8, 12)
         btn_layout.setSpacing(8)
 
-        # Botões principais (esquerda)
         self.btn_nova_venda = QPushButton("Nova Venda")
-        self.btn_nova_venda.setProperty("class", "success")
         self.btn_nova_venda.clicked.connect(self._abrir_nova_venda)
-
-        self.btn_excluir = QPushButton("Excluir")
-        self.btn_excluir.setProperty("class", "danger")
-        self.btn_excluir.clicked.connect(self._excluir_venda)
-
         self.btn_devolver = QPushButton("Devolver")
-        self.btn_devolver.setProperty("class", "secondary")
         self.btn_devolver.clicked.connect(self._devolver_venda)
-
-        btn_layout.addWidget(self.btn_nova_venda)
-        btn_layout.addWidget(self.btn_excluir)
-        btn_layout.addWidget(self.btn_devolver)
-        btn_layout.addStretch()
-
-        # Botões de relatório (direita)
-        self.btn_imprimir = QPushButton("Imprimir Venda")
-        self.btn_imprimir.setProperty("class", "warning")
+        self.btn_excluir = QPushButton("Excluir")
+        self.btn_excluir.clicked.connect(self._excluir_venda)
+        self.btn_imprimir = QPushButton("Imprimir")
         self.btn_imprimir.clicked.connect(self._imprimir_venda)
-
-        self.btn_exportar = QPushButton("Imprimir Relatório")
-        self.btn_exportar.setProperty("class", "primary")
+        self.btn_exportar = QPushButton("Relatório")
         self.btn_exportar.clicked.connect(self._exportar_vendas)
-
-        btn_layout.addWidget(self.btn_imprimir)
-        btn_layout.addWidget(self.btn_exportar)
 
         grupo_acoes.setLayout(btn_layout)
         layout.addWidget(grupo_acoes)
@@ -504,6 +497,15 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             return Venda.buscar_por_id(venda_id)
         except (ValueError, AttributeError):
             return None
+
+    def _atualizar_acoes(self):
+        """Habilita as ações que dependem de uma venda selecionada."""
+        habilitar(
+            linha_selecionada(self.tabela_vendas) is not None,
+            self.btn_devolver,
+            self.btn_excluir,
+            self.btn_imprimir,
+        )
 
     def _excluir_venda(self):
         """Exclui a venda selecionada com validações"""

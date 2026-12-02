@@ -457,7 +457,7 @@ janela.resize(500, 600)
 janela.show()
 app.processEvents()
 
-for widget, cor in ((botao, cores.border_input), (campo, cores.border_input),
+for widget, cor in ((botao, cores.info_border), (campo, cores.border_input),
                     (combo, cores.border_input), (tabela, cores.border)):
     imagem = widget.grab().toImage()
     assert imagem.pixelColor(0, 0) == QColor(cor), (type(widget).__name__, imagem.pixelColor(0, 0).name())

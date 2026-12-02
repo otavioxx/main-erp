@@ -2,6 +2,24 @@
 
 ## 2026-12-01
 
+### Botões neutros, perigo leve e primeira linha selecionada
+
+- Botões neutros (padrão e `secondary`) tinham fundo quase igual ao da janela e ao do desabilitado e pareciam inativos. Passaram a `info_bg` com borda `info_border` e `selection_bg` sob o mouse; o hover do `secondary` antes não aparecia, porque a regra da classe vinha depois de `:hover` com a mesma especificidade. O desabilitado ficou plano: `surface_disabled` claro mudou de `#E1E7EE` para `#F5F7FA` (o escuro já diferia).
+- `danger` deixou de ser sólido: fundo `danger_bg`, borda `danger_border`, texto e ícone `danger_text`, borda `danger_text` sob o mouse.
+- `acompanhar_selecao` seleciona a primeira linha quando há linhas e nenhuma seleção (ao abrir, filtrar, recarregar ou após `clearSelection` dos handlers). Antes, `auto_select_first` do mixin só agia na rolagem do mouse.
+- Testes: contraste de `text_primary` sobre `info_bg` e `selection_bg` nos dois temas; a borda esperada do botão em `test_controles_retos_e_interacoes_com_fusion` passou a `info_border`; os testes da barra conferem a primeira linha selecionada e os botões desabilitados com a lista vazia. As telas foram conferidas em imagem nos dois temas com banco isolado.
+
+### Barra Ações padronizada
+
+- Problemas encontrados nas 8 listagens: até cinco cores por barra (amarelo de atenção em Imprimir, Reativar e Marcar Devolvida; dois ou três botões azuis), ordem diferente em cada tela, ações destrutivas em vermelho sólido coladas nas demais, nomes desiguais, Pesquisar entre as ações e botões sempre ativos, mesmo sem seleção.
+- `configurar_modelo` recebe `acoes`, `destrutivas` e `saidas` (`Acao`: botão, ícone, atalho, dica) e monta a barra: principal em azul, fluxo neutro, separador, destrutiva em vermelho sólido, espaço, Pesquisar, separador e saídas neutras. As classes passaram a ser definidas só aí; um item não informado na barra gera erro. Nomes curtos (Editar, Imprimir, Relatório), com o nome completo e o atalho na dica. O ícone `file-text` (Lucide 0.468.0, ISC) identifica Relatório e foi incluído em `ICONES` de `criar_release.py`.
+- Delete aciona a ação destrutiva apenas com a grade em foco e enquanto o botão está em `danger`.
+- `acompanhar_selecao` reavalia as ações quando a seleção ou as linhas mudam, agrupando as chamadas em um `QTimer` de 0 ms para rodar após o preenchimento da grade. As regras repetem as dos handlers, que continuam validando: Condicionais exige status `ativa` para Editar, Converter, Marcar Devolvida e Excluir; Pedidos exige `pendente` para Editar e não `recebido`/`cancelado` para Receber e Cancelar; Recebimentos exige duplicata não paga.
+- Clientes, Fornecedores e Produtos usam um único botão (`definir_ativacao`): Inativar para registro ativo e Reativar para inativo.
+- Devoluções: a ajuda "use Devolver em Vendas" foi para o cabeçalho, porque a barra só aceita botões.
+- Corrigido `TotalRegistros`: ao destruir uma listagem, o modelo avisava a limpeza e o rodapé consultava a tabela já em destruição, derrubando o processo. Não ocorria no uso normal (as telas vivem até o fechamento); apareceu nos testes. O rodapé passou a contar pelo próprio modelo.
+- Testes em `tests/test_barra_acoes.py`: ordem, cores, dicas e separadores; recusa de item fora do padrão; Delete só na grade e no modo destrutivo; alternância Inativar/Reativar; ativação conforme seleção em Clientes e conforme status em Condicionais e Pedidos, com o formato real das tuplas de `buscar_todas` e `buscar_para_listagem` (a primeira versão tratava as condicionais como objetos e deixava os botões sempre desabilitados). As 8 listagens também foram conferidas com um banco isolado: sem seleção, as ações dependentes ficam desabilitadas; com seleção, habilitadas. Ruff e 732 testes aprovados (3 pulados). As barras foram conferidas em imagem no tema claro; a navegação real no Windows a 100% não foi feita.
+
 ### Classes visuais sem estilo
 
 - 11 classes atribuídas por `setProperty("class", ...)` não tinham seletor em `styles.py`, então não mudavam a aparência. Decisão por classe: `subtitle` (títulos das listagens e total da devolução) ganhou cor principal, tamanho médio e peso 500; `valor-total` (resumo de Venda, Pedido e Condicional) ganhou cor principal, tamanho médio e negrito; `error` ganhou borda e fundo de perigo.

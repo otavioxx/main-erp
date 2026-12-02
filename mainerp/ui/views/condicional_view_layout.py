@@ -125,52 +125,27 @@ class _CondicionalViewLayout(ComponentMixin):
         layout.addWidget(self.data_fim)
 
     def _criar_grupo_acoes(self, layout):
-        """Cria o grupo de ações com botões semânticos"""
+        """Cria os botões; a barra é montada por configurar_modelo."""
         grupo_acoes = QGroupBox("Ações")
 
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(8, 12, 8, 12)
         btn_layout.setSpacing(8)
 
-        # Botões principais (esquerda)
         self.btn_nova_condicional = QPushButton("Nova Condicional")
-        self.btn_nova_condicional.setProperty("class", "success")
         self.btn_nova_condicional.clicked.connect(self._abrir_nova_condicional)
-
         self.btn_editar_condicional = QPushButton("Editar")
-        self.btn_editar_condicional.setProperty("class", "secondary")
         self.btn_editar_condicional.clicked.connect(self._editar_condicional)
-
         self.btn_converter_venda = QPushButton("Converter em Venda")
-        self.btn_converter_venda.setProperty("class", "primary")
         self.btn_converter_venda.clicked.connect(self._converter_em_venda)
-
         self.btn_marcar_devolvida = QPushButton("Marcar Devolvida")
-        self.btn_marcar_devolvida.setProperty("class", "warning")
         self.btn_marcar_devolvida.clicked.connect(self._marcar_como_devolvida)
-
         self.btn_excluir = QPushButton("Excluir")
-        self.btn_excluir.setProperty("class", "danger")
         self.btn_excluir.clicked.connect(self._excluir_condicional)
-
-        btn_layout.addWidget(self.btn_nova_condicional)
-        btn_layout.addWidget(self.btn_editar_condicional)
-        btn_layout.addWidget(self.btn_converter_venda)
-        btn_layout.addWidget(self.btn_marcar_devolvida)
-        btn_layout.addWidget(self.btn_excluir)
-        btn_layout.addStretch()
-
-        # Botões de relatório (direita)
-        self.btn_imprimir = QPushButton("Imprimir Condicional")
-        self.btn_imprimir.setProperty("class", "warning")
+        self.btn_imprimir = QPushButton("Imprimir")
         self.btn_imprimir.clicked.connect(self._imprimir_condicional)
-
-        self.btn_exportar = QPushButton("Imprimir Relatório")
-        self.btn_exportar.setProperty("class", "primary")
+        self.btn_exportar = QPushButton("Relatório")
         self.btn_exportar.clicked.connect(self._exportar_condicionais)
-
-        btn_layout.addWidget(self.btn_imprimir)
-        btn_layout.addWidget(self.btn_exportar)
 
         grupo_acoes.setLayout(btn_layout)
         layout.addWidget(grupo_acoes)

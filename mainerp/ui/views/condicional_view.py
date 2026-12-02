@@ -9,7 +9,14 @@ from mainerp.domain.utils.helpers import (
     criar_pasta_se_nao_existir,
     validar_data,
 )
-from mainerp.ui.listagem_modelo import configurar_modelo
+from mainerp.ui.listagem_modelo import (
+    ATALHO_DESTRUTIVO,
+    Acao,
+    acompanhar_selecao,
+    configurar_modelo,
+    habilitar,
+    registro_selecionado,
+)
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .condicional_view_actions import _CondicionalViewActions
@@ -39,18 +46,48 @@ class CondicionalView(
             self,
             self.tabela_condicionais,
             self.busca_cliente,
-            [
-                (self.btn_nova_condicional, "plus", "Ctrl+N"),
-                (self.btn_editar_condicional, "pencil", "Ctrl+E"),
-                (self.btn_converter_venda, "arrow-right-left", None),
-                (self.btn_marcar_devolvida, "check", None),
-                (self.btn_excluir, "trash-2", None),
-                (self.btn_imprimir, "printer", "Ctrl+P"),
-                (self.btn_exportar, "printer", None),
+            acoes=[
+                Acao(self.btn_nova_condicional, "plus", "Ctrl+N"),
+                Acao(
+                    self.btn_editar_condicional,
+                    "pencil",
+                    "Ctrl+E",
+                    "Editar condicional",
+                ),
+                Acao(self.btn_converter_venda, "arrow-right-left"),
+                Acao(self.btn_marcar_devolvida, "check"),
+            ],
+            destrutivas=[
+                Acao(
+                    self.btn_excluir,
+                    "trash-2",
+                    ATALHO_DESTRUTIVO,
+                    "Excluir condicional",
+                )
+            ],
+            saidas=[
+                Acao(self.btn_imprimir, "printer", "Ctrl+P", "Imprimir condicional"),
+                Acao(self.btn_exportar, "file-text", dica="Relatório de condicionais"),
             ],
         )
+        acompanhar_selecao(self.tabela_condicionais, self._atualizar_acoes)
         self._carregar_condicionais()
         criar_pasta_se_nao_existir("relatorios")
+
+    def _atualizar_acoes(self):
+        """Habilita as ações conforme a condicional selecionada e sua situação."""
+        # self.dados vem de Condicional.buscar_todas(): tuplas (id, ..., status em [4]).
+        condicional = registro_selecionado(
+            self.tabela_condicionais, self.dados, lambda registro: registro[0]
+        )
+        habilitar(condicional is not None, self.btn_imprimir)
+        habilitar(
+            condicional is not None and condicional[4] == "ativa",
+            self.btn_editar_condicional,
+            self.btn_converter_venda,
+            self.btn_marcar_devolvida,
+            self.btn_excluir,
+        )
 
     # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
 

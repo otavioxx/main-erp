@@ -92,6 +92,9 @@ def test_contraste_dos_pares_de_texto_previstos(cores):
         (cores.accent_text, cores.surface),
         (cores.accent_text, cores.background_window),
         (cores.text_disabled, cores.surface_disabled),
+        # Botões neutros: normal (info_bg) e sob o mouse (selection_bg).
+        (cores.text_primary, cores.info_bg),
+        (cores.text_primary, cores.selection_bg),
     ):
         assert contraste(texto, fundo) >= 4.5, (texto, fundo)
 

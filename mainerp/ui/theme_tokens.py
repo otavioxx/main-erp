@@ -63,7 +63,7 @@ CLARO = CoresTema(
     background_window="#EEF1F5", surface="#FFFFFF", surface_alt="#F5F7FA",
     table_header="#E1E7EE", border="#C3CCD7", border_input="#8795A3",
     text_primary="#1F2933", text_secondary="#4B5A6A", text_muted="#5C6875",
-    text_disabled="#5C6875", surface_disabled="#E1E7EE",
+    text_disabled="#5C6875", surface_disabled="#F5F7FA",
     nav_bg="#0B2A4A", nav_hover="#14406E", nav_text="#DCE6F0",
     accent="#1565A8", accent_hover="#0F5290", accent_text="#1565A8", focus="#1565A8",
     selection_bg="#CFE3F6", selection_text="#0B2A4A", hover_bg="#E8F0F8",

@@ -44,15 +44,32 @@ históricos, não critérios para a etapa atual.
 ## Tela-modelo de listagem
 
 Cada listagem mantém título, painel de filtros, barra de ações e grade com cabeçalho
-destacado e linhas alternadas. A barra usa ícones Lucide monocromáticos e texto; as
-operações e seus nomes continuam próprios de cada domínio. Pesquisar leva o foco ao
-campo de filtro, que continua aplicando a busca como antes. O rodapé mostra a quantidade
-de registros exibidos após os filtros, não uma soma financeira.
+destacado e linhas alternadas. Pesquisar leva o foco ao campo de filtro, que continua
+aplicando a busca como antes. O rodapé mostra a quantidade de registros exibidos após
+os filtros, não uma soma financeira.
 
-Os atalhos locais são Ctrl+F para pesquisa, Ctrl+N para inclusão, Ctrl+E para edição
-e Ctrl+P para impressão do documento ou relatório principal, quando disponíveis.
-Eles atuam somente na listagem ativa; F11 e os atalhos de busca específicos de Produtos
-permanecem disponíveis. A barra de status mostra empresa, versão e situação do backup;
+A barra Ações é montada por `configurar_modelo` (`mainerp/ui/listagem_modelo.py`), sempre
+na mesma ordem, com ícones Lucide e texto:
+
+1. **Ação principal** (azul, `primary`): a primeira, em geral "Novo …". Só uma por tela.
+2. **Ações do fluxo** (neutras, `secondary`): Editar, Receber, Converter, Devolver etc.
+3. Separador e **ação destrutiva** (`danger`, vermelho leve): Excluir, Cancelar ou Inativar.
+4. Espaço, **Pesquisar**, separador e **saídas** (neutras): Imprimir (documento do
+   registro selecionado, ícone de impressora) e Relatório (ícone de documento).
+
+Os nomes são curtos (Editar, Imprimir, Relatório); a dica do botão traz o nome completo e
+o atalho. Amarelo e verde não são usados na barra. As ações que dependem de um registro
+ficam desabilitadas sem registro selecionado ou quando a situação dele não as permite. Ao abrir, filtrar ou recarregar, a primeira linha é selecionada (por
+exemplo, Editar só para pedido pendente). Em cadastros, Inativar e Reativar são um único
+botão: Inativar (vermelho) para registro ativo e Reativar (neutro) para inativo. Os
+handlers mantêm as próprias validações.
+
+Os atalhos locais são Ctrl+F para pesquisa, Ctrl+N para inclusão, Ctrl+E para edição,
+Ctrl+P para impressão do documento ou relatório principal e Delete para a ação
+destrutiva, quando disponíveis. Delete só age com a grade em foco e enquanto o botão
+está no modo destrutivo, para não reativar nem agir ao apagar texto nos filtros.
+Os atalhos atuam somente na listagem ativa; F11 e os atalhos de busca específicos de
+Produtos permanecem disponíveis. A barra de status mostra empresa, versão e situação do backup;
 o nome da empresa é atualizado ao salvar as configurações.
 
 Nos formulários de Cliente, Fornecedor, Produto, Recebimento, Venda, Pedido e
@@ -83,7 +100,7 @@ uma revisão detalhada de interações e dados representativos.
 | `text_secondary` | `#4B5A6A` | `#AEB8C2` | Rótulos e textos auxiliares |
 | `text_muted` | `#5C6875` | `#A0AFBE` | Dicas e metadados |
 | `text_disabled` | `#5C6875` | `#A0AFBE` | Texto de botão desabilitado |
-| `surface_disabled` | `#E1E7EE` | `#2A313A` | Fundo de botão desabilitado |
+| `surface_disabled` | `#F5F7FA` | `#2A313A` | Fundo de botão desabilitado |
 
 ### Navegação institucional
 
@@ -140,6 +157,8 @@ Botões sólidos de confirmação e ações destrutivas possuem cores próprias:
 | `button_semantic_text` | `#FFFFFF` | Texto dos botões |
 
 Essas cores são específicas para botões sólidos e não substituem os tokens semânticos de texto, fundo e borda.
+
+Botões neutros (padrão e `secondary`) usam fundo `info_bg`, borda `info_border` e texto `text_primary`, com `selection_bg` sob o mouse, para não parecerem desabilitados. O botão desabilitado é plano (`surface_disabled`, borda `border`, texto `text_disabled`). Botões de perigo (`danger`) não são sólidos: fundo `danger_bg`, borda `danger_border`, texto e ícone `danger_text`; `button_danger_bg` deixou de ser usado nos botões.
 
 ## 3. Regras de utilização
 

@@ -15,7 +15,13 @@ from mainerp.domain.utils.helpers import (
 )
 from mainerp.reports.print_comprovante_recebimento import PrintComprovanteRecebimento
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
-from mainerp.ui.listagem_modelo import configurar_modelo
+from mainerp.ui.listagem_modelo import (
+    Acao,
+    acompanhar_selecao,
+    configurar_modelo,
+    habilitar,
+    registro_selecionado,
+)
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .recebimento_view_actions import _RecebimentoViewActions
@@ -47,12 +53,27 @@ class RecebimentoView(
             self,
             self.tabela_duplicatas,
             self.busca_cliente,
-            [
-                (self.btn_receber, "hand-coins", None),
-                (self.btn_imprimir_relatorio, "printer", "Ctrl+P"),
+            acoes=[Acao(self.btn_receber, "hand-coins")],
+            saidas=[
+                Acao(
+                    self.btn_imprimir_relatorio,
+                    "file-text",
+                    "Ctrl+P",
+                    "Relatório de recebimentos",
+                )
             ],
         )
+        acompanhar_selecao(self.tabela_duplicatas, self._atualizar_acoes)
         criar_pasta_se_nao_existir("relatorios")
+
+    def _atualizar_acoes(self):
+        """Habilita o recebimento somente para duplicata em aberto selecionada."""
+        duplicata = registro_selecionado(
+            self.tabela_duplicatas,
+            self.duplicatas_filtradas,
+            lambda registro: registro[0],
+        )
+        habilitar(duplicata is not None and duplicata[7] != "pago", self.btn_receber)
 
     def showEvent(self, event):
         """Carrega dados apenas quando a view é exibida (lazy loading)"""

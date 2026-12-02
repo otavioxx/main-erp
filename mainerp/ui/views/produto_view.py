@@ -32,7 +32,15 @@ from mainerp.domain.utils.produto_utils import ProdutoUtils
 from mainerp.reports.print_produto import PrintProduto
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 from mainerp.ui.dialogs.relatorio_produto_dialog import RelatorioProdutoDialog
-from mainerp.ui.listagem_modelo import configurar_modelo
+from mainerp.ui.listagem_modelo import (
+    ATALHO_DESTRUTIVO,
+    Acao,
+    acompanhar_selecao,
+    configurar_modelo,
+    definir_ativacao,
+    habilitar,
+    registro_selecionado,
+)
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_interacao_listagem
@@ -101,14 +109,23 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             self,
             self.tabela_produtos,
             self.busca_edit,
-            [
-                (self.btn_novo, "plus", "Ctrl+N"),
-                (self.btn_editar, "pencil", "Ctrl+E"),
-                (self.btn_inativar, "circle-minus", None),
-                (self.btn_reativar, "rotate-ccw", None),
-                (self.btn_exportar, "printer", "Ctrl+P"),
+            acoes=[
+                Acao(self.btn_novo, "plus", "Ctrl+N"),
+                Acao(self.btn_editar, "pencil", "Ctrl+E", "Editar produto"),
+            ],
+            destrutivas=[
+                Acao(
+                    self.btn_ativacao,
+                    "circle-minus",
+                    ATALHO_DESTRUTIVO,
+                    "Inativar produto",
+                )
+            ],
+            saidas=[
+                Acao(self.btn_exportar, "file-text", "Ctrl+P", "Relatório de produtos")
             ],
         )
+        acompanhar_selecao(self.tabela_produtos, self._atualizar_acoes)
         self._carregar_produtos()
 
     def _init_ui(self):
@@ -199,45 +216,21 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         layout.addWidget(grupo_filtros)
 
     def _criar_grupo_acoes(self, layout):
-        """Cria o grupo de ações com botões semânticos"""
+        """Cria os botões; a barra é montada por configurar_modelo."""
         grupo_acoes = QGroupBox("Ações")
 
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(8, 12, 8, 12)
         btn_layout.setSpacing(8)
 
-        # Botões com classes semânticas apropriadas
         self.btn_novo = QPushButton("Novo Produto")
-        self.btn_novo.setProperty("class", "success")
         self.btn_novo.clicked.connect(self._novo_produto)
-
         self.btn_editar = QPushButton("Editar")
-        self.btn_editar.setProperty("class", "secondary")
         self.btn_editar.clicked.connect(self._editar_produto)
-
-        self.btn_inativar = QPushButton("Inativar")
-        self.btn_inativar.setProperty("class", "danger")
-        self.btn_inativar.clicked.connect(self._inativar_produto)
-
-        self.btn_reativar = QPushButton("Reativar")
-        self.btn_reativar.setProperty("class", "warning")
-        self.btn_reativar.clicked.connect(self._reativar_produto)
-
-        self.btn_exportar = QPushButton("Imprimir Relatório")
-        self.btn_exportar.setProperty("class", "primary")
+        self.btn_ativacao = QPushButton("Inativar")
+        self.btn_ativacao.clicked.connect(self._alternar_ativacao)
+        self.btn_exportar = QPushButton("Relatório")
         self.btn_exportar.clicked.connect(self._exportar_produtos)
-
-        # Adicionar botões da esquerda
-        btn_layout.addWidget(self.btn_novo)
-        btn_layout.addWidget(self.btn_editar)
-        btn_layout.addWidget(self.btn_inativar)
-        btn_layout.addWidget(self.btn_reativar)
-
-        # Espaço flexível para empurrar o botão de relatório para a direita
-        btn_layout.addStretch()
-
-        # Botão de relatório alinhado à direita
-        btn_layout.addWidget(self.btn_exportar)
 
         grupo_acoes.setLayout(btn_layout)
         layout.addWidget(grupo_acoes)
@@ -750,6 +743,22 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         if dialog.exec():
             self._carregar_produtos()
             self._mostrar_sucesso("Produto atualizado com sucesso!")
+
+    def _atualizar_acoes(self):
+        """Habilita as ações conforme o produto selecionado."""
+        produto = registro_selecionado(self.tabela_produtos, self.dados)
+        habilitar(produto is not None, self.btn_editar)
+        definir_ativacao(
+            self.btn_ativacao, None if produto is None else produto.ativo, "produto"
+        )
+
+    def _alternar_ativacao(self):
+        """Inativa ou reativa o produto selecionado, conforme a situação atual."""
+        produto = registro_selecionado(self.tabela_produtos, self.dados)
+        if produto is not None and not produto.ativo:
+            self._reativar_produto()
+        else:
+            self._inativar_produto()
 
     def _inativar_produto(self):
         """Inativa o produto selecionado com validações de negócio"""
