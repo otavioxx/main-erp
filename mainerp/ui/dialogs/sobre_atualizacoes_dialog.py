@@ -1,24 +1,41 @@
 import logging
 import os
+import platform
 import re
+import sqlite3
 import tempfile
 from datetime import date
 from pathlib import Path
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, QSize, Qt, QUrl
+from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
+    QApplication,
     QDialogButtonBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
     QLabel,
     QMessageBox,
+    QPushButton,
+    QTabWidget,
     QTextBrowser,
     QVBoxLayout,
+    QWidget,
 )
 
 from mainerp.core.config import obter_config
 from mainerp.core.paths import CODE_DIR, DATA_DIR
+from mainerp.data.database import obter_database
 from mainerp.ui.dialog_base import DialogBase
+from mainerp.ui.dialogs.backup_dialog import ultimo_backup
+from mainerp.ui.icones import icone
+from mainerp.ui.splash_pluma import pixmap_simbolo
+from mainerp.ui.styles import cores_ativas
 
 logger = logging.getLogger(__name__)
+
+TAMANHO_SIMBOLO = 64
 
 # Aceita o padrão Keep a Changelog e o formato antigo:
 # ## [0.10.9] - 2026-11-09
@@ -259,120 +276,359 @@ def mostrar_novidades_apos_atualizacao(
         )
 
 
+# Funcionalidades apresentadas na Visão geral: (ícone, título, descrição).
+FUNCIONALIDADES = (
+    (
+        "shopping-cart",
+        "Vendas e condicionais",
+        "Venda em dinheiro, Pix, cartão ou crediário; peças em condicional.",
+    ),
+    (
+        "clipboard-list",
+        "Pedidos e estoque",
+        "Compras de fornecedores; o recebimento atualiza o estoque.",
+    ),
+    ("wallet", "Recebimentos", "Parcelas do crediário, vencimentos e baixas."),
+    ("rotate-ccw", "Devoluções", "Devolução total ou parcial, com comprovante."),
+    (
+        "users",
+        "Clientes e fornecedores",
+        "Cadastros com busca por nome, código e documento.",
+    ),
+    (
+        "hard-drive-download",
+        "Backups",
+        "Cópias automáticas e restauração do banco de dados.",
+    ),
+)
+
+APRESENTACAO = (
+    "O PLUMA reúne a rotina da loja em um só lugar: vendas, condicionais, "
+    "compras, estoque, crediário e cadastros. Funciona no próprio computador, "
+    "sem internet e sem mensalidade de servidor; os dados ficam com você, com "
+    "backups automáticos."
+)
+
+EMAIL_SUPORTE = "otaviox@proton.me"
+VERSOES_NO_HISTORICO = 5
+
+
+def notas_da_versao(
+    releases: list[tuple[str, str | None, str]], versao: str
+) -> str | None:
+    """Notas da versão informada, com título, ou ``None`` se não houver."""
+    for nome, _data, corpo in releases:
+        if nome == versao and corpo:
+            return f"### O que mudou na versão {versao}\n\n{corpo}"
+    return None
+
+
+def historico_recente(
+    releases: list[tuple[str, str | None, str]],
+    quantidade: int = VERSOES_NO_HISTORICO,
+) -> str:
+    """As últimas versões publicadas, da mais nova para a mais antiga.
+
+    Ignora a seção [Unreleased] e versões sem notas.
+    """
+    publicadas = [
+        (nome, data, corpo)
+        for nome, data, corpo in releases
+        if _chave_versao(nome) is not None and corpo
+    ]
+    publicadas.sort(key=lambda release: _chave_versao(release[0]) or (0, 0, 0))
+    recentes = list(reversed(publicadas))[:quantidade]
+    return "\n\n".join(
+        f"### Versão {nome} · {format_release_date(data)}\n\n{corpo}"
+        for nome, data, corpo in recentes
+    )
+
+
+def _ultimo_backup() -> str:
+    """Backup mais recente entre o manual e o automático."""
+    ultimo = ultimo_backup()
+    if ultimo is None:
+        return "Nenhum registro"
+    data, tipo = ultimo
+    return f"{data.strftime('%d/%m/%Y %H:%M')} · {tipo}"
+
+
+def _esquema_banco() -> str:
+    try:
+        return f"Esquema {obter_database().versao_esquema()}"
+    except sqlite3.Error:
+        logger.exception("Não foi possível consultar a versão do banco")
+        return "Não disponível"
+
+
+def coletar_informacoes(versao: str, data_versao: str) -> list[tuple[str, str]]:
+    """Informações do sistema para a aba técnica e para o suporte.
+
+    Não inclui a pasta de dados: o caminho contém o nome do usuário do Windows
+    e não vai no texto copiado para o suporte.
+    """
+    return [
+        ("Versão", f"{versao} ({data_versao})"),
+        ("Banco de dados", _esquema_banco()),
+        ("Último backup", _ultimo_backup()),
+        (
+            "Sistema operacional",
+            f"{platform.system()} {platform.release()} ({platform.version()})",
+        ),
+        (
+            "Componentes",
+            f"Python {platform.python_version()} · Qt {QT_VERSION_STR} "
+            f"· PyQt {PYQT_VERSION_STR}",
+        ),
+    ]
+
+
+def texto_para_suporte(informacoes: list[tuple[str, str]]) -> str:
+    linhas = ["PLUMA - informações para o suporte"]
+    linhas.extend(f"{rotulo}: {valor}" for rotulo, valor in informacoes)
+    return "\n".join(linhas)
+
+
 class SobreAtualizacoesDialog(DialogBase):
-    """Apresenta informações institucionais do PLUMA."""
+    """Tela Sobre: apresentação, novidades da versão e informações técnicas."""
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
 
-        self.setWindowTitle("Sobre - PLUMA")
-        self.setFixedSize(640, 550)
+        self.setWindowTitle("Sobre o PLUMA")
+        self.setFixedSize(700, 580)
+
+        self.versao = obter_config().APP_VERSION
+        self._releases = self._ler_changelog()
+        data = next(
+            (data for nome, data, _ in self._releases if nome == self.versao), None
+        )
+        self.data_versao = format_release_date(data)
+        self.informacoes = coletar_informacoes(self.versao, self.data_versao)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._criar_cabecalho())
 
-        config = obter_config()
-        versao = config.APP_VERSION
+        self.abas = QTabWidget()
+        self.abas.addTab(self._criar_visao_geral(), "Visão geral")
+        self.abas.addTab(self._criar_novidades(), "Novidades")
+        self.abas.addTab(self._criar_informacoes_tecnicas(), "Informações técnicas")
+        conteudo = QVBoxLayout()
+        conteudo.setContentsMargins(16, 12, 16, 8)
+        conteudo.addWidget(self.abas)
+        layout.addLayout(conteudo, 1)
 
-        # Identificação do sistema.
-        titulo = QLabel("<h1>PLUMA</h1>")
-        titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(titulo)
-
-        subtitulo = QLabel("Gestão empresarial simples e acessível")
-        subtitulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(subtitulo)
-
-        layout.addSpacing(16)
-
-        # Consulta a data de lançamento no CHANGELOG.
-        changelog_path = Path(CODE_DIR) / "CHANGELOG.md"
-        data_versao = "Não informada"
-
-        try:
-            changelog = changelog_path.read_text(encoding="utf-8")
-            releases = parse_changelog(changelog)
-
-            release_atual = next(
-                (release for release in releases if release[0] == versao),
-                None,
-            )
-
-            if release_atual is not None:
-                data_versao = format_release_date(release_atual[1])
-
-        except (OSError, UnicodeError):
-            logger.exception(
-                "Não foi possível consultar a data da versão em %s",
-                changelog_path,
-            )
-
-        versao_label = QLabel(f"<b>Versão:</b> {versao}")
-        versao_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(versao_label)
-
-        data_label = QLabel(f"<b>Data de lançamento:</b> {data_versao}")
-        data_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(data_label)
-
-        layout.addSpacing(20)
-
-        # Apresentação do produto.
-        layout.addWidget(QLabel("<h3>Sobre o PLUMA</h3>"))
-
-        descricao = QLabel(
-            "O PLUMA é um sistema de gestão empresarial desenvolvido "
-            "para pequenos comércios e lojas físicas. Seu objetivo é "
-            "simplificar a rotina dos negócios, reunindo em um só lugar "
-            "ferramentas para vendas, compras, estoque e controle operacional."
-            "<br><br>"
-            "Uma solução prática e acessível para ajudar pequenos "
-            "empreendedores a organizar e administrar melhor suas empresas."
-        )
-        descricao.setWordWrap(True)
-        layout.addWidget(descricao)
-
-        layout.addSpacing(12)
-
-        # Identificação do desenvolvedor.
-        layout.addWidget(QLabel("<h3>Desenvolvimento</h3>"))
-
-        desenvolvedor = QLabel(
-            "Desenvolvido independentemente por <b>Otávio Oliveira</b>."
-        )
-        desenvolvedor.setWordWrap(True)
-        layout.addWidget(desenvolvedor)
-
-        layout.addSpacing(12)
-
-        # Contato de suporte.
-        layout.addWidget(QLabel("<h3>Suporte e atendimento</h3>"))
-
-        suporte = QLabel("Precisa de ajuda ou tem alguma sugestão? Entre em contato:")
-        suporte.setWordWrap(True)
-        layout.addWidget(suporte)
-
-        email = QLabel('<a href="mailto:otaviox@proton.me">otaviox@proton.me</a>')
-        email.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
-        email.setOpenExternalLinks(True)
-        layout.addWidget(email)
-
-        descricao_suporte = QLabel(
-            "Atendimento para dúvidas, suporte técnico, problemas "
-            "e sugestões de melhorias."
-        )
-        descricao_suporte.setWordWrap(True)
-        layout.addWidget(descricao_suporte)
-
-        layout.addStretch(1)
-
-        # Rodapé.
-        copyright_label = QLabel(
-            f"PLUMA © {date.today().year} | Desenvolvido por Otávio Oliveira"
-        )
-        copyright_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(copyright_label)
-
+        rodape = QHBoxLayout()
+        rodape.setContentsMargins(24, 4, 16, 14)
+        direitos = QLabel(f"© {date.today().year} PLUMA · Todos os direitos reservados")
+        direitos.setProperty("class", "sobre-secundario")
+        rodape.addWidget(direitos)
+        rodape.addStretch()
         botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         botoes.rejected.connect(self.reject)
-        botoes.accepted.connect(self.accept)
-        layout.addWidget(botoes)
+        rodape.addWidget(botoes)
+        layout.addLayout(rodape)
+
+    def _ler_changelog(self) -> list[tuple[str, str | None, str]]:
+        caminho = Path(CODE_DIR) / "CHANGELOG.md"
+        try:
+            return parse_changelog(caminho.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError):
+            logger.exception("Não foi possível ler o histórico em %s", caminho)
+            return []
+
+    def _criar_cabecalho(self) -> QFrame:
+        cabecalho = QFrame()
+        cabecalho.setProperty("class", "sobre-cabecalho")
+        linha = QHBoxLayout(cabecalho)
+        linha.setContentsMargins(24, 20, 24, 18)
+        linha.setSpacing(16)
+
+        simbolo = QLabel()
+        simbolo.setPixmap(
+            pixmap_simbolo(cores_ativas(), TAMANHO_SIMBOLO, self.devicePixelRatioF())
+        )
+        linha.addWidget(simbolo, 0, Qt.AlignmentFlag.AlignTop)
+
+        textos = QVBoxLayout()
+        textos.setSpacing(2)
+        nome = QLabel("PLUMA")
+        nome.setProperty("class", "sobre-nome")
+        textos.addWidget(nome)
+        lema = QLabel("Gestão simples para lojas e pequenos comércios")
+        lema.setProperty("class", "sobre-lema")
+        textos.addWidget(lema)
+        textos.addSpacing(6)
+
+        versao = QHBoxLayout()
+        versao.setSpacing(8)
+        self.selo_versao = QLabel(f"Versão {self.versao}")
+        self.selo_versao.setProperty("class", "sobre-selo")
+        versao.addWidget(self.selo_versao)
+        lancamento = QLabel(f"lançada em {self.data_versao}")
+        lancamento.setProperty("class", "sobre-secundario")
+        versao.addWidget(lancamento)
+        versao.addStretch()
+        textos.addLayout(versao)
+
+        linha.addLayout(textos, 1)
+        return cabecalho
+
+    def _criar_visao_geral(self) -> QWidget:
+        aba = QWidget()
+        layout = QVBoxLayout(aba)
+        layout.setContentsMargins(12, 12, 12, 8)
+        layout.setSpacing(10)
+
+        apresentacao = QLabel(APRESENTACAO)
+        apresentacao.setWordWrap(True)
+        apresentacao.setProperty("class", "sobre-texto")
+        layout.addWidget(apresentacao)
+
+        cores = cores_ativas()
+        grade = QGridLayout()
+        grade.setHorizontalSpacing(18)
+        grade.setVerticalSpacing(10)
+        for indice, (nome_icone, titulo, descricao) in enumerate(FUNCIONALIDADES):
+            celula = QHBoxLayout()
+            celula.setSpacing(10)
+            figura = QLabel()
+            figura.setPixmap(icone(nome_icone, cores.accent).pixmap(QSize(20, 20)))
+            celula.addWidget(figura, 0, Qt.AlignmentFlag.AlignTop)
+            texto = QVBoxLayout()
+            texto.setSpacing(0)
+            texto.addWidget(QLabel(f"<b>{titulo}</b>"))
+            detalhe = QLabel(descricao)
+            detalhe.setWordWrap(True)
+            detalhe.setProperty("class", "sobre-secundario")
+            texto.addWidget(detalhe)
+            celula.addLayout(texto, 1)
+            grade.addLayout(celula, indice // 2, indice % 2)
+        layout.addLayout(grade)
+
+        layout.addSpacing(8)
+        suporte = QLabel("Suporte")
+        suporte.setProperty("class", "sobre-secao")
+        layout.addWidget(suporte)
+        contato = QHBoxLayout()
+        email = QLabel(
+            "Dúvidas, problemas ou sugestões: "
+            f'<a style="color: {cores.accent_text};" '
+            f'href="mailto:{EMAIL_SUPORTE}">{EMAIL_SUPORTE}</a>'
+        )
+        email.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        email.setOpenExternalLinks(True)
+        contato.addWidget(email, 1)
+        layout.addLayout(contato)
+        layout.addLayout(self._criar_copia_suporte("Copiar dados para o suporte"))
+        layout.addStretch()
+        return aba
+
+    def _criar_novidades(self) -> QWidget:
+        aba = QWidget()
+        layout = QVBoxLayout(aba)
+        layout.setContentsMargins(12, 12, 12, 8)
+
+        self.novidades = QTextBrowser()
+        self.novidades.setOpenExternalLinks(False)
+        layout.addWidget(self.novidades, 1)
+
+        botoes = QHBoxLayout()
+        botoes.addStretch()
+        self.btn_historico = QPushButton()
+        self.btn_historico.clicked.connect(self._alternar_historico)
+        botoes.addWidget(self.btn_historico)
+        layout.addLayout(botoes)
+
+        self._mostrando_historico = False
+        self._exibir_novidades()
+        return aba
+
+    def _exibir_novidades(self) -> None:
+        if self._mostrando_historico:
+            texto = historico_recente(self._releases)
+            self.btn_historico.setText("Ver só esta versão")
+        else:
+            texto = notas_da_versao(self._releases, self.versao)
+            self.btn_historico.setText("Ver histórico de versões")
+        self.novidades.setMarkdown(
+            texto or "Não há notas registradas para esta versão."
+        )
+
+    def _alternar_historico(self) -> None:
+        self._mostrando_historico = not self._mostrando_historico
+        self._exibir_novidades()
+
+    def _criar_informacoes_tecnicas(self) -> QWidget:
+        aba = QWidget()
+        layout = QVBoxLayout(aba)
+        layout.setContentsMargins(12, 12, 12, 8)
+        layout.setSpacing(10)
+
+        grade = QGridLayout()
+        grade.setHorizontalSpacing(16)
+        grade.setVerticalSpacing(8)
+        linhas = [*self.informacoes, ("Pasta de dados", str(DATA_DIR))]
+        for indice, (rotulo, valor) in enumerate(linhas):
+            nome = QLabel(rotulo)
+            nome.setProperty("class", "sobre-secundario")
+            grade.addWidget(nome, indice, 0, Qt.AlignmentFlag.AlignTop)
+            conteudo = QLabel(valor)
+            conteudo.setWordWrap(True)
+            conteudo.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+            )
+            grade.addWidget(conteudo, indice, 1)
+        grade.setColumnStretch(1, 1)
+        layout.addLayout(grade)
+
+        btn_pasta = QPushButton("Abrir pasta de dados")
+        btn_pasta.setIcon(icone("folder-open", cores_ativas().text_primary))
+        btn_pasta.clicked.connect(self._abrir_pasta_dados)
+        acoes = self._criar_copia_suporte("Copiar informações", principal=True)
+        acoes.insertWidget(0, btn_pasta)
+        layout.addLayout(acoes)
+
+        dica = QLabel(
+            "Ao pedir suporte, use “Copiar informações” e cole no e-mail. A pasta "
+            "de dados não é copiada, porque o caminho contém o nome do usuário."
+        )
+        dica.setWordWrap(True)
+        dica.setProperty("class", "sobre-secundario")
+        layout.addWidget(dica)
+        layout.addStretch()
+        return aba
+
+    def _criar_copia_suporte(self, texto: str, principal: bool = False) -> QHBoxLayout:
+        """Botão que copia as informações, com a confirmação ao lado."""
+        linha = QHBoxLayout()
+        botao = QPushButton(texto)
+        if principal:
+            botao.setProperty("class", "primary")
+        confirmacao = QLabel("")
+        confirmacao.setProperty("class", "sobre-secundario")
+        botao.clicked.connect(lambda: self._copiar_informacoes(confirmacao))
+        linha.addWidget(botao)
+        linha.addWidget(confirmacao)
+        linha.addStretch()
+        return linha
+
+    def _copiar_informacoes(self, confirmacao: QLabel) -> None:
+        area = QApplication.clipboard()
+        if area is None:
+            QMessageBox.warning(
+                self, "Sobre o PLUMA", "Área de transferência indisponível."
+            )
+            return
+        area.setText(texto_para_suporte(self.informacoes))
+        confirmacao.setText("Copiado. Cole no e-mail de suporte.")
+
+    def _abrir_pasta_dados(self) -> None:
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(DATA_DIR))):
+            QMessageBox.warning(
+                self,
+                "Sobre o PLUMA",
+                f"Não foi possível abrir a pasta de dados:\n{DATA_DIR}",
+            )

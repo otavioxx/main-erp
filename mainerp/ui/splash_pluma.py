@@ -79,7 +79,20 @@ def pixmap_simbolo_navegacao(cores: CoresTema, tamanho: int, escala: float) -> Q
         cor_fim=cores.nav_text,
         cor_traco=cores.nav_bg,
     )
-    renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
+    return _pixmap_recortado(svg.encode("utf-8"), tamanho, escala)
+
+
+def pixmap_simbolo(cores: CoresTema, tamanho: int, escala: float) -> QPixmap:
+    """Símbolo Pluma nas cores da splash, recortado à área do desenho.
+
+    Para superfícies do tema (claras no tema claro, escuras no escuro), como o
+    cabeçalho da tela Sobre.
+    """
+    return _pixmap_recortado(_criar_svg(cores), tamanho, escala)
+
+
+def _pixmap_recortado(svg: bytes, tamanho: int, escala: float) -> QPixmap:
+    renderer = QSvgRenderer(QByteArray(svg))
     largura = SVG_CAIXA_X[1] - SVG_CAIXA_X[0]
     altura = SVG_CAIXA_Y[1] - SVG_CAIXA_Y[0]
     renderer.setViewBox(QRectF(SVG_CAIXA_X[0], SVG_CAIXA_Y[0], largura, altura))

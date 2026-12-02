@@ -252,3 +252,138 @@ assert not dialog.isVisible()
         check=False,
     )
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+
+
+HISTORICO = """# Histórico
+
+## [Unreleased]
+
+- Em desenvolvimento
+
+## [0.7.0] - 2026-07-01
+
+- Sete
+
+## [0.6.0] - 2026-06-01
+
+- Seis
+
+## [0.5.0] - 2026-05-01
+
+- Cinco
+
+## [0.4.0] - 2026-04-01
+
+- Quatro
+
+## [0.3.0] - 2026-03-01
+
+- Três
+
+## [0.2.0] - 2026-02-01
+
+## [0.1.0] - 2026-01-01
+
+- Um
+"""
+
+
+def test_notas_da_versao_traz_so_a_versao_pedida() -> None:
+    releases = parse_changelog(HISTORICO)
+
+    notas = novidades_ui.notas_da_versao(releases, "0.6.0")
+
+    assert notas is not None
+    assert "Seis" in notas and "Sete" not in notas
+    assert novidades_ui.notas_da_versao(releases, "9.9.9") is None
+
+
+def test_historico_mostra_as_cinco_ultimas_versoes_publicadas() -> None:
+    historico = novidades_ui.historico_recente(parse_changelog(HISTORICO))
+
+    assert "Em desenvolvimento" not in historico  # [Unreleased] fica de fora
+    titulos = [
+        linha for linha in historico.splitlines() if linha.startswith("### Versão")
+    ]
+    assert titulos == [
+        "### Versão 0.7.0 · 01/07/2026",
+        "### Versão 0.6.0 · 01/06/2026",
+        "### Versão 0.5.0 · 01/05/2026",
+        "### Versão 0.4.0 · 01/04/2026",
+        "### Versão 0.3.0 · 01/03/2026",
+    ]
+
+
+def test_texto_para_suporte_nao_inclui_a_pasta_de_dados(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Sem acesso ao banco nem aos backups reais neste processo.
+    monkeypatch.setattr(novidades_ui, "_esquema_banco", lambda: "Esquema 5")
+    monkeypatch.setattr(novidades_ui, "_ultimo_backup", lambda: "Nenhum registro")
+    informacoes = novidades_ui.coletar_informacoes("0.14.0", "30/11/2026")
+    texto = novidades_ui.texto_para_suporte(informacoes)
+
+    rotulos = [rotulo for rotulo, _ in informacoes]
+    assert rotulos == [
+        "Versão",
+        "Banco de dados",
+        "Último backup",
+        "Sistema operacional",
+        "Componentes",
+    ]
+    assert "Versão: 0.14.0 (30/11/2026)" in texto
+    assert str(novidades_ui.DATA_DIR) not in texto
+    assert "Pasta de dados" not in texto
+
+
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_tela_sobre_abas_copia_e_historico(tmp_path, tema):
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "MAINERP_DATA": str(tmp_path), "QT_QPA_PLATFORM": "offscreen"}
+    script = """
+import sys
+from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
+from mainerp.core.config import obter_config
+from mainerp.core.paths import preparar_ambiente
+from mainerp.data.database import obter_database
+from mainerp.ui.dialogs.sobre_atualizacoes_dialog import SobreAtualizacoesDialog
+from mainerp.ui.styles import aplicar_tema
+app = QApplication([])
+preparar_ambiente()
+obter_database()
+aplicar_tema(app, sys.argv[1])
+dialog = SobreAtualizacoesDialog()
+dialog.show()
+app.processEvents()
+abas = [dialog.abas.tabText(i) for i in range(dialog.abas.count())]
+assert abas == ["Visão geral", "Novidades", "Informações técnicas"], abas
+versao = obter_config().APP_VERSION
+assert dialog.selo_versao.text() == f"Versão {versao}"
+textos = " ".join(rotulo.text() for rotulo in dialog.findChildren(QLabel))
+assert "Otávio" not in textos and "PLUMA · Todos os direitos reservados" in textos
+assert dict(dialog.informacoes)["Banco de dados"].startswith("Esquema ")
+
+assert f"versão {versao}" in dialog.novidades.toPlainText()
+dialog.btn_historico.click()
+assert dialog.novidades.toPlainText().count("Versão ") >= 2
+assert dialog.btn_historico.text() == "Ver só esta versão"
+dialog.btn_historico.click()
+assert dialog.btn_historico.text() == "Ver histórico de versões"
+
+copiar = next(b for b in dialog.findChildren(QPushButton) if b.text() == "Copiar informações")
+copiar.click()
+copiado = QApplication.clipboard().text()
+assert copiado.startswith("PLUMA - informações para o suporte"), copiado
+assert str(obter_config().obter_caminho_banco()) not in copiado
+assert "Copiado. Cole no e-mail de suporte." in " ".join(r.text() for r in dialog.findChildren(QLabel))
+"""
+    resultado = subprocess.run(
+        [sys.executable, "-c", script, tema],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr

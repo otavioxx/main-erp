@@ -742,6 +742,43 @@ class ConstrutorEstilos:
             font-size: {self.fonte.tamanho_medio}px;
             font-weight: bold;
         }}
+
+        /* Tela Sobre: cabeçalho com símbolo, nome, lema e selo da versão */
+        QFrame[class="sobre-cabecalho"] {{
+            background-color: {self.cores.tokens.surface_alt};
+            border: none;
+            border-bottom: {self.dimensoes.borda}px solid {self.cores.border_primary};
+        }}
+        QLabel[class="sobre-nome"] {{
+            font-size: {self.fonte.tamanho_titulo + 6}px;
+            font-weight: 700;
+            color: {self.cores.text_primary};
+            background-color: transparent;
+        }}
+        QLabel[class="sobre-lema"] {{
+            font-size: {self.fonte.tamanho_medio}px;
+            color: {self.cores.text_secondary};
+            background-color: transparent;
+        }}
+        QLabel[class="sobre-selo"] {{
+            background-color: {self.cores.accent_primary};
+            color: {self.cores.tokens.button_semantic_text};
+            border-radius: {self.dimensoes.raio}px;
+            padding: 2px 8px;
+            font-weight: 600;
+        }}
+        QLabel[class="sobre-secundario"] {{
+            color: {self.cores.text_muted};
+            background-color: transparent;
+        }}
+        QLabel[class="sobre-secao"] {{
+            font-size: {self.fonte.tamanho_medio}px;
+            font-weight: 700;
+            color: {self.cores.text_primary};
+        }}
+        QLabel[class="sobre-texto"] {{
+            color: {self.cores.text_secondary};
+        }}
         QFrame[class="barra-listagem"] {{
             background-color: {self.cores.background_secondary};
             border: {self.dimensoes.borda}px solid {self.cores.border_primary};
@@ -757,11 +794,6 @@ class ConstrutorEstilos:
         }}
         QLabel[estiloVisual="backup-status"] {{
             font-size: {self.fonte.tamanho_pequeno}px;
-        }}
-        QLabel[class="configuracao-title"] {{
-            color: {self.cores.text_primary};
-            font-size: 18px;
-            font-weight: 500;
         }}
         QScrollArea[estiloVisual="config-page-scroll"] {{
             border: none;
@@ -782,19 +814,22 @@ class ConstrutorEstilos:
             font-size: 12px;
             font-weight: 400;
         }}
-        QLineEdit[modoEmpresa="leitura"] {{
-            background-color: {self.cores.tokens.surface_alt};
+        QFrame[class="config-cartao"] {{
+            background-color: {self.cores.tokens.surface};
             border: {self.dimensoes.borda}px solid {self.cores.border_primary};
-            color: {self.cores.text_primary};
         }}
-        QLineEdit[modoEmpresa="edicao"] {{
-            background-color: {self.cores.tokens.surface};
-            border: {self.dimensoes.borda}px solid {self.cores.border_secondary};
+        QLabel[class="config-cartao-titulo"] {{
             color: {self.cores.text_primary};
+            font-size: {self.fonte.tamanho_base}px;
+            font-weight: 600;
         }}
-        QLineEdit[modoEmpresa="edicao"]:focus {{
-            background-color: {self.cores.tokens.surface};
-            border: {self.dimensoes.borda}px solid {self.cores.border_focus};
+        QFrame[class="config-barra-salvar"] {{
+            background-color: {self.cores.tokens.info_bg};
+            border: {self.dimensoes.borda}px solid {self.cores.tokens.info_border};
+        }}
+        QLabel[class="config-barra-texto"] {{
+            color: {self.cores.tokens.info_text};
+            font-weight: 600;
         }}
         QLabel[estiloVisual="configuracao-logo"] {{
             background-color: {self.cores.tokens.surface_alt};
