@@ -41,12 +41,16 @@ from mainerp.ui.dialogs.quantidade_dialog import (
 from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import definir_estado_visual
-from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
+from mainerp.ui.tabela import (
+    LARGURA_COLUNA_COR,
+    configurar_interacao_listagem,
+    fixar_altura_linhas,
+)
 
 # (título, largura; 0 = ocupa o espaço restante)
 COLUNAS = (
     ("Produto", 0),
-    ("Cor", 110),
+    ("Cor", LARGURA_COLUNA_COR),
     ("Tamanho", 70),
     ("Vendida", 70),
     ("Disponível", 80),

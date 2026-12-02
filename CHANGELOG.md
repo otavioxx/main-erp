@@ -27,6 +27,7 @@ As alterações são organizadas nas categorias:
 - Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
 - Os botões comuns ganharam fundo azul claro e ficaram fáceis de distinguir dos desabilitados.
 - As listagens abrem com a primeira linha selecionada.
+- A coluna Cor das tabelas de produtos ficou mais larga e mostra cores com até 20 caracteres sem cortar.
 - Os botões que dependem de um registro ficam desabilitados até que um registro seja selecionado e quando a situação dele não permite a ação.
 - Em Clientes, Fornecedores e Produtos, Inativar e Reativar viraram um único botão, que muda conforme o registro selecionado.
 - A tecla Delete exclui, cancela ou inativa o registro selecionado na lista, sempre com confirmação.

@@ -24,7 +24,7 @@ from mainerp.domain.utils.produto_utils import ProdutoUtils
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
-from mainerp.ui.tabela import fixar_altura_linhas
+from mainerp.ui.tabela import LARGURA_COLUNA_COR, fixar_altura_linhas
 from mainerp.ui.table_items import NumericTableWidgetItem
 
 
@@ -128,7 +128,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         larguras = [
             50,
             None,
-            120,
+            LARGURA_COLUNA_COR,
             70,
             100,
             100,
