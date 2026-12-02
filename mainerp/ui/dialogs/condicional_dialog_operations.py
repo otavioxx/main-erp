@@ -9,7 +9,6 @@ from PyQt6.QtWidgets import (
     QInputDialog,
     QLineEdit,
     QMessageBox,
-    QSpinBox,
     QTableWidgetItem,
 )
 
@@ -26,6 +25,7 @@ from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
+from mainerp.ui.dialogs.quantidade_dialog import nome_com_variacao, solicitar_quantidade
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.theme_tokens import DIMENSOES
 
@@ -120,72 +120,42 @@ class _CondicionalDialogOperations(ComponentMixin):
             )
             return
 
-        quantidade_dialog = QInputDialog(self)
-        quantidade_dialog.setWindowTitle("Quantidade")
-
-        nome_produto = produto.nome
-        if produto.cor:
-            nome_produto += f" {produto.cor}"
-        if produto.tamanho:
-            nome_produto += f" {produto.tamanho}"
-
-        quantidade_dialog.setLabelText(f"{nome_produto}")
-        quantidade_dialog.setIntValue(1)
-        quantidade_dialog.setIntMinimum(1)
-        quantidade_dialog.setIntMaximum(estoque_disponivel)
-        quantidade_dialog.setIntStep(1)
-        spinbox_quantidade = quantidade_dialog.findChild(QSpinBox)
-        if spinbox_quantidade is None:
-            raise RuntimeError("Diálogo de quantidade sem campo numérico.")
-        editor_quantidade = spinbox_quantidade.findChild(QLineEdit)
-        if editor_quantidade is None:
-            raise RuntimeError("Campo numérico de quantidade sem editor de texto.")
-        editor_quantidade.setTextMargins(
-            DIMENSOES.espacamento, 0, DIMENSOES.espacamento, 0
+        quantidade = solicitar_quantidade(
+            self,
+            nome_com_variacao(produto.nome, produto.cor, produto.tamanho),
+            estoque_disponivel,
         )
-
-        quantidade_dialog.setWindowFlags(
-            Qt.WindowType.Dialog
-            | Qt.WindowType.CustomizeWindowHint
-            | Qt.WindowType.WindowTitleHint
-            | Qt.WindowType.WindowCloseButtonHint
-            | Qt.WindowType.MSWindowsFixedSizeDialogHint
-        )
-
-        quantidade_dialog.setFixedSize(400, 150)
-
-        if quantidade_dialog.exec() == QDialog.DialogCode.Accepted:
-            quantidade = quantidade_dialog.intValue()
-
-            if quantidade <= 0 or quantidade > estoque_disponivel:
-                QMessageBox.warning(
-                    self,
-                    "Quantidade inválida",
-                    f"Quantidade deve estar entre 1 e {estoque_disponivel}.",
-                )
-                return
-
-            preco_venda = solicitar_preco_venda(
-                produto.preco_venda, self, ajustar_recuo_campo=True
+        if quantidade is None:
+            return
+        if quantidade <= 0 or quantidade > estoque_disponivel:
+            QMessageBox.warning(
+                self,
+                "Quantidade inválida",
+                f"Quantidade deve estar entre 1 e {estoque_disponivel}.",
             )
-            if preco_venda is not None:
-                from mainerp.data.models.produto import Produto
+            return
 
-                produto_condicional = Produto(
-                    id=produto.id,
-                    nome=produto.nome,
-                    preco_custo=produto.preco_custo,
-                    preco_venda=preco_venda,
-                    estoque=produto.estoque,
-                    fornecedor_id=produto.fornecedor_id,
-                    ativo=produto.ativo,
-                    tamanho=produto.tamanho,
-                    cor=produto.cor,
-                    ea=produto.ea,
-                    referencia=produto.referencia,
-                )
+        preco_venda = solicitar_preco_venda(
+            produto.preco_venda, self, ajustar_recuo_campo=True
+        )
+        if preco_venda is not None:
+            from mainerp.data.models.produto import Produto
 
-                self._adicionar_produto(produto_condicional, quantidade)
+            produto_condicional = Produto(
+                id=produto.id,
+                nome=produto.nome,
+                preco_custo=produto.preco_custo,
+                preco_venda=preco_venda,
+                estoque=produto.estoque,
+                fornecedor_id=produto.fornecedor_id,
+                ativo=produto.ativo,
+                tamanho=produto.tamanho,
+                cor=produto.cor,
+                ea=produto.ea,
+                referencia=produto.referencia,
+            )
+
+            self._adicionar_produto(produto_condicional, quantidade)
 
     def _adicionar_produto(self, produto, quantidade):
         """Adiciona produto à condicional"""

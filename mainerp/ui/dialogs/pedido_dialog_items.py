@@ -3,7 +3,6 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFocusEvent
 from PyQt6.QtWidgets import (
-    QAbstractSpinBox,
     QDialog,
     QInputDialog,
     QLabel,
@@ -20,18 +19,15 @@ from mainerp.domain.utils.helpers import (
 )
 from mainerp.domain.utils.pedido_utils import PedidoUtils
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
+from mainerp.ui.dialogs.quantidade_dialog import (
+    JANELA_FIXA,
+    ajustar_recuo_campo_numerico,
+    nome_com_variacao,
+    solicitar_quantidade,
+)
 from mainerp.ui.mixins.component_mixin import ComponentMixin
-from mainerp.ui.theme_tokens import DIMENSOES
 
 __all__ = ["_PedidoDialogItems"]
-
-
-def _ajustar_recuo_dialogo(dialogo: QInputDialog) -> None:
-    campo = dialogo.findChild(QAbstractSpinBox)
-    editor = campo.findChild(QLineEdit) if campo is not None else None
-    if editor is None:
-        raise RuntimeError("Campo numérico sem editor de texto.")
-    editor.setTextMargins(DIMENSOES.espacamento, 0, DIMENSOES.espacamento, 0)
 
 
 class _PedidoDialogItems(ComponentMixin):
@@ -75,32 +71,17 @@ class _PedidoDialogItems(ComponentMixin):
             )
             return
 
-        nome_produto = produto.nome
-        if getattr(produto, "cor", None):
-            nome_produto += f" {produto.cor}"
-        if getattr(produto, "tamanho", None):
-            nome_produto += f" {produto.tamanho}"
-
-        quantidade_dialog = QInputDialog(self)
-        quantidade_dialog.setWindowTitle("Quantidade")
-        quantidade_dialog.setLabelText(nome_produto)
-        quantidade_dialog.setIntValue(1)
-        quantidade_dialog.setIntMinimum(1)
-        quantidade_dialog.setIntMaximum(10000)
-        quantidade_dialog.setIntStep(1)
-        _ajustar_recuo_dialogo(quantidade_dialog)
-        quantidade_dialog.setWindowFlags(
-            Qt.WindowType.Dialog
-            | Qt.WindowType.CustomizeWindowHint
-            | Qt.WindowType.WindowTitleHint
-            | Qt.WindowType.WindowCloseButtonHint
-            | Qt.WindowType.MSWindowsFixedSizeDialogHint
+        quantidade = solicitar_quantidade(
+            self,
+            nome_com_variacao(
+                produto.nome,
+                getattr(produto, "cor", None),
+                getattr(produto, "tamanho", None),
+            ),
+            10000,
         )
-        quantidade_dialog.setFixedSize(400, 150)
-        if quantidade_dialog.exec() != QDialog.DialogCode.Accepted:
+        if quantidade is None:
             return
-
-        quantidade = quantidade_dialog.intValue()
         if quantidade <= 0:
             QMessageBox.warning(self, "Aviso", "A quantidade deve ser maior que zero.")
             return
@@ -115,14 +96,8 @@ class _PedidoDialogItems(ComponentMixin):
         valor_compra_dialog.setDoubleMinimum(0.01)
         valor_compra_dialog.setDoubleMaximum(9999999.99)
         valor_compra_dialog.setDoubleDecimals(2)
-        _ajustar_recuo_dialogo(valor_compra_dialog)
-        valor_compra_dialog.setWindowFlags(
-            Qt.WindowType.Dialog
-            | Qt.WindowType.CustomizeWindowHint
-            | Qt.WindowType.WindowTitleHint
-            | Qt.WindowType.WindowCloseButtonHint
-            | Qt.WindowType.MSWindowsFixedSizeDialogHint
-        )
+        ajustar_recuo_campo_numerico(valor_compra_dialog)
+        valor_compra_dialog.setWindowFlags(JANELA_FIXA)
         valor_compra_dialog.setFixedSize(450, 220)
 
         from PyQt6.QtCore import QTimer
@@ -226,7 +201,6 @@ class _PedidoDialogItems(ComponentMixin):
             QDialog,
             QDialogButtonBox,
             QFormLayout,
-            QLineEdit,
         )
 
         dialog = QDialog(self)

@@ -2,6 +2,10 @@
 
 ## 2026-12-01
 
+### Janela de quantidade compartilhada
+
+- Venda, condicional e pedido repetiam o mesmo `QInputDialog` de quantidade (tamanho fixo, botões da janela e recuo do campo). O código passou para `ui/dialogs/quantidade_dialog.py` (`solicitar_quantidade`, `ajustar_recuo_campo_numerico`, `nome_com_variacao` e `JANELA_FIXA`), também usado pelo valor de compra do pedido. Sem mudança de comportamento; cerca de 85 linhas duplicadas removidas.
+
 ### Devoluções: etapa 3 (crediário)
 
 - `calcular_abatimento_e_ressarcimento` aplica a regra de saldo real: novo saldo em aberto = itens que ficam − valor pago (entrada e recebimentos, ou o total na venda à vista, menos o já ressarcido), nunca negativo; ressarcimento = menor valor entre devolvido − abatido e pago − itens que ficam. A simulação passou a usar essa regra para todas as vendas, e o plano de abatimento distribui o valor abatido das últimas para as primeiras parcelas.
