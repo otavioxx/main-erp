@@ -2,6 +2,17 @@
 
 ## 2026-12-02
 
+### Filtros: barras simples e buscas por nome, código e número
+
+- Avaliada a troca do painel de filtros por uma janela aberta por botão: descartada, porque esconderia filtros ativos (principal causa de "sumiu um registro") e tornaria mais lento o uso mais comum (digitar o nome).
+- As molduras "Filtros" e "Ações" viraram barras sem título (`criar_barra`); `configurar_modelo` localiza a barra de ações pelo `objectName`. Removido o botão Pesquisar (Ctrl+F continua) e o separador que o acompanhava.
+- `EstadoFiltros` registra os valores de abertura e habilita "Limpar filtros" só quando algo difere; `atualizar_limpar_filtros` recalcula quando a lista volta ao filtro normal sem mudança de campo. Corrigidos dois desvios do Limpar: Condicionais ia para "Todos" (abre em "Ativas") e os cadastros não desmarcavam "Mostrar inativos".
+- O campo de busca procura só pelo nome (Clientes, Fornecedores e Produtos procuravam também em CPF, telefone, e-mail, preço, cor etc.), com `chave_alfabetica` em todas as listagens, inclusive Recebimentos.
+- `BuscaEspecificaDialog` foi para `ui/dialogs/busca_especifica_dialog.py` (Produtos o reimporta). `adicionar_busca_especifica` cria botão e atalho: Clientes Código (F3) e CPF/CNPJ (F4); Fornecedores Código (F3) e CNPJ (F4), comparando só dígitos; Vendas, Pedidos, Condicionais e Devoluções Nº (F3). A busca por número confere primeiro em todos os registros; se encontrar, limpa nome, status e período (a lista carregada passa a incluí-lo e as ações por seleção funcionam) e mostra só o registro. A busca por código e documento nos cadastros respeita "Mostrar inativos", como a de Produtos.
+- Erro corrigido durante a implementação: em Devoluções, `_preencher_tabela` (slot de `textChanged`) ganhou parâmetro e recebia o texto digitado como linhas; a exceção num slot encerra o processo no PyQt6. Separado em `_preencher_tabela()` e `_exibir_linhas(linhas)`.
+- Campos de busca das telas de movimento com largura mínima (220 px; 250 px em Pedidos) para não cortar o texto de ajuda.
+- Testes: barras sem moldura, Limpar conforme filtros, Condicionais voltando a "Ativas", buscas por nome, código e CPF em Clientes, nome em Produtos, número em Pedidos (fora do período e de outro status) e em Devoluções (banco isolado).
+
 ### Cabeçalho das listagens simplificado
 
 - Títulos "Gestão de …" e "Gerenciamento de …" passaram a ser só o nome da tela, igual ao da barra lateral.

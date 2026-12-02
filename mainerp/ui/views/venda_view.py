@@ -7,7 +7,6 @@ from datetime import datetime, timedelta
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QFrame,
-    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -39,15 +38,21 @@ from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
+    NOME_BARRA_ACOES,
+    NOME_BARRA_FILTROS,
     Acao,
+    EstadoFiltros,
     acompanhar_selecao,
+    adicionar_busca_especifica,
+    atualizar_limpar_filtros,
     configurar_modelo,
+    criar_barra,
     habilitar,
     linha_selecionada,
 )
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_interacao_listagem
-from mainerp.ui.table_items import NumericTableWidgetItem
+from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
 
 class VendaView(TableScrollNavigationMixin, QWidget):
@@ -56,6 +61,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
     def __init__(self):
         super().__init__()
         self.cliente_filtro = None
+        self._busca_especifica_ativa = False
         self.dados = []
         self._init_ui()
         configurar_modelo(
@@ -75,6 +81,20 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             ],
         )
         acompanhar_selecao(self.tabela_vendas, self._atualizar_acoes)
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "Nº da venda",
+            "F3",
+            "Buscar venda pelo número",
+            "Digite o número da venda...",
+            self._buscar_por_numero,
+        )
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [self.busca_cliente, self.data_inicio, self.data_fim],
+            lambda: self._busca_especifica_ativa,
+        )
         self._carregar_vendas()
         criar_pasta_se_nao_existir("relatorios")
 
@@ -116,16 +136,17 @@ class VendaView(TableScrollNavigationMixin, QWidget):
 
     def _criar_grupo_filtros(self, layout):
         """Cria o grupo de filtros com layout similar ao FornecedorView"""
-        grupo_filtros = QGroupBox("Filtros")
+        grupo_filtros = criar_barra(NOME_BARRA_FILTROS)
 
         filtro_layout = QHBoxLayout()
-        filtro_layout.setContentsMargins(8, 12, 8, 12)
+        filtro_layout.setContentsMargins(8, 8, 8, 8)
         filtro_layout.setSpacing(10)
 
         # Busca por cliente (lado esquerdo)
 
         self.busca_cliente = QLineEdit()
-        self.busca_cliente.setPlaceholderText("Buscar por Nome do cliente...")
+        self.busca_cliente.setPlaceholderText("Buscar por nome do cliente...")
+        self.busca_cliente.setMinimumWidth(220)
         self.busca_cliente.setMaximumWidth(300)
         self.busca_cliente.textChanged.connect(self._filtrar_vendas)
         filtro_layout.addWidget(self.busca_cliente)
@@ -138,10 +159,10 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         filtro_layout.addStretch()
 
         # Botão limpar (direita)
-        btn_limpar = QPushButton("Limpar Filtros")
-        btn_limpar.setProperty("class", "secondary")
-        btn_limpar.clicked.connect(self._limpar_filtros)
-        filtro_layout.addWidget(btn_limpar)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.setProperty("class", "secondary")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        filtro_layout.addWidget(self.btn_limpar)
 
         grupo_filtros.setLayout(filtro_layout)
         layout.addWidget(grupo_filtros)
@@ -170,10 +191,10 @@ class VendaView(TableScrollNavigationMixin, QWidget):
 
     def _criar_grupo_acoes(self, layout):
         """Cria os botões; a barra é montada por configurar_modelo."""
-        grupo_acoes = QGroupBox("Ações")
+        grupo_acoes = criar_barra(NOME_BARRA_ACOES)
 
         btn_layout = QHBoxLayout()
-        btn_layout.setContentsMargins(8, 12, 8, 12)
+        btn_layout.setContentsMargins(8, 8, 8, 8)
         btn_layout.setSpacing(8)
 
         self.btn_nova_venda = QPushButton("Nova Venda")
@@ -318,6 +339,8 @@ class VendaView(TableScrollNavigationMixin, QWidget):
 
     def _filtrar_vendas(self):
         """CORREÇÃO: Filtra vendas - recarrega do banco apenas quando necessário"""
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
         data_inicio_str = self.data_inicio.text().strip()
         data_fim_str = self.data_fim.text().strip()
         cliente_nome = self.busca_cliente.text().strip()
@@ -355,12 +378,33 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             dados_filtrados = [
                 v
                 for v in self.dados
-                if cliente_nome.lower()
-                in (str(v[-1]) if len(v) > 0 and v[-1] else "").lower()
+                if chave_alfabetica(cliente_nome)
+                in chave_alfabetica(str(v[-1]) if len(v) > 0 and v[-1] else "")
             ]
 
         self.tabela_vendas.setRowCount(len(dados_filtrados))
         self._preencher_tabela_vendas(dados_filtrados)
+
+    def _buscar_por_numero(self, valor: str):
+        """Mostra a venda com o número informado (F3), de qualquer período."""
+        try:
+            numero = int(valor)
+        except ValueError:
+            self._mostrar_aviso("Número inválido. Digite apenas números.")
+            return
+        if not any(v[0] == numero for v in VendaUtils.filtrar_vendas(None, None, None)):
+            self._mostrar_aviso(f"Nenhuma venda encontrada com o número {valor}.")
+            return
+        # Limpa nome e período para que a lista carregada inclua a venda.
+        self.busca_cliente.clear()
+        self.data_inicio.clear()
+        self.data_fim.clear()
+        encontrados = [v for v in self.dados if v[0] == numero]
+        self.tabela_vendas.setRowCount(len(encontrados))
+        self._preencher_tabela_vendas(encontrados)
+        self._busca_especifica_ativa = True
+        self.estado_filtros.atualizar()
+        self.tabela_vendas.setFocus()
 
     def _preencher_tabela_vendas(self, vendas):
         """CORREÇÃO: Preenche a tabela com ordenação numérica correta"""

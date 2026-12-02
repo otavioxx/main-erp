@@ -7,9 +7,10 @@ from typing import TypeVar
 from PyQt6.QtCore import QObject, QSize, Qt, QTimer, pyqtSlot
 from PyQt6.QtGui import QAction, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
+    QAbstractButton,
     QApplication,
+    QComboBox,
     QFrame,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -19,10 +20,13 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from mainerp.ui.dialogs.busca_especifica_dialog import BuscaEspecificaDialog
 from mainerp.ui.icones import icone
 from mainerp.ui.styles import cores_ativas
 
 ATALHO_DESTRUTIVO = "Delete"
+NOME_BARRA_FILTROS = "barra_filtros"
+NOME_BARRA_ACOES = "barra_acoes"
 T = TypeVar("T")
 
 
@@ -90,6 +94,115 @@ class Acao:
     icone: str
     atalho: str | None = None
     dica: str | None = None
+
+
+def criar_barra(nome: str) -> QFrame:
+    """Barra da listagem (filtros ou ações): painel simples, sem título."""
+    barra = QFrame()
+    barra.setObjectName(nome)
+    barra.setProperty("class", "barra-listagem")
+    return barra
+
+
+class EstadoFiltros(QObject):
+    """Habilita "Limpar filtros" só quando algum filtro difere do padrão.
+
+    O padrão é o valor dos campos no momento do registro (a abertura da tela).
+    ``extra`` informa filtros que não são campos, como uma busca específica.
+    """
+
+    def __init__(
+        self,
+        botao: QPushButton,
+        campos: Sequence[QWidget],
+        extra: Callable[[], bool] | None = None,
+    ):
+        super().__init__(botao)
+        self._botao = botao
+        self._campos = list(campos)
+        self._extra = extra or (lambda: False)
+        for campo in self._campos:
+            if isinstance(campo, QLineEdit):
+                campo.textChanged.connect(self.atualizar)
+            elif isinstance(campo, QComboBox):
+                campo.currentTextChanged.connect(self.atualizar)
+            elif isinstance(campo, QAbstractButton):
+                campo.toggled.connect(self.atualizar)
+            else:
+                raise TypeError(f"Campo de filtro não suportado: {campo!r}")
+        self.registrar_padrao()
+
+    @staticmethod
+    def _valor(campo: QWidget) -> object:
+        if isinstance(campo, QLineEdit):
+            return campo.text().strip()
+        if isinstance(campo, QComboBox):
+            return campo.currentText()
+        if isinstance(campo, QAbstractButton):
+            return campo.isChecked()
+        raise TypeError(f"Campo de filtro não suportado: {campo!r}")
+
+    def registrar_padrao(self) -> None:
+        self._padrao = [self._valor(campo) for campo in self._campos]
+        self.atualizar()
+
+    def alterado(self) -> bool:
+        atuais = [self._valor(campo) for campo in self._campos]
+        return atuais != self._padrao or self._extra()
+
+    @pyqtSlot()
+    def atualizar(self) -> None:
+        self._botao.setEnabled(self.alterado())
+
+
+def atualizar_limpar_filtros(view: QWidget) -> None:
+    """Recalcula "Limpar filtros" da tela, se o estado dos filtros já existir.
+
+    Usado quando a lista volta ao filtro normal sem que um campo mude (por
+    exemplo, depois de uma busca específica).
+    """
+    estado = getattr(view, "estado_filtros", None)
+    if isinstance(estado, EstadoFiltros):
+        estado.atualizar()
+
+
+def adicionar_busca_especifica(
+    view: QWidget,
+    botao_limpar: QPushButton,
+    texto: str,
+    atalho: str,
+    titulo: str,
+    placeholder: str,
+    executar: Callable[[str], None],
+) -> QPushButton:
+    """Cria, antes de "Limpar filtros", um botão de busca por um campo exato.
+
+    O botão e o atalho abrem a janela de busca; ``executar`` recebe o valor
+    digitado (sem espaços nas pontas) quando ele não está vazio.
+    """
+    barra = botao_limpar.parentWidget()
+    layout = barra.layout() if barra is not None else None
+    if not isinstance(layout, QHBoxLayout):
+        raise RuntimeError("Botão Limpar filtros fora da barra de filtros.")
+
+    def abrir() -> None:
+        dialogo = BuscaEspecificaDialog(titulo, placeholder, view)
+        if dialogo.exec() and (valor := dialogo.get_valor()):
+            executar(valor)
+
+    botao = QPushButton(f"{texto} ({atalho})")
+    botao.setProperty("class", "secondary")
+    botao.setToolTip(f"{titulo} ({atalho})")
+    botao.clicked.connect(abrir)
+    layout.insertWidget(layout.indexOf(botao_limpar), botao)
+    shortcut = QShortcut(QKeySequence(atalho), view)
+    shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+    shortcut.activated.connect(abrir)
+    return botao
+
+
+def apenas_digitos(texto: str | None) -> str:
+    return "".join(caractere for caractere in texto or "" if caractere.isdigit())
 
 
 def _separador(parent: QWidget) -> QFrame:
@@ -256,13 +369,10 @@ def configurar_modelo(
     """Monta a barra Ações no padrão e configura atalhos e contagem da tabela.
 
     Ordem: ``acoes`` (a primeira é a principal, em azul; as demais são neutras),
-    separador, ``destrutivas`` (vermelhas), espaço, Pesquisar, separador e
-    ``saidas`` (impressões e relatórios, neutras).
+    separador, ``destrutivas`` (vermelhas), espaço e ``saidas`` (impressões e
+    relatórios, neutras). A pesquisa fica no campo de busca, com Ctrl+F.
     """
-    grupo_acoes = next(
-        (grupo for grupo in view.findChildren(QGroupBox) if grupo.title() == "Ações"),
-        None,
-    )
+    grupo_acoes = view.findChild(QFrame, NOME_BARRA_ACOES)
     if grupo_acoes is None:
         raise RuntimeError("Listagem sem barra de ações.")
     layout_acoes = grupo_acoes.layout()
@@ -275,11 +385,6 @@ def configurar_modelo(
         if widget is not None and widget not in informados:
             raise RuntimeError(f"Item fora do padrão na barra de ações: {widget!r}")
 
-    botao_busca = QPushButton("Pesquisar", grupo_acoes)
-    botao_busca.clicked.connect(busca.setFocus)
-    # O atalho Ctrl+F é criado abaixo, junto com o campo de busca.
-    pesquisar = Acao(botao_busca, "search", dica="Pesquisar (Ctrl+F)")
-
     for indice, acao in enumerate(acoes):
         _preparar_acao(view, tabela, acao, "primary" if indice == 0 else "secondary")
         layout_acoes.addWidget(acao.botao)
@@ -290,10 +395,7 @@ def configurar_modelo(
             _preparar_acao(view, tabela, acao, "danger")
             layout_acoes.addWidget(acao.botao)
     layout_acoes.addStretch()
-    _preparar_acao(view, tabela, pesquisar, "secondary")
-    layout_acoes.addWidget(botao_busca)
     if saidas:
-        layout_acoes.addWidget(_separador(grupo_acoes))
         for acao in saidas:
             _preparar_acao(view, tabela, acao, "secondary")
             layout_acoes.addWidget(acao.botao)

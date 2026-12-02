@@ -20,7 +20,7 @@ from mainerp.domain.utils.helpers import (
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.styles import cores_ativas
-from mainerp.ui.table_items import NumericTableWidgetItem
+from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,7 @@ class _RecebimentoViewFilters(ComponentMixin):
         status_filtro = self._get_status_selecionado()
         data_inicio_str = self.data_inicio.text().strip()
         data_fim_str = self.data_fim.text().strip()
-        cliente_nome_busca = self.busca_cliente.text().strip().lower()
+        cliente_nome_busca = chave_alfabetica(self.busca_cliente.text().strip())
 
         # Validação rápida de datas
         if data_inicio_str and not validar_data(data_inicio_str):
@@ -127,7 +127,7 @@ class _RecebimentoViewFilters(ComponentMixin):
 
             # 2. Filtro por nome do cliente
             if cliente_nome_busca:
-                nome_atual = str(cliente_nome).lower() if cliente_nome else ""
+                nome_atual = chave_alfabetica(str(cliente_nome) if cliente_nome else "")
                 if cliente_nome_busca not in nome_atual:
                     continue
 
@@ -291,7 +291,6 @@ class _RecebimentoViewFilters(ComponentMixin):
         pag_item = QTableWidgetItem(pagamento)
         pag_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         self.tabela_duplicatas.setItem(row, 7, pag_item)
-
 
     def _get_status_selecionado(self):
         """Retorna status selecionado no ComboBox"""

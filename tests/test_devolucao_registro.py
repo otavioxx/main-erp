@@ -368,6 +368,31 @@ def test_listagem_de_devolucoes_segue_o_modelo_e_avisa_data_invalida(banco, app)
     view.deleteLater()
 
 
+def test_devolucoes_buscam_por_numero_de_qualquer_periodo(banco, app):
+    from mainerp.ui.views.devolucao_view import DevolucaoView
+
+    camisa, _calca = _venda(banco)
+    devolucao_id = Devolucao.registrar(42, {camisa: 1}, "Pix")
+    with banco.transacao() as cursor:
+        cursor.execute(
+            "UPDATE devolucoes SET data_devolucao = '2020-01-01' WHERE id = ?",
+            (devolucao_id,),
+        )
+    view = DevolucaoView()
+    assert view.tabela.rowCount() == 0
+
+    view._buscar_por_numero(str(devolucao_id))
+    assert view.tabela.rowCount() == 1
+    assert view.tabela.item(0, 0).text() == str(devolucao_id)
+    assert view.data_inicio.text() == ""
+    assert view.btn_limpar.isEnabled()
+
+    view.btn_limpar.click()
+    assert view.tabela.rowCount() == 0
+    assert not view.btn_limpar.isEnabled()
+    view.deleteLater()
+
+
 def test_dialogo_de_devolucao_tem_uma_acao_primaria_e_destaca_erro(
     banco, app, monkeypatch
 ):

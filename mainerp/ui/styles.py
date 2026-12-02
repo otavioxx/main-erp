@@ -740,6 +740,10 @@ class ConstrutorEstilos:
             font-size: {self.fonte.tamanho_medio}px;
             font-weight: bold;
         }}
+        QFrame[class="barra-listagem"] {{
+            background-color: {self.cores.background_secondary};
+            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+        }}
         QFrame[class="separador-acoes"] {{
             background-color: {self.cores.border_secondary};
             border: none;

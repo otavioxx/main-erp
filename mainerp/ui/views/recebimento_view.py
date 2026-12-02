@@ -17,6 +17,7 @@ from mainerp.reports.print_comprovante_recebimento import PrintComprovanteRecebi
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
 from mainerp.ui.listagem_modelo import (
     Acao,
+    EstadoFiltros,
     acompanhar_selecao,
     configurar_modelo,
     habilitar,
@@ -64,6 +65,16 @@ class RecebimentoView(
             ],
         )
         acompanhar_selecao(self.tabela_duplicatas, self._atualizar_acoes)
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [
+                self.busca_cliente,
+                self.combo_status,
+                self.data_inicio,
+                self.data_fim,
+            ],
+            lambda: self.cliente_filtro is not None,
+        )
         criar_pasta_se_nao_existir("relatorios")
 
     def _atualizar_acoes(self):

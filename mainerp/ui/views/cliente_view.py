@@ -27,9 +27,16 @@ from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
 from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
+    NOME_BARRA_ACOES,
+    NOME_BARRA_FILTROS,
     Acao,
+    EstadoFiltros,
     acompanhar_selecao,
+    adicionar_busca_especifica,
+    apenas_digitos,
+    atualizar_limpar_filtros,
     configurar_modelo,
+    criar_barra,
     definir_ativacao,
     habilitar,
     registro_selecionado,
@@ -37,7 +44,11 @@ from mainerp.ui.listagem_modelo import (
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_listagem_padrao
-from mainerp.ui.table_items import NumericTableWidgetItem, TextoTableWidgetItem
+from mainerp.ui.table_items import (
+    NumericTableWidgetItem,
+    TextoTableWidgetItem,
+    chave_alfabetica,
+)
 
 
 class ClienteDialog(QDialog):
@@ -168,6 +179,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
     def __init__(self):
         super().__init__()
         self.mostrar_inativos = False
+        self._busca_especifica_ativa = False
         self.dados = []
         self._init_ui()
         configurar_modelo(
@@ -188,6 +200,29 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             ],
         )
         acompanhar_selecao(self.tabela_clientes, self._atualizar_acoes)
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "Código",
+            "F3",
+            "Buscar cliente por código",
+            "Digite o código do cliente...",
+            self._buscar_por_codigo,
+        )
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "CPF/CNPJ",
+            "F4",
+            "Buscar por CPF/CNPJ",
+            "Digite o CPF ou CNPJ (com ou sem pontuação)...",
+            self._buscar_por_documento,
+        )
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [self.busca_edit, self.chk_inativos],
+            lambda: self._busca_especifica_ativa,
+        )
         self._carregar_clientes()
 
     def _init_ui(self):
@@ -228,15 +263,15 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
 
     def _criar_grupo_filtros(self, layout):
         """Cria o grupo de filtros"""
-        grupo_filtros = QGroupBox("Filtros")
+        grupo_filtros = criar_barra(NOME_BARRA_FILTROS)
 
         filtro_layout = QHBoxLayout()
-        filtro_layout.setContentsMargins(8, 12, 8, 12)
+        filtro_layout.setContentsMargins(8, 8, 8, 8)
         filtro_layout.setSpacing(10)
 
         # Campo de busca
         self.busca_edit = QLineEdit()
-        self.busca_edit.setPlaceholderText("Nome, CPF/CNPJ, telefone ou email...")
+        self.busca_edit.setPlaceholderText("Buscar por nome...")
         self.busca_edit.setMaximumWidth(300)
         self.busca_edit.textChanged.connect(self._filtrar_clientes)
         filtro_layout.addWidget(self.busca_edit)
@@ -249,20 +284,20 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         filtro_layout.addStretch()
 
         # Botão limpar
-        btn_limpar = QPushButton("Limpar Filtros")
-        btn_limpar.setProperty("class", "secondary")
-        btn_limpar.clicked.connect(self._limpar_filtros)
-        filtro_layout.addWidget(btn_limpar)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.setProperty("class", "secondary")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        filtro_layout.addWidget(self.btn_limpar)
 
         grupo_filtros.setLayout(filtro_layout)
         layout.addWidget(grupo_filtros)
 
     def _criar_grupo_acoes(self, layout):
         """Cria os botões; a barra é montada por configurar_modelo."""
-        grupo_acoes = QGroupBox("Ações")
+        grupo_acoes = criar_barra(NOME_BARRA_ACOES)
 
         btn_layout = QHBoxLayout()
-        btn_layout.setContentsMargins(8, 12, 8, 12)
+        btn_layout.setContentsMargins(8, 8, 8, 8)
         btn_layout.setSpacing(8)
 
         self.btn_novo = QPushButton("Novo Cliente")
@@ -371,19 +406,16 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
 
     def _filtrar_clientes(self):
         """CORREÇÃO: Filtra clientes por texto de busca - sempre usa dados originais"""
-        texto_busca = self.busca_edit.text().lower().strip()
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
+        texto_busca = chave_alfabetica(self.busca_edit.text().strip())
 
         # CORREÇÃO: Sempre trabalhar com os dados originais
         if texto_busca:
             dados_filtrados = [
                 c
                 for c in self.dados  # CORREÇÃO: sempre usar self.dados original
-                if (texto_busca in c.nome.lower() if c.nome else False)
-                or (texto_busca in (c.cpf_cnpj or "").lower())
-                or (texto_busca in (c.telefone or "").lower())
-                or (texto_busca in (c.email or "").lower())
-                or (texto_busca in (c.endereco or "").lower())
-                or (texto_busca in (c.observacao or "").lower())
+                if texto_busca in chave_alfabetica(c.nome)
             ]
         else:
             dados_filtrados = self.dados
@@ -472,7 +504,48 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
     def _limpar_filtros(self):
         """Limpa todos os filtros e recarrega clientes"""
         self.busca_edit.clear()
+        self.chk_inativos.setChecked(False)
         self._carregar_clientes()
+
+    # ========== BUSCA ESPECÍFICA ==========
+
+    def _buscar_por_codigo(self, valor: str):
+        """Mostra o cliente com o código informado (F3)."""
+        try:
+            codigo = int(valor)
+        except ValueError:
+            self._mostrar_aviso("Código inválido. Digite apenas números.")
+            return
+        self._exibir_busca_especifica(
+            [registro for registro in self.dados if registro.id == codigo],
+            f"Nenhum cliente encontrado com o código {valor}.",
+        )
+
+    def _buscar_por_documento(self, valor: str):
+        """Mostra os clientes cujo CPF/CNPJ contém os dígitos informados (F4)."""
+        digitos = apenas_digitos(valor)
+        if not digitos:
+            self._mostrar_aviso("Digite os números do CPF/CNPJ.")
+            return
+        self._exibir_busca_especifica(
+            [
+                registro
+                for registro in self.dados
+                if digitos in apenas_digitos(registro.cpf_cnpj)
+            ],
+            f"Nenhum cliente encontrado com o CPF/CNPJ {valor}.",
+        )
+
+    def _exibir_busca_especifica(self, encontrados: list, aviso: str):
+        if not encontrados:
+            self._mostrar_aviso(aviso)
+            return
+        self.busca_edit.clear()
+        self.tabela_clientes.setRowCount(len(encontrados))
+        self._preencher_tabela_clientes(encontrados)
+        self._busca_especifica_ativa = True
+        self.estado_filtros.atualizar()
+        self.tabela_clientes.setFocus()
 
     # ========== MÉTODOS DE AÇÕES ==========
 

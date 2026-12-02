@@ -10,7 +10,6 @@ from PyQt6.QtGui import QBrush, QColor
 from PyQt6.QtWidgets import (
     QComboBox,
     QFrame,
-    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -38,16 +37,22 @@ from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
+    NOME_BARRA_ACOES,
+    NOME_BARRA_FILTROS,
     Acao,
+    EstadoFiltros,
     acompanhar_selecao,
+    adicionar_busca_especifica,
+    atualizar_limpar_filtros,
     configurar_modelo,
+    criar_barra,
     habilitar,
     registro_selecionado,
 )
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_listagem_padrao
-from mainerp.ui.table_items import NumericTableWidgetItem
+from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +69,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         self.btn_imprimir: QPushButton
         self.btn_exportar: QPushButton
         self.fornecedor_filtro = None
+        self._busca_especifica_ativa = False
         self.dados = []
         criar_pasta_se_nao_existir("relatorios")
         self._init_ui()
@@ -83,6 +89,25 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             ],
         )
         acompanhar_selecao(self.tabela_pedidos, self._atualizar_acoes)
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "Nº do pedido",
+            "F3",
+            "Buscar pedido pelo número",
+            "Digite o número do pedido...",
+            self._buscar_por_numero,
+        )
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [
+                self.busca_fornecedor,
+                self.combo_status,
+                self.data_inicio,
+                self.data_fim,
+            ],
+            lambda: self.fornecedor_filtro is not None or self._busca_especifica_ativa,
+        )
         self._carregar_dados()
 
     def _init_ui(self):
@@ -123,15 +148,16 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
 
     def _criar_grupo_filtros(self, layout):
         """Cria grupo de filtros similar ao VendaView"""
-        grupo_filtros = QGroupBox("Filtros")
+        grupo_filtros = criar_barra(NOME_BARRA_FILTROS)
 
         filtro_layout = QHBoxLayout()
-        filtro_layout.setContentsMargins(8, 12, 8, 12)
+        filtro_layout.setContentsMargins(8, 8, 8, 8)
         filtro_layout.setSpacing(10)
 
         # Busca por fornecedor (lado esquerdo)
         self.busca_fornecedor = QLineEdit()
-        self.busca_fornecedor.setPlaceholderText("Buscar por Nome do fornecedor...")
+        self.busca_fornecedor.setPlaceholderText("Buscar por nome do fornecedor...")
+        self.busca_fornecedor.setMinimumWidth(250)
         self.busca_fornecedor.setMaximumWidth(300)
         self.busca_fornecedor.textChanged.connect(self._filtrar_pedidos)
         filtro_layout.addWidget(self.busca_fornecedor)
@@ -154,10 +180,10 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         filtro_layout.addStretch()
 
         # Botão limpar (direita)
-        btn_limpar = QPushButton("Limpar Filtros")
-        btn_limpar.setProperty("class", "secondary")
-        btn_limpar.clicked.connect(self._limpar_filtros)
-        filtro_layout.addWidget(btn_limpar)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.setProperty("class", "secondary")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        filtro_layout.addWidget(self.btn_limpar)
 
         grupo_filtros.setLayout(filtro_layout)
         layout.addWidget(grupo_filtros)
@@ -186,10 +212,10 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
 
     def _criar_grupo_acoes(self, layout):
         """Cria os botões; a barra é montada por configurar_modelo."""
-        grupo_acoes = QGroupBox("Ações")
+        grupo_acoes = criar_barra(NOME_BARRA_ACOES)
 
         btn_layout = QHBoxLayout()
-        btn_layout.setContentsMargins(8, 12, 8, 12)
+        btn_layout.setContentsMargins(8, 8, 8, 8)
         btn_layout.setSpacing(8)
 
         self.btn_novo_pedido = QPushButton("Novo Pedido")
@@ -365,6 +391,8 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
 
     def _filtrar_pedidos(self):
         """CORREÇÃO: Filtra pedidos com validação - sempre usa dados originais"""
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
         data_inicio_str = self.data_inicio.text().strip()
         data_fim_str = self.data_fim.text().strip()
         fornecedor_nome = self.busca_fornecedor.text().strip()
@@ -404,12 +432,40 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             dados_filtrados = [
                 p
                 for p in dados_filtrados
-                if fornecedor_nome.lower()
-                in (str(p[9]) if len(p) > 9 and p[9] else "").lower()
+                if chave_alfabetica(fornecedor_nome)
+                in chave_alfabetica(str(p[9]) if len(p) > 9 and p[9] else "")
             ]
 
         self.tabela_pedidos.setRowCount(len(dados_filtrados))
         self._preencher_linha_tabela(dados_filtrados)
+
+    def _buscar_por_numero(self, valor: str):
+        """Mostra o pedido com o número informado (F3), de qualquer período."""
+        try:
+            numero = int(valor)
+        except ValueError:
+            QMessageBox.warning(
+                self, "Aviso", "Número inválido. Digite apenas números."
+            )
+            return
+        todos = Pedido.buscar_para_listagem(None, None, None, None)
+        if not any(p[0] == numero for p in todos):
+            QMessageBox.warning(
+                self, "Aviso", f"Nenhum pedido encontrado com o número {valor}."
+            )
+            return
+        # Limpa nome, status e período para que a lista carregada inclua o pedido.
+        self.busca_fornecedor.clear()
+        self.fornecedor_filtro = None
+        self.combo_status.setCurrentText("Todos")
+        self.data_inicio.clear()
+        self.data_fim.clear()
+        encontrados = [p for p in self.dados if p[0] == numero]
+        self.tabela_pedidos.setRowCount(len(encontrados))
+        self._preencher_linha_tabela(encontrados)
+        self._busca_especifica_ativa = True
+        self.estado_filtros.atualizar()
+        self.tabela_pedidos.setFocus()
 
     def _preencher_linha_tabela(self, pedidos):
         """CORREÇÃO: Preenche tabela com NOVA ESTRUTURA incluindo desconto"""

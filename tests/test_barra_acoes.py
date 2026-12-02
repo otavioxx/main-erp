@@ -20,8 +20,10 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.cliente import Cliente
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
+    NOME_BARRA_ACOES,
     Acao,
     configurar_modelo,
+    criar_barra,
     definir_ativacao,
     linha_selecionada,
 )
@@ -41,7 +43,7 @@ def _listagem(extra: QWidget | None = None):
     view = QWidget()
     layout = QVBoxLayout(view)
     busca = QLineEdit()
-    grupo = QGroupBox("Ações")
+    grupo = criar_barra(NOME_BARRA_ACOES)
     barra = QHBoxLayout(grupo)
     botoes = {
         nome: QPushButton(nome)
@@ -77,7 +79,7 @@ def _configurar(view, tabela, busca, botoes):
     )
 
 
-def _sequencia(grupo: QGroupBox) -> list[str]:
+def _sequencia(grupo: QFrame) -> list[str]:
     barra = grupo.layout()
     assert barra is not None
     sequencia = []
@@ -104,8 +106,6 @@ def test_barra_segue_ordem_cores_e_dicas_do_padrao(app):
         "|",
         "Excluir:danger",
         "<->",
-        "Pesquisar:secondary",
-        "|",
         "Imprimir:secondary",
         "Relatório:secondary",
     ]
@@ -389,3 +389,139 @@ def test_visto_da_caixa_usa_a_cor_do_token():
     svg = ICONE_VISTO_CHECKBOX.read_text(encoding="utf-8")
     for cores in (CLARO, ESCURO):
         assert f'stroke="{cores.button_semantic_text}"' in svg
+
+
+def test_limpar_filtros_ativo_so_com_filtro_aplicado(app, monkeypatch):
+    from mainerp.ui.listagem_modelo import NOME_BARRA_FILTROS
+
+    monkeypatch.setattr(
+        cliente_view.Cliente, "buscar_todos", lambda apenas_ativos=True: []
+    )
+    view = cliente_view.ClienteView()
+    assert view.findChild(QFrame, NOME_BARRA_FILTROS) is not None
+    assert not view.findChildren(QGroupBox)
+    assert not view.btn_limpar.isEnabled()
+
+    view.busca_edit.setText("ana")
+    assert view.btn_limpar.isEnabled()
+    view.busca_edit.clear()
+    assert not view.btn_limpar.isEnabled()
+
+    view.chk_inativos.setChecked(True)
+    assert view.btn_limpar.isEnabled()
+    view.btn_limpar.click()
+    assert not view.chk_inativos.isChecked()
+    assert not view.btn_limpar.isEnabled()
+    view.deleteLater()
+
+
+def test_limpar_filtros_volta_condicionais_ao_estado_de_abertura(app, monkeypatch):
+    from mainerp.data.models.condicional import Condicional
+    from mainerp.ui.views import condicional_view
+
+    monkeypatch.setattr(Condicional, "buscar_todas", staticmethod(lambda: []))
+    monkeypatch.setattr(
+        condicional_view, "criar_pasta_se_nao_existir", lambda _pasta: None
+    )
+    view = condicional_view.CondicionalView()
+    assert view.combo_status.currentText() == "Ativas"
+    assert not view.btn_limpar.isEnabled()
+
+    view.combo_status.setCurrentText("Todos")
+    assert view.btn_limpar.isEnabled()
+    view.btn_limpar.click()
+    assert view.combo_status.currentText() == "Ativas"
+    assert not view.btn_limpar.isEnabled()
+    view.deleteLater()
+
+
+def test_clientes_buscam_por_nome_codigo_e_documento(app, monkeypatch):
+    clientes = [
+        Cliente(id=7, nome="JOSÉ SILVA", cpf_cnpj="123.456.789-00"),
+        Cliente(id=8, nome="MARIA", cpf_cnpj="987.654.321-00", telefone="1234"),
+    ]
+    monkeypatch.setattr(
+        cliente_view.Cliente, "buscar_todos", lambda apenas_ativos=True: clientes
+    )
+    view = cliente_view.ClienteView()
+    tabela = view.tabela_clientes
+
+    def nomes():
+        return [tabela.item(linha, 1).text() for linha in range(tabela.rowCount())]
+
+    rotulos = {b.text() for b in view.findChildren(QPushButton)}
+    assert {"Código (F3)", "CPF/CNPJ (F4)"} <= rotulos
+
+    view.busca_edit.setText("jose")
+    assert nomes() == ["JOSÉ SILVA"]
+    view.busca_edit.setText("1234")
+    assert nomes() == []
+    view.busca_edit.clear()
+
+    view._buscar_por_codigo("8")
+    assert nomes() == ["MARIA"]
+    assert view.btn_limpar.isEnabled()
+    view._buscar_por_documento("12345678900")
+    assert nomes() == ["JOSÉ SILVA"]
+
+    view.btn_limpar.click()
+    assert nomes() == ["JOSÉ SILVA", "MARIA"]
+    assert not view.btn_limpar.isEnabled()
+    view.deleteLater()
+
+
+def test_produtos_buscam_so_pelo_nome(app, monkeypatch):
+    from mainerp.data.models.produto import Produto
+    from mainerp.ui.views import produto_view
+
+    produtos = [
+        Produto(id=1, nome="CAMISA AZUL", cor="VERDE", estoque=1),
+        Produto(id=2, nome="CALÇA VERDE", cor="AZUL", estoque=1),
+    ]
+    monkeypatch.setattr(
+        produto_view.Produto, "buscar_todos", lambda apenas_ativos=True: produtos
+    )
+    view = produto_view.ProdutoView()
+    tabela = view.tabela_produtos
+    view.busca_edit.setText("azul")
+    assert [tabela.item(r, 1).text() for r in range(tabela.rowCount())] == [
+        "CAMISA AZUL"
+    ]
+    view.busca_edit.setText("calca")
+    assert [tabela.item(r, 1).text() for r in range(tabela.rowCount())] == [
+        "CALÇA VERDE"
+    ]
+    view.deleteLater()
+
+
+def test_pedidos_buscam_por_numero_fora_do_periodo(app, monkeypatch):
+    def pedido(id_, data, status):
+        return (id_, 1, data, None, 100.0, 0.0, "", status, 0.0, "FORNEC")
+
+    todos = [
+        pedido(10, "2026-01-10", "recebido"),
+        pedido(11, "2020-05-01", "cancelado"),
+    ]
+
+    def buscar(data_inicio, data_fim, fornecedor_id, status):
+        return [p for p in todos if not data_inicio or p[2] >= "2026-01-01"]
+
+    monkeypatch.setattr(pedido_view.Pedido, "buscar_para_listagem", buscar)
+    avisos = []
+    monkeypatch.setattr(
+        pedido_view.QMessageBox, "warning", lambda *args: avisos.append(args[2])
+    )
+    view = pedido_view.PedidoView()
+    assert "Nº do pedido (F3)" in {b.text() for b in view.findChildren(QPushButton)}
+
+    view._buscar_por_numero("99")
+    assert avisos == ["Nenhum pedido encontrado com o número 99."]
+
+    view._buscar_por_numero("11")
+    tabela = view.tabela_pedidos
+    assert [tabela.item(r, 0).text() for r in range(tabela.rowCount())] == ["11"]
+    assert view.data_inicio.text() == "" and view.combo_status.currentText() == "Todos"
+    assert view.btn_limpar.isEnabled()
+    app.processEvents()
+    assert view.btn_imprimir.isEnabled()
+    view.deleteLater()
