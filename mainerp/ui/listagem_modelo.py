@@ -133,6 +133,7 @@ class _AgendadorSelecao(QObject):
         super().__init__(tabela)
         self._tabela = tabela
         self._atualizar = atualizar
+        self._ir_ao_topo = False
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(0)
@@ -142,10 +143,19 @@ class _AgendadorSelecao(QObject):
     def agendar(self) -> None:
         self._timer.start()
 
+    def agendar_topo(self) -> None:
+        """Na próxima atualização, seleciona a primeira linha visível."""
+        self._ir_ao_topo = True
+        self._timer.start()
+
     @pyqtSlot()
     def executar(self) -> None:
-        if self._tabela.rowCount() and linha_selecionada(self._tabela) is None:
+        if self._tabela.rowCount() and (
+            self._ir_ao_topo or linha_selecionada(self._tabela) is None
+        ):
             self._tabela.selectRow(0)
+            self._tabela.scrollToTop()
+        self._ir_ao_topo = False
         self._atualizar()
 
 
@@ -169,6 +179,16 @@ def acompanhar_selecao(tabela: QTableWidget, atualizar: Callable[[], None]) -> N
     ):
         sinal.connect(agendador.agendar)
     agendador.executar()
+
+
+def selecionar_topo(view: QWidget) -> None:
+    """Seleciona a primeira linha das grades acompanhadas da tela.
+
+    Usado ao abrir a tela: depois que a recarga termina (inclusive a ordenação),
+    a seleção vai para o topo, em vez de ficar no registro selecionado antes.
+    """
+    for agendador in view.findChildren(_AgendadorSelecao):
+        agendador.agendar_topo()
 
 
 def linha_selecionada(tabela: QTableWidget) -> int | None:

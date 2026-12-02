@@ -26,7 +26,8 @@ As alterações são organizadas nas categorias:
 - Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
 - Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
 - Os botões comuns ganharam fundo azul claro e ficaram fáceis de distinguir dos desabilitados.
-- As listagens abrem com a primeira linha selecionada.
+- As listagens abrem com a primeira linha do topo selecionada, também ao voltar para a tela.
+- Clientes, Fornecedores e Produtos, e as janelas de seleção correspondentes, aparecem em ordem alfabética pelo nome, com nomes acentuados no lugar certo.
 - A coluna Cor das tabelas de produtos ficou mais larga e mostra cores com até 20 caracteres sem cortar.
 - Barra lateral reorganizada: símbolo da Pluma no topo, telas agrupadas em Movimento e Cadastros, Configurações e Sobre no rodapé junto da versão, nomes sem caixa alta e item ativo mais visível.
 - Os botões que dependem de um registro ficam desabilitados até que um registro seja selecionado e quando a situação dele não permite a ação.

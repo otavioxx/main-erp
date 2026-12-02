@@ -23,6 +23,7 @@ from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
+from mainerp.ui.table_items import chave_alfabetica
 
 
 class FornecedorSelectionDialog(
@@ -181,7 +182,10 @@ class FornecedorSelectionDialog(
 
     def _carregar_fornecedores(self):
         """Carrega fornecedores ativos"""
-        self.fornecedores = Fornecedor.buscar_todos(apenas_ativos=True)
+        self.fornecedores = sorted(
+            Fornecedor.buscar_todos(apenas_ativos=True),
+            key=lambda fornecedor: chave_alfabetica(fornecedor.nome),
+        )
         self._mostrar_fornecedores(self.fornecedores)
 
     def _mostrar_fornecedores(self, fornecedores):

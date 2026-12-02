@@ -293,3 +293,52 @@ def test_pedidos_habilitam_acoes_conforme_status(app, monkeypatch):
     app.processEvents()
     assert estado() == [False, False, False, False]
     view.deleteLater()
+
+
+def test_chave_alfabetica_ignora_acentos_e_caixa(app):
+    from mainerp.ui.table_items import TextoTableWidgetItem, chave_alfabetica
+
+    nomes = ["ZECA", "ÉRICA", "ana", "ÁLVARO", "Bruno"]
+    assert sorted(nomes, key=chave_alfabetica) == [
+        "ÁLVARO",
+        "ana",
+        "Bruno",
+        "ÉRICA",
+        "ZECA",
+    ]
+    assert TextoTableWidgetItem("ÁGUA") < TextoTableWidgetItem("BOLA")
+
+
+def test_selecionar_topo_vai_para_a_primeira_linha(app):
+    from mainerp.ui.listagem_modelo import acompanhar_selecao, selecionar_topo
+
+    view, tabela, _busca, _grupo, _botoes = _listagem()
+    acompanhar_selecao(tabela, lambda: None)
+    app.processEvents()
+    assert linha_selecionada(tabela) == 0
+    _selecionar(app, tabela, 1)
+    assert linha_selecionada(tabela) == 1
+
+    selecionar_topo(view)
+    app.processEvents()
+    assert linha_selecionada(tabela) == 0
+    view.deleteLater()
+
+
+def test_clientes_abrem_em_ordem_alfabetica(app, monkeypatch):
+    clientes = [
+        Cliente(id=1, nome="ZECA"),
+        Cliente(id=2, nome="ÉRICA"),
+        Cliente(id=3, nome="ÁLVARO"),
+        Cliente(id=4, nome="BRUNO"),
+    ]
+    monkeypatch.setattr(
+        cliente_view.Cliente, "buscar_todos", lambda apenas_ativos=True: clientes
+    )
+    view = cliente_view.ClienteView()
+    app.processEvents()
+    tabela = view.tabela_clientes
+    nomes = [tabela.item(linha, 1).text() for linha in range(tabela.rowCount())]
+    assert nomes == ["ÁLVARO", "BRUNO", "ÉRICA", "ZECA"]
+    assert linha_selecionada(tabela) == 0
+    view.deleteLater()

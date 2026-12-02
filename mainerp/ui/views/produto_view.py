@@ -44,7 +44,7 @@ from mainerp.ui.listagem_modelo import (
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import LARGURA_COLUNA_COR, configurar_interacao_listagem
-from mainerp.ui.table_items import NumericTableWidgetItem
+from mainerp.ui.table_items import NumericTableWidgetItem, TextoTableWidgetItem
 
 logger = logging.getLogger(__name__)
 
@@ -98,10 +98,9 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         self.dados = []
 
         # Variáveis para manter o estado da tabela
-        self.ultima_ordenacao_coluna = 0  # ID por padrão
-        self.ultima_ordenacao_ordem = (
-            Qt.SortOrder.DescendingOrder
-        )  # Decrescente por padrão
+        # Ordem padrão: alfabética pelo nome
+        self.ultima_ordenacao_coluna = 1
+        self.ultima_ordenacao_ordem = Qt.SortOrder.AscendingOrder
         self.ultimo_produto_selecionado_id = None  # ID do último produto selecionado
 
         self._init_ui()
@@ -261,8 +260,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         # Tabela
         self.tabela_produtos = QTableWidget()
         self.tabela_produtos.sortItems(
-            0, Qt.SortOrder.DescendingOrder
-        )  # Ordena por ID decrescente inicialmente
+            1, Qt.SortOrder.AscendingOrder
+        )  # Ordena pelo nome inicialmente
         self._configurar_tabela_produtos()
         container_layout.addWidget(self.tabela_produtos)
 
@@ -519,7 +518,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             self.tabela_produtos.setItem(row, 0, item_id)
 
             # Nome
-            item_nome = QTableWidgetItem(dados["nome"])
+            item_nome = TextoTableWidgetItem(dados["nome"])
             if not produto.ativo:
                 item_nome.setForeground(cor_texto_inativo)
             self.tabela_produtos.setItem(row, 1, item_nome)
@@ -618,8 +617,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         """Limpa todos os filtros e recarrega produtos"""
         self.busca_edit.clear()
         # Resetar para ordenação padrão ao limpar filtros
-        self.ultima_ordenacao_coluna = 0
-        self.ultima_ordenacao_ordem = Qt.SortOrder.DescendingOrder
+        self.ultima_ordenacao_coluna = 1
+        self.ultima_ordenacao_ordem = Qt.SortOrder.AscendingOrder
         self.ultimo_produto_selecionado_id = None
         self._carregar_produtos()
 

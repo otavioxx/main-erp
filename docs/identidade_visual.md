@@ -64,7 +64,7 @@ na mesma ordem, com ícones Lucide e texto:
 
 Os nomes são curtos (Editar, Imprimir, Relatório); a dica do botão traz o nome completo e
 o atalho. Amarelo e verde não são usados na barra. As ações que dependem de um registro
-ficam desabilitadas sem registro selecionado ou quando a situação dele não as permite. Ao abrir, filtrar ou recarregar, a primeira linha é selecionada (por
+ficam desabilitadas sem registro selecionado ou quando a situação dele não as permite. Com a grade sem seleção (ao filtrar ou recarregar), a primeira linha é selecionada; ao abrir a tela pela barra lateral, a seleção sempre vai para a primeira linha (por
 exemplo, Editar só para pedido pendente). Em cadastros, Inativar e Reativar são um único
 botão: Inativar (vermelho) para registro ativo e Reativar (neutro) para inativo. Os
 handlers mantêm as próprias validações.

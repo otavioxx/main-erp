@@ -25,6 +25,7 @@ from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.backup_dialog import BackupDialog
 from mainerp.ui.dialogs.sobre_atualizacoes_dialog import SobreAtualizacoesDialog
 from mainerp.ui.icones import icone
+from mainerp.ui.listagem_modelo import selecionar_topo
 from mainerp.ui.splash_pluma import pixmap_simbolo_navegacao
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.theme_tokens import DIMENSOES
@@ -342,6 +343,10 @@ class MainWindow(QMainWindow):
             self.fornecedor_view.carregar_dados()
         elif current_view == self.pedido_view:
             self.pedido_view.carregar_dados()
+
+        # Ao abrir a tela, a seleção vai para a primeira linha da grade.
+        if current_view is not None:
+            selecionar_topo(current_view)
 
     def configurar_maiuscula_global(self):
         """Aplica conversão automática para maiúscula em toda a aplicação"""

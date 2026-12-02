@@ -22,6 +22,7 @@ from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import fixar_altura_linhas
+from mainerp.ui.table_items import chave_alfabetica
 from mainerp.ui.views.cliente_view import ClienteDialog
 
 
@@ -162,7 +163,10 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
                 break
 
     def carregar_clientes(self):
-        self.clientes = Cliente.buscar_todos(apenas_ativos=True)
+        self.clientes = sorted(
+            Cliente.buscar_todos(apenas_ativos=True),
+            key=lambda cliente: chave_alfabetica(cliente.nome),
+        )
         self.filtrar_clientes()
 
     def filtrar_clientes(self):
