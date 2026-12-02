@@ -36,7 +36,14 @@ from mainerp.reports.print_pedido import PrintPedido
 from mainerp.reports.print_relat_pedido import PrintRelatPedido
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
-from mainerp.ui.listagem_modelo import configurar_modelo
+from mainerp.ui.listagem_modelo import (
+    ATALHO_DESTRUTIVO,
+    Acao,
+    acompanhar_selecao,
+    configurar_modelo,
+    habilitar,
+    registro_selecionado,
+)
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_listagem_padrao
@@ -64,15 +71,18 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             self,
             self.tabela_pedidos,
             self.busca_fornecedor,
-            [
-                (self.btn_novo_pedido, "plus", "Ctrl+N"),
-                (self.btn_receber, "package-check", None),
-                (self.btn_editar, "pencil", "Ctrl+E"),
-                (self.btn_cancelar, "circle-x", None),
-                (self.btn_imprimir, "printer", "Ctrl+P"),
-                (self.btn_exportar, "printer", None),
+            acoes=[
+                Acao(self.btn_novo_pedido, "plus", "Ctrl+N"),
+                Acao(self.btn_editar, "pencil", "Ctrl+E", "Editar pedido"),
+                Acao(self.btn_receber, "package-check", dica="Receber pedido"),
+            ],
+            destrutivas=[Acao(self.btn_cancelar, "circle-x", ATALHO_DESTRUTIVO)],
+            saidas=[
+                Acao(self.btn_imprimir, "printer", "Ctrl+P", "Imprimir pedido"),
+                Acao(self.btn_exportar, "file-text", dica="Relatório de pedidos"),
             ],
         )
+        acompanhar_selecao(self.tabela_pedidos, self._atualizar_acoes)
         self._carregar_dados()
 
     def _init_ui(self):
@@ -178,41 +188,25 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         layout.addWidget(self.data_fim)
 
     def _criar_grupo_acoes(self, layout):
-        """Cria grupo de ações"""
+        """Cria os botões; a barra é montada por configurar_modelo."""
         grupo_acoes = QGroupBox("Ações")
 
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(8, 12, 8, 12)
         btn_layout.setSpacing(8)
 
-        # Botões com classes semânticas
-        botoes_config = [
-            ("btn_novo_pedido", "Novo Pedido", "success", self._abrir_novo_pedido),
-            ("btn_receber", "Receber Pedido", "primary", self._receber_pedido),
-            ("btn_editar", "Editar Pedido", "secondary", self._editar_pedido),
-            ("btn_cancelar", "Cancelar Pedido", "danger", self._cancelar_pedido),
-        ]
-
-        for attr_name, texto, classe, callback in botoes_config:
-            botao = QPushButton(texto)
-            botao.setProperty("class", classe)
-            botao.clicked.connect(callback)
-            setattr(self, attr_name, botao)
-            btn_layout.addWidget(botao)
-
-        btn_layout.addStretch()
-
-        # Botões de relatório
-        self.btn_imprimir = QPushButton("Imprimir Pedido")
-        self.btn_imprimir.setProperty("class", "warning")
+        self.btn_novo_pedido = QPushButton("Novo Pedido")
+        self.btn_novo_pedido.clicked.connect(self._abrir_novo_pedido)
+        self.btn_editar = QPushButton("Editar")
+        self.btn_editar.clicked.connect(self._editar_pedido)
+        self.btn_receber = QPushButton("Receber")
+        self.btn_receber.clicked.connect(self._receber_pedido)
+        self.btn_cancelar = QPushButton("Cancelar Pedido")
+        self.btn_cancelar.clicked.connect(self._cancelar_pedido)
+        self.btn_imprimir = QPushButton("Imprimir")
         self.btn_imprimir.clicked.connect(self._imprimir_pedido)
-
-        self.btn_exportar = QPushButton("Imprimir Relatório")
-        self.btn_exportar.setProperty("class", "primary")
+        self.btn_exportar = QPushButton("Relatório")
         self.btn_exportar.clicked.connect(self._exportar_pedidos)
-
-        btn_layout.addWidget(self.btn_imprimir)
-        btn_layout.addWidget(self.btn_exportar)
 
         grupo_acoes.setLayout(btn_layout)
         layout.addWidget(grupo_acoes)
@@ -596,6 +590,20 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
                 self.fornecedor_filtro = fornecedor
                 self.busca_fornecedor.setText(fornecedor.nome)
                 self._filtrar_pedidos()
+
+    def _atualizar_acoes(self):
+        """Habilita as ações conforme o pedido selecionado e sua situação."""
+        pedido = registro_selecionado(
+            self.tabela_pedidos, self.dados, lambda registro: registro[0]
+        )
+        status = str(pedido[7]).lower() if pedido is not None else ""
+        habilitar(pedido is not None, self.btn_imprimir)
+        habilitar(status == "pendente", self.btn_editar)
+        habilitar(
+            pedido is not None and status not in ("recebido", "cancelado"),
+            self.btn_receber,
+            self.btn_cancelar,
+        )
 
     def _get_pedido_selecionado(self):
         """Obtém pedido selecionado"""

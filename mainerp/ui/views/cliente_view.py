@@ -25,7 +25,15 @@ from mainerp.data.models.cliente import Cliente
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
 from mainerp.ui.formulario import configurar_botoes_formulario
-from mainerp.ui.listagem_modelo import configurar_modelo
+from mainerp.ui.listagem_modelo import (
+    ATALHO_DESTRUTIVO,
+    Acao,
+    acompanhar_selecao,
+    configurar_modelo,
+    definir_ativacao,
+    habilitar,
+    registro_selecionado,
+)
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_listagem_padrao
@@ -166,13 +174,20 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             self,
             self.tabela_clientes,
             self.busca_edit,
-            [
-                (self.btn_novo, "plus", "Ctrl+N"),
-                (self.btn_editar, "pencil", "Ctrl+E"),
-                (self.btn_inativar, "circle-minus", None),
-                (self.btn_reativar, "rotate-ccw", None),
+            acoes=[
+                Acao(self.btn_novo, "plus", "Ctrl+N"),
+                Acao(self.btn_editar, "pencil", "Ctrl+E", "Editar cliente"),
+            ],
+            destrutivas=[
+                Acao(
+                    self.btn_ativacao,
+                    "circle-minus",
+                    ATALHO_DESTRUTIVO,
+                    "Inativar cliente",
+                )
             ],
         )
+        acompanhar_selecao(self.tabela_clientes, self._atualizar_acoes)
         self._carregar_clientes()
 
     def _init_ui(self):
@@ -241,35 +256,19 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         layout.addWidget(grupo_filtros)
 
     def _criar_grupo_acoes(self, layout):
-        """Cria o grupo de ações com botões semânticos"""
+        """Cria os botões; a barra é montada por configurar_modelo."""
         grupo_acoes = QGroupBox("Ações")
 
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(8, 12, 8, 12)
         btn_layout.setSpacing(8)
 
-        # Botões com classes semânticas apropriadas
         self.btn_novo = QPushButton("Novo Cliente")
-        self.btn_novo.setProperty("class", "success")
         self.btn_novo.clicked.connect(self._novo_cliente)
-
         self.btn_editar = QPushButton("Editar")
-        self.btn_editar.setProperty("class", "secondary")
         self.btn_editar.clicked.connect(self._editar_cliente)
-
-        self.btn_inativar = QPushButton("Inativar")
-        self.btn_inativar.setProperty("class", "danger")
-        self.btn_inativar.clicked.connect(self._inativar_cliente)
-
-        self.btn_reativar = QPushButton("Reativar")
-        self.btn_reativar.setProperty("class", "warning")
-        self.btn_reativar.clicked.connect(self._reativar_cliente)
-
-        btn_layout.addWidget(self.btn_novo)
-        btn_layout.addWidget(self.btn_editar)
-        btn_layout.addWidget(self.btn_inativar)
-        btn_layout.addWidget(self.btn_reativar)
-        btn_layout.addStretch()
+        self.btn_ativacao = QPushButton("Inativar")
+        self.btn_ativacao.clicked.connect(self._alternar_ativacao)
 
         grupo_acoes.setLayout(btn_layout)
         layout.addWidget(grupo_acoes)
@@ -358,7 +357,9 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         largura_fixa = sum(
             self.tabela_clientes.columnWidth(i) for i in (0, 2, 3, 4, 5, 6)
         )
-        self.tabela_clientes.setColumnWidth(1, max(200, viewport.width() - largura_fixa))
+        self.tabela_clientes.setColumnWidth(
+            1, max(200, viewport.width() - largura_fixa)
+        )
 
     # ========== MÉTODOS DE CARREGAMENTO E FILTROS ==========
 
@@ -542,6 +543,22 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
                     "Exception handled in ClienteView._editar_cliente in views/cliente_view.py",
                 )
                 self._mostrar_erro("Erro ao salvar cliente", str(e))
+
+    def _atualizar_acoes(self):
+        """Habilita as ações conforme o cliente selecionado."""
+        cliente = registro_selecionado(self.tabela_clientes, self.dados)
+        habilitar(cliente is not None, self.btn_editar)
+        definir_ativacao(
+            self.btn_ativacao, None if cliente is None else cliente.ativo, "cliente"
+        )
+
+    def _alternar_ativacao(self):
+        """Inativa ou reativa o cliente selecionado, conforme a situação atual."""
+        cliente = registro_selecionado(self.tabela_clientes, self.dados)
+        if cliente is not None and not cliente.ativo:
+            self._reativar_cliente()
+        else:
+            self._inativar_cliente()
 
     def _inativar_cliente(self):
         """Inativa o cliente selecionado"""

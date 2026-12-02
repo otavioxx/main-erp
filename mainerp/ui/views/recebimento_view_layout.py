@@ -120,7 +120,7 @@ class _RecebimentoViewLayout(ComponentMixin):
         layout.addWidget(self.data_fim)
 
     def _criar_grupo_acoes(self, layout):
-        """Cria grupo de ações"""
+        """Cria os botões; a barra é montada por configurar_modelo."""
         grupo_acoes = QGroupBox("Ações")
 
         btn_layout = QHBoxLayout()
@@ -128,16 +128,9 @@ class _RecebimentoViewLayout(ComponentMixin):
         btn_layout.setSpacing(8)
 
         self.btn_receber = QPushButton("Receber Duplicata")
-        self.btn_receber.setProperty("class", "success")
         self.btn_receber.clicked.connect(self._receber_duplicata)
-
-        btn_layout.addWidget(self.btn_receber)
-        btn_layout.addStretch()
-
-        self.btn_imprimir_relatorio = QPushButton("Imprimir Relatório")
-        self.btn_imprimir_relatorio.setProperty("class", "primary")
+        self.btn_imprimir_relatorio = QPushButton("Relatório")
         self.btn_imprimir_relatorio.clicked.connect(self._imprimir_relatorio)
-        btn_layout.addWidget(self.btn_imprimir_relatorio)
 
         grupo_acoes.setLayout(btn_layout)
         layout.addWidget(grupo_acoes)

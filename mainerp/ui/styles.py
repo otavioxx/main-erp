@@ -77,10 +77,10 @@ class ConstrutorEstilos:
     def _estilo_botoes(self) -> str:
         """Estilos para botões"""
         return f"""
-        QPushButton {{
-            background-color: {self.cores.background_tertiary};
+        QPushButton, QPushButton[class="secondary"] {{
+            background-color: {self.cores.tokens.info_bg};
             color: {self.cores.text_primary};
-            border: {self.dimensoes.borda}px solid {self.cores.border_secondary};
+            border: {self.dimensoes.borda}px solid {self.cores.tokens.info_border};
             padding: 4px 12px;
             border-radius: {self.dimensoes.raio}px;
             font-weight: 400;
@@ -89,12 +89,12 @@ class ConstrutorEstilos:
             min-height: {self.dimensoes.altura_controle_minima}px;
         }}
 
-        QPushButton:hover {{
-            background-color: {self.cores.hover_bg};
-            border-color: {self.cores.border_primary};
+        QPushButton:hover, QPushButton[class="secondary"]:hover {{
+            background-color: {self.cores.selection_bg};
+            border-color: {self.cores.border_focus};
         }}
 
-        QPushButton:pressed {{
+        QPushButton:pressed, QPushButton[class="secondary"]:pressed {{
             background-color: {self.cores.background_secondary};
         }}
 
@@ -111,16 +111,17 @@ class ConstrutorEstilos:
         }}
 
         QPushButton[class="danger"] {{
-            background-color: {self.cores.danger};
-            border-color: {self.cores.danger_border};
-            color: {self.cores.tokens.button_semantic_text};
+            background-color: {self.cores.tokens.danger_bg};
+            border-color: {self.cores.tokens.danger_border};
+            color: {self.cores.tokens.danger_text};
         }}
 
         QPushButton[class="success"]:hover, QPushButton[class="success"]:pressed {{
             background-color: {self.cores.success};
         }}
         QPushButton[class="danger"]:hover, QPushButton[class="danger"]:pressed {{
-            background-color: {self.cores.danger};
+            background-color: {self.cores.tokens.danger_bg};
+            border-color: {self.cores.tokens.danger_text};
         }}
         QPushButton[class="warning"]:hover, QPushButton[class="warning"]:pressed {{
             background-color: {self.cores.warning};
@@ -140,12 +141,6 @@ class ConstrutorEstilos:
 
         QPushButton[class="primary"]:hover {{
             background-color: {self.cores.accent_hover};
-        }}
-
-        QPushButton[class="secondary"] {{
-            background-color: {self.cores.hover_bg};
-            border-color: {self.cores.border_primary};
-            color: {self.cores.text_primary};
         }}
 
         QPushButton:disabled,
@@ -704,6 +699,10 @@ class ConstrutorEstilos:
             color: {self.cores.text_primary};
             font-size: {self.fonte.tamanho_medio}px;
             font-weight: bold;
+        }}
+        QFrame[class="separador-acoes"] {{
+            background-color: {self.cores.border_secondary};
+            border: none;
         }}
         QLineEdit[class="error"], QLineEdit[class="error"]:focus {{
             border: {self.dimensoes.borda}px solid {self.cores.tokens.danger_text};

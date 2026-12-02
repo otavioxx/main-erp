@@ -18,7 +18,15 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
-from mainerp.ui.listagem_modelo import configurar_modelo
+from mainerp.ui.listagem_modelo import (
+    ATALHO_DESTRUTIVO,
+    Acao,
+    acompanhar_selecao,
+    configurar_modelo,
+    definir_ativacao,
+    habilitar,
+    registro_selecionado,
+)
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_listagem_padrao
@@ -37,13 +45,20 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
             self,
             self.tabela_fornecedores,
             self.busca_edit,
-            [
-                (self.btn_novo, "plus", "Ctrl+N"),
-                (self.btn_editar, "pencil", "Ctrl+E"),
-                (self.btn_inativar, "circle-minus", None),
-                (self.btn_reativar, "rotate-ccw", None),
+            acoes=[
+                Acao(self.btn_novo, "plus", "Ctrl+N"),
+                Acao(self.btn_editar, "pencil", "Ctrl+E", "Editar fornecedor"),
+            ],
+            destrutivas=[
+                Acao(
+                    self.btn_ativacao,
+                    "circle-minus",
+                    ATALHO_DESTRUTIVO,
+                    "Inativar fornecedor",
+                )
             ],
         )
+        acompanhar_selecao(self.tabela_fornecedores, self._atualizar_acoes)
         self._carregar_fornecedores()
 
     def _init_ui(self):
@@ -113,35 +128,19 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         layout.addWidget(grupo_filtros)
 
     def _criar_grupo_acoes(self, layout):
-        """Cria o grupo de ações com botões semânticos"""
+        """Cria os botões; a barra é montada por configurar_modelo."""
         grupo_acoes = QGroupBox("Ações")
 
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(8, 12, 8, 12)
         btn_layout.setSpacing(8)
 
-        # Botões com classes semânticas apropriadas
         self.btn_novo = QPushButton("Novo Fornecedor")
-        self.btn_novo.setProperty("class", "success")
         self.btn_novo.clicked.connect(self._novo_fornecedor)
-
         self.btn_editar = QPushButton("Editar")
-        self.btn_editar.setProperty("class", "secondary")
         self.btn_editar.clicked.connect(self._editar_fornecedor)
-
-        self.btn_inativar = QPushButton("Inativar")
-        self.btn_inativar.setProperty("class", "danger")
-        self.btn_inativar.clicked.connect(self._inativar_fornecedor)
-
-        self.btn_reativar = QPushButton("Reativar")
-        self.btn_reativar.setProperty("class", "warning")
-        self.btn_reativar.clicked.connect(self._reativar_fornecedor)
-
-        btn_layout.addWidget(self.btn_novo)
-        btn_layout.addWidget(self.btn_editar)
-        btn_layout.addWidget(self.btn_inativar)
-        btn_layout.addWidget(self.btn_reativar)
-        btn_layout.addStretch()
+        self.btn_ativacao = QPushButton("Inativar")
+        self.btn_ativacao.clicked.connect(self._alternar_ativacao)
 
         grupo_acoes.setLayout(btn_layout)
         layout.addWidget(grupo_acoes)
@@ -362,6 +361,24 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         if dialog.exec():
             self._carregar_fornecedores()
             self._mostrar_sucesso("Fornecedor atualizado com sucesso!")
+
+    def _atualizar_acoes(self):
+        """Habilita as ações conforme o fornecedor selecionado."""
+        fornecedor = registro_selecionado(self.tabela_fornecedores, self.dados)
+        habilitar(fornecedor is not None, self.btn_editar)
+        definir_ativacao(
+            self.btn_ativacao,
+            None if fornecedor is None else fornecedor.ativo,
+            "fornecedor",
+        )
+
+    def _alternar_ativacao(self):
+        """Inativa ou reativa o fornecedor selecionado, conforme a situação atual."""
+        fornecedor = registro_selecionado(self.tabela_fornecedores, self.dados)
+        if fornecedor is not None and not fornecedor.ativo:
+            self._reativar_fornecedor()
+        else:
+            self._inativar_fornecedor()
 
     def _inativar_fornecedor(self):
         """Inativa o fornecedor selecionado"""
