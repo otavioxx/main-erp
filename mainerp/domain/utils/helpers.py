@@ -164,7 +164,9 @@ def configurar_digitacao_numerica(campo: QAbstractSpinBox) -> None:
     campo.setProperty("digitacaoNumerica", True)
     filtro = _DigitacaoNumerica(campo)
     campo.installEventFilter(filtro)
-    editor = campo.lineEdit()
+    # lineEdit() é protegido: o PyQt recusa a chamada nos campos criados pelo
+    # Qt, como os do QInputDialog.
+    editor = campo.findChild(QLineEdit)
     if editor is not None:
         editor.installEventFilter(filtro)
 

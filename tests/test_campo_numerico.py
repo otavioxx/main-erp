@@ -48,7 +48,7 @@ def _mostrar(janela: QWidget, campo: QAbstractSpinBox) -> QLineEdit:
     janela.activateWindow()
     # O foco só chega a janelas ativas.
     assert QTest.qWaitForWindowActive(janela)  # type: ignore[reportCallIssue]
-    editor = campo.lineEdit()
+    editor = campo.findChild(QLineEdit)
     assert editor is not None
     return editor
 
