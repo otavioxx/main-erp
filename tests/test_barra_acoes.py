@@ -20,8 +20,10 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.cliente import Cliente
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
+    NOME_BARRA_ACOES,
     Acao,
     configurar_modelo,
+    criar_barra,
     definir_ativacao,
     linha_selecionada,
 )
@@ -41,7 +43,7 @@ def _listagem(extra: QWidget | None = None):
     view = QWidget()
     layout = QVBoxLayout(view)
     busca = QLineEdit()
-    grupo = QGroupBox("Ações")
+    grupo = criar_barra(NOME_BARRA_ACOES)
     barra = QHBoxLayout(grupo)
     botoes = {
         nome: QPushButton(nome)
@@ -77,7 +79,7 @@ def _configurar(view, tabela, busca, botoes):
     )
 
 
-def _sequencia(grupo: QGroupBox) -> list[str]:
+def _sequencia(grupo: QFrame) -> list[str]:
     barra = grupo.layout()
     assert barra is not None
     sequencia = []
@@ -104,8 +106,6 @@ def test_barra_segue_ordem_cores_e_dicas_do_padrao(app):
         "|",
         "Excluir:danger",
         "<->",
-        "Pesquisar:secondary",
-        "|",
         "Imprimir:secondary",
         "Relatório:secondary",
     ]
@@ -135,15 +135,15 @@ def test_delete_age_so_na_grade_e_no_modo_destrutivo(app):
     app.processEvents()
 
     busca.setFocus()
-    QTest.keyClick(busca, Qt.Key.Key_Delete)
+    QTest.keyClick(busca, Qt.Key.Key_Delete)  # type: ignore[reportCallIssue]
     assert cliques == []
 
     tabela.setFocus()
-    QTest.keyClick(tabela, Qt.Key.Key_Delete)
+    QTest.keyClick(tabela, Qt.Key.Key_Delete)  # type: ignore[reportCallIssue]
     assert cliques == [True]
 
     definir_ativacao(botoes["Excluir"], False, "registro")
-    QTest.keyClick(tabela, Qt.Key.Key_Delete)
+    QTest.keyClick(tabela, Qt.Key.Key_Delete)  # type: ignore[reportCallIssue]
     assert cliques == [True]
     view.close()
 
@@ -173,6 +173,12 @@ def test_botao_unico_alterna_inativar_e_reativar(app):
     assert botao.property("icone_listagem") == "rotate-ccw"
 
 
+def _texto(tabela: QTableWidget, linha: int, coluna: int) -> str:
+    item = tabela.item(linha, coluna)
+    assert item is not None
+    return item.text()
+
+
 def _selecionar(app, tabela: QTableWidget, linha: int) -> None:
     tabela.selectRow(linha)
     app.processEvents()
@@ -191,7 +197,7 @@ def test_clientes_habilitam_acoes_e_alternam_ativacao(app, monkeypatch):
     monkeypatch.setattr(view, "_inativar_cliente", lambda: chamadas.append("inativar"))
     monkeypatch.setattr(view, "_reativar_cliente", lambda: chamadas.append("reativar"))
     tabela = view.tabela_clientes
-    linhas = {tabela.item(linha, 0).text(): linha for linha in range(tabela.rowCount())}
+    linhas = {_texto(tabela, linha, 0): linha for linha in range(tabela.rowCount())}
 
     app.processEvents()
     assert linha_selecionada(tabela) == 0
@@ -238,7 +244,7 @@ def test_condicionais_habilitam_acoes_conforme_status(app, monkeypatch):
     view.combo_status.setCurrentText("Todos")
     view._filtrar_condicionais()
     tabela = view.tabela_condicionais
-    linhas = {tabela.item(linha, 0).text(): linha for linha in range(tabela.rowCount())}
+    linhas = {_texto(tabela, linha, 0): linha for linha in range(tabela.rowCount())}
     acoes_da_ativa = (
         view.btn_editar_condicional,
         view.btn_converter_venda,
@@ -266,7 +272,7 @@ def test_pedidos_habilitam_acoes_conforme_status(app, monkeypatch):
     view.combo_status.setCurrentText("Todos")
     app.processEvents()
     tabela = view.tabela_pedidos
-    linhas = {tabela.item(linha, 0).text(): linha for linha in range(tabela.rowCount())}
+    linhas = {_texto(tabela, linha, 0): linha for linha in range(tabela.rowCount())}
 
     def estado():
         return [
@@ -338,7 +344,7 @@ def test_clientes_abrem_em_ordem_alfabetica(app, monkeypatch):
     view = cliente_view.ClienteView()
     app.processEvents()
     tabela = view.tabela_clientes
-    nomes = [tabela.item(linha, 1).text() for linha in range(tabela.rowCount())]
+    nomes = [_texto(tabela, linha, 1) for linha in range(tabela.rowCount())]
     assert nomes == ["ÁLVARO", "BRUNO", "ÉRICA", "ZECA"]
     assert linha_selecionada(tabela) == 0
     view.deleteLater()
@@ -376,7 +382,7 @@ def test_caixa_e_f11_alternam_inativos(app, monkeypatch):
     view.chk_inativos.setChecked(True)
     assert view.mostrar_inativos and consultas[-1] is False
 
-    QTest.keyClick(view, Qt.Key.Key_F11)
+    QTest.keyClick(view, Qt.Key.Key_F11)  # type: ignore[reportCallIssue]
     assert not view.chk_inativos.isChecked()
     assert not view.mostrar_inativos and consultas[-1] is True
     view.deleteLater()
@@ -389,3 +395,213 @@ def test_visto_da_caixa_usa_a_cor_do_token():
     svg = ICONE_VISTO_CHECKBOX.read_text(encoding="utf-8")
     for cores in (CLARO, ESCURO):
         assert f'stroke="{cores.button_semantic_text}"' in svg
+
+
+def test_limpar_filtros_ativo_so_com_filtro_aplicado(app, monkeypatch):
+    from mainerp.ui.listagem_modelo import NOME_BARRA_FILTROS
+
+    monkeypatch.setattr(
+        cliente_view.Cliente, "buscar_todos", lambda apenas_ativos=True: []
+    )
+    view = cliente_view.ClienteView()
+    assert view.findChild(QFrame, NOME_BARRA_FILTROS) is not None
+    assert not view.findChildren(QGroupBox)
+    assert not view.btn_limpar.isEnabled()
+
+    view.busca_edit.setText("ana")
+    assert view.btn_limpar.isEnabled()
+    view.busca_edit.clear()
+    assert not view.btn_limpar.isEnabled()
+
+    view.chk_inativos.setChecked(True)
+    assert view.btn_limpar.isEnabled()
+    view.btn_limpar.click()
+    assert not view.chk_inativos.isChecked()
+    assert not view.btn_limpar.isEnabled()
+    view.deleteLater()
+
+
+def test_limpar_filtros_volta_condicionais_ao_estado_de_abertura(app, monkeypatch):
+    from mainerp.data.models.condicional import Condicional
+    from mainerp.ui.views import condicional_view
+
+    monkeypatch.setattr(Condicional, "buscar_todas", staticmethod(lambda: []))
+    monkeypatch.setattr(
+        condicional_view, "criar_pasta_se_nao_existir", lambda _pasta: None
+    )
+    view = condicional_view.CondicionalView()
+    assert view.combo_status.currentText() == "Ativas"
+    assert not view.btn_limpar.isEnabled()
+
+    view.combo_status.setCurrentText("Todos")
+    assert view.btn_limpar.isEnabled()
+    view.btn_limpar.click()
+    assert view.combo_status.currentText() == "Ativas"
+    assert not view.btn_limpar.isEnabled()
+    view.deleteLater()
+
+
+def test_clientes_buscam_por_nome_codigo_e_documento(app, monkeypatch):
+    clientes = [
+        Cliente(id=7, nome="JOSÉ SILVA", cpf_cnpj="123.456.789-00"),
+        Cliente(id=8, nome="MARIA", cpf_cnpj="987.654.321-00", telefone="1234"),
+    ]
+    monkeypatch.setattr(
+        cliente_view.Cliente, "buscar_todos", lambda apenas_ativos=True: clientes
+    )
+    view = cliente_view.ClienteView()
+    tabela = view.tabela_clientes
+
+    def nomes():
+        return [_texto(tabela, linha, 1) for linha in range(tabela.rowCount())]
+
+    rotulos = {b.text() for b in view.findChildren(QPushButton)}
+    assert {"Código (F3)", "CPF/CNPJ (F4)"} <= rotulos
+
+    view.busca_edit.setText("jose")
+    assert nomes() == ["JOSÉ SILVA"]
+    view.busca_edit.setText("1234")
+    assert nomes() == []
+    view.busca_edit.clear()
+
+    view._buscar_por_codigo("8")
+    assert nomes() == ["MARIA"]
+    assert view.btn_limpar.isEnabled()
+    view._buscar_por_documento("12345678900")
+    assert nomes() == ["JOSÉ SILVA"]
+
+    view.btn_limpar.click()
+    assert nomes() == ["JOSÉ SILVA", "MARIA"]
+    assert not view.btn_limpar.isEnabled()
+    view.deleteLater()
+
+
+def test_produtos_buscam_so_pelo_nome(app, monkeypatch):
+    from mainerp.data.models.produto import Produto
+    from mainerp.ui.views import produto_view
+
+    produtos = [
+        Produto(id=1, nome="CAMISA AZUL", cor="VERDE", estoque=1),
+        Produto(id=2, nome="CALÇA VERDE", cor="AZUL", estoque=1),
+    ]
+    monkeypatch.setattr(
+        produto_view.Produto, "buscar_todos", lambda apenas_ativos=True: produtos
+    )
+    view = produto_view.ProdutoView()
+    tabela = view.tabela_produtos
+    view.busca_edit.setText("azul")
+    assert [_texto(tabela, r, 1) for r in range(tabela.rowCount())] == ["CAMISA AZUL"]
+    view.busca_edit.setText("calca")
+    assert [_texto(tabela, r, 1) for r in range(tabela.rowCount())] == ["CALÇA VERDE"]
+    view.deleteLater()
+
+
+def test_pedidos_buscam_por_numero_fora_do_periodo(app, monkeypatch):
+    def pedido(id_, data, status):
+        return (id_, 1, data, None, 100.0, 0.0, "", status, 0.0, "FORNEC")
+
+    todos = [
+        pedido(10, "2026-01-10", "recebido"),
+        pedido(11, "2020-05-01", "cancelado"),
+    ]
+
+    def buscar(data_inicio, data_fim, fornecedor_id, status):
+        return [p for p in todos if not data_inicio or p[2] >= "2026-01-01"]
+
+    monkeypatch.setattr(pedido_view.Pedido, "buscar_para_listagem", buscar)
+    avisos = []
+    monkeypatch.setattr(
+        pedido_view.QMessageBox, "warning", lambda *args: avisos.append(args[2])
+    )
+    view = pedido_view.PedidoView()
+    assert "Nº do pedido (F3)" in {b.text() for b in view.findChildren(QPushButton)}
+
+    view._buscar_por_numero("99")
+    assert avisos == ["Nenhum pedido encontrado com o número 99."]
+
+    view._buscar_por_numero("11")
+    tabela = view.tabela_pedidos
+    assert [_texto(tabela, r, 0) for r in range(tabela.rowCount())] == ["11"]
+    assert view.data_inicio.text() == "" and view.combo_status.currentText() == "Todos"
+    assert view.btn_limpar.isEnabled()
+    app.processEvents()
+    assert view.btn_imprimir.isEnabled()
+    view.deleteLater()
+
+
+def test_produtos_filtram_por_cor_e_tamanho(app, monkeypatch):
+    from mainerp.data.models.produto import Produto
+    from mainerp.ui.views import produto_view
+
+    produtos = [
+        Produto(id=1, nome="CAMISA", cor="AZUL", tamanho="M", estoque=1),
+        Produto(id=2, nome="CAMISA", cor="Azul", tamanho="GG", estoque=1),
+        Produto(id=3, nome="CALÇA", cor="PRETO", tamanho="38", estoque=1),
+        Produto(id=4, nome="CALÇA", cor="PRETO", tamanho="P", estoque=1),
+        Produto(id=5, nome="BONÉ", cor="", tamanho="ÚNICO", estoque=1),
+    ]
+    monkeypatch.setattr(
+        produto_view.Produto, "buscar_todos", lambda apenas_ativos=True: produtos
+    )
+    view = produto_view.ProdutoView()
+    tabela = view.tabela_produtos
+
+    def ids():
+        return sorted(int(_texto(tabela, r, 0)) for r in range(tabela.rowCount()))
+
+    cores = [view.combo_cor.itemText(i) for i in range(view.combo_cor.count())]
+    assert cores == ["Todas", "AZUL", "PRETO"]
+    tamanhos = [
+        view.combo_tamanho.itemText(i) for i in range(view.combo_tamanho.count())
+    ]
+    assert tamanhos == ["Todos", "P", "M", "GG", "38", "ÚNICO"]
+
+    view.combo_cor.setCurrentText("AZUL")
+    assert ids() == [1, 2]
+    assert view.btn_limpar.isEnabled()
+    view.combo_tamanho.setCurrentText("GG")
+    assert ids() == [2]
+    view.combo_cor.setCurrentText("PRETO")
+    assert ids() == []
+
+    view.btn_limpar.click()
+    assert view.combo_cor.currentText() == "Todas"
+    assert view.combo_tamanho.currentText() == "Todos"
+    assert ids() == [1, 2, 3, 4, 5]
+    assert not view.btn_limpar.isEnabled()
+
+    view.combo_tamanho.setCurrentText("38")
+    view._carregar_produtos()
+    assert view.combo_tamanho.currentText() == "38"
+    view.deleteLater()
+
+
+def test_listas_de_cor_e_tamanho_rolam_e_mostram_o_item_inteiro(app, monkeypatch):
+    from mainerp.data.models.produto import Produto
+    from mainerp.ui.listagem_modelo import LINHAS_VISIVEIS_FILTRO
+    from mainerp.ui.views import produto_view
+
+    produtos = [
+        Produto(id=i, nome="CAMISA", cor="VERDE ÁGUA ESCURO", tamanho=str(30 + i))
+        for i in range(1, 25)
+    ]
+    monkeypatch.setattr(
+        produto_view.Produto, "buscar_todos", lambda apenas_ativos=True: produtos
+    )
+    view = produto_view.ProdutoView()
+    assert "combobox-popup: 0" in app.styleSheet()
+    for combo in (view.combo_cor, view.combo_tamanho):
+        assert combo.maxVisibleItems() == LINHAS_VISIVEIS_FILTRO
+    lista = view.combo_cor.view()
+    assert lista is not None
+    assert lista.minimumWidth() >= lista.sizeHintForColumn(0)
+    view.deleteLater()
+
+
+def test_cadastro_de_produto_pede_cor_antes_do_tamanho(app):
+    from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
+
+    dialogo = ProdutoDialog()
+    campos = dialogo.campos_navegacao
+    assert campos.index(dialogo.cor_edit) < campos.index(dialogo.tamanho_edit)
+    dialogo.deleteLater()

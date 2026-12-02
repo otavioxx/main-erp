@@ -116,6 +116,15 @@ class ProdutoDialog(QDialog):
         # Layout horizontal para campos menores
         row1_layout = QHBoxLayout()
 
+        # Cor antes de Tamanho, na mesma ordem das tabelas de produtos
+        cor_layout = QVBoxLayout()
+        cor_layout.addWidget(QLabel("Cor*:"))
+        self.cor_edit = SelectAllLineEdit(self.produto.cor or "")
+        self.cor_edit.setPlaceholderText("Azul, Verde, etc.")
+        self.cor_edit.setMinimumHeight(35)
+        self.campos_navegacao.append(self.cor_edit)
+        cor_layout.addWidget(self.cor_edit)
+
         # Tamanho
         tamanho_layout = QVBoxLayout()
         tamanho_layout.addWidget(QLabel("Tamanho*:"))
@@ -125,17 +134,8 @@ class ProdutoDialog(QDialog):
         self.campos_navegacao.append(self.tamanho_edit)
         tamanho_layout.addWidget(self.tamanho_edit)
 
-        # Cor
-        cor_layout = QVBoxLayout()
-        cor_layout.addWidget(QLabel("Cor*:"))
-        self.cor_edit = SelectAllLineEdit(self.produto.cor or "")
-        self.cor_edit.setPlaceholderText("Azul, Verde, etc.")
-        self.cor_edit.setMinimumHeight(35)
-        self.campos_navegacao.append(self.cor_edit)
-        cor_layout.addWidget(self.cor_edit)
-
-        row1_layout.addLayout(tamanho_layout)
         row1_layout.addLayout(cor_layout)
+        row1_layout.addLayout(tamanho_layout)
         info_layout.addLayout(row1_layout)
 
         # Layout horizontal para segunda linha

@@ -31,6 +31,14 @@ As alterações são organizadas nas categorias:
 - Cabeçalho das telas simplificado: o título é só o nome da tela, sem textos que repetiam os filtros e a contagem de registros.
 - Em Clientes, Produtos e Fornecedores, a opção "Mostrar inativos (F11)" fica nos filtros, como uma caixa de marcação.
 - A caixa de marcação mostra um sinal de visto quando marcada.
+- Filtros e ações aparecem em barras mais simples, sem moldura, deixando mais espaço para a lista. O botão Pesquisar saiu (Ctrl+F continua levando à busca).
+- "Limpar filtros" só fica disponível quando há algum filtro aplicado.
+- O campo de busca procura pelo nome. Clientes e Fornecedores ganharam busca por código (F3) e por CPF/CNPJ ou CNPJ (F4); Vendas, Pedidos, Condicionais e Devoluções, busca pelo número (F3), que encontra registros de qualquer data.
+- A busca por nome ignora acentos e maiúsculas.
+- Produtos podem ser filtrados por cor e por tamanho, em listas montadas com os valores cadastrados.
+- As janelas Selecionar Cliente, Selecionar Fornecedor e Selecionar Produto têm os mesmos filtros das telas: busca por nome, código (F3), CPF/CNPJ ou CNPJ (F4) e, em produtos, cor, tamanho, EAN (F4) e referência (F5), além de "Limpar filtros". Abrem com a primeira linha selecionada.
+- No cadastro de produto, o campo Cor vem antes de Tamanho, na mesma ordem das tabelas.
+- As listas suspensas abrem com altura limitada e rolagem, em vez de ocupar a tela inteira.
 - A coluna Cor das tabelas de produtos ficou mais larga e mostra cores com até 20 caracteres sem cortar.
 - Barra lateral reorganizada: símbolo da Pluma no topo, telas agrupadas em Movimento e Cadastros, Configurações e Sobre no rodapé junto da versão, nomes sem caixa alta e item ativo mais visível.
 - Os botões que dependem de um registro ficam desabilitados até que um registro seja selecionado e quando a situação dele não permite a ação.
@@ -39,6 +47,7 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- Em Condicionais, "Limpar filtros" voltava o status para "Todos" em vez de "Ativas"; em Clientes, Produtos e Fornecedores, não desmarcava "Mostrar inativos".
 - Data inválida nos filtros (inclusive em Devoluções) e no recebimento agora fica destacada em vermelho, com a dica do formato correto. Antes, o filtro deixava de ser aplicado sem nenhum aviso.
 
 ## [0.14.0] - 2026-11-30

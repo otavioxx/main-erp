@@ -252,3 +252,18 @@ def test_produtos_preserva_sinal_de_ordenacao_e_menu(listagem):
     view._restaurar_estado_tabela()
     assert header.sortIndicatorSection() == 2
     assert header.sortIndicatorOrder() == Qt.SortOrder.AscendingOrder
+
+
+def test_condicionais_convertem_datas_do_filtro():
+    from datetime import date, datetime
+
+    from mainerp.ui.views.condicional_view_filters import _CondicionalViewFilters
+
+    filtros = _CondicionalViewFilters()
+    assert filtros._parse_data(datetime(2026, 3, 4, 15, 30)) == date(2026, 3, 4)
+    assert filtros._parse_data(date(2026, 3, 4)) == date(2026, 3, 4)
+    assert filtros._parse_data("2026-03-04") == date(2026, 3, 4)
+    assert filtros._parse_data("04/03/2026") is None
+    assert filtros._parse_data(None) is None
+    assert filtros._converter_data("04/03/2026") == date(2026, 3, 4)
+    assert filtros._converter_data("2026-03-04") is None

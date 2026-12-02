@@ -1,6 +1,6 @@
 """Componentes de CondicionalView."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
@@ -15,9 +15,10 @@ from mainerp.domain.utils.helpers import (
     validar_data,
 )
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
+from mainerp.ui.listagem_modelo import atualizar_limpar_filtros
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.styles import cores_ativas
-from mainerp.ui.table_items import NumericTableWidgetItem
+from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
 __all__ = ["_CondicionalViewFilters"]
 
@@ -43,6 +44,8 @@ class _CondicionalViewFilters(ComponentMixin):
 
     def _filtrar_condicionais(self):
         """CORREÇÃO: Filtra condicionais por data, status e cliente - sempre usa dados originais"""
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
         data_inicio_str = self.data_inicio.text().strip()
         data_fim_str = self.data_fim.text().strip()
         cliente_nome = self.busca_cliente.text().strip()
@@ -98,10 +101,8 @@ class _CondicionalViewFilters(ComponentMixin):
             dados_filtrados = [
                 c
                 for c in dados_filtrados
-                if cliente_nome.lower()
-                in (
-                    str(c[7]) if len(c) > 7 and c[7] else ""
-                ).lower()  # ✅ Índice correto [7]
+                if chave_alfabetica(cliente_nome)
+                in chave_alfabetica(str(c[7]) if len(c) > 7 and c[7] else "")
             ]
 
         self.tabela_condicionais.setRowCount(len(dados_filtrados))
@@ -240,18 +241,19 @@ class _CondicionalViewFilters(ComponentMixin):
                 font.setBold(True)
                 item_data_prevista.setFont(font)
 
-
-    def _converter_data(self, data_str):
+    def _converter_data(self, data_str) -> date | None:
         """Converte string DD/MM/AAAA para objeto date"""
         try:
             return datetime.strptime(data_str, "%d/%m/%Y").date()
         except ValueError:
             return None
 
-    def _parse_data(self, val):
+    def _parse_data(self, val) -> date | None:
         """Parse de data genérico para diferentes formatos"""
-        if hasattr(val, "strftime"):
-            return val.date() if hasattr(val, "date") else val
+        if isinstance(val, datetime):
+            return val.date()
+        if isinstance(val, date):
+            return val
         try:
             return datetime.strptime(str(val), "%Y-%m-%d").date()
         except ValueError:
@@ -264,7 +266,7 @@ class _CondicionalViewFilters(ComponentMixin):
         )
         self.data_fim.setText(datetime.now().strftime("%d/%m/%Y"))
         self.busca_cliente.clear()
-        self.combo_status.setCurrentText("Todos")
+        self.combo_status.setCurrentText("Ativas")
         marcar_campo_invalido(self.data_inicio, None)
         marcar_campo_invalido(self.data_fim, None)
         self._carregar_condicionais()

@@ -2,6 +2,48 @@
 
 ## 2026-12-02
 
+### Diálogos de seleção com os filtros das telas
+
+- Selecionar Cliente, Fornecedor e Produto passaram a usar a barra de filtros das telas (`criar_barra_filtros`, com a lupa de `adicionar_icone_busca`, extraída de `configurar_modelo`): busca só pelo nome, buscas específicas (Código F3 e CPF/CNPJ ou CNPJ F4; em Produtos, ID F3, EAN F4, Referência F5, Cor e Tamanho), "Limpar filtros" com `EstadoFiltros` e primeira linha selecionada (`acompanhar_selecao`). Antes, um campo único procurava em nome, documento, telefone, e-mail, cor etc.
+- "Mostrar inativos" ficou de fora: os diálogos alimentam vendas, condicionais e pedidos e só oferecem registros ativos; incluí-lo mudaria regra de negócio. F1 continua abrindo o cadastro.
+- Lógica compartilhada em `listagem_modelo.py`, usada pelas telas e pelos diálogos: `filtrar_por_nome`, `filtrar_por_codigo`, `filtrar_por_digitos` (ignora pontuação), `filtrar_por_texto`, e as listas de Cor/Tamanho (`criar_lista_filtro`, `preencher_lista_filtro`, `filtrar_pela_lista`, `chave_tamanho`), que saíram de `produto_view.py`. Clientes e Fornecedores passaram a usar os mesmos filtros de código e documento. A EAN dos diálogos compara só dígitos; a busca por EAN da tela Produtos não mudou.
+- `fornecedor_selection_dialog.py` está entre os arquivos antigos fora do padrão do Ruff: só os trechos alterados foram formatados. Pyright `basic` (3.10) sem erros nos 9 arquivos alterados ou criados.
+- Altura das linhas: o Selecionar Fornecedor não usava `fixar_altura_linhas` (linhas na altura padrão do Qt, mais altas) e o Selecionar Cliente reajustava as linhas para 21 px após cada filtro. Os três passaram a usar `DIMENSOES.altura_linha` (22 px), como as telas.
+- Botões "OK"/"Cancelar": já saem em português no programa, porque `app.py` instala a tradução `qtbase_pt_BR` e o tradutor vive durante `app.exec()`. O "Cancel" visto antes vinha de capturas feitas por script sem essa tradução; as capturas passaram a carregá-la, como o programa.
+- Testes em `tests/test_dialogos_selecao.py`: barra e buscas de cada diálogo, nome sem acentos, código, documento, EAN, referência, cor e tamanho, avisos, Limpar e seleção do primeiro registro.
+
+### Avisos do Pylance
+
+- Com `diagnosticMode: workspace`, o painel Problemas não mostrava os erros dos testes; a consulta arquivo por arquivo (nível `basic`) encontrou 21 erros em três arquivos de teste e 1 em `print_devolucao.py`. `mainerp/`, `instalador/`, `publicacao/` e os demais testes estavam limpos.
+- `print_devolucao.py`: o logo passa por variável local antes do `io.BytesIO`, porque o `getattr(...)` no `if` não estreita `empresa.logo` para fora de `None`. Sem mudança de comportamento; o teste do comprovante passou a gerar o PDF também com logo e confere que a imagem entra no arquivo.
+- `planejar_abatimento` recebe `Sequence` em vez de `list`: a função só lê as parcelas, e a lista dos testes (`str` no vencimento) não era aceita como `list[... str | None ...]`, que é invariável.
+- `test_barra_acoes.py` ganhou `_texto`, que confere a célula antes de ler o texto (o mesmo de `test_devolucao_registro.py`); a lista do combo é conferida antes do uso.
+- `QTest.keyClick` recebeu `# type: ignore[reportCallIssue]`, como já ocorria em `test_pagamento_dialog.py`: os stubs do PyQt6 declaram os métodos do `QTest` sem `@staticmethod`, e o Pylance trata o widget como `self`. Passar o modificador explicitamente não resolve.
+- Validação: Ruff e 749 testes aprovados (3 pulados); nenhum diagnóstico de erro ou aviso nos arquivos analisados.
+- `CLAUDE.md` (seção 6) passou a descrever esses casos, a verificação dos diagnósticos por arquivo e regras para criar e editar arquivos (UTF-8 sem BOM, finais de linha, formatação só dos arquivos alterados). `.github/copilot-instructions.md` não foi alterado.
+- Pyright 1.1.414 instalado e incluído em `requirements-dev.txt` para conferir o projeto inteiro pela linha de comando (nível `basic`, com configuração temporária fora do repositório). Encontrou o que o painel não mostrava: em `condicional_view_filters.py`, `_parse_data` usava `hasattr(val, "strftime")`, que não estreita o tipo, e a comparação de datas aparecia como `date <= float`. Passou a usar `isinstance` com `datetime` e `date` (os únicos tipos com `strftime` que chegam ali; do banco vem texto), e `_parse_data`/`_converter_data` declaram `date | None`. Teste novo cobre `datetime`, `date`, texto e valores inválidos.
+- Com `pythonVersion` 3.10 (mínimo do projeto), `test_restore_pending.py` atribuía `sqlite_errorcode`, que só existe desde o 3.11; o teste apenas simula o atributo e recebeu `# type: ignore[reportAttributeAccessIssue]` com comentário (`setattr` com nome fixo é recusado pelo Ruff, B010). O aplicativo já lê o atributo com `getattr`.
+- Resultado: Pyright `basic` sem erros em 3.12 e 3.10; Ruff e 750 testes aprovados (3 pulados).
+
+### Produtos: filtros de cor e tamanho
+
+- Listas Cor e Tamanho na barra de filtros de Produtos, montadas com os valores dos produtos carregados (respeitam "Mostrar inativos"). Cor e tamanho são texto livre no cadastro: valores iguais sem acentos e caixa viram uma opção; vazios ficam de fora. Cores em ordem alfabética; tamanhos por `chave_tamanho` (RN, PP, P, M, G, GG, XG… depois números crescentes e o restante em ordem alfabética).
+- Combinam com a busca por nome; entram em `EstadoFiltros` e voltam a Todas/Todos em "Limpar filtros". Ao recarregar, a opção escolhida é mantida se ainda existir. As buscas por ID, EAN e Referência continuam independentes.
+- Cores apareciam na lista de tamanhos e vice-versa. Leitura e gravação usam cor e tamanho nos campos certos; a causa está nos dados: há produtos cadastrados com os valores trocados. O cadastro pedia Tamanho antes de Cor, ordem inversa à de todas as tabelas (Cor, Tamanho), o que favorece a troca. O cadastro passou a pedir Cor antes de Tamanho (também na navegação por Enter e Tab). Os dados existentes não foram alterados: podem ser localizados pelos próprios filtros e corrigidos no cadastro.
+- Listas suspensas: no Fusion a lista aberta ignorava `maxVisibleItems` e crescia até mostrar todos os itens. `combobox-popup: 0` no QSS (todas as listas) limita a altura e mantém a rolagem; Cor e Tamanho mostram 10 linhas. O item passou de 28 px com margem para `altura_linha` (22 px) com 2 px de preenchimento: 10 linhas ocupam 266 px. Em Cor e Tamanho, a lista aberta acompanha o maior item.
+- Larguras mínimas na barra de Produtos (busca 170 px, Cor 120 px, Tamanho 70 px, espaçamento 8 px): com 200 px na busca, "Referência (F5)" era cortado e a janela passava de 1366 px. Conferido em 1366 px sem cortes; a largura mínima da janela ficou em 1302 px.
+
+### Filtros: barras simples e buscas por nome, código e número
+
+- Avaliada a troca do painel de filtros por uma janela aberta por botão: descartada, porque esconderia filtros ativos (principal causa de "sumiu um registro") e tornaria mais lento o uso mais comum (digitar o nome).
+- As molduras "Filtros" e "Ações" viraram barras sem título (`criar_barra`); `configurar_modelo` localiza a barra de ações pelo `objectName`. Removido o botão Pesquisar (Ctrl+F continua) e o separador que o acompanhava.
+- `EstadoFiltros` registra os valores de abertura e habilita "Limpar filtros" só quando algo difere; `atualizar_limpar_filtros` recalcula quando a lista volta ao filtro normal sem mudança de campo. Corrigidos dois desvios do Limpar: Condicionais ia para "Todos" (abre em "Ativas") e os cadastros não desmarcavam "Mostrar inativos".
+- O campo de busca procura só pelo nome (Clientes, Fornecedores e Produtos procuravam também em CPF, telefone, e-mail, preço, cor etc.), com `chave_alfabetica` em todas as listagens, inclusive Recebimentos.
+- `BuscaEspecificaDialog` foi para `ui/dialogs/busca_especifica_dialog.py` (Produtos o reimporta). `adicionar_busca_especifica` cria botão e atalho: Clientes Código (F3) e CPF/CNPJ (F4); Fornecedores Código (F3) e CNPJ (F4), comparando só dígitos; Vendas, Pedidos, Condicionais e Devoluções Nº (F3). A busca por número confere primeiro em todos os registros; se encontrar, limpa nome, status e período (a lista carregada passa a incluí-lo e as ações por seleção funcionam) e mostra só o registro. A busca por código e documento nos cadastros respeita "Mostrar inativos", como a de Produtos.
+- Erro corrigido durante a implementação: em Devoluções, `_preencher_tabela` (slot de `textChanged`) ganhou parâmetro e recebia o texto digitado como linhas; a exceção num slot encerra o processo no PyQt6. Separado em `_preencher_tabela()` e `_exibir_linhas(linhas)`.
+- Campos de busca das telas de movimento com largura mínima (220 px; 250 px em Pedidos) para não cortar o texto de ajuda.
+- Testes: barras sem moldura, Limpar conforme filtros, Condicionais voltando a "Ativas", buscas por nome, código e CPF em Clientes, nome em Produtos, número em Pedidos (fora do período e de outro status) e em Devoluções (banco isolado).
+
 ### Cabeçalho das listagens simplificado
 
 - Títulos "Gestão de …" e "Gerenciamento de …" passaram a ser só o nome da tela, igual ao da barra lateral.

@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -22,10 +23,31 @@ from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.domain.utils.produto_utils import ProdutoUtils
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
+from mainerp.ui.listagem_modelo import (
+    TODAS_AS_CORES,
+    TODOS_OS_TAMANHOS,
+    EstadoFiltros,
+    acompanhar_selecao,
+    adicionar_busca_especifica,
+    atualizar_limpar_filtros,
+    chave_tamanho,
+    criar_barra_filtros,
+    criar_lista_filtro,
+    filtrar_pela_lista,
+    filtrar_por_codigo,
+    filtrar_por_digitos,
+    filtrar_por_nome,
+    filtrar_por_texto,
+    preencher_lista_filtro,
+)
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import LARGURA_COLUNA_COR, fixar_altura_linhas
-from mainerp.ui.table_items import NumericTableWidgetItem, TextoTableWidgetItem
+from mainerp.ui.table_items import (
+    NumericTableWidgetItem,
+    TextoTableWidgetItem,
+    chave_alfabetica,
+)
 
 
 class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialog):
@@ -34,10 +56,44 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
     def __init__(self, parent=None):
         super().__init__(parent)
         self.produto_selecionado = None
+        self.produtos: list[Produto] = []
         self.produtos_atualmente_exibidos = []  # NOVO: guarda produtos exibidos atualmente
+        self._busca_especifica_ativa = False
         self._init_ui()
 
         aplicar_maiuscula_formulario(self)
+        for texto, atalho, titulo, placeholder, executar in (
+            (
+                "ID",
+                "F3",
+                "Buscar por ID",
+                "Digite o ID do produto...",
+                self._buscar_por_id,
+            ),
+            (
+                "EAN",
+                "F4",
+                "Buscar por EAN",
+                "Digite o código EAN...",
+                self._buscar_por_ean,
+            ),
+            (
+                "Referência",
+                "F5",
+                "Buscar por Referência",
+                "Digite a referência do produto...",
+                self._buscar_por_referencia,
+            ),
+        ):
+            adicionar_busca_especifica(
+                self, self.btn_limpar, texto, atalho, titulo, placeholder, executar
+            )
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [self.busca_edit, self.combo_cor, self.combo_tamanho],
+            lambda: self._busca_especifica_ativa,
+        )
+        acompanhar_selecao(self.tabela_produtos, lambda: None)
         self._carregar_produtos()
         self.setup_dialog_size_large()  # type: ignore[reportAttributeAccessIssue]
 
@@ -82,20 +138,24 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         layout.addWidget(header_frame)
 
     def _criar_busca(self, layout):
-        """Cria campo de busca"""
-        search_frame = QFrame()
-        search_layout = QHBoxLayout()
-        search_layout.setContentsMargins(0, 0, 0, 0)
-
+        """Cria a barra de filtros (a da tela Produtos, sem inativos)"""
         self.busca_edit = QLineEdit()
-        self.busca_edit.setPlaceholderText(
-            "Digite para buscar produtos (nome, cor, tamanho, referência, fornecedor)..."
-        )
         self.busca_edit.textChanged.connect(self._filtrar_produtos)
-        search_layout.addWidget(self.busca_edit)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        barra_filtros, filtros = criar_barra_filtros(self.busca_edit, self.btn_limpar)
 
-        search_frame.setLayout(search_layout)
-        layout.addWidget(search_frame)
+        self.combo_cor = criar_lista_filtro(TODAS_AS_CORES, 120)
+        self.combo_cor.currentTextChanged.connect(self._filtrar_produtos)
+        self.combo_tamanho = criar_lista_filtro(TODOS_OS_TAMANHOS, 70)
+        self.combo_tamanho.currentTextChanged.connect(self._filtrar_produtos)
+        # Depois da busca e antes do espaço flexível, como na tela Produtos
+        for posicao, widget in enumerate(
+            (QLabel("Cor:"), self.combo_cor, QLabel("Tamanho:"), self.combo_tamanho),
+            start=1,
+        ):
+            filtros.insertWidget(posicao, widget)
+        layout.addWidget(barra_filtros)
 
     def _criar_tabela(self, layout):
         """Cria tabela de produtos - VERSÃO COM ALTURA FIXA"""
@@ -208,7 +268,11 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
     def _carregar_produtos(self):
         """Carrega produtos ativos"""
         self.produtos = Produto.buscar_todos(apenas_ativos=True)
-        self._mostrar_produtos(self.produtos)
+        preencher_lista_filtro(self.combo_cor, self.produtos, "cor", chave_alfabetica)
+        preencher_lista_filtro(
+            self.combo_tamanho, self.produtos, "tamanho", chave_tamanho
+        )
+        self._filtrar_produtos()
 
     def _mostrar_produtos(self, produtos):
         """CORREÇÃO: Exibe produtos na tabela com ordenação numérica correta"""
@@ -280,34 +344,63 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         self.tabela_produtos.sortItems(1, Qt.SortOrder.AscendingOrder)
 
     def _filtrar_produtos(self):
-        """CORREÇÃO: Filtra produtos por busca - sempre usa dados originais"""
-        texto_busca = self.busca_edit.text().lower().strip()
+        """Filtra pelo nome, cor e tamanho, sempre a partir dos dados originais"""
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
+        produtos = filtrar_por_nome(self.produtos, self.busca_edit.text())
+        produtos = filtrar_pela_lista(produtos, self.combo_cor, "cor")
+        produtos = filtrar_pela_lista(produtos, self.combo_tamanho, "tamanho")
+        self._mostrar_produtos(produtos)
 
-        if not texto_busca:
-            # CORREÇÃO: Sempre usar self.produtos originais
-            self._mostrar_produtos(self.produtos)
+    def _limpar_filtros(self):
+        self.busca_edit.clear()
+        self.combo_cor.setCurrentIndex(0)
+        self.combo_tamanho.setCurrentIndex(0)
+        self._filtrar_produtos()
+
+    def _buscar_por_id(self, valor: str) -> None:
+        """Mostra o produto com o ID informado (F3)."""
+        encontrados = filtrar_por_codigo(self.produtos, valor)
+        if encontrados is None:
+            QMessageBox.warning(self, "Aviso", "ID inválido. Digite apenas números.")
             return
+        self._exibir_busca_especifica(
+            encontrados, f"Nenhum produto encontrado com o ID {valor}."
+        )
 
-        # CORREÇÃO: Filtrar sempre a partir dos dados originais
-        produtos_filtrados = [
-            p
-            for p in self.produtos  # CORREÇÃO: sempre usar self.produtos original
-            if self._produto_corresponde_busca(p, texto_busca)
-        ]
+    def _buscar_por_ean(self, valor: str) -> None:
+        """Mostra os produtos cujo EAN contém os dígitos informados (F4)."""
+        encontrados = filtrar_por_digitos(self.produtos, valor, "ea")
+        if encontrados is None:
+            QMessageBox.warning(self, "Aviso", "Digite os números do EAN.")
+            return
+        self._exibir_busca_especifica(
+            encontrados, f"Nenhum produto encontrado com o EAN {valor}."
+        )
 
-        self._mostrar_produtos(produtos_filtrados)
+    def _buscar_por_referencia(self, valor: str) -> None:
+        """Mostra os produtos cuja referência contém o texto informado (F5)."""
+        self._exibir_busca_especifica(
+            filtrar_por_texto(self.produtos, valor, "referencia"),
+            f"Nenhum produto encontrado com a referência {valor}.",
+        )
 
-    def _produto_corresponde_busca(self, produto, texto_busca):
-        """Verifica se produto corresponde à busca"""
-        campos = [
-            produto.nome.lower(),
-            str(produto.id),
-            produto.fornecedor_nome.lower() if produto.fornecedor_nome else "",
-            produto.cor.lower() if produto.cor else "",
-            produto.tamanho.lower() if produto.tamanho else "",
-            produto.referencia.lower() if produto.referencia else "",
-        ]
-        return any(texto_busca in campo for campo in campos)
+    def _exibir_busca_especifica(self, encontrados: list[Produto], aviso: str) -> None:
+        """Mostra o resultado de uma busca exata, ignorando nome, cor e tamanho."""
+        if not encontrados:
+            QMessageBox.warning(self, "Aviso", aviso)
+            return
+        for campo in (self.busca_edit, self.combo_cor, self.combo_tamanho):
+            campo.blockSignals(True)
+        self.busca_edit.clear()
+        self.combo_cor.setCurrentIndex(0)
+        self.combo_tamanho.setCurrentIndex(0)
+        for campo in (self.busca_edit, self.combo_cor, self.combo_tamanho):
+            campo.blockSignals(False)
+        self._mostrar_produtos(encontrados)
+        self._busca_especifica_ativa = True
+        self.estado_filtros.atualizar()
+        self.tabela_produtos.setFocus()
 
     def _selecionar_produto(self):
         """CORREÇÃO: Seleciona produto atual usando produtos_atualmente_exibidos"""

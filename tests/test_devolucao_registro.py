@@ -151,15 +151,27 @@ def test_listar_filtra_periodo_e_traz_dados_do_comprovante(banco):
         Devolucao.dados_comprovante(999)
 
 
-def test_comprovante_em_pdf_e_gerado(banco, tmp_path, monkeypatch):
+def _logo_png() -> bytes:
+    import io
+
+    from PIL import Image as PILImage
+
+    saida = io.BytesIO()
+    PILImage.new("RGB", (120, 120), "navy").save(saida, format="PNG")
+    return saida.getvalue()
+
+
+@pytest.mark.parametrize("com_logo", [False, True])
+def test_comprovante_em_pdf_e_gerado(banco, tmp_path, monkeypatch, caplog, com_logo):
     from mainerp.reports import print_devolucao
 
     camisa, _calca = _venda(banco)
     devolucao_id = Devolucao.registrar(42, {camisa: 1}, "Dinheiro", "<obs & teste>")
+    logo = _logo_png() if com_logo else None
     monkeypatch.setattr(
         print_devolucao.Empresa,
         "buscar",
-        staticmethod(lambda: SimpleNamespace(nome="Loja", cnpj="", logo=None)),
+        staticmethod(lambda: SimpleNamespace(nome="Loja", cnpj="", logo=logo)),
     )
 
     arquivo = print_devolucao.PrintDevolucao.gerar_comprovante(
@@ -167,7 +179,10 @@ def test_comprovante_em_pdf_e_gerado(banco, tmp_path, monkeypatch):
     )
 
     with open(arquivo, "rb") as pdf:
-        assert pdf.read(4) == b"%PDF"
+        conteudo = pdf.read()
+    assert conteudo.startswith(b"%PDF")
+    assert "Erro ao processar logo" not in caplog.text
+    assert (b"/Subtype /Image" in conteudo) is com_logo
 
 
 def test_venda_com_devolucao_nao_pode_ser_excluida_cancelada_nem_alterada(banco):
@@ -365,6 +380,31 @@ def test_listagem_de_devolucoes_segue_o_modelo_e_avisa_data_invalida(banco, app)
     assert view.data_inicio.toolTip() == DICA_DATA_INVALIDA
     view.data_inicio.setText("")
     assert view.data_inicio.property("class") == ""
+    view.deleteLater()
+
+
+def test_devolucoes_buscam_por_numero_de_qualquer_periodo(banco, app):
+    from mainerp.ui.views.devolucao_view import DevolucaoView
+
+    camisa, _calca = _venda(banco)
+    devolucao_id = Devolucao.registrar(42, {camisa: 1}, "Pix")
+    with banco.transacao() as cursor:
+        cursor.execute(
+            "UPDATE devolucoes SET data_devolucao = '2020-01-01' WHERE id = ?",
+            (devolucao_id,),
+        )
+    view = DevolucaoView()
+    assert view.tabela.rowCount() == 0
+
+    view._buscar_por_numero(str(devolucao_id))
+    assert view.tabela.rowCount() == 1
+    assert _texto(view.tabela, 0, 0) == str(devolucao_id)
+    assert view.data_inicio.text() == ""
+    assert view.btn_limpar.isEnabled()
+
+    view.btn_limpar.click()
+    assert view.tabela.rowCount() == 0
+    assert not view.btn_limpar.isEnabled()
     view.deleteLater()
 
 
@@ -638,7 +678,7 @@ def test_tabela_do_dialogo_segue_o_padrao_das_listagens(banco, app, monkeypatch)
 
     tabela.setFocus()
     tabela.selectRow(1)
-    QTest.keyClick(tabela, Qt.Key.Key_Return)
+    QTest.keyClick(tabela, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
     assert pedidos == [("Calça AZUL M", 2, 0, 2)]
     assert dialogo.quantidades == [0, 1]
     assert _texto(tabela, 1, 5) == "1"

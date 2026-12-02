@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -17,6 +18,16 @@ from PyQt6.QtWidgets import (
 
 from mainerp.data.models.cliente import Cliente
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
+from mainerp.ui.listagem_modelo import (
+    EstadoFiltros,
+    acompanhar_selecao,
+    adicionar_busca_especifica,
+    atualizar_limpar_filtros,
+    criar_barra_filtros,
+    filtrar_por_codigo,
+    filtrar_por_digitos,
+    filtrar_por_nome,
+)
 
 # IMPORTAR O MIXIN DE DIMENSIONAMENTO
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
@@ -31,8 +42,34 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
     def __init__(self, parent=None):
         super().__init__(parent)
         self.cliente_selecionado = None
+        self.clientes: list[Cliente] = []
+        self._busca_especifica_ativa = False
         self.init_ui()
         aplicar_maiuscula_formulario(self)
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "Código",
+            "F3",
+            "Buscar cliente por código",
+            "Digite o código do cliente...",
+            self._buscar_por_codigo,
+        )
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "CPF/CNPJ",
+            "F4",
+            "Buscar por CPF/CNPJ",
+            "Digite o CPF ou CNPJ (com ou sem pontuação)...",
+            self._buscar_por_documento,
+        )
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [self.busca_edit],
+            lambda: self._busca_especifica_ativa,
+        )
+        acompanhar_selecao(self.tabela, lambda: None)
         self.carregar_clientes()
 
         # CONFIGURAR TAMANHO INTELIGENTE
@@ -61,19 +98,13 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         header_frame.setLayout(header_layout)
         layout.addWidget(header_frame)
 
-        search_frame = QFrame()
-        search_layout = QHBoxLayout()
-        search_layout.setContentsMargins(0, 0, 0, 0)
-
+        # Filtros: os mesmos da tela Clientes, exceto "Mostrar inativos"
         self.busca_edit = QLineEdit()
-        self.busca_edit.setPlaceholderText(
-            "Digite nome, CPF/CNPJ, telefone ou email..."
-        )
         self.busca_edit.textChanged.connect(self.filtrar_clientes)
-        search_layout.addWidget(self.busca_edit)
-
-        search_frame.setLayout(search_layout)
-        layout.addWidget(search_frame)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        barra_filtros, _ = criar_barra_filtros(self.busca_edit, self.btn_limpar)
+        layout.addWidget(barra_filtros)
 
         # Configurar tabela
         self.tabela = QTableWidget()
@@ -170,20 +201,48 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         self.filtrar_clientes()
 
     def filtrar_clientes(self):
-        texto_busca = self.busca_edit.text().lower().strip()
+        """Mostra os clientes cujo nome contém o texto da busca."""
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
+        self._exibir_clientes(filtrar_por_nome(self.clientes, self.busca_edit.text()))
 
-        if texto_busca:
-            clientes_filtrados = [
-                c
-                for c in self.clientes
-                if (texto_busca in (c.nome or "").lower())
-                or (texto_busca in (c.cpf_cnpj or "").lower())
-                or (texto_busca in (c.telefone or "").lower())
-                or (texto_busca in (c.email or "").lower())
-            ]
-        else:
-            clientes_filtrados = self.clientes
+    def _limpar_filtros(self):
+        self.busca_edit.clear()
+        self.filtrar_clientes()
 
+    def _buscar_por_codigo(self, valor: str) -> None:
+        """Mostra o cliente com o código informado (F3)."""
+        encontrados = filtrar_por_codigo(self.clientes, valor)
+        if encontrados is None:
+            QMessageBox.warning(
+                self, "Aviso", "Código inválido. Digite apenas números."
+            )
+            return
+        self._exibir_busca_especifica(
+            encontrados, f"Nenhum cliente encontrado com o código {valor}."
+        )
+
+    def _buscar_por_documento(self, valor: str) -> None:
+        """Mostra os clientes cujo CPF/CNPJ contém os dígitos informados (F4)."""
+        encontrados = filtrar_por_digitos(self.clientes, valor, "cpf_cnpj")
+        if encontrados is None:
+            QMessageBox.warning(self, "Aviso", "Digite os números do CPF/CNPJ.")
+            return
+        self._exibir_busca_especifica(
+            encontrados, f"Nenhum cliente encontrado com o CPF/CNPJ {valor}."
+        )
+
+    def _exibir_busca_especifica(self, encontrados: list[Cliente], aviso: str) -> None:
+        if not encontrados:
+            QMessageBox.warning(self, "Aviso", aviso)
+            return
+        self.busca_edit.clear()
+        self._exibir_clientes(encontrados)
+        self._busca_especifica_ativa = True
+        self.estado_filtros.atualizar()
+        self.tabela.setFocus()
+
+    def _exibir_clientes(self, clientes_filtrados: list[Cliente]) -> None:
         self.tabela.setRowCount(len(clientes_filtrados))
 
         for row, cliente in enumerate(clientes_filtrados):
@@ -199,18 +258,6 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
 
             telefone_item = QTableWidgetItem(cliente.telefone or "")
             self.tabela.setItem(row, 3, telefone_item)
-
-        # Aplicar altura após carregar os dados
-        self._aplicar_altura_apos_filtro()
-
-    def _aplicar_altura_apos_filtro(self):
-        """Aplica altura fixa após filtrar os clientes"""
-        try:
-            if hasattr(self, "tabela") and self.tabela:
-                for row in range(self.tabela.rowCount()):
-                    self.tabela.setRowHeight(row, 21)
-        except RuntimeError:
-            pass
 
     def selecionar_cliente(self, index):
         row = index.row()

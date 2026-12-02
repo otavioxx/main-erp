@@ -66,10 +66,7 @@ for indice, (view, tabela_nome, busca_nome, novo_nome) in enumerate(views):
     tabela.setFocus()
     QTest.keyClick(tabela, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
     assert busca.hasFocus(), tabela_nome
-    pesquisar = next(b for b in view.findChildren(QPushButton) if b.text() == "Pesquisar")
-    tabela.setFocus()
-    pesquisar.click()
-    assert busca.hasFocus(), tabela_nome
+    assert not any(b.text() == "Pesquisar" for b in view.findChildren(QPushButton)), tabela_nome
     if novo_nome:
         botao = getattr(view, novo_nome)
         assert not botao.icon().isNull()
@@ -111,8 +108,8 @@ for view, _, busca_nome, _ in views:
         if botao.property("icone_listagem"):
             assert not botao.icon().isNull()
     assert not getattr(view, busca_nome).findChild(QAction, "icone_pesquisa_listagem").icon().isNull()
-pesquisar = next(b for b in janela.cliente_view.findChildren(QPushButton) if b.text() == "Pesquisar")
-imagem = pesquisar.icon().pixmap(QSize(24, 24)).toImage()
+pesquisa = janela.cliente_view.busca_edit.findChild(QAction, "icone_pesquisa_listagem")
+imagem = pesquisa.icon().pixmap(QSize(24, 24)).toImage()
 cores = [imagem.pixelColor(x, y) for x in range(imagem.width()) for y in range(imagem.height()) if imagem.pixelColor(x, y).alpha() == 255]
 assert cores and all(cor == QColor(cores_do_tema(novo_tema).text_primary) for cor in cores)
 for dialogo in (ClienteDialog(), FornecedorDialog(), ProdutoDialog(), RecebimentoDialog((1, 1, 1, 1, 100, '2026-01-01'))):

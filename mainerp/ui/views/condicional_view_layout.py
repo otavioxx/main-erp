@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 from PyQt6.QtWidgets import (
     QComboBox,
     QFrame,
-    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -15,6 +14,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.ui.listagem_modelo import NOME_BARRA_ACOES, NOME_BARRA_FILTROS, criar_barra
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.tabela import configurar_listagem_padrao
 
@@ -60,15 +60,16 @@ class _CondicionalViewLayout(ComponentMixin):
 
     def _criar_grupo_filtros(self, layout):
         """Cria o grupo de filtros com layout similar ao VendaView"""
-        grupo_filtros = QGroupBox("Filtros")
+        grupo_filtros = criar_barra(NOME_BARRA_FILTROS)
 
         filtro_layout = QHBoxLayout()
-        filtro_layout.setContentsMargins(8, 12, 8, 12)
+        filtro_layout.setContentsMargins(8, 8, 8, 8)
         filtro_layout.setSpacing(10)
 
         # Busca por cliente (lado esquerdo)
         self.busca_cliente = QLineEdit()
-        self.busca_cliente.setPlaceholderText("Buscar por Nome do cliente...")
+        self.busca_cliente.setPlaceholderText("Buscar por nome do cliente...")
+        self.busca_cliente.setMinimumWidth(220)
         self.busca_cliente.setMaximumWidth(300)
         self.busca_cliente.textChanged.connect(self._filtrar_condicionais)
         filtro_layout.addWidget(self.busca_cliente)
@@ -91,10 +92,10 @@ class _CondicionalViewLayout(ComponentMixin):
         filtro_layout.addStretch()
 
         # Botão limpar (direita)
-        btn_limpar = QPushButton("Limpar Filtros")
-        btn_limpar.setProperty("class", "secondary")
-        btn_limpar.clicked.connect(self._limpar_filtros)
-        filtro_layout.addWidget(btn_limpar)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.setProperty("class", "secondary")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        filtro_layout.addWidget(self.btn_limpar)
 
         grupo_filtros.setLayout(filtro_layout)
         layout.addWidget(grupo_filtros)
@@ -123,10 +124,10 @@ class _CondicionalViewLayout(ComponentMixin):
 
     def _criar_grupo_acoes(self, layout):
         """Cria os botões; a barra é montada por configurar_modelo."""
-        grupo_acoes = QGroupBox("Ações")
+        grupo_acoes = criar_barra(NOME_BARRA_ACOES)
 
         btn_layout = QHBoxLayout()
-        btn_layout.setContentsMargins(8, 12, 8, 12)
+        btn_layout.setContentsMargins(8, 8, 8, 8)
         btn_layout.setSpacing(8)
 
         self.btn_nova_condicional = QPushButton("Nova Condicional")

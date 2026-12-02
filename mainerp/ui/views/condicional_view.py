@@ -12,7 +12,9 @@ from mainerp.domain.utils.helpers import (
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
     Acao,
+    EstadoFiltros,
     acompanhar_selecao,
+    adicionar_busca_especifica,
     configurar_modelo,
     habilitar,
     registro_selecionado,
@@ -40,6 +42,7 @@ class CondicionalView(
     def __init__(self):
         super().__init__()
         self.cliente_filtro = None
+        self._busca_especifica_ativa = False
         self.dados = []
         self._init_ui()
         configurar_modelo(
@@ -71,8 +74,49 @@ class CondicionalView(
             ],
         )
         acompanhar_selecao(self.tabela_condicionais, self._atualizar_acoes)
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "Nº da condicional",
+            "F3",
+            "Buscar condicional pelo número",
+            "Digite o número da condicional...",
+            self._buscar_por_numero,
+        )
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [
+                self.busca_cliente,
+                self.combo_status,
+                self.data_inicio,
+                self.data_fim,
+            ],
+            lambda: self.cliente_filtro is not None or self._busca_especifica_ativa,
+        )
         self._carregar_condicionais()
         criar_pasta_se_nao_existir("relatorios")
+
+    def _buscar_por_numero(self, valor: str):
+        """Mostra a condicional com o número informado (F3), de qualquer período."""
+        try:
+            numero = int(valor)
+        except ValueError:
+            self._mostrar_aviso("Número inválido. Digite apenas números.")
+            return
+        # self.dados já contém todas as condicionais (Condicional.buscar_todas).
+        if not any(c[0] == numero for c in self.dados):
+            self._mostrar_aviso(f"Nenhuma condicional encontrada com o número {valor}.")
+            return
+        self.busca_cliente.clear()
+        self.combo_status.setCurrentText("Todos")
+        self.data_inicio.clear()
+        self.data_fim.clear()
+        encontrados = [c for c in self.dados if c[0] == numero]
+        self.tabela_condicionais.setRowCount(len(encontrados))
+        self._preencher_tabela_condicionais(encontrados)
+        self._busca_especifica_ativa = True
+        self.estado_filtros.atualizar()
+        self.tabela_condicionais.setFocus()
 
     def _atualizar_acoes(self):
         """Habilita as ações conforme a condicional selecionada e sua situação."""

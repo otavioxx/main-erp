@@ -51,8 +51,19 @@ históricos, não critérios para a etapa atual.
 Cada listagem mantém título, painel de filtros, barra de ações e grade com cabeçalho
 destacado e linhas alternadas. O título é só o nome da tela, igual ao da barra lateral,
 sem texto auxiliar que repita os filtros ou a contagem do rodapé; a grade não tem
-subtítulo. Em Devoluções, uma dica no cabeçalho indica onde registrar a devolução. Nos
-cadastros, a caixa "Mostrar inativos (F11)" fica no painel de filtros. A caixa de
+subtítulo. Em Devoluções, uma dica no cabeçalho indica onde registrar a devolução. Filtros e ações
+ficam em duas barras simples (`criar_barra`), sem moldura titulada: a de cima para
+encontrar, a de baixo para agir. "Limpar filtros" só fica ativo quando algum filtro
+difere do estado de abertura (`EstadoFiltros`). O campo de busca procura só pelo nome
+(do registro, do cliente ou do fornecedor), sem diferenciar acentos e maiúsculas. Buscas
+exatas ficam em botões com atalho antes de "Limpar filtros" (`adicionar_busca_especifica`):
+Código (F3) e CPF/CNPJ ou CNPJ (F4) em Clientes e Fornecedores; ID, EAN e Referência
+(F3 a F5) e listas de Cor e Tamanho em Produtos; número (F3) em Vendas, Pedidos, Condicionais e Devoluções. A busca
+por número limpa nome, status e período, para incluir registros de qualquer data. Nos
+cadastros, a caixa "Mostrar inativos (F11)" fica na barra de filtros. Os diálogos
+Selecionar Cliente, Fornecedor e Produto são versões compactas dessas telas: mesma barra
+de filtros e buscas específicas (`criar_barra_filtros`), sem "Mostrar inativos", porque
+só oferecem registros ativos para vendas, condicionais e pedidos. A caixa de
 marcação mostra um visto branco (`check-indicador.svg`, traço igual a
 `button_semantic_text`), diferente do indicador preenchido da opção única. Pesquisar leva o foco ao campo de filtro, que continua
 aplicando a busca como antes. O rodapé mostra a quantidade de registros exibidos após
@@ -64,8 +75,9 @@ na mesma ordem, com ícones Lucide e texto:
 1. **Ação principal** (azul, `primary`): a primeira, em geral "Novo …". Só uma por tela.
 2. **Ações do fluxo** (neutras, `secondary`): Editar, Receber, Converter, Devolver etc.
 3. Separador e **ação destrutiva** (`danger`, vermelho leve): Excluir, Cancelar ou Inativar.
-4. Espaço, **Pesquisar**, separador e **saídas** (neutras): Imprimir (documento do
-   registro selecionado, ícone de impressora) e Relatório (ícone de documento).
+4. Espaço e **saídas** (neutras): Imprimir (documento do registro selecionado, ícone
+   de impressora) e Relatório (ícone de documento). A pesquisa fica no campo de busca
+   (Ctrl+F), sem botão na barra.
 
 Os nomes são curtos (Editar, Imprimir, Relatório); a dica do botão traz o nome completo e
 o atalho. Amarelo e verde não são usados na barra. As ações que dependem de um registro

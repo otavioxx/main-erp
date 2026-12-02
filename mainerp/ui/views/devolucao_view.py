@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QFrame,
-    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -27,15 +26,21 @@ from mainerp.domain.utils.helpers import formatar_data, formatar_moeda, validar_
 from mainerp.reports.print_devolucao import PrintDevolucao
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
+    NOME_BARRA_ACOES,
+    NOME_BARRA_FILTROS,
     Acao,
+    EstadoFiltros,
     acompanhar_selecao,
+    adicionar_busca_especifica,
+    atualizar_limpar_filtros,
     configurar_modelo,
+    criar_barra,
     habilitar,
     linha_selecionada,
 )
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
-from mainerp.ui.table_items import NumericTableWidgetItem
+from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
 FORMATO_DATA = "%d/%m/%Y"
 
@@ -46,6 +51,7 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
     def __init__(self):
         super().__init__()
         self.dados: list[tuple] = []
+        self._busca_especifica_ativa = False
         self._init_ui()
         configurar_modelo(
             self,
@@ -56,6 +62,20 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
             ],
         )
         acompanhar_selecao(self.tabela, self._atualizar_acoes)
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "Nº da devolução",
+            "F3",
+            "Buscar devolução pelo número",
+            "Digite o número da devolução...",
+            self._buscar_por_numero,
+        )
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [self.busca_cliente, self.data_inicio, self.data_fim],
+            lambda: self._busca_especifica_ativa,
+        )
         self.carregar_dados()
 
     def _init_ui(self):
@@ -73,12 +93,13 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         header.addWidget(ajuda)
         layout.addLayout(header)
 
-        filtros = QGroupBox("Filtros")
+        filtros = criar_barra(NOME_BARRA_FILTROS)
         filtros_layout = QHBoxLayout(filtros)
-        filtros_layout.setContentsMargins(8, 12, 8, 12)
+        filtros_layout.setContentsMargins(8, 8, 8, 8)
         filtros_layout.setSpacing(10)
         self.busca_cliente = QLineEdit()
-        self.busca_cliente.setPlaceholderText("Buscar por Nome do cliente...")
+        self.busca_cliente.setPlaceholderText("Buscar por nome do cliente...")
+        self.busca_cliente.setMinimumWidth(220)
         self.busca_cliente.setMaximumWidth(300)
         self.busca_cliente.textChanged.connect(self._preencher_tabela)
         filtros_layout.addWidget(self.busca_cliente)
@@ -97,15 +118,15 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         self.data_inicio.textChanged.connect(self.carregar_dados)
         self.data_fim.textChanged.connect(self.carregar_dados)
         filtros_layout.addStretch()
-        btn_limpar = QPushButton("Limpar Filtros")
-        btn_limpar.setProperty("class", "secondary")
-        btn_limpar.clicked.connect(self._limpar_filtros)
-        filtros_layout.addWidget(btn_limpar)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.setProperty("class", "secondary")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        filtros_layout.addWidget(self.btn_limpar)
         layout.addWidget(filtros)
 
-        acoes = QGroupBox("Ações")
+        acoes = criar_barra(NOME_BARRA_ACOES)
         acoes_layout = QHBoxLayout(acoes)
-        acoes_layout.setContentsMargins(8, 12, 8, 12)
+        acoes_layout.setContentsMargins(8, 8, 8, 8)
         acoes_layout.setSpacing(8)
         self.btn_imprimir = QPushButton("Imprimir")
         self.btn_imprimir.clicked.connect(self._imprimir_comprovante)
@@ -170,8 +191,18 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         self._preencher_tabela()
 
     def _preencher_tabela(self):
-        busca = self.busca_cliente.text().strip().lower()
-        linhas = [linha for linha in self.dados if busca in (linha[3] or "").lower()]
+        """Mostra as devoluções carregadas, filtradas pelo nome do cliente.
+
+        Sem parâmetros: também é o slot de ``textChanged`` da busca.
+        """
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
+        busca = chave_alfabetica(self.busca_cliente.text().strip())
+        self._exibir_linhas(
+            [linha for linha in self.dados if busca in chave_alfabetica(linha[3])]
+        )
+
+    def _exibir_linhas(self, linhas: list[tuple]):
         self.tabela.setRowCount(len(linhas))
         for indice, (
             devolucao_id,
@@ -195,6 +226,29 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
                 if coluna != 3:
                     celula.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.tabela.setItem(indice, coluna, celula)
+
+    def _buscar_por_numero(self, valor: str):
+        """Mostra a devolução com o número informado (F3), de qualquer período."""
+        try:
+            numero = int(valor)
+        except ValueError:
+            QMessageBox.warning(
+                self, "Aviso", "Número inválido. Digite apenas números."
+            )
+            return
+        if not any(linha[0] == numero for linha in Devolucao.listar(None, None)):
+            QMessageBox.warning(
+                self, "Aviso", f"Nenhuma devolução encontrada com o número {valor}."
+            )
+            return
+        # Limpa nome e período para que a lista carregada inclua a devolução.
+        self.busca_cliente.clear()
+        self.data_inicio.clear()
+        self.data_fim.clear()
+        self._exibir_linhas([linha for linha in self.dados if linha[0] == numero])
+        self._busca_especifica_ativa = True
+        self.estado_filtros.atualizar()
+        self.tabela.setFocus()
 
     def _limpar_filtros(self):
         self.busca_cliente.clear()

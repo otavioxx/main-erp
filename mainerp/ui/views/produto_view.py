@@ -11,9 +11,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QColor
 from PyQt6.QtWidgets import (
     QCheckBox,
-    QDialog,
     QFrame,
-    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -31,63 +29,42 @@ from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.produto_utils import ProdutoUtils
 from mainerp.reports.print_produto import PrintProduto
+from mainerp.ui.dialogs.busca_especifica_dialog import BuscaEspecificaDialog
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 from mainerp.ui.dialogs.relatorio_produto_dialog import RelatorioProdutoDialog
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
+    NOME_BARRA_ACOES,
+    NOME_BARRA_FILTROS,
+    TODAS_AS_CORES,
+    TODOS_OS_TAMANHOS,
     Acao,
+    EstadoFiltros,
     acompanhar_selecao,
+    atualizar_limpar_filtros,
+    chave_tamanho,
     configurar_modelo,
+    criar_barra,
+    criar_lista_filtro,
     definir_ativacao,
+    filtrar_pela_lista,
     habilitar,
+    preencher_lista_filtro,
     registro_selecionado,
 )
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import LARGURA_COLUNA_COR, configurar_interacao_listagem
-from mainerp.ui.table_items import NumericTableWidgetItem, TextoTableWidgetItem
+from mainerp.ui.table_items import (
+    NumericTableWidgetItem,
+    TextoTableWidgetItem,
+    chave_alfabetica,
+)
 
 logger = logging.getLogger(__name__)
 
 
 # ========== Diálogo Simples para Busca Específica ==========
-class BuscaEspecificaDialog(QDialog):
-    """Diálogo simples para busca específica"""
-
-    def __init__(self, titulo, placeholder="", parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(titulo)
-        self.setModal(True)
-        self.setFixedWidth(300)
-
-        layout = QVBoxLayout()
-        layout.setSpacing(10)
-        layout.setContentsMargins(15, 15, 15, 15)
-
-        # Campo de entrada
-        self.input_field = QLineEdit()
-        self.input_field.setPlaceholderText(placeholder)
-        self.input_field.returnPressed.connect(self.accept)
-        layout.addWidget(self.input_field)
-
-        # Botões
-        btn_layout = QHBoxLayout()
-        btn_cancelar = QPushButton("Cancelar")
-        btn_cancelar.clicked.connect(self.reject)
-        btn_buscar = QPushButton("Buscar")
-        btn_buscar.setProperty("class", "primary")
-        btn_buscar.clicked.connect(self.accept)
-
-        btn_layout.addWidget(btn_cancelar)
-        btn_layout.addStretch()
-        btn_layout.addWidget(btn_buscar)
-
-        layout.addLayout(btn_layout)
-        self.setLayout(layout)
-
-    def get_valor(self):
-        """Retorna o valor digitado"""
-        return self.input_field.text().strip()
 
 
 class ProdutoView(TableScrollNavigationMixin, QWidget):
@@ -96,6 +73,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
     def __init__(self):
         super().__init__()
         self.mostrar_inativos = False
+        self._busca_especifica_ativa = False
         self.dados = []
 
         # Variáveis para manter o estado da tabela
@@ -126,6 +104,11 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             ],
         )
         acompanhar_selecao(self.tabela_produtos, self._atualizar_acoes)
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [self.busca_edit, self.chk_inativos, self.combo_cor, self.combo_tamanho],
+            lambda: self._busca_especifica_ativa,
+        )
         self._carregar_produtos()
 
     def _init_ui(self):
@@ -166,17 +149,16 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
 
     def _criar_grupo_filtros(self, layout):
         """Cria o grupo de filtros com botões de busca específica"""
-        grupo_filtros = QGroupBox("Filtros")
+        grupo_filtros = criar_barra(NOME_BARRA_FILTROS)
 
         filtro_layout = QHBoxLayout()
-        filtro_layout.setContentsMargins(8, 12, 8, 12)
-        filtro_layout.setSpacing(10)
+        filtro_layout.setContentsMargins(8, 8, 8, 8)
+        filtro_layout.setSpacing(8)
 
         # Campo de busca
         self.busca_edit = QLineEdit()
-        self.busca_edit.setPlaceholderText(
-            "Nome, preço, fornecedor, cor, tamanho, referência ou estoque..."
-        )
+        self.busca_edit.setPlaceholderText("Buscar por nome...")
+        self.busca_edit.setMinimumWidth(170)
         self.busca_edit.setMaximumWidth(300)
         self.busca_edit.textChanged.connect(self._filtrar_produtos)
         filtro_layout.addWidget(self.busca_edit)
@@ -185,6 +167,17 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         self.chk_inativos.setToolTip("Mostrar também os registros inativos (F11)")
         self.chk_inativos.toggled.connect(self._definir_mostrar_inativos)
         filtro_layout.addWidget(self.chk_inativos)
+
+        # Listas de cor e tamanho, montadas com os valores dos produtos carregados
+        filtro_layout.addWidget(QLabel("Cor:"))
+        self.combo_cor = criar_lista_filtro(TODAS_AS_CORES, 120)
+        self.combo_cor.currentTextChanged.connect(self._filtrar_produtos)
+        filtro_layout.addWidget(self.combo_cor)
+
+        filtro_layout.addWidget(QLabel("Tamanho:"))
+        self.combo_tamanho = criar_lista_filtro(TODOS_OS_TAMANHOS, 70)
+        self.combo_tamanho.currentTextChanged.connect(self._filtrar_produtos)
+        filtro_layout.addWidget(self.combo_tamanho)
 
         filtro_layout.addStretch()
 
@@ -208,21 +201,21 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         filtro_layout.addWidget(btn_referencia)
 
         # Botão limpar
-        btn_limpar = QPushButton("Limpar Filtros")
-        btn_limpar.setProperty("class", "secondary")
-        btn_limpar.setToolTip("Limpar todos os filtros e buscas")
-        btn_limpar.clicked.connect(self._limpar_filtros)
-        filtro_layout.addWidget(btn_limpar)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.setProperty("class", "secondary")
+        self.btn_limpar.setToolTip("Limpar todos os filtros e buscas")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        filtro_layout.addWidget(self.btn_limpar)
 
         grupo_filtros.setLayout(filtro_layout)
         layout.addWidget(grupo_filtros)
 
     def _criar_grupo_acoes(self, layout):
         """Cria os botões; a barra é montada por configurar_modelo."""
-        grupo_acoes = QGroupBox("Ações")
+        grupo_acoes = criar_barra(NOME_BARRA_ACOES)
 
         btn_layout = QHBoxLayout()
-        btn_layout.setContentsMargins(8, 12, 8, 12)
+        btn_layout.setContentsMargins(8, 8, 8, 8)
         btn_layout.setSpacing(8)
 
         self.btn_novo = QPushButton("Novo Produto")
@@ -430,6 +423,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             else:
                 self.dados = Produto.buscar_todos(apenas_ativos=True)
 
+            self._atualizar_opcoes_cor_tamanho()
             self._filtrar_produtos()
 
         except Exception as e:
@@ -441,6 +435,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
 
     def _filtrar_produtos(self):
         """CORREÇÃO: Filtra produtos por texto de busca - sempre usa dados originais"""
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
         texto_busca = self.busca_edit.text().lower().strip()
 
         # Salvar estado atual antes de filtrar
@@ -456,26 +452,29 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         else:
             dados_filtrados = self.dados
 
+        dados_filtrados = filtrar_pela_lista(dados_filtrados, self.combo_cor, "cor")
+        dados_filtrados = filtrar_pela_lista(
+            dados_filtrados, self.combo_tamanho, "tamanho"
+        )
+
         self.tabela_produtos.setRowCount(len(dados_filtrados))
         self._preencher_tabela_produtos(dados_filtrados)
 
         # Restaurar o estado após preencher
         self._restaurar_estado_tabela()
 
+    def _atualizar_opcoes_cor_tamanho(self):
+        """Monta as listas com as cores e os tamanhos dos produtos carregados.
+
+        Mantém a opção escolhida quando ela continua existindo.
+        """
+        preencher_lista_filtro(self.combo_cor, self.dados, "cor", chave_alfabetica)
+        preencher_lista_filtro(self.combo_tamanho, self.dados, "tamanho", chave_tamanho)
+        atualizar_limpar_filtros(self)
+
     def _produto_corresponde_busca(self, produto, texto_busca):
-        """Verifica se produto corresponde à busca"""
-        campos = [
-            produto.nome or "",
-            str(produto.id),
-            str(produto.preco_custo),
-            str(produto.preco_venda),
-            str(produto.estoque),
-            produto.fornecedor_nome or "",
-            produto.cor or "",
-            produto.tamanho or "",
-            produto.referencia or "",
-        ]
-        return any(texto_busca in str(campo).lower() for campo in campos)
+        """Busca pelo nome do produto, sem diferenciar acentos e maiúsculas."""
+        return chave_alfabetica(texto_busca) in chave_alfabetica(produto.nome)
 
     def _preencher_tabela_produtos(self, produtos):
         """CORREÇÃO: Preenche a tabela com ordenação numérica correta"""
@@ -600,6 +599,9 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
     def _limpar_filtros(self):
         """Limpa todos os filtros e recarrega produtos"""
         self.busca_edit.clear()
+        self.chk_inativos.setChecked(False)
+        self.combo_cor.setCurrentIndex(0)
+        self.combo_tamanho.setCurrentIndex(0)
         # Resetar para ordenação padrão ao limpar filtros
         self.ultima_ordenacao_coluna = 1
         self.ultima_ordenacao_ordem = Qt.SortOrder.AscendingOrder
@@ -623,6 +625,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                     if produtos:
                         self.tabela_produtos.setRowCount(len(produtos))
                         self._preencher_tabela_produtos(produtos)
+                        self._busca_especifica_ativa = True
+                        self.estado_filtros.atualizar()
 
                         # Seleciona o produto encontrado
                         if len(produtos) == 1:
@@ -649,6 +653,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 if produtos:
                     self.tabela_produtos.setRowCount(len(produtos))
                     self._preencher_tabela_produtos(produtos)
+                    self._busca_especifica_ativa = True
+                    self.estado_filtros.atualizar()
 
                     # Seleciona o primeiro resultado
                     self.tabela_produtos.selectRow(0)
@@ -678,6 +684,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 if produtos:
                     self.tabela_produtos.setRowCount(len(produtos))
                     self._preencher_tabela_produtos(produtos)
+                    self._busca_especifica_ativa = True
+                    self.estado_filtros.atualizar()
 
                     # Seleciona o primeiro resultado
                     self.tabela_produtos.selectRow(0)
