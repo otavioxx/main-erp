@@ -25,6 +25,7 @@ from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.backup_dialog import BackupDialog
 from mainerp.ui.dialogs.sobre_atualizacoes_dialog import SobreAtualizacoesDialog
 from mainerp.ui.icones import icone
+from mainerp.ui.splash_pluma import pixmap_simbolo_navegacao
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.theme_tokens import DIMENSOES
 from mainerp.ui.views.cliente_view import ClienteView
@@ -38,6 +39,11 @@ from mainerp.ui.views.recebimento_view import RecebimentoView
 from mainerp.ui.views.venda_view import VendaView
 
 logger = logging.getLogger(__name__)
+
+# Espaço entre ícone e texto na barra lateral (unidades da grade de 24 do ícone;
+# 16 equivale a 12 px com o ícone de 18 px).
+FOLGA_ICONE_NAVEGACAO = 16
+TAMANHO_SIMBOLO = 28
 
 
 class StatusBarWidget(QWidget):
@@ -165,63 +171,106 @@ class MainWindow(QMainWindow):
 
         nav_layout = QVBoxLayout(nav_frame)
         nav_layout.setSpacing(0)
-        nav_layout.setContentsMargins(0, 8, 0, 8)
+        nav_layout.setContentsMargins(0, 10, 0, 8)
+        cores = cores_ativas()
 
-        # Título da aplicação
-        titulo = QLabel("PLUMA")
-        titulo.setProperty("class", "sidebar-title")
-        titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        # REMOVA O STYLESHEET INLINE
-        nav_layout.addWidget(titulo)
+        # Cabeçalho: símbolo e marca Pluma
+        cabecalho = QHBoxLayout()
+        cabecalho.setContentsMargins(16, 4, 16, 10)
+        cabecalho.setSpacing(8)
+        simbolo = QLabel()
+        simbolo.setProperty("class", "sidebar-simbolo")
+        simbolo.setPixmap(
+            pixmap_simbolo_navegacao(cores, TAMANHO_SIMBOLO, self.devicePixelRatioF())
+        )
+        cabecalho.addWidget(simbolo)
+        marca = QLabel("Pluma")
+        marca.setProperty("class", "sidebar-marca")
+        cabecalho.addWidget(marca)
+        cabecalho.addStretch()
+        nav_layout.addLayout(cabecalho)
+        nav_layout.addWidget(self._divisor_navegacao())
 
-        # Grupo de botões de navegação
+        # A posição em nav_buttons corresponde ao índice da tela no stacked_widget.
         self.nav_button_group = QButtonGroup(self)
         self.nav_buttons = []
+        secoes = (
+            (
+                "Movimento",
+                [
+                    ("shopping-cart", "Vendas"),
+                    ("clipboard-check", "Condicionais"),
+                    ("clipboard-list", "Pedidos"),
+                    ("wallet", "Recebimentos"),
+                    ("rotate-ccw", "Devoluções"),
+                ],
+            ),
+            (
+                "Cadastros",
+                [
+                    ("users", "Clientes"),
+                    ("package", "Produtos"),
+                    ("truck", "Fornecedores"),
+                ],
+            ),
+        )
+        for titulo, itens in secoes:
+            nav_layout.addWidget(self._secao_navegacao(titulo))
+            for nome_icone, texto in itens:
+                nav_layout.addWidget(self._botao_navegacao(nome_icone, texto, cores))
 
-        # Ícones e textos para os botões
-        nav_items = [
-            ("shopping-cart", "VENDAS"),
-            ("clipboard-check", "CONDICIONAL"),
-            ("clipboard-list", "PEDIDOS"),
-            ("wallet", "RECEBIMENTOS"),
-            ("rotate-ccw", "DEVOLUÇÕES"),
-            ("users", "CLIENTES"),
-            ("package", "PRODUTOS"),
-            ("truck", "FORNECEDORES"),
-            ("settings", "CONFIGURAÇÕES"),
-        ]
-
-        cores = cores_ativas()
-        for nome_icone, text in nav_items:
-            btn = QPushButton(text)
-            btn.setIcon(icone(nome_icone, cores.nav_text, cores.button_semantic_text))
-            btn.setIconSize(
-                QSize(
-                    DIMENSOES.tamanho_icone_navegacao, DIMENSOES.tamanho_icone_navegacao
-                )
-            )
-            btn.setProperty("class", "nav-button")
-            btn.setCheckable(True)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            # REMOVA O STYLESHEET INLINE - será aplicado pelo tema
-            self.nav_button_group.addButton(btn)
-            self.nav_buttons.append(btn)
-            nav_layout.addWidget(btn)
-
-        # Espaço flexível no final
         nav_layout.addStretch()
 
-        self.about_updates_button = QPushButton("SOBRE")
-        self.about_updates_button.setIcon(icone("info", cores.nav_text))
-        self.about_updates_button.setIconSize(
-            QSize(DIMENSOES.tamanho_icone_navegacao, DIMENSOES.tamanho_icone_navegacao)
+        # Sistema, no rodapé
+        nav_layout.addWidget(self._divisor_navegacao())
+        nav_layout.addWidget(self._secao_navegacao("Sistema"))
+        nav_layout.addWidget(self._botao_navegacao("settings", "Configurações", cores))
+        self.about_updates_button = self._botao_navegacao(
+            "info", "Sobre", cores, navegavel=False
         )
-        self.about_updates_button.setProperty("class", "nav-button")
-        self.about_updates_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.about_updates_button.clicked.connect(self._mostrar_sobre_atualizacoes)
         nav_layout.addWidget(self.about_updates_button)
+        versao = QLabel(f"v{obter_config().APP_VERSION}")
+        versao.setProperty("class", "sidebar-versao")
+        nav_layout.addWidget(versao)
 
         return nav_frame
+
+    @staticmethod
+    def _divisor_navegacao() -> QFrame:
+        divisor = QFrame()
+        divisor.setProperty("class", "sidebar-divisor")
+        divisor.setFixedHeight(DIMENSOES.borda)
+        return divisor
+
+    @staticmethod
+    def _secao_navegacao(titulo: str) -> QLabel:
+        rotulo = QLabel(titulo.upper())
+        rotulo.setProperty("class", "sidebar-secao")
+        return rotulo
+
+    def _botao_navegacao(
+        self, nome_icone: str, texto: str, cores, navegavel: bool = True
+    ) -> QPushButton:
+        """Botão da barra lateral; os navegáveis entram em nav_buttons."""
+        botao = QPushButton(texto)
+        botao.setIcon(
+            icone(
+                nome_icone,
+                cores.nav_text,
+                cores.button_semantic_text,
+                folga=FOLGA_ICONE_NAVEGACAO,
+            )
+        )
+        tamanho = DIMENSOES.tamanho_icone_navegacao
+        botao.setIconSize(QSize(tamanho * (24 + FOLGA_ICONE_NAVEGACAO) // 24, tamanho))
+        botao.setProperty("class", "nav-button")
+        botao.setCursor(Qt.CursorShape.PointingHandCursor)
+        if navegavel:
+            botao.setCheckable(True)
+            self.nav_button_group.addButton(botao)
+            self.nav_buttons.append(botao)
+        return botao
 
     def _mostrar_sobre_atualizacoes(self):
         dialog = SobreAtualizacoesDialog(self)

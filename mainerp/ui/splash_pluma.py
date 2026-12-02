@@ -68,6 +68,32 @@ def _criar_svg(cores: CoresTema) -> bytes:
     return svg.encode("utf-8")
 
 
+def pixmap_simbolo_navegacao(cores: CoresTema, tamanho: int, escala: float) -> QPixmap:
+    """Símbolo Pluma para a barra lateral, que é escura nos dois temas.
+
+    Usa as cores da navegação e recorta o desenho à área do símbolo.
+    """
+    svg = SIMBOLO_SVG.format(
+        cor_inicio=cores.nav_indicator,
+        cor_meio=cores.nav_indicator,
+        cor_fim=cores.nav_text,
+        cor_traco=cores.nav_bg,
+    )
+    renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
+    largura = SVG_CAIXA_X[1] - SVG_CAIXA_X[0]
+    altura = SVG_CAIXA_Y[1] - SVG_CAIXA_Y[0]
+    renderer.setViewBox(QRectF(SVG_CAIXA_X[0], SVG_CAIXA_Y[0], largura, altura))
+    renderer.setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
+    pixmap = QPixmap(round(tamanho * escala), round(tamanho * escala))
+    pixmap.setDevicePixelRatio(escala)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    renderer.render(painter, QRectF(0, 0, tamanho, tamanho))
+    painter.end()
+    return pixmap
+
+
 class PlumaSplash(QSplashScreen):
     """Splash com símbolo, marca, barra de progresso e mensagem da etapa."""
 

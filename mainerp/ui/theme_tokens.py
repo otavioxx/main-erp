@@ -22,6 +22,9 @@ class CoresTema:
     nav_bg: str
     nav_hover: str
     nav_text: str
+    nav_active: str
+    nav_indicator: str
+    nav_section: str
     accent: str
     accent_hover: str
     accent_text: str
@@ -65,6 +68,7 @@ CLARO = CoresTema(
     text_primary="#1F2933", text_secondary="#4B5A6A", text_muted="#5C6875",
     text_disabled="#5C6875", surface_disabled="#F5F7FA",
     nav_bg="#0B2A4A", nav_hover="#14406E", nav_text="#DCE6F0",
+    nav_active="#1A4A7A", nav_indicator="#87BDF5", nav_section="#9DB2C8",
     accent="#1565A8", accent_hover="#0F5290", accent_text="#1565A8", focus="#1565A8",
     selection_bg="#CFE3F6", selection_text="#0B2A4A", hover_bg="#E8F0F8",
     success_text="#1E6B30", success_bg="#E3F4E7", success_border="#8CCB9A",
@@ -79,6 +83,7 @@ ESCURO = CoresTema(
     text_primary="#E1E6EB", text_secondary="#AEB8C2", text_muted="#A0AFBE",
     text_disabled="#A0AFBE", surface_disabled="#2A313A",
     nav_bg="#121A23", nav_hover="#1C2A3A", nav_text="#C9D3DD",
+    nav_active="#1F3A57", nav_indicator="#87BDF5", nav_section="#9DB2C8",
     accent="#2B6CB0", accent_hover="#2F78C4", accent_text="#87BDF5", focus="#87BDF5",
     selection_bg="#1F4E79", selection_text="#FFFFFF", hover_bg="#2D3640",
     success_text="#6FCF86", success_bg="#1F3A28", success_border="#2F6B43",

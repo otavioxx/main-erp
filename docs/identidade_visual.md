@@ -31,8 +31,13 @@ Princípios:
 
 ## Navegação e densidade
 
-A navegação lateral usa itens compactos com ícone e texto, faixa reta no item ativo
-e contorno visível para foco de teclado. A largura permanece em 220 unidades Qt para
+A navegação lateral tem no topo o símbolo e a marca Pluma e agrupa os itens em
+seções: **Movimento** (Vendas, Condicionais, Pedidos, Recebimentos, Devoluções),
+**Cadastros** (Clientes, Produtos, Fornecedores) e, no rodapé, **Sistema**
+(Configurações, Sobre e a versão). Os nomes usam só a inicial maiúscula, com 12 px
+entre o ícone e o texto. O item ativo tem fundo `nav_active`, faixa de 3 px em
+`nav_indicator` e texto branco em negrito; o foco de teclado é um contorno tracejado
+em `nav_indicator`, diferente da seleção. A largura permanece em 220 unidades Qt para
 acomodar os rótulos; a altura dos itens medida no Windows a 100% foi de 32 unidades.
 O preenchimento vertical de botões, campos e listas suspensas foi reduzido. A fonte
 base permanece Segoe UI 12 pt e as linhas das sete listagens permanecem em 22 unidades:
@@ -109,6 +114,9 @@ uma revisão detalhada de interações e dados representativos.
 | `nav_bg` | `#0B2A4A` | `#121A23` | Barra lateral |
 | `nav_hover` | `#14406E` | `#1C2A3A` | Item ativo ou sob o mouse |
 | `nav_text` | `#DCE6F0` | `#C9D3DD` | Texto da navegação |
+| `nav_active` | `#1A4A7A` | `#1F3A57` | Fundo do item ativo |
+| `nav_indicator` | `#87BDF5` | `#87BDF5` | Faixa do item ativo, foco e símbolo |
+| `nav_section` | `#9DB2C8` | `#9DB2C8` | Rótulos de seção e versão |
 
 ### Cor de acento
 

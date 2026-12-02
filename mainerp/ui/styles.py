@@ -513,14 +513,33 @@ class ConstrutorEstilos:
             border-right: {self.dimensoes.borda}px solid {self.cores.border_primary};
         }}
 
-        /* Título da sidebar */
-        QLabel[class="sidebar-title"] {{
-            font-size: 22px;
-            font-weight: bold;
+        /* Cabeçalho: símbolo e marca Pluma */
+        QLabel[class="sidebar-marca"] {{
+            font-size: 19px;
+            font-weight: 600;
             color: {self.cores.tokens.nav_text};
-            padding: 8px;
-            border-bottom: {self.dimensoes.borda}px solid {self.cores.border_primary};
-            margin-bottom: 8px;
+            background-color: transparent;
+        }}
+        QLabel[class="sidebar-simbolo"] {{
+            background-color: transparent;
+        }}
+        QFrame[class="sidebar-divisor"] {{
+            background-color: {self.cores.tokens.nav_hover};
+            border: none;
+        }}
+
+        /* Rótulos das seções (Movimento, Cadastros, Sistema) e versão */
+        QLabel[class="sidebar-secao"] {{
+            color: {self.cores.tokens.nav_section};
+            font-size: 10px;
+            font-weight: 600;
+            padding: 14px 16px 4px 16px;
+            background-color: transparent;
+        }}
+        QLabel[class="sidebar-versao"] {{
+            color: {self.cores.tokens.nav_section};
+            font-size: 10px;
+            padding: 2px 16px 0px 16px;
             background-color: transparent;
         }}
 
@@ -529,11 +548,11 @@ class ConstrutorEstilos:
             background-color: transparent;
             color: {self.cores.tokens.nav_text};
             border: {self.dimensoes.borda}px solid transparent;
-            border-left: 4px solid transparent;
-            padding: 5px 10px;
+            border-left: 3px solid transparent;
+            padding: 5px 12px;
             text-align: left;
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 400;
             border-radius: {self.dimensoes.raio}px;
             margin: 0;
         }}
@@ -544,16 +563,16 @@ class ConstrutorEstilos:
         }}
 
         QPushButton[class="nav-button"]:checked {{
-            background-color: {self.cores.tokens.nav_hover};
-            border-left-color: {self.cores.tokens.nav_text};
+            background-color: {self.cores.tokens.nav_active};
+            border-left-color: {self.cores.tokens.nav_indicator};
             color: {self.cores.tokens.button_semantic_text};
             font-weight: 600;
         }}
 
         QPushButton[class="nav-button"]:focus {{
-            border-top-color: {self.cores.tokens.nav_text};
-            border-right-color: {self.cores.tokens.nav_text};
-            border-bottom-color: {self.cores.tokens.nav_text};
+            border-top: {self.dimensoes.borda}px dashed {self.cores.tokens.nav_indicator};
+            border-right: {self.dimensoes.borda}px dashed {self.cores.tokens.nav_indicator};
+            border-bottom: {self.dimensoes.borda}px dashed {self.cores.tokens.nav_indicator};
         }}
 
         QPushButton[class="nav-button"]:pressed {{

@@ -28,6 +28,7 @@ As alterações são organizadas nas categorias:
 - Os botões comuns ganharam fundo azul claro e ficaram fáceis de distinguir dos desabilitados.
 - As listagens abrem com a primeira linha selecionada.
 - A coluna Cor das tabelas de produtos ficou mais larga e mostra cores com até 20 caracteres sem cortar.
+- Barra lateral reorganizada: símbolo da Pluma no topo, telas agrupadas em Movimento e Cadastros, Configurações e Sobre no rodapé junto da versão, nomes sem caixa alta e item ativo mais visível.
 - Os botões que dependem de um registro ficam desabilitados até que um registro seja selecionado e quando a situação dele não permite a ação.
 - Em Clientes, Fornecedores e Produtos, Inativar e Reativar viraram um único botão, que muda conforme o registro selecionado.
 - A tecla Delete exclui, cancela ou inativa o registro selecionado na lista, sempre com confirmação.
