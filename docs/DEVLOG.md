@@ -2,6 +2,30 @@
 
 ## 2026-12-02
 
+### Tela Configurações redesenhada
+
+- Decisões do usuário: página única em cartões (Empresa e Logo à esquerda; Backup e restauração, Aparência e Devoluções à direita), sem modo Editar, tema aplicado com reinício, mais informações de backup, cartão próprio para a logo e endereço separado em partes.
+- Título "Configurações" com `class="title"`, como nas outras telas; saíram o ícone, o subtítulo, os botões Editar/Cancelar/Salvar, "Salvar tema" e "Salvar prazo" e os estilos `configuracao-title` e `modoEmpresa`.
+- Campos sempre editáveis. `_estado_atual()` é comparado com o estado salvo; havendo diferença aparece a barra "Há alterações não salvas" (`config-barra-salvar`), com Descartar e "Salvar alterações", que grava empresa, prazo e tema de uma vez. CNPJ, telefone e CEP são comparados pelos dígitos. Se o prazo ou o tema não forem gravados, a escolha fica na tela e a barra continua visível.
+- `confirmar_saida()` pergunta (Salvar, Descartar ou Cancelar) ao trocar de tela pela navegação (`MainWindow._selecionar_aba`) e ao fechar o sistema (`closeEvent`). A pergunta fica em `perguntar_saida`, substituída nos testes.
+- Tema em botões de opção. Ao salvar outro tema, o sistema oferece reiniciar: sai com o código 100, que o launcher já usa para reabrir após restaurar backup. A mensagem de `reiniciar_aplicacao` (sem launcher) ficou genérica.
+- Backup: último backup (manual ou automático, `ultimo_backup()` em `backup_dialog.py`, agora usada também pela tela Sobre), quantidade de cópias automáticas e último backup manual, atualizados ao exibir a tela. Botões "Fazer backup agora", "Restaurar…" e "Abrir pasta de backups" (`pasta_backups_automaticos()`), com largura pelo texto.
+- Logo: prévia clicável, "Escolher imagem…" (recusa arquivos que não abrem como imagem) e "Remover", desativado sem logo; a remoção só vale ao salvar.
+- Endereço: migração 6 (aditiva) adiciona `logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf` e `cep` à tabela `empresa` (`COLUNAS_ENDERECO_EMPRESA`). `empresa.endereco` continua sendo o que os PDFs leem e passa a ser montado pelas partes (`Empresa.endereco_montado`, ex.: "RUA A, 10, SALA 2 - CENTRO - SANTOS/SP - CEP 11010-000"), então os relatórios não mudaram. O texto antigo não é dividido na migração: a tela o coloca em Logradouro e mostra uma orientação para separar.
+- `Empresa.buscar` usava `SELECT *` com argumentos posicionais; passou a listar as colunas que existem na tabela, para não quebrar com colunas novas nem com bancos de esquema anterior (os testes de relatórios usam bancos nos esquemas 3 e 4).
+- Testes: `tests/test_config_view.py` (novo, substitui os testes da tela em `test_themes_ui.py`) e migração 6 em `test_database_migrations.py`. As janelas falsas de `test_automatic_backup.py` e `test_manual_backup.py` ganharam `config_view`.
+- No Windows em modo offscreen sem `QT_QPA_FONTDIR`, os botões do backup ficam 64 px menores que o `sizeHint` e o teste de largura falha; com as fontes do Windows ou na plataforma nativa passa.
+
+### Tela Sobre redesenhada
+
+- Decisões do usuário: três abas, texto de apresentação aprovado, sem o nome do desenvolvedor na tela, pasta de dados fora do texto copiado para o suporte, histórico com as 5 últimas versões.
+- Cabeçalho com o símbolo (`pixmap_simbolo`, novo em `splash_pluma.py`, que divide o recorte com `pixmap_simbolo_navegacao`), nome, lema e selo da versão com a data do CHANGELOG. Estilos `sobre-*` no QSS central (`styles.py`).
+- Abas: Visão geral (apresentação, seis funcionalidades com ícone, suporte com e-mail na cor de acento do tema, legível também no escuro), Novidades (notas da versão atual; "Ver histórico de versões" mostra as 5 últimas publicadas, sem [Unreleased]) e Informações técnicas (versão, esquema do banco, último backup manual ou automático, sistema operacional, Python/Qt/PyQt, pasta de dados com "Abrir pasta de dados").
+- "Copiar informações" (também na Visão geral) põe na área de transferência um texto para o e-mail de suporte, sem a pasta de dados, e confirma ao lado do botão. Funções puras testáveis: `notas_da_versao`, `historico_recente`, `coletar_informacoes`, `texto_para_suporte`.
+- Texto corrigido em relação ao protótipo: o recebimento de pedido atualiza só o estoque (não o custo), conforme `pedido_utils.py`.
+- Testes em `tests/test_about_updates_dialog.py`. Validação: Ruff, Pyright `basic` (3.10) e 813 testes aprovados (3 pulados).
+- Incidente: a primeira versão do teste de `coletar_informacoes` rodou no processo do pytest sem `MAINERP_DATA` e abriu o banco real do PC de desenvolvimento (`%LOCALAPPDATA%\MainERP\dados\erp.db`), aplicando a migração 5 (não publicada; só cria tabelas). O sistema gerou `pre_migracao_v4_para_v5_20261202_194813.db`. O teste passou a substituir `_esquema_banco` e `_ultimo_backup`. Com autorização do usuário, o banco v5 foi guardado como `erp_v5_migrado_por_teste_20261202.db` e o `pre_migracao_v4_para_v5_20261202_194813.db` (esquema 4, `integrity_check` ok, mesmas 351 vendas) voltou a ser o `erp.db`.
+
 ### Campos de data com máscara
 
 - Novo `CampoData` (`mainerp/ui/formulario.py`), usado nos 14 campos de data: filtros de período de Vendas, Pedidos, Condicionais, Devoluções e Recebimentos, relatórios de Vendas e Condicionais, data prevista da condicional, primeiro vencimento do pagamento e data do recebimento. Placeholder "DD/MM/AAAA" e limite de 10 caracteres ficam no componente.

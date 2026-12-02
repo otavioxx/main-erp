@@ -12,7 +12,10 @@ monetárias `REAL` e seus gatilhos, preservando os valores em centavos existente
 Versões anteriores não são compatíveis com o banco migrado. A migração 5
 adiciona as tabelas de devoluções e vales-troca sem alterar os dados existentes;
 backups de esquemas anteriores continuam válidos e recebem essas tabelas ao
-serem migrados.
+serem migrados. A migração 6 adiciona à tabela `empresa` as partes do endereço
+(`logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf` e `cep`);
+`empresa.endereco` é mantido e passa a guardar o endereço montado a partir das
+partes, que é o que os PDFs usam.
 
 Antes de migrar um banco existente com tabelas, é criado um backup em
 `dados\backups\pre_migracao_*.db`.

@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from mainerp.data.database import Database, MigracaoError
+from mainerp.data.database import COLUNAS_ENDERECO_EMPRESA, Database, MigracaoError
 from mainerp.data.models import base_model
 from mainerp.data.models.produto import Produto
 
@@ -13,6 +13,10 @@ class DatabaseEsquema3(Database):
 
 class DatabaseEsquema4(Database):
     MIGRACOES = Database.MIGRACOES[:4]
+
+
+class DatabaseEsquema5(Database):
+    MIGRACOES = Database.MIGRACOES[:5]
 
 
 COLUNAS_REAIS = {
@@ -404,7 +408,7 @@ def test_migracao_5_cria_tabelas_de_devolucao_e_preserva_dados(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         }
-        assert banco.versao_esquema() == 5
+        assert banco.versao_esquema() == Database.MIGRACOES[-1][0]
         assert TABELAS_DEVOLUCAO <= tabelas
         assert conn.execute("SELECT total_centavos FROM vendas").fetchone() == (1234,)
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -417,7 +421,7 @@ def test_migracao_5_cria_tabelas_de_devolucao_e_preserva_dados(tmp_path):
         assert {"idx_devolucoes_venda", "idx_movimentos_vale_vale"} <= indices
     finally:
         banco.close_connection()
-    assert list((tmp_path / "backups").glob("pre_migracao_v4_para_v5_*.db"))
+    assert list((tmp_path / "backups").glob("pre_migracao_v4_para_v*.db"))
 
 
 def _base_com_devolucao(conn):
@@ -505,3 +509,28 @@ def test_tabelas_de_devolucao_recusam_dados_invalidos(tmp_path, sql):
             conn.execute(sql)
     finally:
         banco.close_connection()
+
+
+def test_migracao_6_separa_endereco_da_empresa_sem_alterar_dados(tmp_path):
+    caminho = tmp_path / "esquema5.db"
+    banco = DatabaseEsquema5(str(caminho))
+    conn = banco.get_connection()
+    conn.execute(
+        "INSERT INTO empresa (id, nome, endereco) VALUES (1, 'LOJA', 'RUA A, 10')"
+    )
+    conn.commit()
+    banco.close_connection()
+
+    banco = Database(str(caminho))
+    try:
+        conn = banco.get_connection()
+        assert banco.versao_esquema() == 6
+        colunas = banco._colunas(conn.cursor(), "empresa")
+        assert set(COLUNAS_ENDERECO_EMPRESA) <= set(colunas)
+        linha = conn.execute(
+            "SELECT nome, endereco, logradouro, cidade, cep FROM empresa"
+        ).fetchone()
+        assert linha == ("LOJA", "RUA A, 10", "", "", "")
+    finally:
+        banco.close_connection()
+    assert list((tmp_path / "backups").glob("pre_migracao_v5_para_v6_*.db"))

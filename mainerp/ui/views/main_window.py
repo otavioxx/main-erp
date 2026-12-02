@@ -319,6 +319,16 @@ class MainWindow(QMainWindow):
 
     def _selecionar_aba(self, index):
         """Seleciona a aba pelo índice"""
+        saindo_das_configuracoes = (
+            self.stacked_widget.currentWidget() is self.config_view
+            and self.stacked_widget.widget(index) is not self.config_view
+        )
+        if saindo_das_configuracoes and not self.config_view.confirmar_saida():
+            indice_config = self.stacked_widget.indexOf(self.config_view)
+            if 0 <= indice_config < len(self.nav_buttons):
+                self.nav_buttons[indice_config].setChecked(True)
+            return
+
         # Atualizar botão de navegação
         if 0 <= index < len(self.nav_buttons):
             self.nav_buttons[index].setChecked(True)
@@ -364,6 +374,10 @@ class MainWindow(QMainWindow):
                 self.status_bar.showMessage(
                     "Aguarde a conclusão do backup automático para fechar..."
                 )
+            return
+
+        if not self.config_view.confirmar_saida():
+            event.ignore()
             return
 
         self.backup_automatico.parar()

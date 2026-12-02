@@ -262,6 +262,7 @@ def test_fechamento_reinicia_agendamento_somente_se_interrompido(monkeypatch, ce
     )
     janela = SimpleNamespace(
         backup_automatico=service,
+        config_view=SimpleNamespace(confirmar_saida=lambda: True),
         _mostrar_dialogo_backup=lambda: MainWindow._mostrar_dialogo_backup(
             cast(MainWindow, janela)
         ),
@@ -328,7 +329,9 @@ def test_fechamento_cancelado_reativa_timer_real(tmp_path, monkeypatch):
     service = BackupAutomatico(tmp_path / "erp.db")
     service.iniciar()
     janela = SimpleNamespace(
-        backup_automatico=service, _mostrar_dialogo_backup=lambda: False
+        backup_automatico=service,
+        config_view=SimpleNamespace(confirmar_saida=lambda: True),
+        _mostrar_dialogo_backup=lambda: False,
     )
     monkeypatch.setattr(BackupDialog, "should_show_dialog", lambda: True)
     evento = QCloseEvent()

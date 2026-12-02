@@ -255,7 +255,7 @@ def verificar_instancia_unica_simples(nome_aplicacao):
 
 
 def reiniciar_aplicacao():
-    """Reabre o sistema após restaurar um backup.
+    """Reabre o sistema após restaurar um backup ou trocar o tema.
 
     Com o launcher (uso normal) basta sair com EXIT_REINICIAR: ele espera este
     processo terminar e abre de novo, já aplicando qualquer atualização.
@@ -267,7 +267,7 @@ def reiniciar_aplicacao():
     QMessageBox.information(
         None,
         "Reinício Necessário",
-        "Abra o sistema novamente para concluir a restauração.",
+        "Abra o sistema novamente para concluir a operação.",
     )
 
 

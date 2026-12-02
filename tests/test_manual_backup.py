@@ -190,6 +190,7 @@ def test_fechamento_nao_dispensa_dialogo_ao_perder_backup_recente(
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args))
     monkeypatch.setattr(app, "quit", lambda: operacoes.append("quit"))
     janela = SimpleNamespace(
+        config_view=SimpleNamespace(confirmar_saida=lambda: True),
         backup_automatico=SimpleNamespace(
             em_execucao=False,
             parar=lambda: operacoes.append("parar"),
