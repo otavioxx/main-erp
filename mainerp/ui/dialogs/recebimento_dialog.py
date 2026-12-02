@@ -30,7 +30,11 @@ from mainerp.domain.utils.helpers import (
     formatar_data,
     formatar_moeda,
 )
-from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.formulario import (
+    DICA_DATA_INVALIDA,
+    configurar_botoes_formulario,
+    marcar_campo_invalido,
+)
 from mainerp.ui.styles import definir_estado_visual
 from mainerp.ui.theme_tokens import DIMENSOES
 
@@ -84,7 +88,6 @@ class RecebimentoDialog(QDialog):
     def _criar_info_duplicata(self, layout):
         """Cria seção de informações"""
         info_group = QGroupBox("Informações da Duplicata")
-        info_group.setProperty("class", "clean-group")
 
         info_layout = QVBoxLayout()
         info_layout.setContentsMargins(8, 12, 8, 12)
@@ -107,7 +110,6 @@ class RecebimentoDialog(QDialog):
     def _criar_dados_recebimento(self, layout):
         """Cria seção de dados do recebimento"""
         valor_group = QGroupBox("Recebimento")
-        valor_group.setProperty("class", "clean-group")
 
         valor_layout = QVBoxLayout()
         valor_layout.setContentsMargins(8, 12, 8, 12)
@@ -121,15 +123,12 @@ class RecebimentoDialog(QDialog):
         editor_valor = self.valor_recebido_input.findChild(QLineEdit)
         if editor_valor is None:
             raise RuntimeError("Campo numérico de recebimento sem editor de texto.")
-        editor_valor.setTextMargins(
-            DIMENSOES.espacamento, 0, DIMENSOES.espacamento, 0
-        )
+        editor_valor.setTextMargins(DIMENSOES.espacamento, 0, DIMENSOES.espacamento, 0)
         self.valor_recebido_input.valueChanged.connect(self._verificar_diferenca_valor)
         valor_layout.addWidget(self.valor_recebido_input)
 
         # Label para mostrar diferença
         self.diferenca_label = QLabel("")
-        self.diferenca_label.setProperty("class", "info-label")
         self.diferenca_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.diferenca_label.setVisible(False)
         valor_layout.addWidget(self.diferenca_label)
@@ -214,21 +213,9 @@ class RecebimentoDialog(QDialog):
         """Valida data em tempo real"""
         data_texto = self.data_recebimento.text().strip()
         if data_texto and _converter_data(data_texto) is None:
-            self._marcar_campo_erro(self.data_recebimento)
+            marcar_campo_invalido(self.data_recebimento, DICA_DATA_INVALIDA)
         else:
-            self._limpar_campo_erro(self.data_recebimento)
-
-    def _marcar_campo_erro(self, campo):
-        """Marca campo com erro"""
-        campo.setProperty("class", "error")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
-
-    def _limpar_campo_erro(self, campo):
-        """Remove erro do campo"""
-        campo.setProperty("class", "")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
+            marcar_campo_invalido(self.data_recebimento, None)
 
     def _verificar_e_aceitar(self):
         """Valida dados antes de aceitar"""
@@ -326,12 +313,12 @@ class RecebimentoDialog(QDialog):
         btn_confirmar = msg_box.addButton("Confirmar", QMessageBox.ButtonRole.YesRole)
         if btn_confirmar is None:
             raise RuntimeError("Não foi possível criar o botão de confirmação.")
-        btn_confirmar.setProperty("class", "primary-button")
+        btn_confirmar.setProperty("class", "primary")
 
         btn_corrigir = msg_box.addButton("Corrigir", QMessageBox.ButtonRole.NoRole)
         if btn_corrigir is None:
             raise RuntimeError("Não foi possível criar o botão de correção.")
-        btn_corrigir.setProperty("class", "secondary-button")
+        btn_corrigir.setProperty("class", "secondary")
 
         # Definir botão padrão
         msg_box.setDefaultButton(btn_corrigir)

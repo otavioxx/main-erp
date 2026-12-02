@@ -100,7 +100,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 ### Persistência e tratamento de falhas
 
-- [ ] Criar migração SQLite aditiva para registrar devoluções e movimentações de vale-troca vinculadas às vendas e clientes.
+- [x] Criar migração SQLite aditiva para registrar devoluções e movimentações de vale-troca vinculadas às vendas e clientes.
 - [ ] Tornar atômicas as operações de venda, devolução, estoque, parcelas e vale-troca, além do recebimento de pedidos e conversão de condicionais; qualquer falha deve reverter todas as etapas.
 - [ ] Remover ou alinhar o método legado de criação de tabelas de condicionais ao esquema versionado.
 - [ ] Validar identificadores dinâmicos (tabelas, campos e ordenação) nos utilitários SQL; valores já devem continuar parametrizados.
@@ -187,9 +187,11 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 **Objetivo:** priorizar recursos que melhorem a operação diária das pequenas empresas.
 
-- [ ] **Prioridade alta:** registrar devoluções parciais vinculadas à venda original, com retorno dos itens ao estoque.
+- [x] **Prioridade alta:** registrar devoluções parciais vinculadas à venda original, com retorno dos itens ao estoque.
+  - [x] Vendas à vista, com ressarcimento em dinheiro, Pix ou cartão, comprovante e prazo configurável.
+  - [x] Vendas no crediário, com abatimento das parcelas em aberto pelo saldo real.
 - [ ] **Prioridade alta:** emitir e resgatar vales-troca vinculados ao cliente, com saldo auditável, uso parcial e reversão em vendas canceladas.
-- [ ] **Prioridade alta:** conciliar devoluções de vendas a prazo com parcelas em aberto e o valor já pago antes de emitir crédito.
+- [x] **Prioridade alta:** conciliar devoluções de vendas a prazo com parcelas em aberto e o valor já pago antes de emitir crédito.
 - [ ] **Prioridade alta:** testar devolução, estoque, crediário, saldo do vale e cancelamento da venda.
 - [ ] **Prioridade alta:** configurar estoque mínimo por produto e listar itens para reposição, considerando pedidos pendentes e fornecedor; criação do pedido continua manual.
 - [ ] **Prioridade alta:** destacar parcelas vencidas com dias de atraso e saldo em aberto por cliente.

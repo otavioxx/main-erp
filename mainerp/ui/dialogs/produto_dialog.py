@@ -101,7 +101,6 @@ class ProdutoDialog(QDialog):
     def _criar_grupo_info(self, layout):
         """Cria grupo de informações básicas"""
         grupo_info = QGroupBox("Informações do Produto")
-        grupo_info.setProperty("class", "clean-group")
 
         info_layout = QVBoxLayout()
         info_layout.setSpacing(6)
@@ -170,7 +169,6 @@ class ProdutoDialog(QDialog):
     def _criar_grupo_valores(self, layout):
         """Cria grupo de valores e estoque"""
         grupo_valores = QGroupBox("Valores e Estoque")
-        grupo_valores.setProperty("class", "clean-group")
 
         valores_layout = QVBoxLayout()
         valores_layout.setSpacing(6)
@@ -214,7 +212,6 @@ class ProdutoDialog(QDialog):
     def _criar_grupo_entradas(self, layout):
         """Exibe as entradas de compra do produto em modo de somente leitura."""
         self.grupo_entradas = QGroupBox("Histórico de entradas")
-        self.grupo_entradas.setProperty("class", "clean-group")
         self.grupo_entradas.setMinimumWidth(280)
         grupo_layout = QVBoxLayout()
         grupo_layout.setSpacing(6)
@@ -269,7 +266,6 @@ class ProdutoDialog(QDialog):
     def _criar_grupo_fornecedor(self, layout):
         """Cria grupo de fornecedor"""
         grupo_fornecedor = QGroupBox("Fornecedor")
-        grupo_fornecedor.setProperty("class", "clean-group")
 
         fornecedor_layout = QVBoxLayout()
         fornecedor_layout.setSpacing(6)

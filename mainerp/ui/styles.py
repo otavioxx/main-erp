@@ -695,6 +695,21 @@ class ConstrutorEstilos:
             color: {self.cores.tokens.danger_text};
             font-weight: bold;
         }}
+        QLabel[class="subtitle"] {{
+            color: {self.cores.text_primary};
+            font-size: {self.fonte.tamanho_medio}px;
+            font-weight: 500;
+        }}
+        QLabel[class="valor-total"] {{
+            color: {self.cores.text_primary};
+            font-size: {self.fonte.tamanho_medio}px;
+            font-weight: bold;
+        }}
+        QLineEdit[class="error"], QLineEdit[class="error"]:focus {{
+            border: {self.dimensoes.borda}px solid {self.cores.tokens.danger_text};
+            background-color: {self.cores.tokens.danger_bg};
+            color: {self.cores.text_primary};
+        }}
         QLabel[estiloVisual="backup-status"] {{
             font-size: {self.fonte.tamanho_pequeno}px;
         }}
@@ -790,12 +805,14 @@ class ConstrutorEstilos:
         )
 
 
-def definir_estado_visual(widget: QWidget, estado: str) -> None:
-    if estado not in ("acento", "sucesso", "erro"):
+def definir_estado_visual(widget: QWidget, estado: str | None) -> None:
+    """Aplica um estado visual ao widget; ``None`` volta ao estilo normal."""
+    if estado is not None and estado not in ("acento", "sucesso", "erro"):
         raise ValueError(f"Estado visual desconhecido: {estado!r}")
-    if widget.property("estadoVisual") == estado:
+    valor = estado or ""
+    if (widget.property("estadoVisual") or "") == valor:
         return
-    widget.setProperty("estadoVisual", estado)
+    widget.setProperty("estadoVisual", valor)
     style = widget.style()
     if style is not None:
         style.unpolish(widget)

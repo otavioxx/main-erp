@@ -7,7 +7,6 @@ from PyQt6.QtWidgets import (
     QInputDialog,
     QLineEdit,
     QMessageBox,
-    QSpinBox,
     QTableWidgetItem,
 )
 
@@ -26,6 +25,7 @@ from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
 from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
+from mainerp.ui.dialogs.quantidade_dialog import nome_com_variacao, solicitar_quantidade
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.theme_tokens import DIMENSOES
 
@@ -126,65 +126,36 @@ class _VendaDialogOperations(ComponentMixin):
             )
             return
 
-        # Diálogo de quantidade
-        quantidade_dialog = QInputDialog(self)
-
-        quantidade_dialog.setWindowTitle("Quantidade")
-
-        nome_completo = produto.nome
-        if hasattr(produto, "cor") and produto.cor:
-            nome_completo += f" {produto.cor}"
-        if hasattr(produto, "tamanho") and produto.tamanho:
-            nome_completo += f" {produto.tamanho}"
-
-        quantidade_dialog.setLabelText(nome_completo)
-        quantidade_dialog.setIntValue(1)
-        quantidade_dialog.setIntMinimum(1)
-        quantidade_dialog.setIntMaximum(estoque_disponivel)
-        quantidade_dialog.setIntStep(1)
-        spinbox_quantidade = quantidade_dialog.findChild(QSpinBox)
-        if spinbox_quantidade is None:
-            raise RuntimeError("Diálogo de quantidade sem campo numérico.")
-        editor_quantidade = spinbox_quantidade.findChild(QLineEdit)
-        if editor_quantidade is None:
-            raise RuntimeError("Campo numérico de quantidade sem editor de texto.")
-        editor_quantidade.setTextMargins(
-            DIMENSOES.espacamento, 0, DIMENSOES.espacamento, 0
+        quantidade = solicitar_quantidade(
+            self,
+            nome_com_variacao(
+                produto.nome,
+                getattr(produto, "cor", None),
+                getattr(produto, "tamanho", None),
+            ),
+            estoque_disponivel,
         )
-
-        quantidade_dialog.setWindowFlags(
-            Qt.WindowType.Dialog
-            | Qt.WindowType.CustomizeWindowHint
-            | Qt.WindowType.WindowTitleHint
-            | Qt.WindowType.WindowCloseButtonHint
-            | Qt.WindowType.MSWindowsFixedSizeDialogHint
+        if quantidade is None or not validar_quantidade(quantidade, estoque_disponivel):
+            return
+        preco_venda = solicitar_preco_venda(
+            produto.preco_venda, self, ajustar_recuo_campo=True
         )
+        if preco_venda is not None:
+            produto_venda = Produto(
+                id=produto.id,
+                nome=produto.nome,
+                preco_custo=produto.preco_custo,
+                preco_venda=preco_venda,
+                estoque=produto.estoque,
+                fornecedor_id=produto.fornecedor_id,
+                ativo=produto.ativo,
+                tamanho=produto.tamanho,
+                cor=produto.cor,
+                ea=produto.ea,
+                referencia=produto.referencia,
+            )
 
-        quantidade_dialog.setFixedSize(400, 150)
-
-        if quantidade_dialog.exec() == QDialog.DialogCode.Accepted:
-            quantidade = quantidade_dialog.intValue()
-
-            if validar_quantidade(quantidade, estoque_disponivel):
-                preco_venda = solicitar_preco_venda(
-                    produto.preco_venda, self, ajustar_recuo_campo=True
-                )
-                if preco_venda is not None:
-                    produto_venda = Produto(
-                        id=produto.id,
-                        nome=produto.nome,
-                        preco_custo=produto.preco_custo,
-                        preco_venda=preco_venda,
-                        estoque=produto.estoque,
-                        fornecedor_id=produto.fornecedor_id,
-                        ativo=produto.ativo,
-                        tamanho=produto.tamanho,
-                        cor=produto.cor,
-                        ea=produto.ea,
-                        referencia=produto.referencia,
-                    )
-
-                    self._adicionar_produto(produto_venda, quantidade)
+            self._adicionar_produto(produto_venda, quantidade)
 
     def _adicionar_produto(self, produto, quantidade):
         """Adiciona produto à venda"""

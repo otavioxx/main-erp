@@ -192,6 +192,77 @@ def test_tema_aplica_paleta_raio_e_estado_desabilitado(tema, cores):
     button.close()
 
 
+def test_toda_classe_visual_usada_tem_estilo():
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    aplicar_tema(app, "light")
+    usadas = {
+        classe
+        for arquivo in (ROOT / "mainerp" / "ui").rglob("*.py")
+        for classe in re.findall(
+            r'setProperty\(\s*"class",\s*"([^"]+)"\s*\)',
+            arquivo.read_text(encoding="utf-8"),
+        )
+    }
+    assert usadas
+    sem_estilo = sorted(c for c in usadas if f'[class="{c}"]' not in app.styleSheet())
+    assert not sem_estilo, sem_estilo
+
+
+@pytest.mark.parametrize("tema,cores", [("light", CLARO), ("dark", ESCURO)])
+def test_campo_invalido_destaca_explica_e_restaura(tema, cores):
+    from PyQt6.QtWidgets import QLineEdit
+
+    from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
+
+    app = QApplication.instance() or QApplication([])
+    aplicar_tema(app, tema)
+    campo = QLineEdit()
+    campo.setToolTip("Data inicial")
+    campo.resize(160, 30)
+    campo.show()
+    app.processEvents()
+    normal = campo.grab().toImage()
+
+    marcar_campo_invalido(campo, DICA_DATA_INVALIDA)
+    app.processEvents()
+    assert campo.property("class") == "error"
+    assert campo.toolTip() == DICA_DATA_INVALIDA
+    imagem = campo.grab().toImage()
+    centro = imagem.pixelColor(imagem.width() // 2, imagem.height() // 2)
+    assert centro.name().upper() == cores.danger_bg
+
+    marcar_campo_invalido(campo, None)
+    app.processEvents()
+    assert campo.property("class") == ""
+    assert campo.toolTip() == "Data inicial"
+    assert campo.grab().toImage() == normal
+    campo.close()
+
+
+def test_titulo_de_listagem_e_total_destacados():
+    from mainerp.ui.styles import ConfiguracaoFonte
+
+    app = QApplication.instance() or QApplication([])
+    aplicar_tema(app, "light")
+    medio = ConfiguracaoFonte().tamanho_medio
+    comum, titulo, total = QLabel("Texto"), QLabel("Clientes"), QLabel("R$ 0,00")
+    titulo.setProperty("class", "subtitle")
+    total.setProperty("class", "valor-total")
+    for label in (comum, titulo, total):
+        label.show()
+    app.processEvents()
+    assert titulo.font().pixelSize() == medio > comum.font().pixelSize()
+    assert total.font().pixelSize() == medio
+    assert total.font().bold() and not comum.font().bold()
+    for label in (titulo, total):
+        assert label.palette().color(QPalette.ColorRole.WindowText) == QColor(
+            CLARO.text_primary
+        )
+        label.close()
+    comum.close()
+
+
 def test_seletor_avisa_e_persiste_ou_mostra_erro(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     config = Config(str(tmp_path / "config.json"))
@@ -503,7 +574,7 @@ for create in constructors:
     widget.show()
     app.processEvents()
     if isinstance(widget, MainWindow):
-        assert len(widget.nav_buttons) == 8
+        assert len(widget.nav_buttons) == 9
         assert all(not botao.icon().isNull() for botao in widget.nav_buttons)
         assert not widget.about_updates_button.icon().isNull()
         widget.nav_buttons[1].click()
@@ -565,7 +636,7 @@ for tamanho in (12, 14):
         assert 28 <= controle.sizeHint().height() <= 34, (classe.__name__, controle.sizeHint().height())
         controle.close()
     assert janela.nav_bar.width() == DIMENSOES.largura_navegacao
-    assert len(janela.nav_buttons) == 8
+    assert len(janela.nav_buttons) == 9
     for indice, botao in enumerate(janela.nav_buttons):
         assert botao.height() <= 38, botao.height()
         assert botao.fontMetrics().horizontalAdvance(botao.text()) + botao.iconSize().width() + 30 <= botao.width(), (botao.text(), botao.width(), botao.fontMetrics().horizontalAdvance(botao.text()), botao.font().pointSize(), botao.font().pixelSize())
@@ -584,6 +655,7 @@ for tamanho in (12, 14):
         (janela.condicional_view, "tabela_condicionais"),
         (janela.pedido_view, "tabela_pedidos"),
         (janela.recebimento_view, "tabela_duplicatas"),
+        (janela.devolucao_view, "tabela"),
         (janela.cliente_view, "tabela_clientes"),
         (janela.produto_view, "tabela_produtos"),
         (janela.fornecedor_view, "tabela_fornecedores"),

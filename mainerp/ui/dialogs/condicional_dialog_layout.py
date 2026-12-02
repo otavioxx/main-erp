@@ -87,7 +87,6 @@ class _CondicionalDialogLayout(ComponentMixin):
     def _criar_secao_cliente_data(self, parent_layout, percentual=40):
         """Cria seção combinada de cliente e data de devolução"""
         grupo_cliente_data = QGroupBox("Informações da Condicional")
-        grupo_cliente_data.setProperty("class", "clean-group")
 
         # Configurar tamanho mínimo e altura fixa
         grupo_cliente_data.setMinimumWidth(250)
@@ -142,7 +141,6 @@ class _CondicionalDialogLayout(ComponentMixin):
     def _criar_frame_entrada_rapida(self, parent_layout, percentual=60):
         """Cria frame para entrada rápida de produtos"""
         grupo_entrada = QGroupBox("Entrada Rápida de Produto")
-        grupo_entrada.setProperty("class", "clean-group")
 
         # Configurar tamanho mínimo e altura fixa
         grupo_entrada.setMinimumWidth(350)
@@ -206,7 +204,6 @@ class _CondicionalDialogLayout(ComponentMixin):
     def _criar_secao_produtos(self, layout):
         """Cria seção da tabela de produtos - AGORA COM MAIS ESPAÇO"""
         grupo_produtos = QGroupBox("Produtos da Condicional")
-        grupo_produtos.setProperty("class", "clean-group")
 
         # Fazer este grupo ocupar mais espaço vertical
         grupo_produtos.setSizePolicy(
@@ -286,7 +283,6 @@ class _CondicionalDialogLayout(ComponentMixin):
     def _criar_resumo_financeiro(self, layout):
         """Cria resumo financeiro"""
         grupo_resumo = QGroupBox("Resumo Financeiro")
-        grupo_resumo.setProperty("class", "clean-group")
 
         resumo_layout = QHBoxLayout()
         resumo_layout.setContentsMargins(12, 12, 12, 12)
@@ -310,7 +306,6 @@ class _CondicionalDialogLayout(ComponentMixin):
         desconto_layout.addWidget(desconto_label)
 
         self.label_desconto_aplicado = QLabel("R$ 0,00")
-        self.label_desconto_aplicado.setProperty("class", "valor-desconto")
         self.label_desconto_aplicado.setAlignment(Qt.AlignmentFlag.AlignRight)
         desconto_layout.addWidget(self.label_desconto_aplicado)
         resumo_layout.addLayout(desconto_layout)

@@ -46,6 +46,7 @@ class Database:
         (2, "_migracao_002_indices_consultas_frequentes"),
         (3, "_migracao_003_valores_monetarios_centavos"),
         (4, "_migracao_004_remover_colunas_reais"),
+        (5, "_migracao_005_devolucoes_e_vales_troca"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -322,6 +323,93 @@ class Database:
             raise sqlite3.DatabaseError("Falha na integridade após a migração.")
         if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
             raise sqlite3.DatabaseError("Referências inválidas após a migração.")
+
+    def _migracao_005_devolucoes_e_vales_troca(self):
+        """Cria as tabelas de devoluções e vales-troca (migração aditiva).
+
+        ``devolucao_parcelas.duplicata_id`` não tem chave estrangeira porque as
+        parcelas recebidas são removidas de ``duplicatas``.
+        """
+        conn = self.get_connection()
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS devolucoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                venda_id INTEGER NOT NULL,
+                cliente_id INTEGER NOT NULL,
+                data_devolucao DATE NOT NULL,
+                valor_total_centavos INTEGER NOT NULL DEFAULT 0
+                    CHECK (valor_total_centavos >= 0),
+                valor_abatido_centavos INTEGER NOT NULL DEFAULT 0
+                    CHECK (valor_abatido_centavos >= 0),
+                valor_ressarcido_centavos INTEGER NOT NULL DEFAULT 0
+                    CHECK (valor_ressarcido_centavos >= 0),
+                forma_ressarcimento TEXT,
+                observacao TEXT DEFAULT '',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (venda_id) REFERENCES vendas (id),
+                FOREIGN KEY (cliente_id) REFERENCES clientes (id)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS itens_devolucao (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                devolucao_id INTEGER NOT NULL,
+                item_venda_id INTEGER NOT NULL,
+                produto_id INTEGER NOT NULL,
+                quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+                valor_centavos INTEGER NOT NULL DEFAULT 0 CHECK (valor_centavos >= 0),
+                FOREIGN KEY (devolucao_id) REFERENCES devolucoes (id),
+                FOREIGN KEY (item_venda_id) REFERENCES itens_venda (id),
+                FOREIGN KEY (produto_id) REFERENCES produtos (id)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS devolucao_parcelas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                devolucao_id INTEGER NOT NULL,
+                duplicata_id INTEGER NOT NULL,
+                numero_parcela INTEGER NOT NULL,
+                valor_anterior_centavos INTEGER NOT NULL
+                    CHECK (valor_anterior_centavos >= 0),
+                valor_novo_centavos INTEGER NOT NULL
+                    CHECK (valor_novo_centavos >= 0),
+                FOREIGN KEY (devolucao_id) REFERENCES devolucoes (id)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS vales_troca (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                cliente_id INTEGER NOT NULL,
+                devolucao_id INTEGER NOT NULL UNIQUE,
+                data_emissao DATE NOT NULL,
+                FOREIGN KEY (cliente_id) REFERENCES clientes (id),
+                FOREIGN KEY (devolucao_id) REFERENCES devolucoes (id)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS movimentos_vale (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                vale_id INTEGER NOT NULL,
+                tipo TEXT NOT NULL CHECK (tipo IN ('emissao', 'uso', 'estorno')),
+                venda_id INTEGER,
+                valor_centavos INTEGER NOT NULL CHECK (valor_centavos != 0),
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (vale_id) REFERENCES vales_troca (id),
+                FOREIGN KEY (venda_id) REFERENCES vendas (id)
+            )
+        """)
+        for nome, tabela, colunas in (
+            ("idx_devolucoes_venda", "devolucoes", "venda_id"),
+            ("idx_devolucoes_cliente_data", "devolucoes", "cliente_id, data_devolucao"),
+            ("idx_devolucoes_data", "devolucoes", "data_devolucao"),
+            ("idx_itens_devolucao_devolucao", "itens_devolucao", "devolucao_id"),
+            ("idx_itens_devolucao_item_venda", "itens_devolucao", "item_venda_id"),
+            ("idx_devolucao_parcelas_devolucao", "devolucao_parcelas", "devolucao_id"),
+            ("idx_vales_troca_cliente", "vales_troca", "cliente_id"),
+            ("idx_movimentos_vale_vale", "movimentos_vale", "vale_id"),
+            ("idx_movimentos_vale_venda", "movimentos_vale", "venda_id"),
+        ):
+            conn.execute(f"CREATE INDEX IF NOT EXISTS {nome} ON {tabela} ({colunas})")
 
     def _migracao_003_valores_monetarios_centavos(self):
         cursor = self.get_connection().cursor()

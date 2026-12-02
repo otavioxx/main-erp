@@ -11,6 +11,10 @@ class DatabaseEsquema3(Database):
     MIGRACOES = Database.MIGRACOES[:3]
 
 
+class DatabaseEsquema4(Database):
+    MIGRACOES = Database.MIGRACOES[:4]
+
+
 COLUNAS_REAIS = {
     "produtos": ("preco_custo", "preco_venda"),
     "vendas": ("total", "desconto", "valor_entrada", "valor_financiado"),
@@ -71,7 +75,7 @@ def test_migracao_4_preserva_centavos_sem_recalcular(tmp_path, monkeypatch):
         ).fetchone() == (1.004999999999, 100)
     finally:
         banco.close_connection()
-    banco = Database(str(caminho))
+    banco = DatabaseEsquema4(str(caminho))
     try:
         conn = banco.get_connection()
         assert banco.versao_esquema() == 4
@@ -126,7 +130,7 @@ def test_migracao_4_reverte_ddl_e_preserva_backup_se_falhar(tmp_path):
     banco.close_connection()
 
     with pytest.raises(MigracaoError, match="versão 4"):
-        Database(str(caminho))
+        DatabaseEsquema4(str(caminho))
 
     with sqlite3.connect(caminho) as conn:
         assert conn.execute("PRAGMA user_version").fetchone() == (3,)
@@ -156,7 +160,7 @@ def test_migracao_4_recusa_centavos_invalidos_sem_remover_dados(tmp_path):
     banco.close_connection()
 
     with pytest.raises(MigracaoError, match="produtos.preco_custo_centavos"):
-        Database(str(caminho))
+        DatabaseEsquema4(str(caminho))
 
     with sqlite3.connect(caminho) as conn:
         assert conn.execute("PRAGMA user_version").fetchone() == (3,)
@@ -191,7 +195,7 @@ def test_migracao_inicial_cria_esquema_base_e_aplica_apenas_uma_vez(tmp_path):
 
 
 def test_migracao_cria_indices_de_consulta_e_e_idempotente(tmp_path):
-    banco = Database(str(tmp_path / "indices.db"))
+    banco = DatabaseEsquema4(str(tmp_path / "indices.db"))
     try:
         conn = banco.get_connection()
         indices = {
@@ -369,3 +373,135 @@ def test_migracao_adiciona_colunas_ausentes_e_preserva_dados_anteriores(tmp_path
         banco.close_connection()
 
     assert list((tmp_path / "backups").glob("pre_migracao_*.db"))
+
+
+TABELAS_DEVOLUCAO = {
+    "devolucoes",
+    "itens_devolucao",
+    "devolucao_parcelas",
+    "vales_troca",
+    "movimentos_vale",
+}
+
+
+def test_migracao_5_cria_tabelas_de_devolucao_e_preserva_dados(tmp_path):
+    caminho = tmp_path / "esquema4.db"
+    banco = DatabaseEsquema4(str(caminho))
+    conn = banco.get_connection()
+    conn.execute("INSERT INTO clientes (id, nome) VALUES (7, 'Cliente')")
+    conn.execute(
+        "INSERT INTO vendas (id, cliente_id, total_centavos) VALUES (42, 7, 1234)"
+    )
+    conn.commit()
+    banco.close_connection()
+
+    banco = Database(str(caminho))
+    try:
+        conn = banco.get_connection()
+        tabelas = {
+            linha[0]
+            for linha in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert banco.versao_esquema() == 5
+        assert TABELAS_DEVOLUCAO <= tabelas
+        assert conn.execute("SELECT total_centavos FROM vendas").fetchone() == (1234,)
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+        indices = {
+            linha[0]
+            for linha in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='index'"
+            )
+        }
+        assert {"idx_devolucoes_venda", "idx_movimentos_vale_vale"} <= indices
+    finally:
+        banco.close_connection()
+    assert list((tmp_path / "backups").glob("pre_migracao_v4_para_v5_*.db"))
+
+
+def _base_com_devolucao(conn):
+    conn.execute("INSERT INTO clientes (id, nome) VALUES (7, 'Cliente')")
+    conn.execute("INSERT INTO produtos (id, nome) VALUES (1, 'Produto')")
+    conn.execute("INSERT INTO vendas (id, cliente_id) VALUES (42, 7)")
+    conn.execute(
+        "INSERT INTO itens_venda (id, venda_id, produto_id, quantidade) "
+        "VALUES (10, 42, 1, 2)"
+    )
+    conn.execute(
+        "INSERT INTO devolucoes (id, venda_id, cliente_id, data_devolucao) "
+        "VALUES (1, 42, 7, '2026-12-01')"
+    )
+
+
+def test_parcela_abatida_ainda_pode_ser_recebida_e_removida(tmp_path):
+    banco = Database(str(tmp_path / "parcelas.db"))
+    try:
+        conn = banco.get_connection()
+        _base_com_devolucao(conn)
+        conn.execute(
+            "INSERT INTO duplicatas (id, venda_id, cliente_id, numero_parcela) "
+            "VALUES (5, 42, 7, 1)"
+        )
+        conn.execute(
+            """
+            INSERT INTO devolucao_parcelas
+            (devolucao_id, duplicata_id, numero_parcela,
+             valor_anterior_centavos, valor_novo_centavos)
+            VALUES (1, 5, 1, 1000, 500)
+            """
+        )
+        conn.execute("DELETE FROM duplicatas WHERE id = 5")
+        conn.commit()
+        assert conn.execute("SELECT COUNT(*) FROM devolucao_parcelas").fetchone() == (
+            1,
+        )
+    finally:
+        banco.close_connection()
+
+
+def test_venda_com_item_devolvido_nao_pode_ser_apagada(tmp_path):
+    banco = Database(str(tmp_path / "protecao.db"))
+    try:
+        conn = banco.get_connection()
+        _base_com_devolucao(conn)
+        conn.execute(
+            "INSERT INTO itens_devolucao "
+            "(devolucao_id, item_venda_id, produto_id, quantidade) VALUES (1, 10, 1, 1)"
+        )
+        conn.commit()
+
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("DELETE FROM itens_venda WHERE venda_id = 42")
+    finally:
+        banco.close_connection()
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO itens_devolucao (devolucao_id, item_venda_id, produto_id, "
+        "quantidade) VALUES (1, 10, 1, 0)",
+        "INSERT INTO devolucoes (venda_id, cliente_id, data_devolucao, "
+        "valor_total_centavos) VALUES (42, 7, '2026-12-01', -1)",
+        "INSERT INTO vales_troca (cliente_id, devolucao_id, data_emissao) "
+        "VALUES (7, 999, '2026-12-01')",
+        "INSERT INTO movimentos_vale (vale_id, tipo, valor_centavos) "
+        "VALUES (1, 'saque', 100)",
+    ],
+)
+def test_tabelas_de_devolucao_recusam_dados_invalidos(tmp_path, sql):
+    banco = Database(str(tmp_path / "restricoes.db"))
+    try:
+        conn = banco.get_connection()
+        _base_com_devolucao(conn)
+        conn.execute(
+            "INSERT INTO vales_troca (id, cliente_id, devolucao_id, data_emissao) "
+            "VALUES (1, 7, 1, '2026-12-01')"
+        )
+        conn.commit()
+
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(sql)
+    finally:
+        banco.close_connection()

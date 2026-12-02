@@ -157,6 +157,11 @@ class Venda(BaseModel):
                 and self.status == VendaStatus.CANCELADA
             ):
                 raise ValueError("Use cancelar() para cancelar a venda")
+            cursor.execute(
+                "SELECT 1 FROM devolucoes WHERE venda_id = ? LIMIT 1", (venda_id,)
+            )
+            if cursor.fetchone():
+                raise ValueError("Venda com devolução não pode ser alterada")
 
             cursor.execute(query, params)
             if cursor.rowcount != 1:
@@ -274,6 +279,15 @@ class Venda(BaseModel):
 
         return VendaUtils.verificar_parcelas_pagas(self._obter_id())
 
+    def tem_devolucao(self) -> bool:
+        """Verifica se a venda tem devolução registrada."""
+        return bool(
+            DatabaseUtils.executar_query(
+                "SELECT 1 FROM devolucoes WHERE venda_id = ? LIMIT 1",
+                (self._obter_id(),),
+            )
+        )
+
     def pode_ser_excluida(self) -> tuple[bool, str]:
         """Verifica se venda pode ser excluída"""
         return self._verificar_encerramento(cancelamento=False)
@@ -286,9 +300,12 @@ class Venda(BaseModel):
         if not resultado:
             return False, "Venda não encontrada"
 
+        operacao = "cancelada" if cancelamento else "excluída"
         if self.tem_parcelas_pagas():
-            operacao = "cancelada" if cancelamento else "excluída"
             return False, f"Venda possui parcelas pagas e não pode ser {operacao}"
+
+        if self.tem_devolucao():
+            return False, f"Venda possui devolução e não pode ser {operacao}"
 
         if resultado[0][0] == VendaStatus.CANCELADA:
             return False, "Venda já está cancelada"

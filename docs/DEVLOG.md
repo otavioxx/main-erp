@@ -2,12 +2,61 @@
 
 ## 2026-12-01
 
+### Classes visuais sem estilo
+
+- 11 classes atribuídas por `setProperty("class", ...)` não tinham seletor em `styles.py`, então não mudavam a aparência. Decisão por classe: `subtitle` (títulos das listagens e total da devolução) ganhou cor principal, tamanho médio e peso 500; `valor-total` (resumo de Venda, Pedido e Condicional) ganhou cor principal, tamanho médio e negrito; `error` ganhou borda e fundo de perigo.
+- Removidas 44 marcações sem efeito: `clean-group`, `form-group` (o estilo global de `QGroupBox` já atende), `info-label` (o rótulo já usa `definir_estado_visual`), `configuracao-header-logo`, `valor-desconto` e `valor-frete` (não são estados, sem cor semântica). `primary-button`/`secondary-button` do aviso de recebimento passaram a `primary`/`secondary`.
+- A data inválida nos filtros de Vendas, Pedidos, Condicionais e Recebimentos e no diálogo de recebimento bloqueava o filtro sem indicação visível. As cinco cópias de `_marcar_campo_erro`/`_limpar_campo_erro` foram trocadas por `marcar_campo_invalido` em `ui/formulario.py`, que também mostra a dica "Data inválida. Use DD/MM/AAAA." e restaura a dica anterior ao limpar.
+- Devoluções alinhadas ao modelo das listagens: a data inválida também fica destacada; a grade ganhou o subtítulo "Devoluções"; o texto ao lado do título mostra o período, e não a quantidade, que já aparece no rodapé; Pesquisar fica à esquerda, e a ajuda, junto de Imprimir Comprovante. No diálogo, Alterar quantidade passou a secundário (a única ação primária é Registrar devolução), e o aviso de simulação recusada usa o estado de erro. `definir_estado_visual` aceita `None` para voltar ao estilo normal.
+- Pendente de decisão: as opções (`QRadioButton`) e as caixas de marcação (`QCheckBox`) usam o mesmo indicador quadrado preenchido e não se distinguem visualmente.
+- Testes: toda classe usada em `mainerp/ui` precisa ter seletor no QSS; campo inválido nos dois temas (cor, dica e restauração); tamanho, peso e cor de `subtitle` e `valor-total`. Ruff e 723 testes aprovados (3 pulados). As telas não foram conferidas visualmente no Windows a 100%.
+
+### Diálogo de devolução reformulado
+
+- A tabela de itens passou a seguir as listagens e as tabelas de itens dos diálogos: somente leitura, `fixar_altura_linhas`, `configurar_interacao_listagem`, navegação por teclado e colunas fixas, incluindo cor e tamanho do produto. Os campos de quantidade dentro das células, mais altos que as linhas, foram removidos.
+- A quantidade é informada pela janela padrão `solicitar_quantidade` (Enter, duplo clique ou Alterar quantidade, de zero ao disponível), com os botões Devolver tudo e Limpar; a quantidade escolhida aparece em negrito. O texto Cancelar é definido no botão, sem depender da tradução do Qt.
+- Testes cobrem altura das linhas, ausência de campos nas células, abertura da quantidade por Enter e duplo clique e os botões de ação. Ruff e 721 testes aprovados; o diálogo foi conferido em imagem nos temas claro e escuro com uma venda de cópia do backup real.
+
+### Janela de quantidade compartilhada
+
+- Venda, condicional e pedido repetiam o mesmo `QInputDialog` de quantidade (tamanho fixo, botões da janela e recuo do campo). O código passou para `ui/dialogs/quantidade_dialog.py` (`solicitar_quantidade`, `ajustar_recuo_campo_numerico`, `nome_com_variacao` e `JANELA_FIXA`), também usado pelo valor de compra do pedido. Sem mudança de comportamento; cerca de 85 linhas duplicadas removidas.
+
+### Devoluções: etapa 3 (crediário)
+
+- `calcular_abatimento_e_ressarcimento` aplica a regra de saldo real: novo saldo em aberto = itens que ficam − valor pago (entrada e recebimentos, ou o total na venda à vista, menos o já ressarcido), nunca negativo; ressarcimento = menor valor entre devolvido − abatido e pago − itens que ficam. A simulação passou a usar essa regra para todas as vendas, e o plano de abatimento distribui o valor abatido das últimas para as primeiras parcelas.
+- `Devolucao.registrar` aceita vendas no crediário: reduz as parcelas, cancela as zeradas mantendo o valor original, registra cada ajuste em `devolucao_parcelas` e exige forma de ressarcimento apenas quando há valor a ressarcir. A atualização de cada parcela confere status e valor; se a parcela mudou, toda a devolução é desfeita.
+- O diálogo calcula pela simulação do modelo e mostra o abatimento e o valor a ressarcir; as formas ficam desabilitadas quando não há ressarcimento. O comprovante lista as parcelas ajustadas.
+- Validação: em cópia isolada do backup real, as 301 vendas no crediário foram devolvidas em duas etapas; em todas, o saldo em aberto zerou, a soma devolvida igualou o total, o abatimento igualou o saldo em aberto anterior e o ressarcimento igualou o menor valor entre o pago e o total, incluindo as vendas com centavos ou recebimentos antigos divergentes. O teste manual da etapa 2 com cópia do mesmo banco também foi concluído. Ruff e 715 testes aprovados.
+
+### Devoluções: regra de saldo no crediário
+
+- Uma cópia isolada de um backup real (esquema 4) validou a migração 5, a validação de backups e a devolução de venda à vista: contagens, integridade e chaves preservadas, soma das devoluções igual ao total da venda e estoque recomposto. Em todas as vendas, a soma dos itens com o desconto rateado coincide com o total gravado.
+- No mesmo banco, parte das vendas no crediário tem parcelas em aberto + valor recebido + entrada diferente do total: a maioria por 1 ou 2 centavos de parcelas antigas arredondadas, e algumas por recebimentos anteriores à redistribuição de diferenças. Com a regra anterior, a devolução total deixaria centavos em aberto e poderia ressarcir mais do que o cliente pagou.
+- Decisão: no crediário, o cálculo parte do saldo real. O novo saldo em aberto é o valor líquido dos itens que continuam com o cliente menos o que ele já pagou (entrada e recebimentos, descontado o que já foi ressarcido), nunca negativo; o abatimento é a diferença para o saldo em aberto atual, aplicado das últimas para as primeiras parcelas. O ressarcimento é o menor valor entre o devolvido menos o abatido e o que foi pago além dos itens que ficam, nunca negativo. Em dados consistentes o resultado é igual à regra anterior. Dados antigos não são alterados.
+
+### Devoluções: etapa 2 (vendas à vista)
+
+- `Devolucao.registrar` grava devolução e itens e devolve as quantidades ao estoque em uma transação, recalculando os valores no momento da gravação. Aceita ressarcimento em Dinheiro, Pix ou Cartão; vendas no crediário e com parcelas em aberto são recusadas até a etapa 3. Também foram adicionadas a listagem por período e os dados do comprovante.
+- Venda com devolução não pode ser excluída, cancelada nem alterada: a regra está em `_verificar_encerramento` e na atualização do modelo; a chave estrangeira dos itens devolvidos continua como proteção adicional.
+- Interface: botão Devolver em Vendas, diálogo com quantidades, valor por item, total, forma de ressarcimento, observação e confirmação; tela Devoluções no menu (após Recebimentos) com filtros e reimpressão; comprovante em PDF com assinatura do cliente.
+- Prazo de devolução em Configurações (padrão de 30 dias, entre 1 e 365), gravado em `returns.deadline_days` pela mesma escrita atômica do tema, agora compartilhada em `_salvar_preferencia`. Após o prazo, o diálogo avisa e pede confirmação.
+- Testes: registro, devoluções parciais, recusas, reversão em falha, listagem, PDF, bloqueios da venda, prazo e interface. Os testes de navegação passaram a considerar nove telas. Validação: Ruff e 697 testes aprovados em bancos isolados.
+
+### Devoluções: etapa 1 (banco e cálculos)
+
+- Migração 5, aditiva: tabelas `devolucoes`, `itens_devolucao`, `devolucao_parcelas`, `vales_troca` e `movimentos_vale`, com índices e restrições de valores. `devolucao_parcelas` guarda o id e o número da parcela sem chave estrangeira, porque parcelas recebidas são removidas de `duplicatas`. A chave de `itens_devolucao` para `itens_venda` impede apagar itens de venda com devolução.
+- `devolucao_utils`: rateio do desconto pelo maior resto (a soma é exata e nenhum item recebe mais desconto que o próprio valor; empates favorecem os últimos itens), valor de devolução parcial pelo acumulado (devoluções sucessivas somam o valor líquido da linha) e plano de abatimento das parcelas em aberto, das últimas para as primeiras. A função antiga `distribuir_desconto_proporcional`, sem uso, podia gerar desconto negativo e não foi reaproveitada.
+- `Devolucao` (modelo) lista itens devolvíveis, simula valor, abatimento e ressarcimento sem gravar, e calcula o saldo dos vales pela soma dos movimentos. O registro da devolução fica para as próximas etapas.
+- A validação de backups passou a exigir as tabelas do esquema do próprio backup; antes, um backup do esquema 4 seria recusado após a migração 5. As colunas continuam conferidas contra o esquema atual após migrar a cópia.
+- Testes da migração 4 e de índices passaram a fixar o esquema 4. A migração muda o esquema para 5: versões anteriores do aplicativo não abrem o banco migrado, e o launcher não volta para elas após a migração.
+- Validação: Ruff e 675 testes aprovados em bancos isolados.
+
 ### Regras do módulo de devoluções
 
 Definidas as regras; a implementação ainda não começou.
 
 - Toda devolução é vinculada a uma venda do sistema. Pode ser parcial e repetida até a quantidade vendida de cada item. Não há motivo: a devolução é aceita da mesma forma em qualquer caso. Uma devolução não pode ser cancelada, e a venda com devolução não pode ser cancelada nem excluída.
-- O valor de cada item é preço × quantidade menos a parte do desconto da venda, rateado proporcionalmente ao valor dos itens, com o resto de centavos no último. Vendas novas passam a gravar o rateio em `itens_venda.desconto_centavos`; nas antigas, o rateio é calculado na devolução pela mesma regra.
+- O valor de cada item é preço × quantidade menos a parte do desconto da venda, rateada proporcionalmente ao valor dos itens. O rateio é calculado na devolução a partir dos itens e do desconto da venda; se houver rateio gravado em `itens_venda.desconto_centavos` que some o desconto da venda, ele é usado.
 - O item devolvido sempre volta ao estoque. Se tiver defeito, o usuário ajusta o estoque depois no cadastro do produto.
 - No crediário, o valor devolvido abate primeiro as parcelas em aberto, das últimas para as primeiras; parcelas zeradas passam a `cancelado`. Só o que exceder o saldo em aberto é ressarcido.
 - Ressarcimento: dinheiro/Pix (o estorno de cartão é feito na maquininha e apenas registrado) ou vale-troca. Não há troca imediata: o cliente recebe o vale e o usa em uma compra futura.

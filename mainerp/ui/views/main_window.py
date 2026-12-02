@@ -30,6 +30,7 @@ from mainerp.ui.theme_tokens import DIMENSOES
 from mainerp.ui.views.cliente_view import ClienteView
 from mainerp.ui.views.condicional_view import CondicionalView
 from mainerp.ui.views.config_view import ConfigView
+from mainerp.ui.views.devolucao_view import DevolucaoView
 from mainerp.ui.views.fornecedor_view import FornecedorView
 from mainerp.ui.views.pedido_view import PedidoView
 from mainerp.ui.views.produto_view import ProdutoView
@@ -183,6 +184,7 @@ class MainWindow(QMainWindow):
             ("clipboard-check", "CONDICIONAL"),
             ("clipboard-list", "PEDIDOS"),
             ("wallet", "RECEBIMENTOS"),
+            ("rotate-ccw", "DEVOLUÇÕES"),
             ("users", "CLIENTES"),
             ("package", "PRODUTOS"),
             ("truck", "FORNECEDORES"),
@@ -230,7 +232,7 @@ class MainWindow(QMainWindow):
 
         def informar_progresso(indice: int, nome: str):
             if progress_callback:
-                progress_callback(f"Carregando tela {indice}/8: {nome}...")
+                progress_callback(f"Carregando tela {indice}/9: {nome}...")
 
         informar_progresso(1, "Vendas")
         self.venda_view = VendaView()
@@ -240,19 +242,22 @@ class MainWindow(QMainWindow):
         self.pedido_view = PedidoView()
         informar_progresso(4, "Recebimentos")
         self.recebimento_view = RecebimentoView()
-        informar_progresso(5, "Clientes")
+        informar_progresso(5, "Devoluções")
+        self.devolucao_view = DevolucaoView()
+        informar_progresso(6, "Clientes")
         self.cliente_view = ClienteView()
-        informar_progresso(6, "Produtos")
+        informar_progresso(7, "Produtos")
         self.produto_view = ProdutoView()
-        informar_progresso(7, "Fornecedores")
+        informar_progresso(8, "Fornecedores")
         self.fornecedor_view = FornecedorView()
-        informar_progresso(8, "Configurações")
+        informar_progresso(9, "Configurações")
         self.config_view = ConfigView()
 
         self.stacked_widget.addWidget(self.venda_view)
         self.stacked_widget.addWidget(self.condicional_view)
         self.stacked_widget.addWidget(self.pedido_view)
         self.stacked_widget.addWidget(self.recebimento_view)
+        self.stacked_widget.addWidget(self.devolucao_view)
         self.stacked_widget.addWidget(self.cliente_view)
         self.stacked_widget.addWidget(self.produto_view)
         self.stacked_widget.addWidget(self.fornecedor_view)
@@ -280,6 +285,8 @@ class MainWindow(QMainWindow):
             self.produto_view.carregar_dados()
         elif current_view == self.venda_view:
             self.venda_view.carregar_vendas()
+        elif current_view == self.devolucao_view:
+            self.devolucao_view.carregar_dados()
         elif current_view == self.cliente_view:
             self.cliente_view.carregar_dados()
         elif current_view == self.fornecedor_view:

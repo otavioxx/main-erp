@@ -13,6 +13,22 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- Devolução de itens de vendas, total ou parcial, pelo botão Devolver em Vendas. O valor considera o desconto da venda, os itens voltam ao estoque e o ressarcimento é registrado em dinheiro, Pix ou cartão.
+- Nas vendas no crediário, a devolução abate primeiro as últimas parcelas em aberto e só ressarce o que o cliente já pagou além dos itens que ficam com ele. Parcelas zeradas são canceladas, e o comprovante lista as parcelas ajustadas.
+- Tela Devoluções, com consulta por período e cliente e reimpressão do comprovante.
+- Prazo de devolução configurável em Configurações. Após o prazo, o sistema pede confirmação antes de registrar a devolução.
+
+### Alterado
+
+- Vendas com devolução não podem ser excluídas.
+- Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
+
+### Corrigido
+
+- Data inválida nos filtros (inclusive em Devoluções) e no recebimento agora fica destacada em vermelho, com a dica do formato correto. Antes, o filtro deixava de ser aplicado sem nenhum aviso.
+
 ## [0.14.0] - 2026-11-30
 
 ### Adicionado
