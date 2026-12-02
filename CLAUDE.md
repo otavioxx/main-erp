@@ -201,8 +201,33 @@ Manter compatibilidade com o nível `basic` de análise do Pylance.
 - Evite variáveis e parâmetros sem utilização.
 - Não ignore diagnósticos sem justificativa técnica.
 - Respeite a versão mínima de Python definida pelo projeto.
+- Os testes seguem as mesmas regras do código do aplicativo.
 
 Não modifique as configurações do Ruff, Pylance ou VSCode apenas para ocultar problemas introduzidos pelo código.
+
+#### Problemas recorrentes e como evitá-los
+
+- **Métodos do Qt que podem retornar `None`** (`item()`, `view()`, `horizontalHeader()`, `widget()`, `itemAt()`, `currentItem()` etc.): confira antes de usar (`reportOptionalMemberAccess`). No aplicativo, trate o `None` com `if`; nos testes, use `assert item is not None`. Para ler células em testes, use um helper como `_texto(tabela, linha, coluna)` em vez de `tabela.item(l, c).text()`.
+- **`getattr`/`hasattr` não estreitam o tipo**: `if getattr(obj, "logo", None): usar(obj.logo)` gera erro. Guarde o valor em uma variável local e use a variável (`logo = getattr(obj, "logo", None)`; `if logo: usar(logo)`). Para verificar o tipo, use `isinstance(valor, datetime)`, e não `hasattr(valor, "strftime")`.
+- **Parâmetros apenas lidos**: anote com `Sequence`, `Iterable` ou `Mapping` (de `collections.abc`), não com `list` ou `dict`. `list` é invariável: `list[tuple[str, ...]]` não é aceito onde se espera `list[tuple[str | None, ...]]`.
+- **`QTest` do PyQt6** (`keyClick`, `keyClicks`, `mouseClick` etc.): os stubs declaram esses métodos sem `@staticmethod`, e o Pylance trata o widget como `self`. Use `# type: ignore[reportCallIssue]` somente na linha da chamada; passar o modificador explicitamente não resolve.
+- **Versão mínima (3.10)**: o VS Code analisa com o Python do `.venv` (3.12), mas o código precisa ser válido em 3.10. Recursos mais novos (por exemplo, `sqlite3.Error.sqlite_errorcode`, de 3.11) devem ser acessados com `getattr` no aplicativo.
+- **`# type: ignore`**: sempre com a regra específica (`# type: ignore[reportCallIssue]`), nunca genérico, e somente quando o problema estiver fora do projeto (stubs de bibliotecas) ou não puder ser resolvido com tipagem. Registre a justificativa no DEVLOG quando o caso for novo.
+- **Parâmetros de fixtures não usados** (`app`, `banco`) aparecem apenas como dica esmaecida e não exigem correção.
+
+#### Verificação dos diagnósticos
+
+- O Pyright (o mesmo verificador do Pylance) está em `requirements-dev.txt`. Execute-o no nível `basic`, também com `pythonVersion` 3.10; por padrão a linha de comando usa o nível `standard`, mais rígido que o do projeto.
+- O painel Problemas, mesmo com `diagnosticMode: workspace`, não mostra os diagnósticos de todos os arquivos (os testes, por exemplo, só aparecem quando analisados individualmente). Não conclua que o projeto está limpo apenas pelo painel geral.
+- Após criar ou editar um arquivo Python, confira os diagnósticos desse arquivo especificamente (abrindo-o no editor ou consultando os diagnósticos por arquivo), incluindo os testes alterados e os módulos que usam funções cuja assinatura mudou.
+
+### Criação e edição de arquivos
+
+- Salve arquivos de texto em UTF-8 sem BOM. No PowerShell, `Set-Content`/`Add-Content` usam a codificação ANSI e `Out-File`/`>` podem gravar BOM ou UTF-16; prefira as ferramentas de edição do editor ou informe `-Encoding utf8` explicitamente.
+- O repositório guarda finais de linha LF e o Git converte para CRLF na cópia local (`core.autocrlf=true`). Não converta finais de linha de arquivos inteiros. No Git Bash, `sed -i`, `printf >>` e heredocs gravam LF e podem deixar o arquivo misto; confira com `git ls-files --eol <arquivo>` (o esperado é `w/crlf`).
+- Formate com `python -m ruff format <arquivo>` somente os arquivos criados ou editados. Há arquivos antigos fora do padrão (`ruff format --check .` lista-os): neles, não rode `ruff format`, porque o arquivo inteiro seria reformatado; formate manualmente apenas o trecho alterado. Formatá-los é uma alteração separada (`style:`), não parte de outra tarefa.
+- Após editar, execute `python -m ruff check .` e os testes pertinentes antes de considerar o arquivo concluído.
+- Em funções novas, anote os tipos dos parâmetros e do retorno, inclusive em helpers de testes.
 
 ## 7. Segurança
 

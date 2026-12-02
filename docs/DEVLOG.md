@@ -2,6 +2,19 @@
 
 ## 2026-12-02
 
+### Avisos do Pylance
+
+- Com `diagnosticMode: workspace`, o painel Problemas não mostrava os erros dos testes; a consulta arquivo por arquivo (nível `basic`) encontrou 21 erros em três arquivos de teste e 1 em `print_devolucao.py`. `mainerp/`, `instalador/`, `publicacao/` e os demais testes estavam limpos.
+- `print_devolucao.py`: o logo passa por variável local antes do `io.BytesIO`, porque o `getattr(...)` no `if` não estreita `empresa.logo` para fora de `None`. Sem mudança de comportamento; o teste do comprovante passou a gerar o PDF também com logo e confere que a imagem entra no arquivo.
+- `planejar_abatimento` recebe `Sequence` em vez de `list`: a função só lê as parcelas, e a lista dos testes (`str` no vencimento) não era aceita como `list[... str | None ...]`, que é invariável.
+- `test_barra_acoes.py` ganhou `_texto`, que confere a célula antes de ler o texto (o mesmo de `test_devolucao_registro.py`); a lista do combo é conferida antes do uso.
+- `QTest.keyClick` recebeu `# type: ignore[reportCallIssue]`, como já ocorria em `test_pagamento_dialog.py`: os stubs do PyQt6 declaram os métodos do `QTest` sem `@staticmethod`, e o Pylance trata o widget como `self`. Passar o modificador explicitamente não resolve.
+- Validação: Ruff e 749 testes aprovados (3 pulados); nenhum diagnóstico de erro ou aviso nos arquivos analisados.
+- `CLAUDE.md` (seção 6) passou a descrever esses casos, a verificação dos diagnósticos por arquivo e regras para criar e editar arquivos (UTF-8 sem BOM, finais de linha, formatação só dos arquivos alterados). `.github/copilot-instructions.md` não foi alterado.
+- Pyright 1.1.414 instalado e incluído em `requirements-dev.txt` para conferir o projeto inteiro pela linha de comando (nível `basic`, com configuração temporária fora do repositório). Encontrou o que o painel não mostrava: em `condicional_view_filters.py`, `_parse_data` usava `hasattr(val, "strftime")`, que não estreita o tipo, e a comparação de datas aparecia como `date <= float`. Passou a usar `isinstance` com `datetime` e `date` (os únicos tipos com `strftime` que chegam ali; do banco vem texto), e `_parse_data`/`_converter_data` declaram `date | None`. Teste novo cobre `datetime`, `date`, texto e valores inválidos.
+- Com `pythonVersion` 3.10 (mínimo do projeto), `test_restore_pending.py` atribuía `sqlite_errorcode`, que só existe desde o 3.11; o teste apenas simula o atributo e recebeu `# type: ignore[reportAttributeAccessIssue]` com comentário (`setattr` com nome fixo é recusado pelo Ruff, B010). O aplicativo já lê o atributo com `getattr`.
+- Resultado: Pyright `basic` sem erros em 3.12 e 3.10; Ruff e 750 testes aprovados (3 pulados).
+
 ### Produtos: filtros de cor e tamanho
 
 - Listas Cor e Tamanho na barra de filtros de Produtos, montadas com os valores dos produtos carregados (respeitam "Mostrar inativos"). Cor e tamanho são texto livre no cadastro: valores iguais sem acentos e caixa viram uma opção; vazios ficam de fora. Cores em ordem alfabética; tamanhos por `chave_tamanho` (RN, PP, P, M, G, GG, XG… depois números crescentes e o restante em ordem alfabética).
