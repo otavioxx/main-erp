@@ -2,6 +2,12 @@
 
 ## 2026-12-01
 
+### Devoluções: regra de saldo no crediário
+
+- Uma cópia isolada de um backup real (esquema 4) validou a migração 5, a validação de backups e a devolução de venda à vista: contagens, integridade e chaves preservadas, soma das devoluções igual ao total da venda e estoque recomposto. Em todas as vendas, a soma dos itens com o desconto rateado coincide com o total gravado.
+- No mesmo banco, parte das vendas no crediário tem parcelas em aberto + valor recebido + entrada diferente do total: a maioria por 1 ou 2 centavos de parcelas antigas arredondadas, e algumas por recebimentos anteriores à redistribuição de diferenças. Com a regra anterior, a devolução total deixaria centavos em aberto e poderia ressarcir mais do que o cliente pagou.
+- Decisão: no crediário, o cálculo parte do saldo real. O novo saldo em aberto é o valor líquido dos itens que continuam com o cliente menos o que ele já pagou (entrada e recebimentos, descontado o que já foi ressarcido), nunca negativo; o abatimento é a diferença para o saldo em aberto atual, aplicado das últimas para as primeiras parcelas. O ressarcimento é o menor valor entre o devolvido menos o abatido e o que foi pago além dos itens que ficam, nunca negativo. Em dados consistentes o resultado é igual à regra anterior. Dados antigos não são alterados.
+
 ### Devoluções: etapa 2 (vendas à vista)
 
 - `Devolucao.registrar` grava devolução e itens e devolve as quantidades ao estoque em uma transação, recalculando os valores no momento da gravação. Aceita ressarcimento em Dinheiro, Pix ou Cartão; vendas no crediário e com parcelas em aberto são recusadas até a etapa 3. Também foram adicionadas a listagem por período e os dados do comprovante.
