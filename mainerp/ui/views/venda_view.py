@@ -557,11 +557,6 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         if venda.status == "cancelada":
             self._mostrar_aviso("Vendas canceladas não podem ter devolução.")
             return
-        if venda.forma_pagamento == "Crediario":
-            self._mostrar_aviso(
-                "A devolução de vendas no crediário ainda não está disponível."
-            )
-            return
 
         linha = self.tabela_vendas.currentRow()
         celula_cliente = self.tabela_vendas.item(linha, 1)

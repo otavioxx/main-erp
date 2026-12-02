@@ -200,6 +200,39 @@ class PrintDevolucao:
                 )
             )
             elements.append(tabela_resumo)
+            if dados["parcelas"]:
+                elements.extend(
+                    [
+                        Spacer(1, 6 * mm),
+                        Paragraph("PARCELAS AJUSTADAS", estilo_subtitulo),
+                    ]
+                )
+                tabela_parcelas = Table(
+                    [["Parcela", "Valor anterior", "Novo valor"]]
+                    + [
+                        [
+                            str(numero),
+                            _moeda(anterior),
+                            _moeda(novo) if novo else "Cancelada",
+                        ]
+                        for numero, anterior, novo in dados["parcelas"]
+                    ],
+                    colWidths=[40 * mm, 70 * mm, 70 * mm],
+                )
+                tabela_parcelas.setStyle(
+                    TableStyle(
+                        [
+                            ("BACKGROUND", (0, 0), (-1, 0), AZUL),
+                            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                            ("FONTSIZE", (0, 0), (-1, -1), 10),
+                            ("PADDING", (0, 0), (-1, -1), 6),
+                            ("GRID", (0, 0), (-1, -1), 1, colors.grey),
+                        ]
+                    )
+                )
+                elements.append(tabela_parcelas)
             if dados["observacao"]:
                 elements.extend(
                     [

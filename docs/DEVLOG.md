@@ -2,6 +2,13 @@
 
 ## 2026-12-01
 
+### Devoluções: etapa 3 (crediário)
+
+- `calcular_abatimento_e_ressarcimento` aplica a regra de saldo real: novo saldo em aberto = itens que ficam − valor pago (entrada e recebimentos, ou o total na venda à vista, menos o já ressarcido), nunca negativo; ressarcimento = menor valor entre devolvido − abatido e pago − itens que ficam. A simulação passou a usar essa regra para todas as vendas, e o plano de abatimento distribui o valor abatido das últimas para as primeiras parcelas.
+- `Devolucao.registrar` aceita vendas no crediário: reduz as parcelas, cancela as zeradas mantendo o valor original, registra cada ajuste em `devolucao_parcelas` e exige forma de ressarcimento apenas quando há valor a ressarcir. A atualização de cada parcela confere status e valor; se a parcela mudou, toda a devolução é desfeita.
+- O diálogo calcula pela simulação do modelo e mostra o abatimento e o valor a ressarcir; as formas ficam desabilitadas quando não há ressarcimento. O comprovante lista as parcelas ajustadas.
+- Validação: em cópia isolada do backup real, as 301 vendas no crediário foram devolvidas em duas etapas; em todas, o saldo em aberto zerou, a soma devolvida igualou o total, o abatimento igualou o saldo em aberto anterior e o ressarcimento igualou o menor valor entre o pago e o total, incluindo as vendas com centavos ou recebimentos antigos divergentes. O teste manual da etapa 2 com cópia do mesmo banco também foi concluído. Ruff e 715 testes aprovados.
+
 ### Devoluções: regra de saldo no crediário
 
 - Uma cópia isolada de um backup real (esquema 4) validou a migração 5, a validação de backups e a devolução de venda à vista: contagens, integridade e chaves preservadas, soma das devoluções igual ao total da venda e estoque recomposto. Em todas as vendas, a soma dos itens com o desconto rateado coincide com o total gravado.

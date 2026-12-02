@@ -21,9 +21,13 @@ from PyQt6.QtWidgets import (
 
 from mainerp.core.config import obter_config
 from mainerp.core.exceptions import ErroERP
-from mainerp.data.models.devolucao import Devolucao, ItemDevolvivel
+from mainerp.data.models.devolucao import (
+    Devolucao,
+    ItemDevolvivel,
+    SimulacaoDevolucao,
+)
 from mainerp.data.money import de_centavos
-from mainerp.domain.utils.devolucao_utils import dias_desde_venda, valor_devolucao
+from mainerp.domain.utils.devolucao_utils import dias_desde_venda
 from mainerp.domain.utils.helpers import (
     SelectAllSpinBox,
     UpperCaseSelectAllLineEdit,
@@ -127,6 +131,10 @@ class DevolucaoDialog(QDialog):
         self.total_label.setProperty("class", "subtitle")
         self.total_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         itens_layout.addWidget(self.total_label)
+        self.resumo_label = QLabel()
+        self.resumo_label.setProperty("class", "muted")
+        self.resumo_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        itens_layout.addWidget(self.resumo_label)
         layout.addWidget(itens, 1)
 
         ressarcimento = QGroupBox("Ressarcimento")
@@ -170,27 +178,37 @@ class DevolucaoDialog(QDialog):
         botao = self.formas.checkedButton()
         return botao.text() if botao is not None else ""
 
-    def _atualizar_total(self) -> int:
-        total = 0
-        for linha, (item, campo) in enumerate(
-            zip(self.itens, self.quantidades, strict=True)
-        ):
-            valor = (
-                valor_devolucao(
-                    item.valor_liquido_centavos,
-                    item.quantidade_vendida,
-                    item.quantidade_devolvida,
-                    campo.value(),
-                )
-                if campo.value() > 0
-                else 0
-            )
-            total += valor
+    def _atualizar_total(self) -> SimulacaoDevolucao | None:
+        """Recalcula valores, abatimento e ressarcimento pela regra do modelo."""
+        quantidades = self.quantidades_selecionadas()
+        simulacao = None
+        aviso = ""
+        if quantidades:
+            try:
+                simulacao = Devolucao.simular(self.venda.id, quantidades)
+            except ErroERP as erro:
+                aviso = str(erro)
+        valores = (
+            {item.item_venda_id: item.valor_centavos for item in simulacao.itens}
+            if simulacao
+            else {}
+        )
+        for linha, item in enumerate(self.itens):
             celula = self.tabela.item(linha, COLUNA_VALOR)
             if celula is not None:
-                celula.setText(_moeda(valor))
+                celula.setText(_moeda(valores.get(item.item_venda_id, 0)))
+        total = simulacao.valor_total_centavos if simulacao else 0
+        abatido = simulacao.valor_abatido_centavos if simulacao else 0
+        ressarcir = simulacao.valor_ressarcir_centavos if simulacao else 0
         self.total_label.setText(f"Total a devolver: {_moeda(total)}")
-        return total
+        self.resumo_label.setText(
+            aviso
+            or f"Abatido das parcelas: {_moeda(abatido)} · "
+            f"A ressarcir: {_moeda(ressarcir)}"
+        )
+        for botao in self.formas.buttons():
+            botao.setEnabled(ressarcir > 0)
+        return simulacao
 
     def _confirmar(self):
         quantidades = self.quantidades_selecionadas()
@@ -212,13 +230,29 @@ class DevolucaoDialog(QDialog):
             if resposta != QMessageBox.StandardButton.Yes:
                 return
 
-        total = self._atualizar_total()
+        simulacao = self._atualizar_total()
+        if simulacao is None:
+            QMessageBox.warning(self, "Aviso", self.resumo_label.text())
+            return
         forma = self.forma_ressarcimento()
+        linhas = [f"Valor devolvido: {_moeda(simulacao.valor_total_centavos)}"]
+        if simulacao.valor_abatido_centavos:
+            linhas.append(
+                "Abatido das parcelas em aberto: "
+                f"{_moeda(simulacao.valor_abatido_centavos)}"
+            )
+        if simulacao.valor_ressarcir_centavos:
+            linhas.append(
+                f"A ressarcir: {_moeda(simulacao.valor_ressarcir_centavos)} em {forma}"
+            )
+        else:
+            linhas.append("Sem valor a ressarcir.")
         resposta = QMessageBox.question(
             self,
             "Confirmar devolução",
-            f"Registrar a devolução de {_moeda(total)} com ressarcimento em {forma}?"
-            "\n\nOs itens voltam ao estoque. A devolução não pode ser cancelada.",
+            "Registrar a devolução?\n\n"
+            + "\n".join(linhas)
+            + "\n\nOs itens voltam ao estoque. A devolução não pode ser cancelada.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )

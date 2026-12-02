@@ -15,7 +15,8 @@ As alterações são organizadas nas categorias:
 
 ### Adicionado
 
-- Devolução de itens de vendas à vista, total ou parcial, pelo botão Devolver em Vendas. O valor considera o desconto da venda, os itens voltam ao estoque e o ressarcimento é registrado em dinheiro, Pix ou cartão.
+- Devolução de itens de vendas, total ou parcial, pelo botão Devolver em Vendas. O valor considera o desconto da venda, os itens voltam ao estoque e o ressarcimento é registrado em dinheiro, Pix ou cartão.
+- Nas vendas no crediário, a devolução abate primeiro as últimas parcelas em aberto e só ressarce o que o cliente já pagou além dos itens que ficam com ele. Parcelas zeradas são canceladas, e o comprovante lista as parcelas ajustadas.
 - Tela Devoluções, com consulta por período e cliente e reimpressão do comprovante.
 - Prazo de devolução configurável em Configurações. Após o prazo, o sistema pede confirmação antes de registrar a devolução.
 

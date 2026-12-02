@@ -2,6 +2,7 @@ import pytest
 
 from mainerp.domain.utils.devolucao_utils import (
     AjusteParcela,
+    calcular_abatimento_e_ressarcimento,
     planejar_abatimento,
     ratear_desconto,
     valor_devolucao,
@@ -116,3 +117,31 @@ def test_abatimento_ordena_por_vencimento_e_numero():
 def test_abatimento_recusa_valor_negativo():
     with pytest.raises(ValueError):
         planejar_abatimento(PARCELAS, -1)
+
+
+@pytest.mark.parametrize(
+    ("devolvido", "restante", "pago", "aberto", "esperado"),
+    [
+        (10000, 20000, 0, 30000, (10000, 0)),
+        (10000, 20000, 10000, 20000, (10000, 0)),
+        (30000, 0, 10000, 20000, (20000, 10000)),
+        (20000, 10000, 15000, 15000, (15000, 5000)),
+        (9400, 0, 9400, 0, (0, 9400)),
+        (29000, 0, 0, 29001, (29001, 0)),
+        (14000, 0, 22992, 0, (0, 14000)),
+        (46990, 0, 24797, 22192, (22192, 24797)),
+        (100, 0, -50, 0, (0, 0)),
+    ],
+)
+def test_abatimento_e_ressarcimento_pelo_saldo_real(
+    devolvido, restante, pago, aberto, esperado
+):
+    assert (
+        calcular_abatimento_e_ressarcimento(devolvido, restante, pago, aberto)
+        == esperado
+    )
+
+
+def test_abatimento_e_ressarcimento_recusa_valores_negativos():
+    with pytest.raises(ValueError):
+        calcular_abatimento_e_ressarcimento(-1, 0, 0, 0)

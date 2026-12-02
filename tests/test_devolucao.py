@@ -139,6 +139,16 @@ def test_simulacao_de_venda_a_vista_ressarce_valor_liquido(database):
 def test_simulacao_no_crediario_abate_das_ultimas_parcelas(database):
     (item,) = _criar_venda(database, [(3, 10000)], status="parcelada")
     with database.transacao() as cursor:
+        cursor.execute("UPDATE vendas SET forma_pagamento = 'Crediario' WHERE id = 42")
+        cursor.execute(
+            """
+            INSERT INTO duplicatas_pagas
+            (venda_id, cliente_id, numero_parcela, valor_original_centavos,
+             valor_recebido_centavos, data_vencimento, data_pagamento,
+             forma_pagamento)
+            VALUES (42, 7, 1, 10000, 10000, '2026-01-15', '2026-01-15', 'Pix')
+            """
+        )
         cursor.executemany(
             """
             INSERT INTO duplicatas

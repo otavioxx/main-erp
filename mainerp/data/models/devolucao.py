@@ -1,7 +1,7 @@
 """Devoluções de vendas e saldo de vales-troca.
 
-Nesta etapa são registradas apenas devoluções de vendas à vista, com
-ressarcimento em dinheiro, Pix ou cartão.
+Vendas à vista e no crediário; no crediário, a devolução abate as parcelas em
+aberto pelo saldo real. O ressarcimento é registrado em dinheiro, Pix ou cartão.
 """
 
 from datetime import date
@@ -11,6 +11,7 @@ from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import obter_database
 from mainerp.domain.utils.devolucao_utils import (
     AjusteParcela,
+    calcular_abatimento_e_ressarcimento,
     planejar_abatimento,
     ratear_desconto,
     valor_devolucao,
@@ -63,26 +64,17 @@ class Devolucao:
     ) -> int:
         """Registra a devolução, devolve os itens ao estoque e retorna o id.
 
-        Tudo é gravado na mesma transação: se qualquer etapa falhar, nada é
-        alterado. Vendas no crediário ainda não são aceitas.
+        No crediário, reduz as parcelas em aberto das últimas para as primeiras;
+        as zeradas passam a ``cancelado``. Tudo é gravado na mesma transação: se
+        qualquer etapa falhar, nada é alterado.
         """
         with obter_database().transacao() as cursor:
-            cursor.execute(
-                "SELECT forma_pagamento FROM vendas WHERE id = ?", (venda_id,)
-            )
-            venda = cursor.fetchone()
-            if venda and venda[0] == "Crediario":
-                raise ErroERP(
-                    "A devolução de vendas no crediário ainda não está disponível."
-                )
             simulacao = Devolucao._simular(cursor, venda_id, quantidades)
-            if simulacao.ajustes_parcelas:
-                raise ErroERP(
-                    "A devolução de vendas com parcelas em aberto ainda não está "
-                    "disponível."
-                )
-            valor = simulacao.valor_total_centavos
-            if valor > 0 and forma_ressarcimento not in Devolucao.FORMAS_RESSARCIMENTO:
+            ressarcir = simulacao.valor_ressarcir_centavos
+            if (
+                ressarcir > 0
+                and forma_ressarcimento not in Devolucao.FORMAS_RESSARCIMENTO
+            ):
                 raise ErroERP(
                     "Forma de ressarcimento inválida. Use Dinheiro, Pix ou Cartão."
                 )
@@ -93,21 +85,60 @@ class Devolucao:
                 (venda_id, cliente_id, data_devolucao, valor_total_centavos,
                  valor_abatido_centavos, valor_ressarcido_centavos,
                  forma_ressarcimento, observacao)
-                VALUES (?, ?, ?, ?, 0, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     venda_id,
                     simulacao.cliente_id,
                     date.today(),
-                    valor,
-                    valor,
-                    forma_ressarcimento if valor > 0 else None,
+                    simulacao.valor_total_centavos,
+                    simulacao.valor_abatido_centavos,
+                    ressarcir,
+                    forma_ressarcimento if ressarcir > 0 else None,
                     (observacao or "").strip(),
                 ),
             )
             devolucao_id = cursor.lastrowid
             if not isinstance(devolucao_id, int):
                 raise ErroERP("Não foi possível registrar a devolução.")
+            for ajuste in simulacao.ajustes_parcelas:
+                cancelada = ajuste.valor_novo_centavos == 0
+                cursor.execute(
+                    """
+                    UPDATE duplicatas
+                    SET valor_parcela_centavos = ?, status = ?
+                    WHERE id = ? AND status = 'aberto'
+                      AND valor_parcela_centavos = ?
+                    """,
+                    (
+                        ajuste.valor_anterior_centavos
+                        if cancelada
+                        else ajuste.valor_novo_centavos,
+                        "cancelado" if cancelada else "aberto",
+                        ajuste.duplicata_id,
+                        ajuste.valor_anterior_centavos,
+                    ),
+                )
+                if cursor.rowcount != 1:
+                    raise ErroERP(
+                        "As parcelas da venda foram alteradas durante a devolução. "
+                        "Tente novamente."
+                    )
+                cursor.execute(
+                    """
+                    INSERT INTO devolucao_parcelas
+                    (devolucao_id, duplicata_id, numero_parcela,
+                     valor_anterior_centavos, valor_novo_centavos)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        devolucao_id,
+                        ajuste.duplicata_id,
+                        ajuste.numero_parcela,
+                        ajuste.valor_anterior_centavos,
+                        ajuste.valor_novo_centavos,
+                    ),
+                )
             for item in simulacao.itens:
                 cursor.execute(
                     """
@@ -192,6 +223,16 @@ class Devolucao:
                 (devolucao_id,),
             )
             itens = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT numero_parcela, valor_anterior_centavos, valor_novo_centavos
+                FROM devolucao_parcelas
+                WHERE devolucao_id = ?
+                ORDER BY numero_parcela
+                """,
+                (devolucao_id,),
+            )
+            parcelas = cursor.fetchall()
         chaves = (
             "id",
             "data_devolucao",
@@ -205,7 +246,10 @@ class Devolucao:
             "forma_ressarcimento",
             "observacao",
         )
-        return dict(zip(chaves, linha, strict=True)) | {"itens": itens}
+        return dict(zip(chaves, linha, strict=True)) | {
+            "itens": itens,
+            "parcelas": parcelas,
+        }
 
     @staticmethod
     def _buscar_venda(cursor, venda_id):
@@ -277,10 +321,8 @@ class Devolucao:
     @staticmethod
     def _simular(cursor, venda_id, quantidades: dict[int, int]) -> SimulacaoDevolucao:
         cliente_id, _desconto = Devolucao._buscar_venda(cursor, venda_id)
-        itens = {
-            item.item_venda_id: item
-            for item in Devolucao._itens_devolviveis(cursor, venda_id)
-        }
+        todos = Devolucao._itens_devolviveis(cursor, venda_id)
+        itens = {item.item_venda_id: item for item in todos}
         if not quantidades:
             raise ErroERP("Informe ao menos um item para devolver.")
 
@@ -319,21 +361,65 @@ class Devolucao:
         valor_total = sum(item.valor_centavos for item in simulados)
         cursor.execute(
             """
+            SELECT COALESCE(SUM(valor_total_centavos), 0),
+                   COALESCE(SUM(valor_ressarcido_centavos), 0)
+            FROM devolucoes WHERE venda_id = ?
+            """,
+            (venda_id,),
+        )
+        devolvido_antes, ressarcido_antes = cursor.fetchone()
+        valor_restante = max(
+            0,
+            sum(item.valor_liquido_centavos for item in todos)
+            - devolvido_antes
+            - valor_total,
+        )
+        cursor.execute(
+            """
             SELECT id, numero_parcela, data_vencimento, valor_parcela_centavos
             FROM duplicatas WHERE venda_id = ? AND status = 'aberto'
             """,
             (venda_id,),
         )
-        ajustes, ressarcir = planejar_abatimento(cursor.fetchall(), valor_total)
+        parcelas = cursor.fetchall()
+        abatido, ressarcir = calcular_abatimento_e_ressarcimento(
+            valor_total,
+            valor_restante,
+            Devolucao._valor_pago(cursor, venda_id) - ressarcido_antes,
+            sum(parcela[3] for parcela in parcelas),
+        )
+        ajustes, _excedente = planejar_abatimento(parcelas, abatido)
         return SimulacaoDevolucao(
             venda_id=venda_id,
             cliente_id=cliente_id,
             itens=sorted(simulados),
             valor_total_centavos=valor_total,
             ajustes_parcelas=ajustes,
-            valor_abatido_centavos=valor_total - ressarcir,
+            valor_abatido_centavos=abatido,
             valor_ressarcir_centavos=ressarcir,
         )
+
+    @staticmethod
+    def _valor_pago(cursor, venda_id) -> int:
+        """Entrada e recebimentos no crediário; o total nas vendas à vista."""
+        cursor.execute(
+            """
+            SELECT forma_pagamento, total_centavos, valor_entrada_centavos
+            FROM vendas WHERE id = ?
+            """,
+            (venda_id,),
+        )
+        forma, total, entrada = cursor.fetchone()
+        if forma != "Crediario":
+            return total or 0
+        cursor.execute(
+            """
+            SELECT COALESCE(SUM(valor_recebido_centavos), 0)
+            FROM duplicatas_pagas WHERE venda_id = ?
+            """,
+            (venda_id,),
+        )
+        return (entrada or 0) + cursor.fetchone()[0]
 
     @staticmethod
     def simular(venda_id, quantidades: dict[int, int]) -> SimulacaoDevolucao:

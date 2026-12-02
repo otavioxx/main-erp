@@ -84,6 +84,35 @@ def valor_devolucao(
     )
 
 
+def calcular_abatimento_e_ressarcimento(
+    valor_devolvido: int,
+    valor_restante: int,
+    valor_pago: int,
+    saldo_aberto: int,
+) -> tuple[int, int]:
+    """Calcula quanto abater das parcelas e quanto ressarcir, pelo saldo real.
+
+    - ``valor_devolvido``: valor líquido dos itens desta devolução;
+    - ``valor_restante``: valor líquido dos itens que continuam com o cliente;
+    - ``valor_pago``: entrada e recebimentos (ou o total, na venda à vista),
+      descontado o que já foi ressarcido;
+    - ``saldo_aberto``: soma das parcelas em aberto.
+
+    O novo saldo em aberto é o restante menos o pago, nunca negativo. O
+    ressarcimento é o menor valor entre o devolvido menos o abatido e o que foi
+    pago além do restante, nunca negativo. Com dados consistentes, equivale a
+    abater o valor devolvido e ressarcir o excedente; com centavos ou
+    recebimentos antigos divergentes, o saldo é corrigido pelo valor real.
+    """
+    if min(valor_devolvido, valor_restante, saldo_aberto) < 0:
+        raise ValueError("Valores da devolução não podem ser negativos.")
+    valor_pago = max(0, valor_pago)
+    novo_saldo = max(0, valor_restante - valor_pago)
+    abatido = max(0, saldo_aberto - novo_saldo)
+    ressarcir = max(0, min(valor_devolvido - abatido, valor_pago - valor_restante))
+    return abatido, ressarcir
+
+
 def planejar_abatimento(
     parcelas_abertas: list[tuple[int, int, str | None, int]], valor: int
 ) -> tuple[list[AjusteParcela], int]:
