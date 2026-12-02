@@ -40,6 +40,11 @@ As alterações são organizadas nas categorias:
 - No cadastro de produto, o campo Cor vem antes de Tamanho, na mesma ordem das tabelas.
 - Campos de data: ao clicar ou entrar com Tab, a data inteira é selecionada, e basta digitar os números (12112026 vira 12/11/2026). Ano com dois dígitos é completado ao sair do campo.
 - Todos os campos de data ficam vermelhos enquanto a data for inválida, com a explicação ao passar o mouse; antes, o vencimento do pagamento, a data prevista da condicional e as datas dos relatórios não avisavam.
+- Tela Sobre redesenhada, com o símbolo do PLUMA e três abas: Visão geral (o que o sistema faz e suporte), Novidades (mudanças da versão e histórico das 5 últimas) e Informações técnicas (versão, banco, último backup e pasta de dados). O botão "Copiar informações" prepara um texto para enviar ao suporte.
+- Tela Configurações reorganizada em cartões. Os campos podem ser alterados direto, sem o botão Editar, e uma barra avisa quando há alterações não salvas, com Descartar e Salvar alterações; ao sair da tela com alterações pendentes, o sistema pergunta o que fazer.
+- O endereço da empresa é informado em partes (CEP, logradouro, número, complemento, bairro, cidade e UF) e aparece montado nos comprovantes e relatórios. O endereço já cadastrado é mostrado em Logradouro para ser separado.
+- Ao trocar o tema, o PLUMA oferece reiniciar para aplicá-lo na hora.
+- Configurações mostra o último backup, manual ou automático, quantas cópias automáticas existem e um botão para abrir a pasta dos backups.
 - Os campos de texto que selecionam o conteúdo ao entrar (nome, cor, tamanho, EAN e referência do produto, dados do fornecedor) passaram a selecionar também quando se clica neles, e não só com Tab.
 - Campos numéricos (preços, estoque, quantidades, parcelas, descontos, valor recebido e prazo de devolução) aceitam o valor só pela digitação: a roda do mouse e as setas do teclado não alteram mais o número por engano. Ao entrar no campo, o valor fica selecionado.
 - As listas suspensas abrem com altura limitada e rolagem, em vez de ocupar a tela inteira.

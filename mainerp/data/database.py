@@ -21,6 +21,17 @@ def _adaptar_data_hora(valor: datetime) -> str:
 sqlite3.register_adapter(date, _adaptar_data)
 sqlite3.register_adapter(datetime, _adaptar_data_hora)
 
+# Partes do endereço da empresa (migração 6), na ordem de exibição.
+COLUNAS_ENDERECO_EMPRESA = (
+    "logradouro",
+    "numero",
+    "complemento",
+    "bairro",
+    "cidade",
+    "uf",
+    "cep",
+)
+
 
 class MigracaoError(RuntimeError):
     """Falha ao atualizar o esquema do banco de dados."""
@@ -47,6 +58,7 @@ class Database:
         (3, "_migracao_003_valores_monetarios_centavos"),
         (4, "_migracao_004_remover_colunas_reais"),
         (5, "_migracao_005_devolucoes_e_vales_troca"),
+        (6, "_migracao_006_endereco_da_empresa"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -410,6 +422,18 @@ class Database:
             ("idx_movimentos_vale_venda", "movimentos_vale", "venda_id"),
         ):
             conn.execute(f"CREATE INDEX IF NOT EXISTS {nome} ON {tabela} ({colunas})")
+
+    def _migracao_006_endereco_da_empresa(self):
+        """Separa o endereço da empresa em partes (migração aditiva).
+
+        ``empresa.endereco`` continua existindo e passa a guardar o endereço
+        montado a partir das partes; os PDFs seguem lendo essa coluna. O texto
+        antigo não é dividido aqui: a tela de configurações o apresenta no
+        logradouro para o usuário separar.
+        """
+        cursor = self.get_connection().cursor()
+        for coluna in COLUNAS_ENDERECO_EMPRESA:
+            self._garantir_coluna(cursor, "empresa", coluna, "TEXT DEFAULT ''")
 
     def _migracao_003_valores_monetarios_centavos(self):
         cursor = self.get_connection().cursor()

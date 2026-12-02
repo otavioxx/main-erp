@@ -1,0 +1,448 @@
+"""Tela Configurações: edição direta, barra de salvar, endereço, logo e backup."""
+
+from collections.abc import Iterator
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+
+import pytest
+from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
+from PyQt6.QtGui import QColor, QPixmap
+from PyQt6.QtWidgets import (
+    QApplication,
+    QLineEdit,
+    QMessageBox,
+    QStackedWidget,
+    QWidget,
+)
+
+from mainerp.core.config import Config
+from mainerp.data.database import Database
+from mainerp.data.models import empresa as empresa_model
+from mainerp.data.models.empresa import Empresa, formatar_cep
+from mainerp.ui.styles import aplicar_tema
+from mainerp.ui.views import config_view
+from mainerp.ui.views.config_view import AJUDA_ENDERECO_ANTIGO, ConfigView
+
+
+def _png(cor: str) -> bytes:
+    imagem = QPixmap(10, 10)
+    imagem.fill(QColor(cor))
+    dados = QByteArray()
+    buffer = QBuffer(dados)
+    assert buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    assert imagem.save(buffer, "PNG")
+    buffer.close()
+    return bytes(dados)
+
+
+class Ambiente(SimpleNamespace):
+    app: QApplication
+    config: Config
+    empresa: Empresa
+    salvos: list[dict[str, Any]]
+    mensagens: list[tuple[str, str]]
+    respostas: list[QMessageBox.StandardButton]
+    backups: Path
+
+
+@pytest.fixture
+def ambiente(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Ambiente]:
+    """Tela isolada: configuração, backups e banco ficam em tmp_path."""
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    aplicar_tema(app, "light")
+    config = Config(str(tmp_path / "config.json"))
+    assert config.salvar_tema("light")
+    empresa = Empresa(
+        nome="EMPRESA DE TESTE",
+        cnpj="12345678000199",
+        telefone="11987654321",
+        email="contato@empresa.com",
+    )
+    amb = Ambiente(
+        app=app,
+        config=config,
+        empresa=empresa,
+        salvos=[],
+        mensagens=[],
+        respostas=[],
+        backups=tmp_path / "backups",
+    )
+    empresa.salvar = lambda: amb.salvos.append(dict(vars(empresa)))
+    monkeypatch.setattr(config_view.Empresa, "buscar", lambda: empresa)
+    monkeypatch.setattr(config_view, "obter_config", lambda: config)
+    monkeypatch.setattr(config_view, "ultimo_backup", lambda: None)
+    monkeypatch.setattr(config_view, "pasta_backups_automaticos", lambda: amb.backups)
+    monkeypatch.setattr(
+        config_view.BackupConfig, "get_last_backup_date", classmethod(lambda cls: None)
+    )
+
+    def mensagem(*args) -> QMessageBox.StandardButton:
+        amb.mensagens.append((args[1], args[2]))
+        return QMessageBox.StandardButton.Ok
+
+    for tipo in ("information", "warning", "critical"):
+        monkeypatch.setattr(QMessageBox, tipo, mensagem)
+
+    def pergunta(*args):
+        amb.mensagens.append((args[1], args[2]))
+        return amb.respostas.pop(0)
+
+    monkeypatch.setattr(QMessageBox, "question", pergunta)
+    yield amb
+
+
+def _tela(amb: Ambiente) -> ConfigView:
+    tela = ConfigView()
+    tela.resize(1100, 700)
+    tela.show()
+    amb.app.processEvents()
+    return tela
+
+
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_campos_sempre_editaveis_e_barra_so_com_alteracao(
+    ambiente: Ambiente, tema: str
+) -> None:
+    aplicar_tema(ambiente.app, tema)
+    tela = _tela(ambiente)
+
+    assert all(not campo.isReadOnly() for campo in tela.findChildren(QLineEdit))
+    assert tela.cnpj_edit.text() == "12.345.678/0001-99"
+    assert tela.telefone_edit.text() == "(11) 98765-4321"
+    assert tela.barra_salvar.isHidden()
+    assert not tela.ha_alteracoes_pendentes()
+
+    # Digitar só os dígitos do mesmo CNPJ não é alteração.
+    tela.cnpj_edit.setText("12345678000199")
+    assert tela.barra_salvar.isHidden()
+
+    tela.nome_edit.setText("OUTRO NOME")
+    assert tela.barra_salvar.isVisible()
+    tela.nome_edit.setText("EMPRESA DE TESTE")
+    assert tela.barra_salvar.isHidden()
+
+    tela.email_edit.setText("novo@empresa.com")
+    tela.prazo_devolucao_spin.setValue(10)
+    tela.btn_descartar.click()
+    assert tela.email_edit.text() == "contato@empresa.com"
+    assert tela.prazo_devolucao_spin.value() == ambiente.config.obter_prazo_devolucao()
+    assert tela.barra_salvar.isHidden()
+    assert ambiente.salvos == []
+
+
+def test_botoes_mostram_o_texto_inteiro(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    tela.nome_edit.setText("ALTERADO")
+    ambiente.app.processEvents()
+
+    for botao in (
+        tela.btn_backup,
+        tela.btn_restore,
+        tela.btn_pasta_backups,
+        tela.btn_selecionar_logo,
+        tela.btn_remover_logo,
+        tela.btn_descartar,
+        tela.btn_salvar,
+    ):
+        assert botao.width() >= botao.sizeHint().width(), botao.text()
+    assert tela.btn_backup.property("class") == "primary"
+    assert tela.btn_restore.property("class") == "warning"
+    assert tela.btn_salvar.property("class") == "primary"
+    assert tela.btn_remover_logo.property("class") == "danger"
+    for campo in (tela.cnpj_edit, tela.telefone_edit):
+        largura_texto = campo.fontMetrics().horizontalAdvance(campo.text())
+        assert campo.width() > largura_texto
+
+
+def test_endereco_antigo_vai_para_o_logradouro(ambiente: Ambiente) -> None:
+    ambiente.empresa.endereco = "RUA DAS FLORES, 123 - CENTRO"
+    tela = _tela(ambiente)
+
+    assert tela.logradouro_edit.text() == "RUA DAS FLORES, 123 - CENTRO"
+    assert tela.ajuda_endereco.isVisible()
+    assert tela.ajuda_endereco.text() == AJUDA_ENDERECO_ANTIGO
+    assert not tela.ha_alteracoes_pendentes()
+
+
+def test_salvar_monta_o_endereco_e_guarda_os_digitos(ambiente: Ambiente) -> None:
+    ambiente.empresa.endereco = "RUA DAS FLORES, 123 - CENTRO"
+    tela = _tela(ambiente)
+    nomes: list[str] = []
+    tela.empresa_alterada.connect(nomes.append)
+
+    tela.cnpj_edit.setText("99888777000166")
+    tela.logradouro_edit.setText("RUA DAS FLORES")
+    tela.numero_edit.setText("123")
+    tela.complemento_edit.setText("SALA 2")
+    tela.bairro_edit.setText("CENTRO")
+    tela.cidade_edit.setText("SÃO PAULO")
+    tela.uf_combo.setCurrentIndex(tela.uf_combo.findData("SP"))
+    tela.cep_edit.setText("01234567")
+    assert tela.salvar_configuracoes()
+
+    empresa = ambiente.empresa
+    assert empresa.cnpj == "99888777000166"
+    assert empresa.cep == "01234-567"
+    assert empresa.uf == "SP"
+    assert empresa.endereco == (
+        "RUA DAS FLORES, 123, SALA 2 - CENTRO - SÃO PAULO/SP - CEP 01234-567"
+    )
+    assert len(ambiente.salvos) == 1
+    assert nomes == ["EMPRESA DE TESTE"]
+    assert tela.cnpj_edit.text() == "99.888.777/0001-66"
+    assert not tela.ajuda_endereco.isVisible()
+    assert tela.barra_salvar.isHidden()
+    assert ambiente.mensagens[-1][0] == "Configurações salvas"
+
+
+def test_nome_obrigatorio(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    tela.nome_edit.setText("  ")
+
+    assert not tela.salvar_configuracoes()
+    assert ambiente.salvos == []
+    assert "obrigatório" in ambiente.mensagens[-1][1]
+    assert tela.barra_salvar.isVisible()
+
+
+def test_logo_mostra_troca_e_remove(
+    ambiente: Ambiente, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tela = _tela(ambiente)
+    assert tela.logo_label.text() == "Sem logo"
+    assert not tela.btn_remover_logo.isEnabled()
+
+    arquivo = tmp_path / "logo.png"
+    arquivo.write_bytes(_png("#A82019"))
+    monkeypatch.setattr(
+        config_view.QFileDialog,
+        "getOpenFileName",
+        lambda *_args: (str(arquivo), ""),
+    )
+    tela.btn_selecionar_logo.click()
+    pixmap = tela.logo_label.pixmap()
+    assert pixmap is not None and not pixmap.isNull()
+    assert pixmap.toImage().pixelColor(5, 5) == QColor("#A82019")
+    assert tela.btn_remover_logo.isEnabled()
+    assert tela.barra_salvar.isVisible()
+
+    assert tela.salvar_configuracoes()
+    assert ambiente.empresa.logo == arquivo.read_bytes()
+
+    tela.btn_remover_logo.click()
+    assert tela.logo_label.text() == "Sem logo"
+    assert not tela.btn_remover_logo.isEnabled()
+    assert tela.salvar_configuracoes()
+    assert ambiente.empresa.logo is None
+
+
+def test_arquivo_que_nao_e_imagem_e_recusado(
+    ambiente: Ambiente, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tela = _tela(ambiente)
+    arquivo = tmp_path / "texto.png"
+    arquivo.write_text("não é imagem", encoding="utf-8")
+    monkeypatch.setattr(
+        config_view.QFileDialog,
+        "getOpenFileName",
+        lambda *_args: (str(arquivo), ""),
+    )
+    tela.btn_selecionar_logo.click()
+
+    assert ambiente.mensagens[-1][0] == "Imagem inválida"
+    assert tela.logo_label.text() == "Sem logo"
+    assert tela.barra_salvar.isHidden()
+
+
+@pytest.mark.parametrize("reiniciar", [True, False])
+def test_trocar_tema_salva_e_oferece_reiniciar(
+    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch, reiniciar: bool
+) -> None:
+    tela = _tela(ambiente)
+    reinicios: list[bool] = []
+    monkeypatch.setattr(tela, "_reiniciar_sistema", lambda: reinicios.append(True))
+    ambiente.respostas.append(
+        QMessageBox.StandardButton.Yes if reiniciar else QMessageBox.StandardButton.No
+    )
+
+    tela.tema_escuro.setChecked(True)
+    assert tela.barra_salvar.isVisible()
+    assert tela.salvar_configuracoes()
+
+    assert Config(ambiente.config.config_file).obter_tema() == "dark"
+    assert ambiente.salvos == []  # a empresa não mudou
+    assert reinicios == ([True] if reiniciar else [])
+    if not reiniciar:
+        assert "próxima abertura" in ambiente.mensagens[-1][1]
+    assert tela.barra_salvar.isHidden()
+
+
+def test_falha_ao_salvar_tema_mantem_a_escolha_e_a_barra(
+    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tela = _tela(ambiente)
+    monkeypatch.setattr(ambiente.config, "salvar_tema", lambda _tema: False)
+
+    tela.tema_escuro.setChecked(True)
+    tela.prazo_devolucao_spin.setValue(12)
+    assert not tela.salvar_configuracoes()
+
+    assert ambiente.config.obter_prazo_devolucao() == 12
+    assert ambiente.config.obter_tema() == "light"
+    assert tela.tema_escuro.isChecked()
+    assert tela.barra_salvar.isVisible()
+    assert "o tema" in ambiente.mensagens[-1][1]
+
+
+@pytest.mark.parametrize(
+    ("resposta", "permite_sair", "pendente_depois"),
+    [("cancelar", False, True), ("descartar", True, False), ("salvar", True, False)],
+)
+def test_sair_com_alteracoes_pergunta(
+    ambiente: Ambiente,
+    monkeypatch: pytest.MonkeyPatch,
+    resposta: str,
+    permite_sair: bool,
+    pendente_depois: bool,
+) -> None:
+    tela = _tela(ambiente)
+    perguntas: list[str] = []
+
+    def perguntar(_pai: QWidget) -> str:
+        perguntas.append(resposta)
+        return resposta
+
+    monkeypatch.setattr(config_view, "perguntar_saida", perguntar)
+    assert tela.confirmar_saida()
+    assert perguntas == []  # sem alterações, não pergunta
+
+    tela.nome_edit.setText("NOVO NOME")
+    assert tela.confirmar_saida() is permite_sair
+    assert perguntas == [resposta]
+    assert tela.ha_alteracoes_pendentes() is pendente_depois
+    assert (ambiente.empresa.nome == "NOVO NOME") is (resposta == "salvar")
+
+
+def test_trocar_de_tela_respeita_o_cancelamento(ambiente: Ambiente) -> None:
+    from mainerp.ui.views.main_window import MainWindow
+
+    class TelaConfig(QWidget):
+        def __init__(self) -> None:
+            super().__init__()
+            self.permitir = False
+
+        def confirmar_saida(self) -> bool:
+            return self.permitir
+
+    pilha = QStackedWidget()
+    outra, config = QWidget(), TelaConfig()
+    pilha.addWidget(outra)
+    pilha.addWidget(config)
+    pilha.setCurrentWidget(config)
+    botoes = [SimpleNamespace(setChecked=lambda _v: None) for _ in range(2)]
+    janela = SimpleNamespace(
+        stacked_widget=pilha,
+        config_view=config,
+        nav_buttons=botoes,
+        recebimento_view=None,
+        produto_view=None,
+        venda_view=None,
+        devolucao_view=None,
+        cliente_view=None,
+        fornecedor_view=None,
+        pedido_view=None,
+    )
+
+    MainWindow._selecionar_aba(cast(MainWindow, janela), 0)
+    assert pilha.currentWidget() is config
+
+    config.permitir = True
+    MainWindow._selecionar_aba(cast(MainWindow, janela), 0)
+    assert pilha.currentWidget() is outra
+
+
+def test_informacoes_de_backup(
+    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ambiente.backups.mkdir()
+    for dia in ("20261201", "20261202"):
+        (ambiente.backups / f"backup_automatico_{dia}.db").write_bytes(b"")
+    (ambiente.backups / "pre_migracao_v4_para_v5.db").write_bytes(b"")
+    monkeypatch.setattr(
+        config_view,
+        "ultimo_backup",
+        lambda: (datetime(2026, 12, 2, 9, 14), "automático"),
+    )
+    monkeypatch.setattr(
+        config_view.BackupConfig,
+        "get_last_backup_date",
+        classmethod(lambda cls: datetime(2026, 11, 20, 21, 16)),
+    )
+    tela = _tela(ambiente)
+
+    assert tela.ultimo_backup_label.text() == "02/12/2026 09:14 · automático"
+    assert tela.copias_automaticas_label.text().startswith("2 guardadas")
+    assert tela.ultimo_manual_label.text() == "20/11/2026 21:16"
+
+
+def test_sem_backups(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+
+    assert tela.ultimo_backup_label.text() == "Nenhum backup encontrado"
+    assert tela.copias_automaticas_label.text().startswith("0 guardadas")
+    assert tela.ultimo_manual_label.text() == "Nenhum"
+
+
+@pytest.mark.parametrize(
+    ("partes", "esperado"),
+    [
+        ({}, ""),
+        ({"logradouro": "RUA A"}, "RUA A"),
+        (
+            {"logradouro": "RUA A", "numero": "10", "cidade": "SANTOS", "uf": "SP"},
+            "RUA A, 10 - SANTOS/SP",
+        ),
+        ({"bairro": "CENTRO", "cep": "11010000"}, "CENTRO - CEP 11010-000"),
+        ({"cidade": " SANTOS ", "cep": "123"}, "SANTOS - CEP 123"),
+    ],
+)
+def test_endereco_montado(partes: dict[str, str], esperado: str) -> None:
+    assert Empresa(**partes).endereco_montado() == esperado
+
+
+def test_formatar_cep() -> None:
+    assert formatar_cep("01234567") == "01234-567"
+    assert formatar_cep("01234-567") == "01234-567"
+    assert formatar_cep(" 0123 ") == "0123"
+    assert formatar_cep("") == ""
+
+
+def test_empresa_guarda_e_le_as_partes_do_endereco(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    banco = Database(str(tmp_path / "empresa.db"))
+    monkeypatch.setattr(empresa_model, "obter_database", lambda: banco)
+    try:
+        empresa = Empresa(nome="LOJA", logradouro="RUA A", numero="10", uf="SP")
+        empresa.endereco = empresa.endereco_montado()
+        empresa.salvar()
+
+        lida = Empresa.buscar()
+        assert (lida.nome, lida.logradouro, lida.numero, lida.uf) == (
+            "LOJA",
+            "RUA A",
+            "10",
+            "SP",
+        )
+        assert lida.endereco == "RUA A, 10 - SP"
+        assert lida.bairro == ""
+        assert lida.logo is None
+
+        lida.bairro = "CENTRO"
+        lida.salvar()
+        assert Empresa.buscar().bairro == "CENTRO"
+    finally:
+        banco.close_connection()

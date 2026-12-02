@@ -11,6 +11,7 @@ import tempfile
 import uuid
 import zipfile
 from datetime import datetime
+from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QGuiApplication, QIcon
@@ -31,6 +32,7 @@ from mainerp.data.automatic_backup import (
     calcular_sha256,
     criar_snapshot_sqlite,
     forcar_gravacao_em_disco,
+    ultimo_backup_automatico,
     verificar_banco_no_zip,
     verificar_copia_gravada,
 )
@@ -220,6 +222,23 @@ class BackupConfig:
                 "Exception handled in BackupConfig.validate_last_backup in dialogs/backup_dialog.py",
             )
             return False, f"Erro na validação: {e!s}"
+
+
+def pasta_backups_automaticos() -> Path:
+    """Pasta das cópias automáticas, ao lado do banco de dados."""
+    return Path(obter_config().obter_caminho_banco()).parent / "backups"
+
+
+def ultimo_backup() -> tuple[datetime, str] | None:
+    """Backup mais recente entre o manual e o automático, com o tipo."""
+    candidatos: list[tuple[datetime, str]] = []
+    manual = BackupConfig.get_last_backup_date()
+    if manual is not None:
+        candidatos.append((manual, "manual"))
+    automatico = ultimo_backup_automatico(pasta_backups_automaticos())
+    if automatico is not None:
+        candidatos.append((automatico, "automático"))
+    return max(candidatos, key=lambda candidato: candidato[0]) if candidatos else None
 
 
 class BackupThread(QThread):

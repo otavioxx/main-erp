@@ -6,14 +6,13 @@ import sys
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QSize, Qt
-from PyQt6.QtGui import QColor, QIcon, QPalette, QPixmap
-from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox, QPushButton, QTabWidget
+from PyQt6.QtCore import QSize
+from PyQt6.QtGui import QColor, QIcon, QPalette
+from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
 
 from mainerp.core.config import Config
 from mainerp.ui.styles import aplicar_tema
 from mainerp.ui.theme_tokens import CLARO, ESCURO
-from mainerp.ui.views import config_view
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -94,31 +93,6 @@ def test_icone_ausente_ou_invalido_nao_e_silenciado(tmp_path, monkeypatch):
     (tmp_path / "invalido.svg").write_text("currentColor", encoding="utf-8")
     with pytest.raises(ValueError, match="SVG inválido"):
         icones.icone("invalido", "#ffffff")
-
-
-def test_icone_padrao_e_logo_da_empresa_no_cabecalho(monkeypatch):
-    app = QApplication.instance() or QApplication([])
-    aplicar_tema(app, "light")
-    empresa = config_view.Empresa()
-    monkeypatch.setattr(config_view.Empresa, "buscar", lambda: empresa)
-    view = config_view.ConfigView()
-    assert view.header_logo.pixmap() is not None
-    imagem = QPixmap(10, 10)
-    imagem.fill(QColor("#A82019"))
-    dados = QByteArray()
-    buffer = QBuffer(dados)
-    assert buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    assert imagem.save(buffer, "PNG")
-    buffer.close()
-    empresa.logo = bytes(dados)
-    view.atualizar_header_logo()
-    assert view.header_logo.pixmap().toImage().pixelColor(5, 5) == QColor("#A82019")
-    empresa.logo = None
-    view.atualizar_header_logo()
-    assert view.header_logo.pixmap() is not None
-    assert view.header_logo.pixmap().toImage().pixelColor(5, 5) != QColor("#A82019")
-    view.deleteLater()
-    app.processEvents()
 
 
 def test_preferencia_nova_antiga_invalida_e_persistencia(tmp_path, caplog):
@@ -261,148 +235,6 @@ def test_titulo_de_listagem_e_total_destacados():
         )
         label.close()
     comum.close()
-
-
-def test_seletor_avisa_e_persiste_ou_mostra_erro(tmp_path, monkeypatch):
-    app = QApplication.instance() or QApplication([])
-    config = Config(str(tmp_path / "config.json"))
-    monkeypatch.setattr(config_view, "obter_config", lambda: config)
-    monkeypatch.setattr(config_view.Empresa, "buscar", lambda: config_view.Empresa())
-    mensagens = []
-    monkeypatch.setattr(
-        QMessageBox, "information", lambda *args: mensagens.append(args)
-    )
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args: mensagens.append(args))
-    view = config_view.ConfigView()
-    view.tema_combo.setCurrentIndex(view.tema_combo.findData("dark"))
-    view.salvar_tema()
-    assert Config(config.config_file).obter_tema() == "dark"
-    assert "próxima abertura" in mensagens[-1][2]
-    monkeypatch.setattr(config, "salvar_tema", lambda tema: False)
-    view.tema_combo.setCurrentIndex(view.tema_combo.findData("light"))
-    view.salvar_tema()
-    assert "Não foi possível salvar" in mensagens[-1][2]
-    assert config.obter_tema() == "dark"
-    view.deleteLater()
-    app.processEvents()
-
-
-@pytest.mark.parametrize("tema", ["light", "dark"])
-def test_configuracoes_da_empresa_padroniza_layout_e_modos(tema, monkeypatch):
-    app = QApplication.instance() or QApplication([])
-    aplicar_tema(app, tema)
-    cores = CLARO if tema == "light" else ESCURO
-    empresa = config_view.Empresa(
-        nome="Empresa de Teste",
-        cnpj="12345678000199",
-        telefone="11987654321",
-        email="contato@empresa.com",
-        endereco="Rua longa de teste, 123",
-        logo=b"logo-original",
-    )
-    empresa.salvar = lambda: None
-    monkeypatch.setattr(config_view.Empresa, "buscar", lambda: empresa)
-    mensagens = []
-    monkeypatch.setattr(
-        QMessageBox, "information", lambda *args: mensagens.append(args)
-    )
-    monkeypatch.setattr(
-        QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes
-    )
-
-    view = config_view.ConfigView()
-    view.resize(1000, 700)
-    view.show()
-    app.processEvents()
-
-    assert not view.findChildren(QTabWidget)
-    assert view.cnpj_edit.text() == "12.345.678/0001-99"
-    assert view.telefone_edit.text() == "(11) 98765-4321"
-    assert view.cnpj_edit.isReadOnly()
-    assert view.cnpj_edit.property("modoEmpresa") == "leitura"
-    assert view.cnpj_edit.width() == 180
-    assert view.telefone_edit.width() == 160
-    assert view.nome_edit.property("modoEmpresa") == "leitura"
-    assert view.action_frame.isHidden()
-    assert view.btn_editar.property("class") == "secondary"
-
-    view.toggle_edit()
-    app.processEvents()
-    assert view.cnpj_edit.text() == "12345678000199"
-    assert view.telefone_edit.text() == "11987654321"
-    assert view.cnpj_edit.property("modoEmpresa") == "edicao"
-    assert view.focusWidget() is view.nome_edit
-    assert view.btn_selecionar_logo.isEnabled()
-    assert not view.btn_editar.isVisible()
-    assert view.btn_cancelar.property("class") == "secondary"
-    assert view.btn_salvar.property("class") == "primary"
-    botoes = {botao.text(): botao for botao in view.findChildren(QPushButton)}
-    assert botoes["Salvar tema"].width() >= 120
-    assert botoes["Salvar tema"].property("class") == "primary"
-    assert not botoes["Salvar tema"].icon().isNull()
-    assert botoes["Criar Backup"].width() == 150
-    assert botoes["Criar Backup"].property("class") == "primary"
-    assert botoes["Restaurar Backup"].width() == 150
-    assert botoes["Restaurar Backup"].property("class") == "warning"
-    assert view.btn_selecionar_logo.width() == 96
-    assert view.btn_remover_logo.width() == 96
-    for botao in (
-        botoes["Salvar tema"],
-        botoes["Criar Backup"],
-        botoes["Restaurar Backup"],
-        view.btn_selecionar_logo,
-        view.btn_remover_logo,
-    ):
-        imagem = botao.grab().toImage()
-        fundo = imagem.pixelColor(4, botao.height() // 2)
-        assert fundo.alpha() == 255
-        assert fundo != QColor(cores.background_window)
-    for widget in (
-        view.nome_edit,
-        view.cnpj_edit,
-        view.telefone_edit,
-        view.email_edit,
-        view.endereco_edit,
-        view.btn_cancelar,
-        view.btn_salvar,
-        view.btn_selecionar_logo,
-        view.btn_remover_logo,
-    ):
-        assert widget.focusPolicy() != Qt.FocusPolicy.NoFocus
-
-    view.nome_edit.setText("Alteração descartada")
-    view.cnpj_edit.setText("99888777000166")
-    view.telefone_edit.setText("11999998888")
-    view.remover_logo()
-    assert view._logo_removido
-    assert empresa.logo == b"logo-original"
-    view.cancelar_edicao()
-    app.processEvents()
-    assert view.nome_edit.text() == "Empresa de Teste"
-    assert view.cnpj_edit.text() == "12.345.678/0001-99"
-    assert view.telefone_edit.text() == "(11) 98765-4321"
-    assert view.cnpj_edit.isReadOnly()
-    assert empresa.logo == b"logo-original"
-
-    view.toggle_edit()
-    view.nome_edit.setText("Empresa atualizada")
-    view.cnpj_edit.setText("99888777000166")
-    view.telefone_edit.setText("11999998888")
-    view.remover_logo()
-    view.salvar_configuracoes()
-    assert empresa.nome == "Empresa atualizada"
-    assert empresa.cnpj == "99888777000166"
-    assert empresa.telefone == "11999998888"
-    assert view.cnpj_edit.text() == "99.888.777/0001-66"
-    assert view.telefone_edit.text() == "(11) 99999-8888"
-    assert view.cnpj_edit.isReadOnly()
-    assert empresa.logo is None
-
-    assert view.scroll_area.widgetResizable()
-    assert view.btn_remover_logo.property("class") == "danger"
-    assert "backup" in view.ultimo_backup_label.text().casefold()
-    view.deleteLater()
-    app.processEvents()
 
 
 @pytest.mark.parametrize("tema", ["light", "dark"])
@@ -580,7 +412,7 @@ for create in constructors:
         widget.nav_buttons[1].click()
         assert widget.stacked_widget.currentIndex() == 1
         botoes = widget.config_view.findChildren(QPushButton)
-        for texto in ("Criar Backup", "Restaurar Backup"):
+        for texto in ("Fazer backup agora", "Restaurar…", "Abrir pasta de backups"):
             assert any(botao.text() == texto and not botao.icon().isNull() for botao in botoes)
         assert all(botao.accessibleName() != "Configurações avançadas" for botao in botoes)
     print(type(widget).__name__, flush=True)
