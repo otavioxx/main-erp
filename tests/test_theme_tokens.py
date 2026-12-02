@@ -123,3 +123,7 @@ def test_navegacao_contraste_ativo_e_foco(cores):
     assert contraste(cores.button_semantic_text, cores.nav_hover) >= 4.5
     assert contraste(cores.nav_text, cores.nav_hover) >= 3
     assert contraste(cores.nav_text, cores.nav_bg) >= 3
+    # Item ativo (texto e faixa), rótulos de seção e versão da barra lateral.
+    assert contraste(cores.button_semantic_text, cores.nav_active) >= 4.5
+    assert contraste(cores.nav_indicator, cores.nav_active) >= 3
+    assert contraste(cores.nav_section, cores.nav_bg) >= 4.5

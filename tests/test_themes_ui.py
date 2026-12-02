@@ -614,6 +614,13 @@ def test_navegacao_compacta_e_alturas_com_fontes_e_escalas(tmp_path, tema, escal
         "QT_SCALE_FACTOR": escala,
         "PYTHONPATH": str(ROOT),
     }
+    if sys.platform == "win32":
+        # No Windows, o offscreen não encontra as fontes do sistema e mede o texto
+        # com caixas; aponta para a pasta de fontes para medir com a Segoe UI.
+        env.setdefault(
+            "QT_QPA_FONTDIR",
+            str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"),
+        )
     script = r"""
 import sys
 from PyQt6.QtGui import QColor
@@ -646,10 +653,10 @@ for tamanho in (12, 14):
         assert sum(b.isChecked() for b in janela.nav_buttons) == 1
         image = botao.grab().toImage()
         dpr = image.devicePixelRatio()
-        assert image.pixelColor(round(dpr), round(image.height() / 2)) == QColor(cores_do_tema(sys.argv[1]).nav_text)
+        assert image.pixelColor(round(dpr), round(image.height() / 2)) == QColor(cores_do_tema(sys.argv[1]).nav_indicator)
         anterior = janela.nav_buttons[(indice + 1) % len(janela.nav_buttons)]
         image = anterior.grab().toImage()
-        assert image.pixelColor(round(image.devicePixelRatio()), image.height() // 2) != QColor(cores_do_tema(sys.argv[1]).nav_text)
+        assert image.pixelColor(round(image.devicePixelRatio()), image.height() // 2) != QColor(cores_do_tema(sys.argv[1]).nav_indicator)
     for view, nome in (
         (janela.venda_view, "tabela_vendas"),
         (janela.condicional_view, "tabela_condicionais"),

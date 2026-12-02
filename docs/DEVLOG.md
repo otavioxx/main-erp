@@ -2,6 +2,20 @@
 
 ## 2026-12-01
 
+### Seleção ao abrir e ordem alfabética
+
+- Clientes e Fornecedores abriam com a seleção fora do topo. O banco devolve os registros por nome; o Qt tornava a primeira linha preenchida a atual e a tela reordenava depois (por ID decrescente), levando a seleção junto com o registro. Como havia seleção, `acompanhar_selecao` não a movia. Ao trocar de tela, `MainWindow._selecionar_aba` chama `selecionar_topo(view)`, que seleciona a primeira linha depois da recarga e da ordenação. Outras recargas (após editar, por exemplo) não forçam o topo, preservando a restauração da seleção em Produtos.
+- Ordem padrão alfabética pelo nome em Clientes, Fornecedores, Produtos e Selecionar Produto (antes, ID decrescente). Selecionar Cliente e Selecionar Fornecedor não ordenam pela grade e passam a ordenar a lista ao carregar. `chave_alfabetica` (`ui/table_items.py`) ignora acentos e caixa: a comparação do Qt e do SQLite usa o código do caractere e poria "ÁLVARO" depois de "ZECA". A coluna Nome usa `TextoTableWidgetItem`, também ao clicar no cabeçalho.
+- Testes: chave alfabética, `selecionar_topo` e Clientes em ordem alfabética com a primeira linha selecionada. Conferido na janela principal com banco isolado e nomes acentuados. Ruff e 736 testes aprovados (3 pulados).
+
+### Barra lateral reorganizada
+
+- Problemas: item ativo pouco distinto (sobretudo no tema escuro, `nav_hover` sobre `nav_bg`), ícone colado ao texto, nomes em maiúsculas, "CONDICIONAL" no singular, nove itens sem agrupamento, título "PLUMA" sem o símbolo e com divisória clara demais, foco como retângulo parecido com seleção e "SOBRE" isolado.
+- Cabeçalho com o símbolo Pluma (`pixmap_simbolo_navegacao` em `splash_pluma.py`, mesmo SVG da splash, recortado e com as cores da navegação) e a marca "Pluma". Seções Movimento, Cadastros e Sistema; Configurações, Sobre e a versão no rodapé. A ordem de `nav_buttons` foi mantida, pois cada posição corresponde ao índice da tela no `stacked_widget`.
+- Nomes com inicial maiúscula e "Condicionais" no plural. `icone()` ganhou `folga` (espaço transparente à direita), porque o QSS não controla a distância entre ícone e texto do `QPushButton`.
+- Tokens novos `nav_active`, `nav_indicator` e `nav_section`. Contrastes: texto ativo 9,1:1 (claro) e 11,7:1 (escuro); faixa 4,6:1 e 5,9:1; seções 6,7:1 e 8,0:1.
+- Testes: contraste dos tokens novos; a faixa do item ativo é conferida em `nav_indicator`. O teste de navegação, no Windows, aponta `QT_QPA_FONTDIR` para as fontes do sistema: sem isso o `offscreen` local mede o texto com caixas ("Configurações" = 169 px, contra 84 px na Segoe UI). No CI (Ubuntu) nada muda.
+
 ### Largura da coluna Cor
 
 - A coluna Cor das seis tabelas de produtos (listagem de Produtos, seleção de produto e diálogos de Venda, Condicional, Pedido e Devolução) tinha 110 ou 120 px e cortava cores longas. Passou a usar `LARGURA_COLUNA_COR` (180 px) de `ui/tabela.py`, para caber 20 caracteres em maiúsculas.

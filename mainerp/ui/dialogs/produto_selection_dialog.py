@@ -25,7 +25,7 @@ from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import LARGURA_COLUNA_COR, fixar_altura_linhas
-from mainerp.ui.table_items import NumericTableWidgetItem
+from mainerp.ui.table_items import NumericTableWidgetItem, TextoTableWidgetItem
 
 
 class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialog):
@@ -235,7 +235,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             self.tabela_produtos.setItem(row, 0, item_id)
 
             # Nome
-            item_nome = QTableWidgetItem(dados["nome"])
+            item_nome = TextoTableWidgetItem(dados["nome"])
             self.tabela_produtos.setItem(row, 1, item_nome)
 
             # Cor
@@ -276,8 +276,8 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         # CORREÇÃO: Reabilitar ordenação após preenchimento
         self.tabela_produtos.setSortingEnabled(True)
 
-        # CORREÇÃO: Ordenar por ID em ordem decrescente por padrão
-        self.tabela_produtos.sortItems(0, Qt.SortOrder.DescendingOrder)
+        # Ordem padrão: alfabética pelo nome
+        self.tabela_produtos.sortItems(1, Qt.SortOrder.AscendingOrder)
 
     def _filtrar_produtos(self):
         """CORREÇÃO: Filtra produtos por busca - sempre usa dados originais"""

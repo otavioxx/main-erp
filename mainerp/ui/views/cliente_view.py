@@ -37,7 +37,7 @@ from mainerp.ui.listagem_modelo import (
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_listagem_padrao
-from mainerp.ui.table_items import NumericTableWidgetItem
+from mainerp.ui.table_items import NumericTableWidgetItem, TextoTableWidgetItem
 
 
 class ClienteDialog(QDialog):
@@ -432,7 +432,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
 
             # Nome
             nome = cliente.nome or ""
-            item_nome = QTableWidgetItem(nome)
+            item_nome = TextoTableWidgetItem(nome)
             if not cliente.ativo:
                 item_nome.setBackground(cor_fundo_inativo)
                 item_nome.setForeground(cor_texto_inativo)
@@ -483,8 +483,8 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         # CORREÇÃO: Reabilitar ordenação após preenchimento
         self.tabela_clientes.setSortingEnabled(True)
 
-        # CORREÇÃO: Ordenar por ID em ordem decrescente por padrão
-        self.tabela_clientes.sortItems(0, Qt.SortOrder.DescendingOrder)
+        # Ordem padrão: alfabética pelo nome
+        self.tabela_clientes.sortItems(1, Qt.SortOrder.AscendingOrder)
 
     def _limpar_filtros(self):
         """Limpa todos os filtros e recarrega clientes"""
