@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from PyQt6.QtCore import QObject, QSize, Qt, QTimer, pyqtSlot
 from PyQt6.QtGui import QAction, QKeySequence, QShortcut
@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import (
 from mainerp.ui.dialogs.busca_especifica_dialog import BuscaEspecificaDialog
 from mainerp.ui.icones import icone
 from mainerp.ui.styles import cores_ativas
+from mainerp.ui.table_items import chave_alfabetica
 
 ATALHO_DESTRUTIVO = "Delete"
 NOME_BARRA_FILTROS = "barra_filtros"
@@ -201,8 +202,162 @@ def adicionar_busca_especifica(
     return botao
 
 
+def adicionar_icone_busca(campo: QLineEdit) -> None:
+    """Lupa à esquerda do campo de busca, recolorida com o tema."""
+    acao_busca = campo.addAction(
+        icone("search", cores_ativas().text_primary),
+        QLineEdit.ActionPosition.LeadingPosition,
+    )
+    if acao_busca is None:
+        raise RuntimeError("Não foi possível criar o ícone de pesquisa.")
+    acao_busca.setObjectName("icone_pesquisa_listagem")
+
+
+def criar_barra_filtros(
+    busca: QLineEdit, botao_limpar: QPushButton
+) -> tuple[QFrame, QHBoxLayout]:
+    """Barra de filtros dos diálogos de seleção: busca, espaço e Limpar filtros.
+
+    Os filtros próprios de cada diálogo entram antes do espaço flexível; as
+    buscas específicas entram antes de Limpar filtros.
+    """
+    barra = criar_barra(NOME_BARRA_FILTROS)
+    layout = QHBoxLayout(barra)
+    layout.setContentsMargins(8, 8, 8, 8)
+    layout.setSpacing(8)
+    busca.setPlaceholderText("Buscar por nome...")
+    busca.setMinimumWidth(200)
+    busca.setMaximumWidth(300)
+    adicionar_icone_busca(busca)
+    layout.addWidget(busca)
+    layout.addStretch()
+    botao_limpar.setProperty("class", "secondary")
+    layout.addWidget(botao_limpar)
+    return barra, layout
+
+
 def apenas_digitos(texto: str | None) -> str:
     return "".join(caractere for caractere in texto or "" if caractere.isdigit())
+
+
+# ---------- Filtros compartilhados entre telas e diálogos de seleção ----------
+
+
+def filtrar_por_nome(
+    registros: Iterable[T], texto: str, atributo: str = "nome"
+) -> list[T]:
+    """Registros cujo nome contém o texto, sem diferenciar acentos e maiúsculas."""
+    chave = chave_alfabetica(texto.strip())
+    return [r for r in registros if chave in chave_alfabetica(getattr(r, atributo))]
+
+
+def filtrar_por_codigo(registros: Iterable[T], valor: str) -> list[T] | None:
+    """Registros com o código (id) informado; ``None`` se o valor não é número."""
+    try:
+        codigo = int(valor)
+    except ValueError:
+        return None
+    return [r for r in registros if getattr(r, "id", None) == codigo]
+
+
+def filtrar_por_digitos(
+    registros: Iterable[T], valor: str, atributo: str
+) -> list[T] | None:
+    """Registros cujo campo contém os dígitos informados (CPF, CNPJ, EAN).
+
+    Ignora pontuação nos dois lados; ``None`` se o valor não tem dígitos.
+    """
+    digitos = apenas_digitos(valor)
+    if not digitos:
+        return None
+    return [r for r in registros if digitos in apenas_digitos(getattr(r, atributo))]
+
+
+def filtrar_por_texto(registros: Iterable[T], valor: str, atributo: str) -> list[T]:
+    """Registros cujo campo contém o texto (sem acentos e maiúsculas)."""
+    return filtrar_por_nome(registros, valor, atributo)
+
+
+TODAS_AS_CORES = "Todas"
+TODOS_OS_TAMANHOS = "Todos"
+LINHAS_VISIVEIS_FILTRO = 10
+MARGEM_LISTA = 30  # barra de rolagem e respiro, em pixels
+# Tamanhos de roupa na ordem de uso; números vêm depois, em ordem crescente.
+ORDEM_TAMANHOS = (
+    "RN",
+    "PP",
+    "P",
+    "M",
+    "G",
+    "GG",
+    "XG",
+    "XGG",
+    "EG",
+    "EGG",
+    "G1",
+    "G2",
+    "G3",
+)
+
+
+def chave_tamanho(tamanho: str) -> tuple[int, float, str]:
+    """Ordena tamanhos: letras de roupa, depois números, depois o restante."""
+    normalizado = chave_alfabetica(tamanho).upper()
+    if normalizado in ORDEM_TAMANHOS:
+        return (0, float(ORDEM_TAMANHOS.index(normalizado)), "")
+    try:
+        return (1, float(normalizado.replace(",", ".")), "")
+    except ValueError:
+        return (2, 0.0, normalizado)
+
+
+def criar_lista_filtro(texto_todos: str, largura_minima: int) -> QComboBox:
+    """Lista suspensa de filtro (Cor, Tamanho) com rolagem limitada."""
+    lista = QComboBox()
+    lista.addItem(texto_todos)
+    lista.setMinimumWidth(largura_minima)
+    lista.setMaxVisibleItems(LINHAS_VISIVEIS_FILTRO)
+    return lista
+
+
+def preencher_lista_filtro(
+    lista: QComboBox,
+    registros: Iterable[object],
+    atributo: str,
+    chave: Callable[[str], Any],
+) -> None:
+    """Monta as opções com os valores do campo nos registros.
+
+    Valores que só diferem em acento ou maiúsculas viram uma opção; vazios ficam
+    de fora. Mantém a opção escolhida quando ela continua existindo.
+    """
+    texto_todos = lista.itemText(0)
+    valores: dict[str, str] = {}
+    for registro in registros:
+        valor = (getattr(registro, atributo) or "").strip()
+        if valor:
+            valores.setdefault(chave_alfabetica(valor), valor)
+    atual = lista.currentText()
+    lista.blockSignals(True)
+    lista.clear()
+    lista.addItem(texto_todos)
+    lista.addItems(sorted(valores.values(), key=chave))
+    lista.setCurrentIndex(max(lista.findText(atual), 0))
+    lista.blockSignals(False)
+    # A lista aberta acompanha o maior item (cores longas não são cortadas).
+    vista = lista.view()
+    if vista is not None:
+        vista.setMinimumWidth(vista.sizeHintForColumn(0) + MARGEM_LISTA)
+
+
+def filtrar_pela_lista(
+    registros: Iterable[T], lista: QComboBox, atributo: str
+) -> list[T]:
+    """Aplica a opção escolhida na lista (a primeira opção mostra todos)."""
+    if lista.currentIndex() <= 0:
+        return list(registros)
+    escolhido = chave_alfabetica(lista.currentText())
+    return [r for r in registros if chave_alfabetica(getattr(r, atributo)) == escolhido]
 
 
 def _separador(parent: QWidget) -> QFrame:
@@ -404,13 +559,7 @@ def configurar_modelo(
     shortcut_busca.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
     shortcut_busca.activated.connect(busca.setFocus)
     busca.setToolTip("Pesquisar (Ctrl+F)")
-    acao_busca = busca.addAction(
-        icone("search", cores_ativas().text_primary),
-        QLineEdit.ActionPosition.LeadingPosition,
-    )
-    if acao_busca is None:
-        raise RuntimeError("Não foi possível criar o ícone de pesquisa.")
-    acao_busca.setObjectName("icone_pesquisa_listagem")
+    adicionar_icone_busca(busca)
 
     rodape = TotalRegistros(tabela, view)
     layout = view.layout()

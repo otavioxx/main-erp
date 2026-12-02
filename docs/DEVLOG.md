@@ -2,6 +2,16 @@
 
 ## 2026-12-02
 
+### Diálogos de seleção com os filtros das telas
+
+- Selecionar Cliente, Fornecedor e Produto passaram a usar a barra de filtros das telas (`criar_barra_filtros`, com a lupa de `adicionar_icone_busca`, extraída de `configurar_modelo`): busca só pelo nome, buscas específicas (Código F3 e CPF/CNPJ ou CNPJ F4; em Produtos, ID F3, EAN F4, Referência F5, Cor e Tamanho), "Limpar filtros" com `EstadoFiltros` e primeira linha selecionada (`acompanhar_selecao`). Antes, um campo único procurava em nome, documento, telefone, e-mail, cor etc.
+- "Mostrar inativos" ficou de fora: os diálogos alimentam vendas, condicionais e pedidos e só oferecem registros ativos; incluí-lo mudaria regra de negócio. F1 continua abrindo o cadastro.
+- Lógica compartilhada em `listagem_modelo.py`, usada pelas telas e pelos diálogos: `filtrar_por_nome`, `filtrar_por_codigo`, `filtrar_por_digitos` (ignora pontuação), `filtrar_por_texto`, e as listas de Cor/Tamanho (`criar_lista_filtro`, `preencher_lista_filtro`, `filtrar_pela_lista`, `chave_tamanho`), que saíram de `produto_view.py`. Clientes e Fornecedores passaram a usar os mesmos filtros de código e documento. A EAN dos diálogos compara só dígitos; a busca por EAN da tela Produtos não mudou.
+- `fornecedor_selection_dialog.py` está entre os arquivos antigos fora do padrão do Ruff: só os trechos alterados foram formatados. Pyright `basic` (3.10) sem erros nos 9 arquivos alterados ou criados.
+- Altura das linhas: o Selecionar Fornecedor não usava `fixar_altura_linhas` (linhas na altura padrão do Qt, mais altas) e o Selecionar Cliente reajustava as linhas para 21 px após cada filtro. Os três passaram a usar `DIMENSOES.altura_linha` (22 px), como as telas.
+- Botões "OK"/"Cancelar": já saem em português no programa, porque `app.py` instala a tradução `qtbase_pt_BR` e o tradutor vive durante `app.exec()`. O "Cancel" visto antes vinha de capturas feitas por script sem essa tradução; as capturas passaram a carregá-la, como o programa.
+- Testes em `tests/test_dialogos_selecao.py`: barra e buscas de cada diálogo, nome sem acentos, código, documento, EAN, referência, cor e tamanho, avisos, Limpar e seleção do primeiro registro.
+
 ### Avisos do Pylance
 
 - Com `diagnosticMode: workspace`, o painel Problemas não mostrava os erros dos testes; a consulta arquivo por arquivo (nível `basic`) encontrou 21 erros em três arquivos de teste e 1 em `print_devolucao.py`. `mainerp/`, `instalador/`, `publicacao/` e os demais testes estavam limpos.

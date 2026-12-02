@@ -60,7 +60,10 @@ exatas ficam em botões com atalho antes de "Limpar filtros" (`adicionar_busca_e
 Código (F3) e CPF/CNPJ ou CNPJ (F4) em Clientes e Fornecedores; ID, EAN e Referência
 (F3 a F5) e listas de Cor e Tamanho em Produtos; número (F3) em Vendas, Pedidos, Condicionais e Devoluções. A busca
 por número limpa nome, status e período, para incluir registros de qualquer data. Nos
-cadastros, a caixa "Mostrar inativos (F11)" fica na barra de filtros. A caixa de
+cadastros, a caixa "Mostrar inativos (F11)" fica na barra de filtros. Os diálogos
+Selecionar Cliente, Fornecedor e Produto são versões compactas dessas telas: mesma barra
+de filtros e buscas específicas (`criar_barra_filtros`), sem "Mostrar inativos", porque
+só oferecem registros ativos para vendas, condicionais e pedidos. A caixa de
 marcação mostra um visto branco (`check-indicador.svg`, traço igual a
 `button_semantic_text`), diferente do indicador preenchido da opção única. Pesquisar leva o foco ao campo de filtro, que continua
 aplicando a busca como antes. O rodapé mostra a quantidade de registros exibidos após

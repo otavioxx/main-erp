@@ -26,11 +26,12 @@ from mainerp.ui.listagem_modelo import (
     EstadoFiltros,
     acompanhar_selecao,
     adicionar_busca_especifica,
-    apenas_digitos,
     atualizar_limpar_filtros,
     configurar_modelo,
     criar_barra,
     definir_ativacao,
+    filtrar_por_codigo,
+    filtrar_por_digitos,
     habilitar,
     registro_selecionado,
 )
@@ -348,29 +349,22 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
 
     def _buscar_por_codigo(self, valor: str):
         """Mostra o fornecedor com o código informado (F3)."""
-        try:
-            codigo = int(valor)
-        except ValueError:
+        encontrados = filtrar_por_codigo(self.dados, valor)
+        if encontrados is None:
             self._mostrar_aviso("Código inválido. Digite apenas números.")
             return
         self._exibir_busca_especifica(
-            [registro for registro in self.dados if registro.id == codigo],
-            f"Nenhum fornecedor encontrado com o código {valor}.",
+            encontrados, f"Nenhum fornecedor encontrado com o código {valor}."
         )
 
     def _buscar_por_documento(self, valor: str):
-        """Mostra os fornecedores cujo CNPJ contém os dígitos informados (F4)."""
-        digitos = apenas_digitos(valor)
-        if not digitos:
+        """Mostra os registros cujo CNPJ contém os dígitos informados (F4)."""
+        encontrados = filtrar_por_digitos(self.dados, valor, "cnpj")
+        if encontrados is None:
             self._mostrar_aviso("Digite os números do CNPJ.")
             return
         self._exibir_busca_especifica(
-            [
-                registro
-                for registro in self.dados
-                if digitos in apenas_digitos(registro.cnpj)
-            ],
-            f"Nenhum fornecedor encontrado com o CNPJ {valor}.",
+            encontrados, f"Nenhum fornecedor encontrado com o CNPJ {valor}."
         )
 
     def _exibir_busca_especifica(self, encontrados: list, aviso: str):

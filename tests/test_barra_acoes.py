@@ -578,6 +578,7 @@ def test_produtos_filtram_por_cor_e_tamanho(app, monkeypatch):
 
 def test_listas_de_cor_e_tamanho_rolam_e_mostram_o_item_inteiro(app, monkeypatch):
     from mainerp.data.models.produto import Produto
+    from mainerp.ui.listagem_modelo import LINHAS_VISIVEIS_FILTRO
     from mainerp.ui.views import produto_view
 
     produtos = [
@@ -590,7 +591,7 @@ def test_listas_de_cor_e_tamanho_rolam_e_mostram_o_item_inteiro(app, monkeypatch
     view = produto_view.ProdutoView()
     assert "combobox-popup: 0" in app.styleSheet()
     for combo in (view.combo_cor, view.combo_tamanho):
-        assert combo.maxVisibleItems() == produto_view.LINHAS_VISIVEIS_FILTRO
+        assert combo.maxVisibleItems() == LINHAS_VISIVEIS_FILTRO
     lista = view.combo_cor.view()
     assert lista is not None
     assert lista.minimumWidth() >= lista.sizeHintForColumn(0)

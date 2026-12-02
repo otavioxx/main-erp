@@ -36,6 +36,7 @@ As alterações são organizadas nas categorias:
 - O campo de busca procura pelo nome. Clientes e Fornecedores ganharam busca por código (F3) e por CPF/CNPJ ou CNPJ (F4); Vendas, Pedidos, Condicionais e Devoluções, busca pelo número (F3), que encontra registros de qualquer data.
 - A busca por nome ignora acentos e maiúsculas.
 - Produtos podem ser filtrados por cor e por tamanho, em listas montadas com os valores cadastrados.
+- As janelas Selecionar Cliente, Selecionar Fornecedor e Selecionar Produto têm os mesmos filtros das telas: busca por nome, código (F3), CPF/CNPJ ou CNPJ (F4) e, em produtos, cor, tamanho, EAN (F4) e referência (F5), além de "Limpar filtros". Abrem com a primeira linha selecionada.
 - No cadastro de produto, o campo Cor vem antes de Tamanho, na mesma ordem das tabelas.
 - As listas suspensas abrem com altura limitada e rolagem, em vez de ocupar a tela inteira.
 - A coluna Cor das tabelas de produtos ficou mais larga e mostra cores com até 20 caracteres sem cortar.

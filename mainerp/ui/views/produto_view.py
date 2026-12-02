@@ -11,7 +11,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QColor
 from PyQt6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -37,14 +36,20 @@ from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
     NOME_BARRA_ACOES,
     NOME_BARRA_FILTROS,
+    TODAS_AS_CORES,
+    TODOS_OS_TAMANHOS,
     Acao,
     EstadoFiltros,
     acompanhar_selecao,
     atualizar_limpar_filtros,
+    chave_tamanho,
     configurar_modelo,
     criar_barra,
+    criar_lista_filtro,
     definir_ativacao,
+    filtrar_pela_lista,
     habilitar,
+    preencher_lista_filtro,
     registro_selecionado,
 )
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
@@ -60,39 +65,6 @@ logger = logging.getLogger(__name__)
 
 
 # ========== Diálogo Simples para Busca Específica ==========
-
-
-TODAS_AS_CORES = "Todas"
-TODOS_OS_TAMANHOS = "Todos"
-LINHAS_VISIVEIS_FILTRO = 10
-MARGEM_LISTA = 30  # barra de rolagem e respiro, em pixels
-# Tamanhos de roupa na ordem de uso; números vêm depois, em ordem crescente.
-ORDEM_TAMANHOS = (
-    "RN",
-    "PP",
-    "P",
-    "M",
-    "G",
-    "GG",
-    "XG",
-    "XGG",
-    "EG",
-    "EGG",
-    "G1",
-    "G2",
-    "G3",
-)
-
-
-def chave_tamanho(tamanho: str) -> tuple:
-    """Ordena tamanhos: letras de roupa, depois números, depois o restante."""
-    normalizado = chave_alfabetica(tamanho).upper()
-    if normalizado in ORDEM_TAMANHOS:
-        return (0, ORDEM_TAMANHOS.index(normalizado), "")
-    try:
-        return (1, float(normalizado.replace(",", ".")), "")
-    except ValueError:
-        return (2, 0, normalizado)
 
 
 class ProdutoView(TableScrollNavigationMixin, QWidget):
@@ -198,18 +170,12 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
 
         # Listas de cor e tamanho, montadas com os valores dos produtos carregados
         filtro_layout.addWidget(QLabel("Cor:"))
-        self.combo_cor = QComboBox()
-        self.combo_cor.addItem(TODAS_AS_CORES)
-        self.combo_cor.setMinimumWidth(120)
-        self.combo_cor.setMaxVisibleItems(LINHAS_VISIVEIS_FILTRO)
+        self.combo_cor = criar_lista_filtro(TODAS_AS_CORES, 120)
         self.combo_cor.currentTextChanged.connect(self._filtrar_produtos)
         filtro_layout.addWidget(self.combo_cor)
 
         filtro_layout.addWidget(QLabel("Tamanho:"))
-        self.combo_tamanho = QComboBox()
-        self.combo_tamanho.addItem(TODOS_OS_TAMANHOS)
-        self.combo_tamanho.setMinimumWidth(70)
-        self.combo_tamanho.setMaxVisibleItems(LINHAS_VISIVEIS_FILTRO)
+        self.combo_tamanho = criar_lista_filtro(TODOS_OS_TAMANHOS, 70)
         self.combo_tamanho.currentTextChanged.connect(self._filtrar_produtos)
         filtro_layout.addWidget(self.combo_tamanho)
 
@@ -486,20 +452,10 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         else:
             dados_filtrados = self.dados
 
-        cor = self.combo_cor.currentText()
-        if cor != TODAS_AS_CORES:
-            dados_filtrados = [
-                p
-                for p in dados_filtrados
-                if chave_alfabetica(p.cor) == chave_alfabetica(cor)
-            ]
-        tamanho = self.combo_tamanho.currentText()
-        if tamanho != TODOS_OS_TAMANHOS:
-            dados_filtrados = [
-                p
-                for p in dados_filtrados
-                if chave_alfabetica(p.tamanho) == chave_alfabetica(tamanho)
-            ]
+        dados_filtrados = filtrar_pela_lista(dados_filtrados, self.combo_cor, "cor")
+        dados_filtrados = filtrar_pela_lista(
+            dados_filtrados, self.combo_tamanho, "tamanho"
+        )
 
         self.tabela_produtos.setRowCount(len(dados_filtrados))
         self._preencher_tabela_produtos(dados_filtrados)
@@ -512,27 +468,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
 
         Mantém a opção escolhida quando ela continua existindo.
         """
-        for combo, todos, atributo, chave in (
-            (self.combo_cor, TODAS_AS_CORES, "cor", chave_alfabetica),
-            (self.combo_tamanho, TODOS_OS_TAMANHOS, "tamanho", chave_tamanho),
-        ):
-            valores = {}
-            for produto in self.dados:
-                valor = (getattr(produto, atributo) or "").strip()
-                if valor:
-                    valores.setdefault(chave_alfabetica(valor), valor)
-            atual = combo.currentText()
-            combo.blockSignals(True)
-            combo.clear()
-            combo.addItem(todos)
-            combo.addItems(sorted(valores.values(), key=chave))
-            indice = combo.findText(atual)
-            combo.setCurrentIndex(max(indice, 0))
-            combo.blockSignals(False)
-            # A lista aberta acompanha o maior item (cores longas não são cortadas).
-            lista = combo.view()
-            if lista is not None:
-                lista.setMinimumWidth(lista.sizeHintForColumn(0) + MARGEM_LISTA)
+        preencher_lista_filtro(self.combo_cor, self.dados, "cor", chave_alfabetica)
+        preencher_lista_filtro(self.combo_tamanho, self.dados, "tamanho", chave_tamanho)
         atualizar_limpar_filtros(self)
 
     def _produto_corresponde_busca(self, produto, texto_busca):

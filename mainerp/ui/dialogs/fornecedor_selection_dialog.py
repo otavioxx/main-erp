@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -21,9 +22,21 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
+from mainerp.ui.listagem_modelo import (
+    EstadoFiltros,
+    acompanhar_selecao,
+    adicionar_busca_especifica,
+    atualizar_limpar_filtros,
+    criar_barra_filtros,
+    filtrar_por_codigo,
+    filtrar_por_digitos,
+    filtrar_por_nome,
+)
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
+from mainerp.ui.tabela import fixar_altura_linhas
 from mainerp.ui.table_items import chave_alfabetica
+from mainerp.ui.theme_tokens import DIMENSOES
 
 
 class FornecedorSelectionDialog(
@@ -34,8 +47,34 @@ class FornecedorSelectionDialog(
     def __init__(self, parent=None):
         super().__init__(parent)
         self.fornecedor_selecionado = None
+        self.fornecedores: list[Fornecedor] = []
+        self._busca_especifica_ativa = False
         self._init_ui()
         aplicar_maiuscula_formulario(self)
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "Código",
+            "F3",
+            "Buscar fornecedor por código",
+            "Digite o código do fornecedor...",
+            self._buscar_por_codigo,
+        )
+        adicionar_busca_especifica(
+            self,
+            self.btn_limpar,
+            "CNPJ",
+            "F4",
+            "Buscar por CNPJ",
+            "Digite o CNPJ (com ou sem pontuação)...",
+            self._buscar_por_documento,
+        )
+        self.estado_filtros = EstadoFiltros(
+            self.btn_limpar,
+            [self.busca_edit],
+            lambda: self._busca_especifica_ativa,
+        )
+        acompanhar_selecao(self.tabela_fornecedores, lambda: None)
         self._carregar_fornecedores()
         self.setup_dialog_size_medium()  # type: ignore[reportAttributeAccessIssue]
 
@@ -80,18 +119,13 @@ class FornecedorSelectionDialog(
         layout.addWidget(header_frame)
 
     def _criar_busca(self, layout):
-        """Cria campo de busca"""
-        search_frame = QFrame()
-        search_layout = QHBoxLayout()
-        search_layout.setContentsMargins(0, 0, 0, 0)
-
+        """Cria a barra de filtros (a da tela Fornecedores, sem inativos)"""
         self.busca_edit = QLineEdit()
-        self.busca_edit.setPlaceholderText("Nome, CNPJ, telefone ou email...")
         self.busca_edit.textChanged.connect(self._filtrar_fornecedores)
-        search_layout.addWidget(self.busca_edit)
-
-        search_frame.setLayout(search_layout)
-        layout.addWidget(search_frame)
+        self.btn_limpar = QPushButton("Limpar filtros")
+        self.btn_limpar.clicked.connect(self._limpar_filtros)
+        barra_filtros, _ = criar_barra_filtros(self.busca_edit, self.btn_limpar)
+        layout.addWidget(barra_filtros)
 
     def _criar_tabela(self, layout):
         """Cria tabela de fornecedores"""
@@ -126,9 +160,9 @@ class FornecedorSelectionDialog(
             QTableWidget.EditTrigger.NoEditTriggers
         )
         self.tabela_fornecedores.setAlternatingRowColors(True)
-        vertical_header = self.tabela_fornecedores.verticalHeader()
-        assert vertical_header is not None
-        vertical_header.setVisible(False)
+        # Mesma altura de linha das telas e dos outros diálogos (também oculta
+        # o cabeçalho vertical)
+        fixar_altura_linhas(self.tabela_fornecedores, DIMENSOES.altura_linha)
 
         self.tabela_fornecedores.doubleClicked.connect(self._selecionar_e_fechar)
 
@@ -214,31 +248,50 @@ class FornecedorSelectionDialog(
             )
 
     def _filtrar_fornecedores(self):
-        """Filtra fornecedores por busca"""
-        texto_busca = self.busca_edit.text().lower().strip()
+        """Mostra os fornecedores cujo nome contém o texto da busca"""
+        self._busca_especifica_ativa = False
+        atualizar_limpar_filtros(self)
+        self._mostrar_fornecedores(
+            filtrar_por_nome(self.fornecedores, self.busca_edit.text())
+        )
 
-        if not texto_busca:
-            self._mostrar_fornecedores(self.fornecedores)
+    def _limpar_filtros(self):
+        self.busca_edit.clear()
+        self._filtrar_fornecedores()
+
+    def _buscar_por_codigo(self, valor: str) -> None:
+        """Mostra o fornecedor com o código informado (F3)."""
+        encontrados = filtrar_por_codigo(self.fornecedores, valor)
+        if encontrados is None:
+            QMessageBox.warning(
+                self, "Aviso", "Código inválido. Digite apenas números."
+            )
             return
+        self._exibir_busca_especifica(
+            encontrados, f"Nenhum fornecedor encontrado com o código {valor}."
+        )
 
-        fornecedores_filtrados = [
-            f
-            for f in self.fornecedores
-            if self._fornecedor_corresponde_busca(f, texto_busca)
-        ]
+    def _buscar_por_documento(self, valor: str) -> None:
+        """Mostra os fornecedores cujo CNPJ contém os dígitos informados (F4)."""
+        encontrados = filtrar_por_digitos(self.fornecedores, valor, "cnpj")
+        if encontrados is None:
+            QMessageBox.warning(self, "Aviso", "Digite os números do CNPJ.")
+            return
+        self._exibir_busca_especifica(
+            encontrados, f"Nenhum fornecedor encontrado com o CNPJ {valor}."
+        )
 
-        self._mostrar_fornecedores(fornecedores_filtrados)
-
-    def _fornecedor_corresponde_busca(self, fornecedor, texto_busca):
-        """Verifica se fornecedor corresponde à busca"""
-        campos = [
-            fornecedor.nome.lower() if fornecedor.nome else "",
-            str(fornecedor.id),
-            fornecedor.cnpj.lower() if fornecedor.cnpj else "",
-            fornecedor.telefone.lower() if fornecedor.telefone else "",
-            fornecedor.email.lower() if fornecedor.email else "",
-        ]
-        return any(texto_busca in campo for campo in campos)
+    def _exibir_busca_especifica(
+        self, encontrados: list[Fornecedor], aviso: str
+    ) -> None:
+        if not encontrados:
+            QMessageBox.warning(self, "Aviso", aviso)
+            return
+        self.busca_edit.clear()
+        self._mostrar_fornecedores(encontrados)
+        self._busca_especifica_ativa = True
+        self.estado_filtros.atualizar()
+        self.tabela_fornecedores.setFocus()
 
     def _selecionar_fornecedor(self):
         """Seleciona fornecedor atual"""
