@@ -58,7 +58,7 @@ difere do estado de abertura (`EstadoFiltros`). O campo de busca procura só pel
 (do registro, do cliente ou do fornecedor), sem diferenciar acentos e maiúsculas. Buscas
 exatas ficam em botões com atalho antes de "Limpar filtros" (`adicionar_busca_especifica`):
 Código (F3) e CPF/CNPJ ou CNPJ (F4) em Clientes e Fornecedores; ID, EAN e Referência
-(F3 a F5) em Produtos; número (F3) em Vendas, Pedidos, Condicionais e Devoluções. A busca
+(F3 a F5) e listas de Cor e Tamanho em Produtos; número (F3) em Vendas, Pedidos, Condicionais e Devoluções. A busca
 por número limpa nome, status e período, para incluir registros de qualquer data. Nos
 cadastros, a caixa "Mostrar inativos (F11)" fica na barra de filtros. A caixa de
 marcação mostra um visto branco (`check-indicador.svg`, traço igual a

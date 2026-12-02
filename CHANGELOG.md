@@ -35,6 +35,9 @@ As alterações são organizadas nas categorias:
 - "Limpar filtros" só fica disponível quando há algum filtro aplicado.
 - O campo de busca procura pelo nome. Clientes e Fornecedores ganharam busca por código (F3) e por CPF/CNPJ ou CNPJ (F4); Vendas, Pedidos, Condicionais e Devoluções, busca pelo número (F3), que encontra registros de qualquer data.
 - A busca por nome ignora acentos e maiúsculas.
+- Produtos podem ser filtrados por cor e por tamanho, em listas montadas com os valores cadastrados.
+- No cadastro de produto, o campo Cor vem antes de Tamanho, na mesma ordem das tabelas.
+- As listas suspensas abrem com altura limitada e rolagem, em vez de ocupar a tela inteira.
 - A coluna Cor das tabelas de produtos ficou mais larga e mostra cores com até 20 caracteres sem cortar.
 - Barra lateral reorganizada: símbolo da Pluma no topo, telas agrupadas em Movimento e Cadastros, Configurações e Sobre no rodapé junto da versão, nomes sem caixa alta e item ativo mais visível.
 - Os botões que dependem de um registro ficam desabilitados até que um registro seja selecionado e quando a situação dele não permite a ação.

@@ -171,6 +171,8 @@ class ConstrutorEstilos:
             font-size: {self.fonte.tamanho_pequeno}px;
             min-height: {self.dimensoes.altura_controle_minima}px;
             selection-background-color: {self.cores.selection_bg};
+            /* Lista em rolagem limitada a maxVisibleItems (o Fusion mostra tudo) */
+            combobox-popup: 0;
         }}
 
         QComboBox:hover {{
@@ -194,10 +196,10 @@ class ConstrutorEstilos:
         }}
 
         QComboBox QAbstractItemView::item {{
-            height: 28px;
-            padding: 4px 8px;
+            height: {self.dimensoes.altura_linha}px;
+            padding: 2px 8px;
             border-radius: {self.dimensoes.raio}px;
-            margin: 1px;
+            margin: 0px;
         }}
 
         QComboBox QAbstractItemView::item:hover {{

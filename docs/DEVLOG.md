@@ -2,6 +2,14 @@
 
 ## 2026-12-02
 
+### Produtos: filtros de cor e tamanho
+
+- Listas Cor e Tamanho na barra de filtros de Produtos, montadas com os valores dos produtos carregados (respeitam "Mostrar inativos"). Cor e tamanho são texto livre no cadastro: valores iguais sem acentos e caixa viram uma opção; vazios ficam de fora. Cores em ordem alfabética; tamanhos por `chave_tamanho` (RN, PP, P, M, G, GG, XG… depois números crescentes e o restante em ordem alfabética).
+- Combinam com a busca por nome; entram em `EstadoFiltros` e voltam a Todas/Todos em "Limpar filtros". Ao recarregar, a opção escolhida é mantida se ainda existir. As buscas por ID, EAN e Referência continuam independentes.
+- Cores apareciam na lista de tamanhos e vice-versa. Leitura e gravação usam cor e tamanho nos campos certos; a causa está nos dados: há produtos cadastrados com os valores trocados. O cadastro pedia Tamanho antes de Cor, ordem inversa à de todas as tabelas (Cor, Tamanho), o que favorece a troca. O cadastro passou a pedir Cor antes de Tamanho (também na navegação por Enter e Tab). Os dados existentes não foram alterados: podem ser localizados pelos próprios filtros e corrigidos no cadastro.
+- Listas suspensas: no Fusion a lista aberta ignorava `maxVisibleItems` e crescia até mostrar todos os itens. `combobox-popup: 0` no QSS (todas as listas) limita a altura e mantém a rolagem; Cor e Tamanho mostram 10 linhas. O item passou de 28 px com margem para `altura_linha` (22 px) com 2 px de preenchimento: 10 linhas ocupam 266 px. Em Cor e Tamanho, a lista aberta acompanha o maior item.
+- Larguras mínimas na barra de Produtos (busca 170 px, Cor 120 px, Tamanho 70 px, espaçamento 8 px): com 200 px na busca, "Referência (F5)" era cortado e a janela passava de 1366 px. Conferido em 1366 px sem cortes; a largura mínima da janela ficou em 1302 px.
+
 ### Filtros: barras simples e buscas por nome, código e número
 
 - Avaliada a troca do painel de filtros por uma janela aberta por botão: descartada, porque esconderia filtros ativos (principal causa de "sumiu um registro") e tornaria mais lento o uso mais comum (digitar o nome).

@@ -525,3 +525,79 @@ def test_pedidos_buscam_por_numero_fora_do_periodo(app, monkeypatch):
     app.processEvents()
     assert view.btn_imprimir.isEnabled()
     view.deleteLater()
+
+
+def test_produtos_filtram_por_cor_e_tamanho(app, monkeypatch):
+    from mainerp.data.models.produto import Produto
+    from mainerp.ui.views import produto_view
+
+    produtos = [
+        Produto(id=1, nome="CAMISA", cor="AZUL", tamanho="M", estoque=1),
+        Produto(id=2, nome="CAMISA", cor="Azul", tamanho="GG", estoque=1),
+        Produto(id=3, nome="CALÇA", cor="PRETO", tamanho="38", estoque=1),
+        Produto(id=4, nome="CALÇA", cor="PRETO", tamanho="P", estoque=1),
+        Produto(id=5, nome="BONÉ", cor="", tamanho="ÚNICO", estoque=1),
+    ]
+    monkeypatch.setattr(
+        produto_view.Produto, "buscar_todos", lambda apenas_ativos=True: produtos
+    )
+    view = produto_view.ProdutoView()
+    tabela = view.tabela_produtos
+
+    def ids():
+        return sorted(int(tabela.item(r, 0).text()) for r in range(tabela.rowCount()))
+
+    cores = [view.combo_cor.itemText(i) for i in range(view.combo_cor.count())]
+    assert cores == ["Todas", "AZUL", "PRETO"]
+    tamanhos = [
+        view.combo_tamanho.itemText(i) for i in range(view.combo_tamanho.count())
+    ]
+    assert tamanhos == ["Todos", "P", "M", "GG", "38", "ÚNICO"]
+
+    view.combo_cor.setCurrentText("AZUL")
+    assert ids() == [1, 2]
+    assert view.btn_limpar.isEnabled()
+    view.combo_tamanho.setCurrentText("GG")
+    assert ids() == [2]
+    view.combo_cor.setCurrentText("PRETO")
+    assert ids() == []
+
+    view.btn_limpar.click()
+    assert view.combo_cor.currentText() == "Todas"
+    assert view.combo_tamanho.currentText() == "Todos"
+    assert ids() == [1, 2, 3, 4, 5]
+    assert not view.btn_limpar.isEnabled()
+
+    view.combo_tamanho.setCurrentText("38")
+    view._carregar_produtos()
+    assert view.combo_tamanho.currentText() == "38"
+    view.deleteLater()
+
+
+def test_listas_de_cor_e_tamanho_rolam_e_mostram_o_item_inteiro(app, monkeypatch):
+    from mainerp.data.models.produto import Produto
+    from mainerp.ui.views import produto_view
+
+    produtos = [
+        Produto(id=i, nome="CAMISA", cor="VERDE ÁGUA ESCURO", tamanho=str(30 + i))
+        for i in range(1, 25)
+    ]
+    monkeypatch.setattr(
+        produto_view.Produto, "buscar_todos", lambda apenas_ativos=True: produtos
+    )
+    view = produto_view.ProdutoView()
+    assert "combobox-popup: 0" in app.styleSheet()
+    for combo in (view.combo_cor, view.combo_tamanho):
+        assert combo.maxVisibleItems() == produto_view.LINHAS_VISIVEIS_FILTRO
+    lista = view.combo_cor.view()
+    assert lista.minimumWidth() >= lista.sizeHintForColumn(0)
+    view.deleteLater()
+
+
+def test_cadastro_de_produto_pede_cor_antes_do_tamanho(app):
+    from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
+
+    dialogo = ProdutoDialog()
+    campos = dialogo.campos_navegacao
+    assert campos.index(dialogo.cor_edit) < campos.index(dialogo.tamanho_edit)
+    dialogo.deleteLater()

@@ -11,6 +11,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QColor
 from PyQt6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -61,6 +62,39 @@ logger = logging.getLogger(__name__)
 # ========== Diálogo Simples para Busca Específica ==========
 
 
+TODAS_AS_CORES = "Todas"
+TODOS_OS_TAMANHOS = "Todos"
+LINHAS_VISIVEIS_FILTRO = 10
+MARGEM_LISTA = 30  # barra de rolagem e respiro, em pixels
+# Tamanhos de roupa na ordem de uso; números vêm depois, em ordem crescente.
+ORDEM_TAMANHOS = (
+    "RN",
+    "PP",
+    "P",
+    "M",
+    "G",
+    "GG",
+    "XG",
+    "XGG",
+    "EG",
+    "EGG",
+    "G1",
+    "G2",
+    "G3",
+)
+
+
+def chave_tamanho(tamanho: str) -> tuple:
+    """Ordena tamanhos: letras de roupa, depois números, depois o restante."""
+    normalizado = chave_alfabetica(tamanho).upper()
+    if normalizado in ORDEM_TAMANHOS:
+        return (0, ORDEM_TAMANHOS.index(normalizado), "")
+    try:
+        return (1, float(normalizado.replace(",", ".")), "")
+    except ValueError:
+        return (2, 0, normalizado)
+
+
 class ProdutoView(TableScrollNavigationMixin, QWidget):
     """Interface de gestão de produtos otimizada para o novo sistema de estilos"""
 
@@ -100,7 +134,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         acompanhar_selecao(self.tabela_produtos, self._atualizar_acoes)
         self.estado_filtros = EstadoFiltros(
             self.btn_limpar,
-            [self.busca_edit, self.chk_inativos],
+            [self.busca_edit, self.chk_inativos, self.combo_cor, self.combo_tamanho],
             lambda: self._busca_especifica_ativa,
         )
         self._carregar_produtos()
@@ -147,11 +181,12 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
 
         filtro_layout = QHBoxLayout()
         filtro_layout.setContentsMargins(8, 8, 8, 8)
-        filtro_layout.setSpacing(10)
+        filtro_layout.setSpacing(8)
 
         # Campo de busca
         self.busca_edit = QLineEdit()
         self.busca_edit.setPlaceholderText("Buscar por nome...")
+        self.busca_edit.setMinimumWidth(170)
         self.busca_edit.setMaximumWidth(300)
         self.busca_edit.textChanged.connect(self._filtrar_produtos)
         filtro_layout.addWidget(self.busca_edit)
@@ -160,6 +195,23 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         self.chk_inativos.setToolTip("Mostrar também os registros inativos (F11)")
         self.chk_inativos.toggled.connect(self._definir_mostrar_inativos)
         filtro_layout.addWidget(self.chk_inativos)
+
+        # Listas de cor e tamanho, montadas com os valores dos produtos carregados
+        filtro_layout.addWidget(QLabel("Cor:"))
+        self.combo_cor = QComboBox()
+        self.combo_cor.addItem(TODAS_AS_CORES)
+        self.combo_cor.setMinimumWidth(120)
+        self.combo_cor.setMaxVisibleItems(LINHAS_VISIVEIS_FILTRO)
+        self.combo_cor.currentTextChanged.connect(self._filtrar_produtos)
+        filtro_layout.addWidget(self.combo_cor)
+
+        filtro_layout.addWidget(QLabel("Tamanho:"))
+        self.combo_tamanho = QComboBox()
+        self.combo_tamanho.addItem(TODOS_OS_TAMANHOS)
+        self.combo_tamanho.setMinimumWidth(70)
+        self.combo_tamanho.setMaxVisibleItems(LINHAS_VISIVEIS_FILTRO)
+        self.combo_tamanho.currentTextChanged.connect(self._filtrar_produtos)
+        filtro_layout.addWidget(self.combo_tamanho)
 
         filtro_layout.addStretch()
 
@@ -405,6 +457,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             else:
                 self.dados = Produto.buscar_todos(apenas_ativos=True)
 
+            self._atualizar_opcoes_cor_tamanho()
             self._filtrar_produtos()
 
         except Exception as e:
@@ -433,11 +486,54 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         else:
             dados_filtrados = self.dados
 
+        cor = self.combo_cor.currentText()
+        if cor != TODAS_AS_CORES:
+            dados_filtrados = [
+                p
+                for p in dados_filtrados
+                if chave_alfabetica(p.cor) == chave_alfabetica(cor)
+            ]
+        tamanho = self.combo_tamanho.currentText()
+        if tamanho != TODOS_OS_TAMANHOS:
+            dados_filtrados = [
+                p
+                for p in dados_filtrados
+                if chave_alfabetica(p.tamanho) == chave_alfabetica(tamanho)
+            ]
+
         self.tabela_produtos.setRowCount(len(dados_filtrados))
         self._preencher_tabela_produtos(dados_filtrados)
 
         # Restaurar o estado após preencher
         self._restaurar_estado_tabela()
+
+    def _atualizar_opcoes_cor_tamanho(self):
+        """Monta as listas com as cores e os tamanhos dos produtos carregados.
+
+        Mantém a opção escolhida quando ela continua existindo.
+        """
+        for combo, todos, atributo, chave in (
+            (self.combo_cor, TODAS_AS_CORES, "cor", chave_alfabetica),
+            (self.combo_tamanho, TODOS_OS_TAMANHOS, "tamanho", chave_tamanho),
+        ):
+            valores = {}
+            for produto in self.dados:
+                valor = (getattr(produto, atributo) or "").strip()
+                if valor:
+                    valores.setdefault(chave_alfabetica(valor), valor)
+            atual = combo.currentText()
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItem(todos)
+            combo.addItems(sorted(valores.values(), key=chave))
+            indice = combo.findText(atual)
+            combo.setCurrentIndex(max(indice, 0))
+            combo.blockSignals(False)
+            # A lista aberta acompanha o maior item (cores longas não são cortadas).
+            lista = combo.view()
+            if lista is not None:
+                lista.setMinimumWidth(lista.sizeHintForColumn(0) + MARGEM_LISTA)
+        atualizar_limpar_filtros(self)
 
     def _produto_corresponde_busca(self, produto, texto_busca):
         """Busca pelo nome do produto, sem diferenciar acentos e maiúsculas."""
@@ -567,6 +663,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         """Limpa todos os filtros e recarrega produtos"""
         self.busca_edit.clear()
         self.chk_inativos.setChecked(False)
+        self.combo_cor.setCurrentIndex(0)
+        self.combo_tamanho.setCurrentIndex(0)
         # Resetar para ordenação padrão ao limpar filtros
         self.ultima_ordenacao_coluna = 1
         self.ultima_ordenacao_ordem = Qt.SortOrder.AscendingOrder
