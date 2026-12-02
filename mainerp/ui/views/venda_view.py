@@ -104,14 +104,11 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         header_layout = QHBoxLayout()
         header_layout.setContentsMargins(0, 0, 0, 0)
 
-        titulo = QLabel("Gestão de Vendas")
+        titulo = QLabel("Vendas")
         titulo.setProperty("class", "title")
         header_layout.addWidget(titulo)
 
         # Label informativo sobre filtros
-        self.label_info = QLabel("(Últimos 30 dias)")
-        self.label_info.setProperty("class", "muted")
-        header_layout.addWidget(self.label_info)
         header_layout.addStretch()
 
         header_frame.setLayout(header_layout)
@@ -202,19 +199,6 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         # Layout principal
         container_layout = QVBoxLayout()
         container_layout.setContentsMargins(0, 0, 0, 0)
-
-        # Título (opcional, se quiser manter estilo similar)
-        titulo_frame = QFrame()
-        titulo_layout = QHBoxLayout()
-        titulo_layout.setContentsMargins(8, 4, 8, 4)
-
-        titulo = QLabel("Vendas")
-        titulo.setProperty("class", "subtitle")
-        titulo_layout.addWidget(titulo)
-        titulo_layout.addStretch()
-
-        titulo_frame.setLayout(titulo_layout)
-        container_layout.addWidget(titulo_frame)
 
         # Tabela
         self.tabela_vendas = QTableWidget()
@@ -324,7 +308,6 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             )  # Ordem decrescente por ID
 
             self._filtrar_vendas()
-            self._atualizar_label_info()
 
         except Exception as e:
             registrar_excecao(
@@ -378,7 +361,6 @@ class VendaView(TableScrollNavigationMixin, QWidget):
 
         self.tabela_vendas.setRowCount(len(dados_filtrados))
         self._preencher_tabela_vendas(dados_filtrados)
-        self._atualizar_label_info()
 
     def _preencher_tabela_vendas(self, vendas):
         """CORREÇÃO: Preenche a tabela com ordenação numérica correta"""
@@ -442,28 +424,6 @@ class VendaView(TableScrollNavigationMixin, QWidget):
 
         # CORREÇÃO: Ordenar por ID em ordem decrescente por padrão
         self.tabela_vendas.sortItems(0, Qt.SortOrder.DescendingOrder)
-
-    def _atualizar_label_info(self):
-        """Atualiza o label informativo baseado nos filtros"""
-        total_vendas = self.tabela_vendas.rowCount()
-        data_inicio = self.data_inicio.text().strip()
-        data_fim = self.data_fim.text().strip()
-        cliente = self.busca_cliente.text().strip()
-
-        info_parts = [f"({total_vendas} vendas"]
-
-        if data_inicio or data_fim:
-            if data_inicio and data_fim:
-                info_parts.append(f"período: {data_inicio} a {data_fim}")
-            elif data_inicio:
-                info_parts.append(f"a partir de {data_inicio}")
-            elif data_fim:
-                info_parts.append(f"até {data_fim}")
-
-        if cliente:
-            info_parts.append(f"cliente: {cliente}")
-
-        self.label_info.setText(" - ".join(info_parts) + ")")
 
     def _limpar_filtros(self):
         """Limpa todos os filtros e recarrega vendas"""

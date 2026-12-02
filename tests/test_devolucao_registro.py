@@ -353,20 +353,18 @@ def test_listagem_de_devolucoes_segue_o_modelo_e_avisa_data_invalida(banco, app)
     from mainerp.ui.views.devolucao_view import DevolucaoView
 
     view = DevolucaoView()
-    subtitulos = [
+    titulos = [
         label.text()
         for label in view.findChildren(QLabel)
-        if label.property("class") == "subtitle"
+        if label.property("class") in ("title", "subtitle")
     ]
-    assert subtitulos == ["Devoluções"]
-    assert view.label_info.text().startswith("(") and " a " in view.label_info.text()
+    assert titulos == ["Devoluções"]
 
     view.data_inicio.setText("31/02/2026")
     assert view.data_inicio.property("class") == "error"
     assert view.data_inicio.toolTip() == DICA_DATA_INVALIDA
     view.data_inicio.setText("")
     assert view.data_inicio.property("class") == ""
-    assert view.label_info.text() == f"(Até {date.today():%d/%m/%Y})"
     view.deleteLater()
 
 

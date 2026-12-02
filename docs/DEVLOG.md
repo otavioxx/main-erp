@@ -1,5 +1,17 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-02
+
+### Cabeçalho das listagens simplificado
+
+- Títulos "Gestão de …" e "Gerenciamento de …" passaram a ser só o nome da tela, igual ao da barra lateral.
+- Removido o texto entre parênteses das telas de movimento (quantidade, período, status, cliente): repetia o rodapé e os filtros e tinha plurais errados ("1 vendas"). Saíram `_atualizar_label_info` de Vendas, Condicionais, Pedidos e Recebimentos e `_descrever_periodo` de Devoluções.
+- Removido o subtítulo acima da grade nas oito listagens. A classe `subtitle` continua no total do diálogo de devolução.
+- Clientes, Produtos e Fornecedores: o aviso "(Mostrando apenas ativos - F11 para inativos)" virou a caixa "Mostrar inativos (F11)" nos filtros. F11 alterna a caixa, que recarrega a lista.
+- Caixa de marcação: o indicador marcado era um quadrado preenchido igual ao da opção única. Ganhou visto branco (`icons/check-indicador.svg`, incluído em `ICONES` de `criar_release.py`); o QSS não recolore imagens, então um teste confere que o traço é igual a `button_semantic_text`. A borda do indicador vazio passou de `border` (cerca de 1,6:1 no fundo branco) para `border_input`, com borda de foco ao passar o mouse ou focar. As opções únicas continuam quadradas, pendentes de decisão.
+- ROADMAP: registrada a ideia de alertas que pedem ação no cabeçalho.
+- Testes: cabeçalho só com o nome, caixa e F11 alternando inativos, cor do visto; o teste da listagem de Devoluções deixou de verificar o subtítulo e o período removidos.
+
 ## 2026-12-01
 
 ### Seleção ao abrir e ordem alfabética

@@ -44,6 +44,7 @@ def test_pacote_instalador_contem_codigo_e_componentes(tmp_path, monkeypatch):
             "mainerp/ui/icons/package-check.svg",
             "mainerp/ui/icons/hand-coins.svg",
             "mainerp/ui/icons/file-text.svg",
+            "mainerp/ui/icons/check-indicador.svg",
             "mainerp/ui/icons/LICENSE-LUCIDE.txt",
             "mainerp/ui/icons/LICENSE-FEATHER.txt",
         } <= nomes

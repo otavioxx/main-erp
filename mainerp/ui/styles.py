@@ -1,9 +1,15 @@
 """Tema central da interface Qt."""
 
+from pathlib import Path
+
 from PyQt6.QtGui import QColor, QFont, QPalette
 from PyQt6.QtWidgets import QApplication, QWidget
 
 from mainerp.ui.theme_tokens import CLARO, DIMENSOES, ESCURO, CoresTema
+
+# Visto da caixa de marcação. O traço do SVG deve ser igual a
+# button_semantic_text (conferido em teste), pois o QSS não recolore imagens.
+ICONE_VISTO_CHECKBOX = Path(__file__).parent / "icons" / "check-indicador.svg"
 
 
 class CoresPaleta:
@@ -366,8 +372,13 @@ class ConstrutorEstilos:
         QCheckBox::indicator, QRadioButton::indicator {{
             width: 16px;
             height: 16px;
-            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
-            background-color: transparent;
+            border: {self.dimensoes.borda}px solid {self.cores.border_secondary};
+            background-color: {self.cores.tokens.surface};
+        }}
+
+        QCheckBox::indicator:hover, QRadioButton::indicator:hover,
+        QCheckBox:focus::indicator, QRadioButton:focus::indicator {{
+            border-color: {self.cores.border_focus};
         }}
 
         QCheckBox::indicator {{
@@ -381,6 +392,16 @@ class ConstrutorEstilos:
         QCheckBox::indicator:checked, QRadioButton::indicator:checked {{
             background-color: {self.cores.accent_primary};
             border: {self.dimensoes.borda}px solid {self.cores.accent_primary};
+        }}
+
+        /* Visto branco (button_semantic_text) para distinguir da opção única */
+        QCheckBox::indicator:checked {{
+            image: url("{ICONE_VISTO_CHECKBOX.as_posix()}");
+        }}
+
+        QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{
+            background-color: {self.cores.tokens.surface_disabled};
+            border-color: {self.cores.border_primary};
         }}
         """
 

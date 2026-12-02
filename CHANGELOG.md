@@ -28,6 +28,9 @@ As alterações são organizadas nas categorias:
 - Os botões comuns ganharam fundo azul claro e ficaram fáceis de distinguir dos desabilitados.
 - As listagens abrem com a primeira linha do topo selecionada, também ao voltar para a tela.
 - Clientes, Fornecedores e Produtos, e as janelas de seleção correspondentes, aparecem em ordem alfabética pelo nome, com nomes acentuados no lugar certo.
+- Cabeçalho das telas simplificado: o título é só o nome da tela, sem textos que repetiam os filtros e a contagem de registros.
+- Em Clientes, Produtos e Fornecedores, a opção "Mostrar inativos (F11)" fica nos filtros, como uma caixa de marcação.
+- A caixa de marcação mostra um sinal de visto quando marcada.
 - A coluna Cor das tabelas de produtos ficou mais larga e mostra cores com até 20 caracteres sem cortar.
 - Barra lateral reorganizada: símbolo da Pluma no topo, telas agrupadas em Movimento e Cadastros, Configurações e Sobre no rodapé junto da versão, nomes sem caixa alta e item ativo mais visível.
 - Os botões que dependem de um registro ficam desabilitados até que um registro seja selecionado e quando a situação dele não permite a ação.

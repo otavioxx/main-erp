@@ -64,12 +64,9 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         layout.setContentsMargins(12, 12, 12, 12)
 
         header = QHBoxLayout()
-        titulo = QLabel("Gestão de Devoluções")
+        titulo = QLabel("Devoluções")
         titulo.setProperty("class", "title")
         header.addWidget(titulo)
-        self.label_info = QLabel()
-        self.label_info.setProperty("class", "muted")
-        header.addWidget(self.label_info)
         header.addStretch()
         ajuda = QLabel("Para registrar uma devolução, use Devolver em Vendas.")
         ajuda.setProperty("class", "muted")
@@ -118,14 +115,6 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         container.setFrameStyle(QFrame.Shape.StyledPanel | QFrame.Shadow.Raised)
         container_layout = QVBoxLayout(container)
         container_layout.setContentsMargins(0, 0, 0, 0)
-        titulo_frame = QFrame()
-        titulo_layout = QHBoxLayout(titulo_frame)
-        titulo_layout.setContentsMargins(8, 4, 8, 4)
-        subtitulo = QLabel("Devoluções")
-        subtitulo.setProperty("class", "subtitle")
-        titulo_layout.addWidget(subtitulo)
-        titulo_layout.addStretch()
-        container_layout.addWidget(titulo_frame)
         self.tabela = QTableWidget(0, 6)
         self.tabela.setHorizontalHeaderLabels(
             ["ID", "Data", "Venda", "Cliente", "Valor", "Ressarcimento"]
@@ -161,16 +150,6 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
             raise ValueError(texto)
         return datetime.strptime(texto, FORMATO_DATA).date()
 
-    @staticmethod
-    def _descrever_periodo(inicio, fim) -> str:
-        if inicio and fim:
-            return f"({inicio:{FORMATO_DATA}} a {fim:{FORMATO_DATA}})"
-        if inicio:
-            return f"(A partir de {inicio:{FORMATO_DATA}})"
-        if fim:
-            return f"(Até {fim:{FORMATO_DATA}})"
-        return "(Todas as datas)"
-
     def carregar_dados(self):
         """Consulta as devoluções do período informado."""
         datas = []
@@ -182,7 +161,6 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
                 return
             marcar_campo_invalido(campo, None)
         inicio, fim = datas
-        self.label_info.setText(self._descrever_periodo(inicio, fim))
         try:
             self.dados = Devolucao.listar(inicio, fim)
         except Exception as erro:

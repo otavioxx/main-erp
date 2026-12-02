@@ -47,14 +47,11 @@ class _RecebimentoViewLayout(ComponentMixin):
         header_layout = QHBoxLayout()
         header_layout.setContentsMargins(0, 0, 0, 0)
 
-        titulo = QLabel("Gestão de Recebimentos")
+        titulo = QLabel("Recebimentos")
         titulo.setProperty("class", "title")
         header_layout.addWidget(titulo)
 
         # Label informativo
-        self.label_info = QLabel("(Carregando...)")
-        self.label_info.setProperty("class", "muted")
-        header_layout.addWidget(self.label_info)
         header_layout.addStretch()
 
         header_frame.setLayout(header_layout)
@@ -145,18 +142,6 @@ class _RecebimentoViewLayout(ComponentMixin):
         container_layout = QVBoxLayout()
         container_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Título
-        titulo_frame = QFrame()
-        titulo_layout = QHBoxLayout()
-        titulo_layout.setContentsMargins(8, 4, 8, 4)
-
-        titulo = QLabel("Duplicatas")
-        titulo.setProperty("class", "subtitle")
-        titulo_layout.addWidget(titulo)
-        titulo_layout.addStretch()
-
-        titulo_frame.setLayout(titulo_layout)
-        container_layout.addWidget(titulo_frame)
 
         # Tabela
         self._criar_tabela_duplicatas()

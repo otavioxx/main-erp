@@ -342,3 +342,50 @@ def test_clientes_abrem_em_ordem_alfabetica(app, monkeypatch):
     assert nomes == ["ÁLVARO", "BRUNO", "ÉRICA", "ZECA"]
     assert linha_selecionada(tabela) == 0
     view.deleteLater()
+
+
+def test_cabecalho_mostra_so_o_nome_da_tela(app, monkeypatch):
+    from PyQt6.QtWidgets import QLabel
+
+    monkeypatch.setattr(
+        cliente_view.Cliente, "buscar_todos", lambda apenas_ativos=True: []
+    )
+    view = cliente_view.ClienteView()
+    destaques = [
+        label.text()
+        for label in view.findChildren(QLabel)
+        if label.property("class") in ("title", "subtitle")
+    ]
+    assert destaques == ["Clientes"]
+    view.deleteLater()
+
+
+def test_caixa_e_f11_alternam_inativos(app, monkeypatch):
+    consultas = []
+
+    def buscar(apenas_ativos=True):
+        consultas.append(apenas_ativos)
+        return []
+
+    monkeypatch.setattr(cliente_view.Cliente, "buscar_todos", buscar)
+    view = cliente_view.ClienteView()
+    assert view.chk_inativos.text() == "Mostrar inativos (F11)"
+    assert not view.chk_inativos.isChecked()
+    assert consultas[-1] is True
+
+    view.chk_inativos.setChecked(True)
+    assert view.mostrar_inativos and consultas[-1] is False
+
+    QTest.keyClick(view, Qt.Key.Key_F11)
+    assert not view.chk_inativos.isChecked()
+    assert not view.mostrar_inativos and consultas[-1] is True
+    view.deleteLater()
+
+
+def test_visto_da_caixa_usa_a_cor_do_token():
+    from mainerp.ui.styles import ICONE_VISTO_CHECKBOX
+    from mainerp.ui.theme_tokens import CLARO, ESCURO
+
+    svg = ICONE_VISTO_CHECKBOX.read_text(encoding="utf-8")
+    for cores in (CLARO, ESCURO):
+        assert f'stroke="{cores.button_semantic_text}"' in svg

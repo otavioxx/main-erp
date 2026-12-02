@@ -33,7 +33,6 @@ class _CondicionalViewFilters(ComponentMixin):
             )  # Ordem decrescente por ID
 
             self._filtrar_condicionais()
-            self._atualizar_label_info()
 
         except Exception as e:
             registrar_excecao(
@@ -107,7 +106,6 @@ class _CondicionalViewFilters(ComponentMixin):
 
         self.tabela_condicionais.setRowCount(len(dados_filtrados))
         self._preencher_tabela_condicionais(dados_filtrados)
-        self._atualizar_label_info()
 
     def _preencher_tabela_condicionais(self, condicionais):
         """CORREÇÃO: Preenche a tabela com ordenação numérica correta"""
@@ -242,31 +240,6 @@ class _CondicionalViewFilters(ComponentMixin):
                 font.setBold(True)
                 item_data_prevista.setFont(font)
 
-    def _atualizar_label_info(self):
-        """Atualiza o label informativo baseado nos filtros"""
-        total_condicionais = self.tabela_condicionais.rowCount()
-        data_inicio = self.data_inicio.text().strip()
-        data_fim = self.data_fim.text().strip()
-        cliente = self.busca_cliente.text().strip()
-        status = self.combo_status.currentText()
-
-        info_parts = [f"({total_condicionais} condicionais"]
-
-        if status != "Todos":
-            info_parts.append(f"status: {status.lower()}")
-
-        if data_inicio or data_fim:
-            if data_inicio and data_fim:
-                info_parts.append(f"período: {data_inicio} a {data_fim}")
-            elif data_inicio:
-                info_parts.append(f"a partir de {data_inicio}")
-            elif data_fim:
-                info_parts.append(f"até {data_fim}")
-
-        if cliente:
-            info_parts.append(f"cliente: {cliente}")
-
-        self.label_info.setText(" - ".join(info_parts) + ")")
 
     def _converter_data(self, data_str):
         """Converte string DD/MM/AAAA para objeto date"""
