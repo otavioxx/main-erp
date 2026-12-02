@@ -25,15 +25,13 @@ from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
     SelectAllDoubleSpinBox,
-    SelectAllLineEdit,
     aplicar_maiuscula_formulario,
     formatar_data,
     formatar_moeda,
 )
 from mainerp.ui.formulario import (
-    DICA_DATA_INVALIDA,
+    CampoData,
     configurar_botoes_formulario,
-    marcar_campo_invalido,
 )
 from mainerp.ui.styles import definir_estado_visual
 from mainerp.ui.theme_tokens import DIMENSOES
@@ -135,10 +133,8 @@ class RecebimentoDialog(QDialog):
 
         # Data recebimento
         valor_layout.addWidget(QLabel("Data do Recebimento:"))
-        self.data_recebimento = SelectAllLineEdit()
-        self.data_recebimento.setPlaceholderText("DD/MM/AAAA")
+        self.data_recebimento = CampoData()
         self.data_recebimento.setText(datetime.now().strftime(FORMATO_DATA))
-        self.data_recebimento.textChanged.connect(self._validar_data_input)
         valor_layout.addWidget(self.data_recebimento)
 
         # Forma de pagamento
@@ -208,14 +204,6 @@ class RecebimentoDialog(QDialog):
         button_box.rejected.connect(self.reject)
 
         layout.addWidget(button_box)
-
-    def _validar_data_input(self):
-        """Valida data em tempo real"""
-        data_texto = self.data_recebimento.text().strip()
-        if data_texto and _converter_data(data_texto) is None:
-            marcar_campo_invalido(self.data_recebimento, DICA_DATA_INVALIDA)
-        else:
-            marcar_campo_invalido(self.data_recebimento, None)
 
     def _verificar_e_aceitar(self):
         """Valida dados antes de aceitar"""
@@ -389,10 +377,6 @@ class RecebimentoDialog(QDialog):
     def init_ui(self):
         """Método público para compatibilidade"""
         self._init_ui()
-
-    def validar_data_input(self):
-        """Método público para compatibilidade"""
-        self._validar_data_input()
 
     def verificar_e_aceitar(self):
         """Método público para compatibilidade"""

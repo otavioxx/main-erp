@@ -3,8 +3,17 @@ import os
 import re
 from datetime import datetime
 
-from PyQt6.QtGui import QValidator
-from PyQt6.QtWidgets import QComboBox, QDoubleSpinBox, QLineEdit, QSpinBox, QTextEdit
+from PyQt6.QtCore import QEvent, QObject, Qt
+from PyQt6.QtGui import QFocusEvent, QMouseEvent, QValidator
+from PyQt6.QtWidgets import (
+    QAbstractSpinBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QLineEdit,
+    QSpinBox,
+    QTextEdit,
+    QWidget,
+)
 
 from mainerp.data.money import de_centavos, para_centavos
 
@@ -111,30 +120,90 @@ class UpperCaseValidator(QValidator):
 # ============================================================================
 
 
-class SelectAllDoubleSpinBox(QDoubleSpinBox):
-    """QDoubleSpinBox que seleciona todo o conteúdo ao receber foco"""
+class _DigitacaoNumerica(QObject):
+    """Filtro de eventos que seleciona todo o valor ao entrar no campo numérico.
 
-    def focusInEvent(self, event):
-        super().focusInEvent(event)
-        line_edit = self.lineEdit()
-        if line_edit is not None:
-            line_edit.selectAll()
+    O clique que dá o foco posiciona o cursor depois do evento de foco e
+    desfaria a seleção; por isso o valor é selecionado de novo ao soltar o botão
+    desse clique. Os cliques seguintes posicionam o cursor normalmente.
+    """
+
+    def __init__(self, campo: QAbstractSpinBox) -> None:
+        super().__init__(campo)
+        self._campo = campo
+        self._selecionar_no_clique = False
+
+    def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:
+        if isinstance(a1, QFocusEvent) and a1.type() == QEvent.Type.FocusIn:
+            self._campo.selectAll()
+            self._selecionar_no_clique = a1.reason() == Qt.FocusReason.MouseFocusReason
+        elif (
+            a1 is not None
+            and a1.type() == QEvent.Type.MouseButtonRelease
+            and self._selecionar_no_clique
+        ):
+            self._selecionar_no_clique = False
+            self._campo.selectAll()
+        return False
+
+
+def configurar_digitacao_numerica(campo: QAbstractSpinBox) -> None:
+    """Faz o campo numérico aceitar o valor somente pela digitação.
+
+    Passo zero: a roda do mouse, as setas, PgUp/PgDn e o menu de contexto não
+    alteram mais o valor (as setas do controle já ficam ocultas pelo tema). O
+    valor inteiro é selecionado ao entrar no campo, por teclado ou clique.
+    Serve também para os campos criados pelo ``QInputDialog``; nesses, chame
+    depois de configurar o diálogo, porque ``setIntStep``/``setDoubleStep``
+    redefinem o passo.
+    """
+    if isinstance(campo, (QSpinBox, QDoubleSpinBox)):
+        campo.setSingleStep(0)
+    if campo.property("digitacaoNumerica"):
+        return
+    campo.setProperty("digitacaoNumerica", True)
+    filtro = _DigitacaoNumerica(campo)
+    campo.installEventFilter(filtro)
+    editor = campo.lineEdit()
+    if editor is not None:
+        editor.installEventFilter(filtro)
+
+
+class SelectAllDoubleSpinBox(QDoubleSpinBox):
+    """QDoubleSpinBox preenchido só pela digitação, que seleciona tudo ao entrar"""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        configurar_digitacao_numerica(self)
 
 
 class SelectAllLineEdit(QLineEdit):
-    """QLineEdit que seleciona todo o conteúdo ao receber foco"""
+    """QLineEdit que seleciona todo o conteúdo ao receber foco (teclado ou clique)"""
 
-    def focusInEvent(self, event):
-        super().focusInEvent(event)
+    _selecionar_no_clique = False
+
+    def focusInEvent(self, a0: QFocusEvent | None) -> None:
+        super().focusInEvent(a0)
         self.selectAll()
+        # O clique que deu o foco posiciona o cursor depois deste evento e
+        # desfaria a seleção; mousePressEvent seleciona de novo.
+        self._selecionar_no_clique = (
+            a0 is not None and a0.reason() == Qt.FocusReason.MouseFocusReason
+        )
+
+    def mousePressEvent(self, a0: QMouseEvent | None) -> None:
+        super().mousePressEvent(a0)
+        if self._selecionar_no_clique:
+            self._selecionar_no_clique = False
+            self.selectAll()
 
 
 class SelectAllSpinBox(QSpinBox):
-    """QSpinBox que seleciona todo o conteúdo ao receber foco"""
+    """QSpinBox preenchido só pela digitação, que seleciona tudo ao entrar"""
 
-    def focusInEvent(self, event):
-        super().focusInEvent(event)
-        self.selectAll()
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        configurar_digitacao_numerica(self)
 
 
 # ============================================================================

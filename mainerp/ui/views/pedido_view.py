@@ -34,7 +34,7 @@ from mainerp.domain.utils.pedido_utils import PedidoUtils
 from mainerp.reports.print_pedido import PrintPedido
 from mainerp.reports.print_relat_pedido import PrintRelatPedido
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
-from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
+from mainerp.ui.formulario import DICA_DATA_INVALIDA, CampoData, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
     NOME_BARRA_ACOES,
@@ -192,8 +192,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         """Cria os campos de filtro por data centralizados"""
         layout.addWidget(QLabel("Período de:"))
 
-        self.data_inicio = QLineEdit()
-        self.data_inicio.setPlaceholderText("DD/MM/AAAA")
+        self.data_inicio = CampoData()
         self.data_inicio.setMaximumWidth(100)
         self.data_inicio.setText(
             (datetime.now() - timedelta(days=30)).strftime("%d/%m/%Y")
@@ -203,8 +202,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
 
         layout.addWidget(QLabel("até:"))
 
-        self.data_fim = QLineEdit()
-        self.data_fim.setPlaceholderText("DD/MM/AAAA")
+        self.data_fim = CampoData()
         self.data_fim.setMaximumWidth(100)
         self.data_fim.setText(datetime.now().strftime("%d/%m/%Y"))
         self.data_fim.textChanged.connect(self._recarregar_filtros)

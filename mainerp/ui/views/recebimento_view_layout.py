@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
+from mainerp.ui.formulario import CampoData
 from mainerp.ui.listagem_modelo import NOME_BARRA_ACOES, NOME_BARRA_FILTROS, criar_barra
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.tabela import configurar_interacao_listagem
@@ -103,16 +104,14 @@ class _RecebimentoViewLayout(ComponentMixin):
         """Cria filtros de data centralizados"""
         layout.addWidget(QLabel("Período de:"))
 
-        self.data_inicio = QLineEdit()
-        self.data_inicio.setPlaceholderText("DD/MM/AAAA")
+        self.data_inicio = CampoData()
         self.data_inicio.setMaximumWidth(100)
         self.data_inicio.textChanged.connect(self._filtrar_duplicatas_otimizado)
         layout.addWidget(self.data_inicio)
 
         layout.addWidget(QLabel("até:"))
 
-        self.data_fim = QLineEdit()
-        self.data_fim.setPlaceholderText("DD/MM/AAAA")
+        self.data_fim = CampoData()
         self.data_fim.setMaximumWidth(100)
         self.data_fim.textChanged.connect(self._filtrar_duplicatas_otimizado)
         layout.addWidget(self.data_fim)

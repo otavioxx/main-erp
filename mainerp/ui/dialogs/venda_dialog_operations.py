@@ -25,7 +25,11 @@ from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
 from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
-from mainerp.ui.dialogs.quantidade_dialog import nome_com_variacao, solicitar_quantidade
+from mainerp.ui.dialogs.quantidade_dialog import (
+    digitar_valor_no_dialogo,
+    nome_com_variacao,
+    solicitar_quantidade,
+)
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.theme_tokens import DIMENSOES
 
@@ -258,7 +262,7 @@ class _VendaDialogOperations(ComponentMixin):
         )
         desconto_dialog.setDoubleValue(self.desconto_total)
         desconto_dialog.setDoubleDecimals(2)
-        desconto_dialog.setDoubleStep(1.0)
+        digitar_valor_no_dialogo(desconto_dialog)
 
         spinbox_desconto = desconto_dialog.findChild(QDoubleSpinBox)
         if spinbox_desconto is None:

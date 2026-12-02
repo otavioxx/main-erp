@@ -3,6 +3,7 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QAbstractSpinBox, QDialog, QInputDialog, QLineEdit
 
+from mainerp.domain.utils.helpers import configurar_digitacao_numerica
 from mainerp.ui.theme_tokens import DIMENSOES
 
 JANELA_FIXA = (
@@ -28,6 +29,16 @@ def ajustar_recuo_campo_numerico(dialogo: QInputDialog) -> None:
     editor.setTextMargins(DIMENSOES.espacamento, 0, DIMENSOES.espacamento, 0)
 
 
+def digitar_valor_no_dialogo(dialogo: QInputDialog) -> None:
+    """Faz o campo numérico do diálogo aceitar o valor só pela digitação.
+
+    Chame depois de configurar o diálogo: ``setIntStep``/``setDoubleStep``
+    redefinem o passo.
+    """
+    for campo in dialogo.findChildren(QAbstractSpinBox):
+        configurar_digitacao_numerica(campo)
+
+
 def solicitar_quantidade(
     parent, rotulo: str, maximo: int, *, minimo: int = 1, valor: int = 1
 ) -> int | None:
@@ -40,8 +51,8 @@ def solicitar_quantidade(
     dialogo.setLabelText(rotulo)
     dialogo.setIntRange(minimo, maximo)
     dialogo.setIntValue(min(max(valor, minimo), maximo))
-    dialogo.setIntStep(1)
     ajustar_recuo_campo_numerico(dialogo)
+    digitar_valor_no_dialogo(dialogo)
     dialogo.setWindowFlags(JANELA_FIXA)
     dialogo.setFixedSize(400, 150)
     if dialogo.exec() != QDialog.DialogCode.Accepted:

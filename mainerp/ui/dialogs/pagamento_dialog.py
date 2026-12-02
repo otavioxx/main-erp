@@ -20,8 +20,13 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import SelectAllDoubleSpinBox, formatar_moeda
+from mainerp.domain.utils.helpers import (
+    SelectAllDoubleSpinBox,
+    configurar_digitacao_numerica,
+    formatar_moeda,
+)
 from mainerp.domain.utils.venda_utils import VendaCalculator, VendaValidator
+from mainerp.ui.formulario import CampoData
 from mainerp.ui.theme_tokens import DIMENSOES
 
 
@@ -110,6 +115,7 @@ class PagamentoDialog(QDialog):
         self.parcelas_spinner.setMinimum(1)
         self.parcelas_spinner.setMaximum(24)
         self.parcelas_spinner.setValue(1)
+        configurar_digitacao_numerica(self.parcelas_spinner)
         self.parcelas_spinner.setMaximumWidth(80)  # Metade do tamanho
         editor = self.parcelas_spinner.findChild(QLineEdit)
         if editor is None:
@@ -135,8 +141,7 @@ class PagamentoDialog(QDialog):
         vencimento_h_layout = QHBoxLayout()
         vencimento_h_layout.addWidget(QLabel("Data do primeiro vencimento:"))
 
-        self.data_vencimento = QLineEdit()
-        self.data_vencimento.setPlaceholderText("DD/MM/AAAA")
+        self.data_vencimento = CampoData()
         self.data_vencimento.setMaximumWidth(120)  # Metade do tamanho
 
         # Calcular data padrão (hoje + 30 dias)

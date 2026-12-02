@@ -24,7 +24,7 @@ from mainerp.data.money import de_centavos
 from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import formatar_data, formatar_moeda, validar_data
 from mainerp.reports.print_devolucao import PrintDevolucao
-from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
+from mainerp.ui.formulario import DICA_DATA_INVALIDA, CampoData, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
     NOME_BARRA_ACOES,
     NOME_BARRA_FILTROS,
@@ -105,13 +105,11 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         filtros_layout.addWidget(self.busca_cliente)
         filtros_layout.addStretch()
         filtros_layout.addWidget(QLabel("Período de:"))
-        self.data_inicio = QLineEdit()
-        self.data_inicio.setPlaceholderText("DD/MM/AAAA")
+        self.data_inicio = CampoData()
         self.data_inicio.setMaximumWidth(100)
         filtros_layout.addWidget(self.data_inicio)
         filtros_layout.addWidget(QLabel("até:"))
-        self.data_fim = QLineEdit()
-        self.data_fim.setPlaceholderText("DD/MM/AAAA")
+        self.data_fim = CampoData()
         self.data_fim.setMaximumWidth(100)
         filtros_layout.addWidget(self.data_fim)
         self._definir_periodo_padrao()

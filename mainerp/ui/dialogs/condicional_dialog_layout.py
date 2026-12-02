@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.condicional import Condicional
+from mainerp.ui.formulario import CampoData
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.tabela import LARGURA_COLUNA_COR, fixar_altura_linhas
 
@@ -121,12 +122,11 @@ class _CondicionalDialogLayout(ComponentMixin):
         data_layout = QHBoxLayout()
         data_layout.addWidget(QLabel("Data prevista:"))
 
-        self.date_devolucao = QLineEdit()
+        self.date_devolucao = CampoData()
         data_futura = Condicional.calcular_data_padrao_devolucao(
             self.data_condicional
         ).strftime("%d/%m/%Y")
         self.date_devolucao.setText(data_futura)
-        self.date_devolucao.setPlaceholderText("DD/MM/AAAA")
         self.date_devolucao.setMaximumWidth(100)
         self.date_devolucao.textChanged.connect(self._marcar_como_modificado)
         data_layout.addWidget(self.date_devolucao)

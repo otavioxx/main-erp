@@ -25,7 +25,11 @@ from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
-from mainerp.ui.dialogs.quantidade_dialog import nome_com_variacao, solicitar_quantidade
+from mainerp.ui.dialogs.quantidade_dialog import (
+    digitar_valor_no_dialogo,
+    nome_com_variacao,
+    solicitar_quantidade,
+)
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.theme_tokens import DIMENSOES
 
@@ -246,6 +250,7 @@ class _CondicionalDialogOperations(ComponentMixin):
         desconto_dialog.setDoubleMinimum(0.0)
         desconto_dialog.setDoubleMaximum(total_sem_desconto)
         desconto_dialog.setDoubleDecimals(2)
+        digitar_valor_no_dialogo(desconto_dialog)
         spinbox_desconto = desconto_dialog.findChild(QDoubleSpinBox)
         if spinbox_desconto is None:
             raise RuntimeError("Diálogo de desconto sem campo numérico.")
