@@ -95,9 +95,10 @@ class PrintDevolucao:
             )
 
             elements = []
-            if getattr(empresa, "logo", None):
+            logo_bytes = getattr(empresa, "logo", None)
+            if logo_bytes:
                 try:
-                    imagem = PILImage.open(io.BytesIO(empresa.logo))
+                    imagem = PILImage.open(io.BytesIO(logo_bytes))
                     imagem.thumbnail((80, 80))
                     logo_png = io.BytesIO()
                     imagem.save(logo_png, format="PNG")

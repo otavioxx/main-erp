@@ -1,6 +1,6 @@
 """Componentes de CondicionalView."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
@@ -241,17 +241,19 @@ class _CondicionalViewFilters(ComponentMixin):
                 font.setBold(True)
                 item_data_prevista.setFont(font)
 
-    def _converter_data(self, data_str):
+    def _converter_data(self, data_str) -> date | None:
         """Converte string DD/MM/AAAA para objeto date"""
         try:
             return datetime.strptime(data_str, "%d/%m/%Y").date()
         except ValueError:
             return None
 
-    def _parse_data(self, val):
+    def _parse_data(self, val) -> date | None:
         """Parse de data genérico para diferentes formatos"""
-        if hasattr(val, "strftime"):
-            return val.date() if hasattr(val, "date") else val
+        if isinstance(val, datetime):
+            return val.date()
+        if isinstance(val, date):
+            return val
         try:
             return datetime.strptime(str(val), "%Y-%m-%d").date()
         except ValueError:

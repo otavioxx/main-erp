@@ -498,7 +498,8 @@ def test_falha_na_trava_exclusiva_nao_reinicia_indefinidamente(
                 chamadas.append(sql)
                 erro = sqlite3.OperationalError(mensagem)
                 if codigo is not None:
-                    erro.sqlite_errorcode = codigo
+                    # sqlite_errorcode existe desde o Python 3.11 (mínimo do projeto: 3.10).
+                    erro.sqlite_errorcode = codigo  # type: ignore[reportAttributeAccessIssue]
                 raise erro
             return super().execute(sql, *args, **kwargs)
 

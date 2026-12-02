@@ -1,5 +1,6 @@
 """Cálculos das devoluções em centavos, sem acesso ao banco de dados."""
 
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import NamedTuple
 
@@ -114,7 +115,7 @@ def calcular_abatimento_e_ressarcimento(
 
 
 def planejar_abatimento(
-    parcelas_abertas: list[tuple[int, int, str | None, int]], valor: int
+    parcelas_abertas: Sequence[tuple[int, int, str | None, int]], valor: int
 ) -> tuple[list[AjusteParcela], int]:
     """Abate ``valor`` das parcelas em aberto, das últimas para as primeiras.
 
