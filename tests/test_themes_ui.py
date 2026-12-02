@@ -679,3 +679,55 @@ for tamanho in (12, 14):
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_coluna_cor_comporta_vinte_caracteres(tmp_path):
+    from mainerp.ui.dialogs import devolucao_dialog
+    from mainerp.ui.tabela import LARGURA_COLUNA_COR
+
+    assert dict(devolucao_dialog.COLUNAS)["Cor"] == LARGURA_COLUNA_COR
+    env = {
+        **os.environ,
+        "MAINERP_DATA": str(tmp_path),
+        "QT_QPA_PLATFORM": "offscreen",
+        "PYTHONPATH": str(ROOT),
+    }
+    script = r"""
+import os, sys
+from PyQt6.QtWidgets import QApplication, QTableWidget
+from mainerp.ui.styles import aplicar_tema
+from mainerp.ui.tabela import LARGURA_COLUNA_COR
+from mainerp.ui.dialogs.condicional_dialog import CondicionalDialog
+from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
+from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
+from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
+from mainerp.ui.views.produto_view import ProdutoView
+app = QApplication([])
+aplicar_tema(app, "light")
+for criar in (ProdutoView, ProdutoSelectionDialog, ProdutoVendaDialog, CondicionalDialog, PedidoDialog):
+    widget = criar()
+    widget.show()
+    app.processEvents()
+    encontradas = 0
+    for tabela in widget.findChildren(QTableWidget):
+        for coluna in range(tabela.columnCount()):
+            cabecalho = tabela.horizontalHeaderItem(coluna)
+            if cabecalho is None or cabecalho.text() != "Cor":
+                continue
+            encontradas += 1
+            assert tabela.columnWidth(coluna) == LARGURA_COLUNA_COR, type(widget).__name__
+    assert encontradas == 1, type(widget).__name__
+    widget.close()
+sys.stdout.flush()
+os._exit(0)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

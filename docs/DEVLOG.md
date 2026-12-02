@@ -2,6 +2,12 @@
 
 ## 2026-12-01
 
+### Largura da coluna Cor
+
+- A coluna Cor das seis tabelas de produtos (listagem de Produtos, seleção de produto e diálogos de Venda, Condicional, Pedido e Devolução) tinha 110 ou 120 px e cortava cores longas. Passou a usar `LARGURA_COLUNA_COR` (180 px) de `ui/tabela.py`, para caber 20 caracteres em maiúsculas.
+- Medição na fonte das tabelas (Segoe UI 11 px): cores reais de 20 caracteres ocupam até cerca de 142 px. Com 160 px, a seleção de produto, que usa a margem comum de 6 px por lado, ainda cortava "MARROM CHOCOLATE MED"; com 180 px nenhuma das cinco amostras foi cortada nas cinco tabelas capturadas.
+- Teste: a coluna Cor das tabelas tem a largura da constante. A medição do texto não entrou no teste porque a plataforma `offscreen` não carrega a Segoe UI.
+
 ### Botões neutros, perigo leve e primeira linha selecionada
 
 - Botões neutros (padrão e `secondary`) tinham fundo quase igual ao da janela e ao do desabilitado e pareciam inativos. Passaram a `info_bg` com borda `info_border` e `selection_bg` sob o mouse; o hover do `secondary` antes não aparecia, porque a regra da classe vinha depois de `:hover` com a mesma especificidade. O desabilitado ficou plano: `surface_disabled` claro mudou de `#E1E7EE` para `#F5F7FA` (o escuro já diferia).

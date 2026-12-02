@@ -43,7 +43,7 @@ from mainerp.ui.listagem_modelo import (
 )
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
-from mainerp.ui.tabela import configurar_interacao_listagem
+from mainerp.ui.tabela import LARGURA_COLUNA_COR, configurar_interacao_listagem
 from mainerp.ui.table_items import NumericTableWidgetItem
 
 logger = logging.getLogger(__name__)
@@ -314,7 +314,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         larguras_fixas = [
             50,
             0,
-            120,
+            LARGURA_COLUNA_COR,
             70,
             100,
             100,

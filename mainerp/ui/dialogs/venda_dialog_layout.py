@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.ui.mixins.component_mixin import ComponentMixin
-from mainerp.ui.tabela import fixar_altura_linhas
+from mainerp.ui.tabela import LARGURA_COLUNA_COR, fixar_altura_linhas
 
 __all__ = ["_VendaDialogLayout"]
 
@@ -224,7 +224,7 @@ class _VendaDialogLayout(ComponentMixin):
 
         # Larguras das colunas
         self.tabela_produtos.setColumnWidth(0, 50)  # ID
-        self.tabela_produtos.setColumnWidth(2, 120)  # Cor
+        self.tabela_produtos.setColumnWidth(2, LARGURA_COLUNA_COR)  # Cor
         self.tabela_produtos.setColumnWidth(3, 70)  # Tamanho
         self.tabela_produtos.setColumnWidth(4, 100)  # Referência
         self.tabela_produtos.setColumnWidth(5, 80)  # Preço

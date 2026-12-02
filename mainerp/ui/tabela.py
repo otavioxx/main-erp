@@ -2,6 +2,11 @@
 
 from PyQt6.QtWidgets import QHeaderView, QTableWidget
 
+# Coluna "Cor" das tabelas de produtos: comporta 20 caracteres em maiúsculas na
+# fonte das tabelas (Segoe UI 11 px; até cerca de 145 px em textos reais), mais a
+# margem das células comuns (6 px de cada lado) e a margem do estilo.
+LARGURA_COLUNA_COR = 180
+
 
 def configurar_listagem_padrao(tabela: QTableWidget) -> None:
     """Configura uma listagem com altura fixa e ordenação ativa."""
