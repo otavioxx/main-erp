@@ -22,6 +22,7 @@ from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.quantidade_dialog import (
     JANELA_FIXA,
     ajustar_recuo_campo_numerico,
+    digitar_valor_no_dialogo,
     nome_com_variacao,
     solicitar_quantidade,
 )
@@ -97,6 +98,7 @@ class _PedidoDialogItems(ComponentMixin):
         valor_compra_dialog.setDoubleMaximum(9999999.99)
         valor_compra_dialog.setDoubleDecimals(2)
         ajustar_recuo_campo_numerico(valor_compra_dialog)
+        digitar_valor_no_dialogo(valor_compra_dialog)
         valor_compra_dialog.setWindowFlags(JANELA_FIXA)
         valor_compra_dialog.setFixedSize(450, 220)
 

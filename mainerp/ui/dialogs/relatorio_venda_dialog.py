@@ -7,13 +7,13 @@ from PyQt6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QPushButton,
     QRadioButton,
     QVBoxLayout,
 )
 
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
+from mainerp.ui.formulario import CampoData
 
 
 class RelatorioVendaDialog(QDialog):
@@ -50,8 +50,7 @@ class RelatorioVendaDialog(QDialog):
         # Data inicial
         data_inicio_layout = QVBoxLayout()
         data_inicio_layout.addWidget(QLabel("Data Inicial:"))
-        self.data_inicio = QLineEdit()
-        self.data_inicio.setPlaceholderText("DD/MM/AAAA")
+        self.data_inicio = CampoData()
         self.data_inicio.setMaximumWidth(100)
         # Definir data padrão (30 dias atrás)
         data_inicio_padrao = QDate.currentDate().addDays(-30)
@@ -62,8 +61,7 @@ class RelatorioVendaDialog(QDialog):
         # Data final
         data_fim_layout = QVBoxLayout()
         data_fim_layout.addWidget(QLabel("Data Final:"))
-        self.data_fim = QLineEdit()
-        self.data_fim.setPlaceholderText("DD/MM/AAAA")
+        self.data_fim = CampoData()
         self.data_fim.setMaximumWidth(100)
         # Definir data padrão (hoje)
         data_fim_padrao = QDate.currentDate()

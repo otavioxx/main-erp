@@ -38,6 +38,10 @@ As alterações são organizadas nas categorias:
 - Produtos podem ser filtrados por cor e por tamanho, em listas montadas com os valores cadastrados.
 - As janelas Selecionar Cliente, Selecionar Fornecedor e Selecionar Produto têm os mesmos filtros das telas: busca por nome, código (F3), CPF/CNPJ ou CNPJ (F4) e, em produtos, cor, tamanho, EAN (F4) e referência (F5), além de "Limpar filtros". Abrem com a primeira linha selecionada.
 - No cadastro de produto, o campo Cor vem antes de Tamanho, na mesma ordem das tabelas.
+- Campos de data: ao clicar ou entrar com Tab, a data inteira é selecionada, e basta digitar os números (12112026 vira 12/11/2026). Ano com dois dígitos é completado ao sair do campo.
+- Todos os campos de data ficam vermelhos enquanto a data for inválida, com a explicação ao passar o mouse; antes, o vencimento do pagamento, a data prevista da condicional e as datas dos relatórios não avisavam.
+- Os campos de texto que selecionam o conteúdo ao entrar (nome, cor, tamanho, EAN e referência do produto, dados do fornecedor) passaram a selecionar também quando se clica neles, e não só com Tab.
+- Campos numéricos (preços, estoque, quantidades, parcelas, descontos, valor recebido e prazo de devolução) aceitam o valor só pela digitação: a roda do mouse e as setas do teclado não alteram mais o número por engano. Ao entrar no campo, o valor fica selecionado.
 - As listas suspensas abrem com altura limitada e rolagem, em vez de ocupar a tela inteira.
 - A coluna Cor das tabelas de produtos ficou mais larga e mostra cores com até 20 caracteres sem cortar.
 - Barra lateral reorganizada: símbolo da Pluma no topo, telas agrupadas em Movimento e Cadastros, Configurações e Sobre no rodapé junto da versão, nomes sem caixa alta e item ativo mais visível.

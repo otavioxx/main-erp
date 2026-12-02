@@ -3,6 +3,7 @@
 from PyQt6.QtCore import QLocale, QTimer
 from PyQt6.QtWidgets import QDialog, QDoubleSpinBox, QInputDialog, QLineEdit
 
+from mainerp.ui.dialogs.quantidade_dialog import digitar_valor_no_dialogo
 from mainerp.ui.theme_tokens import DIMENSOES
 
 
@@ -32,8 +33,8 @@ def solicitar_preco_venda(
     dialog.setDoubleMinimum(0.01)
     dialog.setDoubleMaximum(9999999.99)
     dialog.setDoubleDecimals(2)
-    dialog.setDoubleStep(0.01)
     dialog.setDoubleValue(float(valor_inicial))
+    digitar_valor_no_dialogo(dialog)
 
     dialog.setMinimumWidth(420)
 

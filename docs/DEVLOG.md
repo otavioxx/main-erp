@@ -2,6 +2,33 @@
 
 ## 2026-12-02
 
+### Campos de data com máscara
+
+- Novo `CampoData` (`mainerp/ui/formulario.py`), usado nos 14 campos de data: filtros de período de Vendas, Pedidos, Condicionais, Devoluções e Recebimentos, relatórios de Vendas e Condicionais, data prevista da condicional, primeiro vencimento do pagamento e data do recebimento. Placeholder "DD/MM/AAAA" e limite de 10 caracteres ficam no componente.
+- Seleção ao entrar: por teclado, `focusInEvent` seleciona tudo. Por clique, o Qt posiciona o cursor no `mousePressEvent` depois do foco e desfaz a seleção (por isso o `SelectAllLineEdit` existente não seleciona ao clicar); o `CampoData` guarda que o foco veio do mouse e seleciona de novo nesse clique. Os cliques seguintes posicionam o cursor normalmente.
+- Máscara própria em vez de `setInputMask`: a máscara do Qt deixa o texto como "//" quando vazio, o que quebraria as verificações `if data and not validar_data(data)` dos filtros, e prende o cursor nas posições fixas. `formatar_data_digitada` usa só os dígitos (até 8) e insere as barras (`12112026` → `12/11/2026`); separador digitado (`/`, `-`, `.`, espaço) após dia ou mês de um dígito completa o zero (`1/5/2026` → `01/05/2026`); AAAA-MM-DD colado é convertido. A barra só aparece quando há dígito depois dela (ou foi digitada), para o Backspace funcionar sem travar. O cursor é mantido pelo número de dígitos antes dele.
+- Ao sair do campo, ano de dois dígitos vira 20AA. Só reage a edições do usuário (`textEdited`); textos definidos pelo programa não mudam. A validação continua em cada tela.
+- Testes em `tests/test_campo_data.py` (formatação, digitação, Backspace, correção no meio, campo cheio, ano curto, seleção por teclado e por clique). O teste do clique falha sem o `mousePressEvent`. `QTest.qWaitForWindowActive` recebeu `# type: ignore[reportCallIssue]` pelo mesmo motivo do `keyClick`.
+- `SelectAllLineEdit` (`domain/utils/helpers.py`) recebeu a mesma correção do clique, e `CampoData` passou a herdar dele em vez de repetir o código. Vale também para `UpperCaseSelectAllLineEdit` (campos de Produto, Fornecedor e observação da devolução). Teste do clique para as duas classes.
+- Validação: Ruff, Pyright `basic` (3.10) nos arquivos alterados e 782 testes aprovados (3 pulados).
+
+### Data inválida em vermelho em todos os campos de data
+
+- Levantamento: já marcavam a data inválida os filtros de Vendas, Pedidos, Condicionais, Devoluções e Recebimentos (ao filtrar) e a data do recebimento (em tempo real). Não marcavam: primeiro vencimento do pagamento, data prevista da condicional e as datas dos relatórios de Vendas e de Condicionais.
+- A validação passou para o `CampoData`: a cada mudança de texto, inclusive o inicial, o campo usa `marcar_campo_invalido` com `DICA_DATA_INVALIDA` quando o texto não vazio não é uma data DD/MM/AAAA válida (incompleta, 31/02, 29/02 fora de ano bissexto, mês 13). Vazio não é erro; obrigatoriedade e intervalo continuam com cada tela. As validações das telas continuam e chegam ao mesmo estado.
+- `recebimento_dialog.py`: removidos `_validar_data_input` e o `validar_data_input` "para compatibilidade" (sem uso), que repetiam a validação.
+- Testes em `tests/test_campo_data.py`: datas válidas e inválidas, correção removendo o destaque, texto inicial, os campos dos diálogos que não tinham validação e uma verificação de que nenhum arquivo cria campo com placeholder "DD/MM/AAAA" fora do `CampoData`.
+- Validação: Ruff, Pyright `basic` (3.10) nos arquivos alterados e 808 testes aprovados (3 pulados).
+
+### Campos numéricos só por digitação
+
+- Pedido: o usuário informa o valor exato digitando, sem girar o número. As setas já estavam ocultas pelo tema (QSS `width: 0`); `setButtonSymbols(NoButtons)` não foi usado porque, com o QSS, reduz o editor interno a um pixel (comentário em `produto_dialog.py`). O que ainda alterava o valor eram a roda do mouse, ↑/↓, PgUp/PgDn e "Step up/down" do menu de contexto.
+- `configurar_digitacao_numerica` (`domain/utils/helpers.py`): passo zero (`setSingleStep(0)`), que neutraliza todos esses caminhos de uma vez e funciona também nos campos criados pelo `QInputDialog`, onde não dá para trocar a classe; e um filtro de eventos que seleciona o valor ao entrar, inclusive pelo clique (o editor interno é do Qt, então a reseleção é feita ao soltar o botão do clique que deu o foco). Marcado com a propriedade `digitacaoNumerica` para não instalar o filtro duas vezes.
+- `SelectAllSpinBox` e `SelectAllDoubleSpinBox` aplicam a configuração no construtor (preços e estoque do produto, valor recebido, entrada do pagamento, prazo de devolução). Também configurados: número de parcelas do pagamento e, por `digitar_valor_no_dialogo` (`quantidade_dialog.py`), os diálogos de quantidade, preço de venda, valor de compra e desconto de venda e de condicional. Os `setIntStep`/`setDoubleStep` desses diálogos saíram, porque redefiniriam o passo.
+- Testes em `tests/test_campo_numerico.py` (setas, roda, `stepBy`, clique, segundo clique, Tab, diálogo com passo definido, configuração repetida); 8 deles falham sem a configuração.
+- O editor interno é obtido com `findChild(QLineEdit)`, não com `lineEdit()`: esse método é protegido no `QAbstractSpinBox`, e o PyQt6 6.12.1 do CI recusou a chamada nos campos criados pelo Qt (`QInputDialog`) com "no access to protected functions", o que derrubaria os diálogos de quantidade, preço e desconto. O PyQt6 6.12.0 local aceitou a chamada, por isso o erro só apareceu no CI.
+- Validação: Ruff, Pyright `basic` (3.10) nos arquivos alterados e 796 testes aprovados (3 pulados).
+
 ### Diálogos de seleção com os filtros das telas
 
 - Selecionar Cliente, Fornecedor e Produto passaram a usar a barra de filtros das telas (`criar_barra_filtros`, com a lupa de `adicionar_icone_busca`, extraída de `configurar_modelo`): busca só pelo nome, buscas específicas (Código F3 e CPF/CNPJ ou CNPJ F4; em Produtos, ID F3, EAN F4, Referência F5, Cor e Tamanho), "Limpar filtros" com `EstadoFiltros` e primeira linha selecionada (`acompanhar_selecao`). Antes, um campo único procurava em nome, documento, telefone, e-mail, cor etc.
