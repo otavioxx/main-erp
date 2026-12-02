@@ -260,10 +260,10 @@ def test_dialogo_calcula_total_e_registra_devolucao(banco, app, monkeypatch):
         ),
     )
     dialogo = devolucao_dialog.DevolucaoDialog(_venda_namespace(), "Maria")
-    dialogo.quantidades[1].setValue(2)
+    dialogo.definir_quantidade(1, 2)
 
     assert dialogo.total_label.text() == "Total a devolver: R$ 376,00"
-    item = dialogo.tabela.item(1, 4)
+    item = dialogo.tabela.item(1, 6)
     assert item is not None and item.text() == "R$ 376,00"
     dialogo._confirmar()
 
@@ -292,7 +292,7 @@ def test_dialogo_fora_do_prazo_pede_confirmacao(banco, app, monkeypatch):
     dialogo = devolucao_dialog.DevolucaoDialog(
         _venda_namespace(date.today() - timedelta(days=40))
     )
-    dialogo.quantidades[0].setValue(1)
+    dialogo.definir_quantidade(0, 1)
 
     dialogo._confirmar()
 
@@ -528,7 +528,7 @@ def test_dialogo_do_crediario_mostra_abatimento_e_dispensa_forma(
     venda = _venda_namespace()
     venda.forma_pagamento = "Crediario"
     dialogo = devolucao_dialog.DevolucaoDialog(venda, "Maria")
-    dialogo.quantidades[0].setValue(1)
+    dialogo.definir_quantidade(0, 1)
 
     assert dialogo.resumo_label.text() == (
         "Abatido das parcelas: R$ 94,00 · A ressarcir: R$ 0,00"
@@ -540,4 +540,67 @@ def test_dialogo_do_crediario_mostra_abatimento_e_dispensa_forma(
     assert "Sem valor a ressarcir." in mensagens[0]
     assert dialogo.devolucao_id is not None
     assert _devolucao(banco, dialogo.devolucao_id) == (9400, 9400, 0, None)
+    dialogo.deleteLater()
+
+
+def _texto(tabela, linha, coluna):
+    item = tabela.item(linha, coluna)
+    assert item is not None
+    return item.text()
+
+
+def test_tabela_do_dialogo_segue_o_padrao_das_listagens(banco, app, monkeypatch):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QAbstractItemView
+
+    from mainerp.ui.dialogs import devolucao_dialog
+    from mainerp.ui.theme_tokens import DIMENSOES
+
+    with banco.transacao() as cursor:
+        cursor.execute("UPDATE produtos SET cor = 'AZUL', tamanho = 'M' WHERE id = 2")
+    _venda(banco)
+    pedidos = []
+    monkeypatch.setattr(
+        devolucao_dialog,
+        "solicitar_quantidade",
+        lambda _pai, rotulo, maximo, *, minimo, valor: (
+            pedidos.append((rotulo, maximo, minimo, valor)) or 1
+        ),
+    )
+    dialogo = devolucao_dialog.DevolucaoDialog(_venda_namespace(), "Maria")
+    dialogo.show()
+    app.processEvents()
+    tabela = dialogo.tabela
+
+    vertical = tabela.verticalHeader()
+    assert vertical is not None and not vertical.isVisible()
+    assert all(tabela.rowHeight(linha) == DIMENSOES.altura_linha for linha in range(2))
+    assert tabela.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
+    assert all(
+        tabela.cellWidget(linha, coluna) is None
+        for linha in range(2)
+        for coluna in range(tabela.columnCount())
+    )
+    textos = [_texto(tabela, 1, coluna) for coluna in range(7)]
+    assert textos == ["Calça", "AZUL", "M", "2", "2", "0", "R$ 0,00"]
+
+    tabela.setFocus()
+    tabela.selectRow(1)
+    QTest.keyClick(tabela, Qt.Key.Key_Return)
+    assert pedidos == [("Calça AZUL M", 2, 0, 2)]
+    assert dialogo.quantidades == [0, 1]
+    assert _texto(tabela, 1, 5) == "1"
+    assert _texto(tabela, 1, 6) == "R$ 188,00"
+    assert dialogo.result() == 0
+
+    tabela.cellDoubleClicked.emit(0, 0)
+    assert pedidos[-1] == ("Camisa", 1, 0, 1)
+
+    dialogo.btn_devolver_tudo.click()
+    assert dialogo.quantidades == [1, 2]
+    assert dialogo.total_label.text() == "Total a devolver: R$ 470,00"
+    dialogo.btn_limpar.click()
+    assert dialogo.quantidades == [0, 0]
+    assert dialogo.total_label.text() == "Total a devolver: R$ 0,00"
     dialogo.deleteLater()

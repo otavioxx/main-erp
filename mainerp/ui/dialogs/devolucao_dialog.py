@@ -3,8 +3,8 @@
 from datetime import date
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
-    QAbstractItemView,
     QButtonGroup,
     QDialog,
     QDialogButtonBox,
@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QHeaderView,
     QLabel,
     QMessageBox,
+    QPushButton,
     QRadioButton,
     QTableWidget,
     QTableWidgetItem,
@@ -29,24 +30,51 @@ from mainerp.data.models.devolucao import (
 from mainerp.data.money import de_centavos
 from mainerp.domain.utils.devolucao_utils import dias_desde_venda
 from mainerp.domain.utils.helpers import (
-    SelectAllSpinBox,
     UpperCaseSelectAllLineEdit,
     formatar_data,
     formatar_moeda,
 )
-from mainerp.ui.formulario import configurar_botoes_formulario
-
-COLUNA_PRODUTO, COLUNA_VENDIDA, COLUNA_DISPONIVEL, COLUNA_DEVOLVER, COLUNA_VALOR = (
-    range(5)
+from mainerp.ui.dialogs.quantidade_dialog import (
+    nome_com_variacao,
+    solicitar_quantidade,
 )
+from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
+from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
+
+# (título, largura; 0 = ocupa o espaço restante)
+COLUNAS = (
+    ("Produto", 0),
+    ("Cor", 110),
+    ("Tamanho", 70),
+    ("Vendida", 70),
+    ("Disponível", 80),
+    ("Devolver", 70),
+    ("Valor", 100),
+)
+(
+    COLUNA_PRODUTO,
+    COLUNA_COR,
+    COLUNA_TAMANHO,
+    COLUNA_VENDIDA,
+    COLUNA_DISPONIVEL,
+    COLUNA_DEVOLVER,
+    COLUNA_VALOR,
+) = range(len(COLUNAS))
 
 
 def _moeda(centavos: int) -> str:
     return formatar_moeda(float(de_centavos(centavos)))
 
 
-class DevolucaoDialog(QDialog):
-    """Seleciona itens e quantidades, mostra o valor e registra a devolução."""
+def _celula(texto: str, alinhamento: Qt.AlignmentFlag) -> QTableWidgetItem:
+    celula = QTableWidgetItem(texto)
+    celula.setTextAlignment(alinhamento | Qt.AlignmentFlag.AlignVCenter)
+    return celula
+
+
+class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
+    """Seleciona itens e quantidades, mostra os valores e registra a devolução."""
 
     def __init__(self, venda, nome_cliente: str = "", parent=None):
         super().__init__(parent)
@@ -58,13 +86,18 @@ class DevolucaoDialog(QDialog):
             for item in Devolucao.itens_devolviveis(venda.id)
             if item.quantidade_disponivel > 0
         ]
-        self.quantidades: list[SelectAllSpinBox] = []
+        self.quantidades: list[int] = [0] * len(self.itens)
         self._init_ui()
         self._atualizar_total()
 
+    # ------------------------------------------------------------------
+    # Interface
+    # ------------------------------------------------------------------
+
     def _init_ui(self):
         self.setWindowTitle(f"Devolução da venda #{self.venda.id}")
-        self.setMinimumWidth(640)
+        self.setMinimumSize(720, 480)
+        self.resize(820, 560)
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -73,6 +106,7 @@ class DevolucaoDialog(QDialog):
         info.setProperty("class", "clean-group")
         info_layout = QHBoxLayout(info)
         info_layout.setContentsMargins(8, 12, 8, 12)
+        info_layout.setSpacing(24)
         for texto in (
             f"Cliente: {self.nome_cliente or 'Não informado'}",
             f"Data: {formatar_data(str(self.venda.data_venda)[:10])}",
@@ -87,45 +121,8 @@ class DevolucaoDialog(QDialog):
         itens.setProperty("class", "clean-group")
         itens_layout = QVBoxLayout(itens)
         itens_layout.setContentsMargins(8, 12, 8, 12)
-        self.tabela = QTableWidget(len(self.itens), 5)
-        self.tabela.setHorizontalHeaderLabels(
-            ["Produto", "Vendida", "Disponível", "Devolver", "Valor"]
-        )
-        self.tabela.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.tabela.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        vertical = self.tabela.verticalHeader()
-        if vertical is not None:
-            vertical.setVisible(False)
-        cabecalho = self.tabela.horizontalHeader()
-        if cabecalho is not None:
-            cabecalho.setSectionResizeMode(
-                COLUNA_PRODUTO, QHeaderView.ResizeMode.Stretch
-            )
-            for coluna in range(1, 5):
-                cabecalho.setSectionResizeMode(
-                    coluna, QHeaderView.ResizeMode.ResizeToContents
-                )
-        for linha, item in enumerate(self.itens):
-            self.tabela.setItem(
-                linha, COLUNA_PRODUTO, QTableWidgetItem(item.nome_produto)
-            )
-            for coluna, valor in (
-                (COLUNA_VENDIDA, item.quantidade_vendida),
-                (COLUNA_DISPONIVEL, item.quantidade_disponivel),
-            ):
-                celula = QTableWidgetItem(str(valor))
-                celula.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                self.tabela.setItem(linha, coluna, celula)
-            quantidade = SelectAllSpinBox()
-            quantidade.setRange(0, item.quantidade_disponivel)
-            quantidade.valueChanged.connect(self._atualizar_total)
-            self.quantidades.append(quantidade)
-            self.tabela.setCellWidget(linha, COLUNA_DEVOLVER, quantidade)
-            valor = QTableWidgetItem(_moeda(0))
-            valor.setTextAlignment(
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-            )
-            self.tabela.setItem(linha, COLUNA_VALOR, valor)
+        itens_layout.addLayout(self._criar_acoes_itens())
+        self._criar_tabela()
         itens_layout.addWidget(self.tabela)
         self.total_label = QLabel()
         self.total_label.setProperty("class", "subtitle")
@@ -163,15 +160,122 @@ class DevolucaoDialog(QDialog):
         confirmar = botoes.button(QDialogButtonBox.StandardButton.Ok)
         if confirmar is not None:
             confirmar.setText("Registrar devolução")
+        cancelar = botoes.button(QDialogButtonBox.StandardButton.Cancel)
+        if cancelar is not None:
+            cancelar.setText("Cancelar")
         botoes.accepted.connect(self._confirmar)
         botoes.rejected.connect(self.reject)
         layout.addWidget(botoes)
 
+    def _criar_acoes_itens(self) -> QHBoxLayout:
+        acoes = QHBoxLayout()
+        acoes.setSpacing(8)
+        ajuda = QLabel("Enter ou duplo clique na linha para informar a quantidade.")
+        ajuda.setProperty("class", "muted")
+        acoes.addWidget(ajuda)
+        acoes.addStretch()
+        self.btn_quantidade = QPushButton("Alterar quantidade")
+        self.btn_quantidade.setProperty("class", "primary")
+        self.btn_quantidade.clicked.connect(self._alterar_quantidade)
+        self.btn_devolver_tudo = QPushButton("Devolver tudo")
+        self.btn_devolver_tudo.setProperty("class", "secondary")
+        self.btn_devolver_tudo.clicked.connect(self._devolver_tudo)
+        self.btn_limpar = QPushButton("Limpar")
+        self.btn_limpar.setProperty("class", "secondary")
+        self.btn_limpar.clicked.connect(self._limpar)
+        for botao in (self.btn_quantidade, self.btn_devolver_tudo, self.btn_limpar):
+            botao.setAutoDefault(False)
+            acoes.addWidget(botao)
+        return acoes
+
+    def _criar_tabela(self):
+        self.tabela = QTableWidget(len(self.itens), len(COLUNAS))
+        self.tabela.setHorizontalHeaderLabels([titulo for titulo, _ in COLUNAS])
+        cabecalho = self.tabela.horizontalHeader()
+        assert cabecalho is not None
+        for coluna, (_titulo, largura) in enumerate(COLUNAS):
+            if largura:
+                cabecalho.setSectionResizeMode(coluna, QHeaderView.ResizeMode.Fixed)
+                self.tabela.setColumnWidth(coluna, largura)
+            else:
+                cabecalho.setSectionResizeMode(coluna, QHeaderView.ResizeMode.Stretch)
+        fixar_altura_linhas(self.tabela)
+        configurar_interacao_listagem(self.tabela, ordenar=False)
+
+        centro = Qt.AlignmentFlag.AlignCenter
+        direita = Qt.AlignmentFlag.AlignRight
+        esquerda = Qt.AlignmentFlag.AlignLeft
+        for linha, item in enumerate(self.itens):
+            for coluna, texto, alinhamento in (
+                (COLUNA_PRODUTO, item.nome_produto, esquerda),
+                (COLUNA_COR, item.cor, esquerda),
+                (COLUNA_TAMANHO, item.tamanho, centro),
+                (COLUNA_VENDIDA, str(item.quantidade_vendida), centro),
+                (COLUNA_DISPONIVEL, str(item.quantidade_disponivel), centro),
+                (COLUNA_DEVOLVER, "0", centro),
+                (COLUNA_VALOR, _moeda(0), direita),
+            ):
+                self.tabela.setItem(linha, coluna, _celula(texto, alinhamento))
+
+        self.tabela.cellDoubleClicked.connect(
+            lambda linha, _coluna: self._alterar_quantidade(linha)
+        )
+        for tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            atalho = QShortcut(QKeySequence(tecla), self.tabela)
+            atalho.setContext(Qt.ShortcutContext.WidgetShortcut)
+            atalho.activated.connect(self._alterar_quantidade)
+        self.setup_scroll_navigation(
+            tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
+        )
+        if self.itens:
+            self.tabela.selectRow(0)
+
+    # ------------------------------------------------------------------
+    # Quantidades
+    # ------------------------------------------------------------------
+
+    def definir_quantidade(self, linha: int, quantidade: int) -> None:
+        item = self.itens[linha]
+        quantidade = max(0, min(quantidade, item.quantidade_disponivel))
+        self.quantidades[linha] = quantidade
+        celula = self.tabela.item(linha, COLUNA_DEVOLVER)
+        if celula is not None:
+            celula.setText(str(quantidade))
+            fonte = celula.font()
+            fonte.setBold(quantidade > 0)
+            celula.setFont(fonte)
+        self._atualizar_total()
+
+    def _alterar_quantidade(self, linha: int | None = None):
+        if linha is None or isinstance(linha, bool):
+            linha = self.tabela.currentRow()
+        if not 0 <= linha < len(self.itens):
+            QMessageBox.warning(self, "Aviso", "Selecione um item da venda.")
+            return
+        item = self.itens[linha]
+        quantidade = solicitar_quantidade(
+            self,
+            nome_com_variacao(item.nome_produto, item.cor, item.tamanho),
+            item.quantidade_disponivel,
+            minimo=0,
+            valor=self.quantidades[linha] or item.quantidade_disponivel,
+        )
+        if quantidade is not None:
+            self.definir_quantidade(linha, quantidade)
+
+    def _devolver_tudo(self):
+        for linha, item in enumerate(self.itens):
+            self.definir_quantidade(linha, item.quantidade_disponivel)
+
+    def _limpar(self):
+        for linha in range(len(self.itens)):
+            self.definir_quantidade(linha, 0)
+
     def quantidades_selecionadas(self) -> dict[int, int]:
         return {
-            item.item_venda_id: campo.value()
-            for item, campo in zip(self.itens, self.quantidades, strict=True)
-            if campo.value() > 0
+            item.item_venda_id: quantidade
+            for item, quantidade in zip(self.itens, self.quantidades, strict=True)
+            if quantidade > 0
         }
 
     def forma_ressarcimento(self) -> str:
@@ -209,6 +313,10 @@ class DevolucaoDialog(QDialog):
         for botao in self.formas.buttons():
             botao.setEnabled(ressarcir > 0)
         return simulacao
+
+    # ------------------------------------------------------------------
+    # Confirmação
+    # ------------------------------------------------------------------
 
     def _confirmar(self):
         quantidades = self.quantidades_selecionadas()

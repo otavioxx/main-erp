@@ -30,7 +30,9 @@ def test_solicitar_quantidade_configura_limites_e_retorna_valor(app, monkeypatch
 
     def aceitar(dialogo):
         campo = dialogo.findChild(QSpinBox)
+        assert campo is not None
         editor = campo.findChild(QLineEdit)
+        assert editor is not None
         configurados.append(
             (
                 dialogo.windowTitle(),

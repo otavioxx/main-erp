@@ -27,6 +27,8 @@ class ItemDevolvivel(NamedTuple):
     quantidade_vendida: int
     quantidade_devolvida: int
     valor_liquido_centavos: int
+    cor: str = ""
+    tamanho: str = ""
 
     @property
     def quantidade_disponivel(self) -> int:
@@ -274,7 +276,8 @@ class Devolucao:
                    COALESCE(iv.quantidade, 0), iv.preco_unitario_centavos,
                    iv.desconto_centavos,
                    (SELECT COALESCE(SUM(idv.quantidade), 0)
-                    FROM itens_devolucao idv WHERE idv.item_venda_id = iv.id)
+                    FROM itens_devolucao idv WHERE idv.item_venda_id = iv.id),
+                   COALESCE(p.cor, ''), COALESCE(p.tamanho, '')
             FROM itens_venda iv
             LEFT JOIN produtos p ON p.id = iv.produto_id
             WHERE iv.venda_id = ?
@@ -283,9 +286,7 @@ class Devolucao:
             (venda_id,),
         )
         linhas = cursor.fetchall()
-        subtotais = [
-            quantidade * preco for _i, _p, _n, quantidade, preco, _d, _dv in linhas
-        ]
+        subtotais = [linha[3] * linha[4] for linha in linhas]
         descontos_gravados = [linha[5] for linha in linhas]
         if desconto_venda > 0 and sum(descontos_gravados) == desconto_venda:
             descontos = descontos_gravados
@@ -300,6 +301,8 @@ class Devolucao:
                 quantidade_vendida=quantidade,
                 quantidade_devolvida=devolvida,
                 valor_liquido_centavos=subtotal - desconto,
+                cor=cor,
+                tamanho=tamanho,
             )
             for (
                 item_id,
@@ -309,6 +312,8 @@ class Devolucao:
                 _preco,
                 _d,
                 devolvida,
+                cor,
+                tamanho,
             ), subtotal, desconto in zip(linhas, subtotais, descontos, strict=True)
         ]
 

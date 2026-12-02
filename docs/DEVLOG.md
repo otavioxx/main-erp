@@ -2,6 +2,12 @@
 
 ## 2026-12-01
 
+### Diálogo de devolução reformulado
+
+- A tabela de itens passou a seguir as listagens e as tabelas de itens dos diálogos: somente leitura, `fixar_altura_linhas`, `configurar_interacao_listagem`, navegação por teclado e colunas fixas, incluindo cor e tamanho do produto. Os campos de quantidade dentro das células, mais altos que as linhas, foram removidos.
+- A quantidade é informada pela janela padrão `solicitar_quantidade` (Enter, duplo clique ou Alterar quantidade, de zero ao disponível), com os botões Devolver tudo e Limpar; a quantidade escolhida aparece em negrito. O texto Cancelar é definido no botão, sem depender da tradução do Qt.
+- Testes cobrem altura das linhas, ausência de campos nas células, abertura da quantidade por Enter e duplo clique e os botões de ação. Ruff e 721 testes aprovados; o diálogo foi conferido em imagem nos temas claro e escuro com uma venda de cópia do backup real.
+
 ### Janela de quantidade compartilhada
 
 - Venda, condicional e pedido repetiam o mesmo `QInputDialog` de quantidade (tamanho fixo, botões da janela e recuo do campo). O código passou para `ui/dialogs/quantidade_dialog.py` (`solicitar_quantidade`, `ajustar_recuo_campo_numerico`, `nome_com_variacao` e `JANELA_FIXA`), também usado pelo valor de compra do pedido. Sem mudança de comportamento; cerca de 85 linhas duplicadas removidas.
