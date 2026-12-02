@@ -346,6 +346,59 @@ def test_listagem_de_devolucoes_mostra_registros_do_periodo(banco, app):
     view.deleteLater()
 
 
+def test_listagem_de_devolucoes_segue_o_modelo_e_avisa_data_invalida(banco, app):
+    from PyQt6.QtWidgets import QLabel
+
+    from mainerp.ui.formulario import DICA_DATA_INVALIDA
+    from mainerp.ui.views.devolucao_view import DevolucaoView
+
+    view = DevolucaoView()
+    subtitulos = [
+        label.text()
+        for label in view.findChildren(QLabel)
+        if label.property("class") == "subtitle"
+    ]
+    assert subtitulos == ["Devoluções"]
+    assert view.label_info.text().startswith("(") and " a " in view.label_info.text()
+
+    view.data_inicio.setText("31/02/2026")
+    assert view.data_inicio.property("class") == "error"
+    assert view.data_inicio.toolTip() == DICA_DATA_INVALIDA
+    view.data_inicio.setText("")
+    assert view.data_inicio.property("class") == ""
+    assert view.label_info.text() == f"(Até {date.today():%d/%m/%Y})"
+    view.deleteLater()
+
+
+def test_dialogo_de_devolucao_tem_uma_acao_primaria_e_destaca_erro(
+    banco, app, monkeypatch
+):
+    from PyQt6.QtWidgets import QPushButton
+
+    from mainerp.ui.dialogs import devolucao_dialog
+
+    _venda(banco)
+    dialogo = devolucao_dialog.DevolucaoDialog(_venda_namespace(), "Maria")
+    primarios = [
+        botao.text()
+        for botao in dialogo.findChildren(QPushButton)
+        if botao.property("class") == "primary"
+    ]
+    assert primarios == ["Registrar devolução"]
+
+    dialogo.definir_quantidade(0, 1)
+    assert not dialogo.resumo_label.property("estadoVisual")
+
+    def falhar(*_args, **_kwargs):
+        raise ErroERP("Quantidade indisponível.")
+
+    monkeypatch.setattr(devolucao_dialog.Devolucao, "simular", falhar)
+    dialogo.definir_quantidade(0, 1)
+    assert dialogo.resumo_label.text() == "Quantidade indisponível."
+    assert dialogo.resumo_label.property("estadoVisual") == "erro"
+    dialogo.deleteLater()
+
+
 def _crediario(banco, abertas, pagas=(), entrada=0):
     """Venda de R$ 470,00 no crediário (camisa e duas calças, R$ 30,00 de desconto).
 

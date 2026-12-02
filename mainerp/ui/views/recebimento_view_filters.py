@@ -17,6 +17,7 @@ from mainerp.domain.utils.helpers import (
     formatar_moeda,
     validar_data,
 )
+from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.table_items import NumericTableWidgetItem
@@ -85,16 +86,16 @@ class _RecebimentoViewFilters(ComponentMixin):
 
         # Validação rápida de datas
         if data_inicio_str and not validar_data(data_inicio_str):
-            self._marcar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, DICA_DATA_INVALIDA)
             return
         else:
-            self._limpar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, None)
 
         if data_fim_str and not validar_data(data_fim_str):
-            self._marcar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, DICA_DATA_INVALIDA)
             return
         else:
-            self._limpar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, None)
 
         # Converter datas uma vez
         data_inicio = None
@@ -333,8 +334,8 @@ class _RecebimentoViewFilters(ComponentMixin):
         self.data_inicio.clear()
         self.data_fim.clear()
         self.busca_cliente.clear()
-        self._limpar_campo_erro(self.data_inicio)
-        self._limpar_campo_erro(self.data_fim)
+        marcar_campo_invalido(self.data_inicio, None)
+        marcar_campo_invalido(self.data_fim, None)
         self.cliente_filtro = None
         self._filtrar_duplicatas_otimizado()
 

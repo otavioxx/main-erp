@@ -41,7 +41,6 @@ class RelatorioProdutoDialog(QDialog):
 
         # Grupo de filtro por estoque
         grupo_estoque = QGroupBox("Filtro por Estoque")
-        grupo_estoque.setProperty("class", "form-group")
         layout_estoque = QHBoxLayout()
 
         self.estoque_group = QButtonGroup(self)
@@ -65,7 +64,6 @@ class RelatorioProdutoDialog(QDialog):
 
         # Grupo de filtro por status
         grupo_status = QGroupBox("Filtro por Status")
-        grupo_status.setProperty("class", "form-group")
         layout_status = QHBoxLayout()
 
         self.status_group = QButtonGroup(self)
@@ -89,7 +87,6 @@ class RelatorioProdutoDialog(QDialog):
 
         # Grupo de ordenação
         grupo_ordenacao = QGroupBox("Ordenação")
-        grupo_ordenacao.setProperty("class", "form-group")
         layout_ordenacao = QVBoxLayout()
 
         # Primeira linha: ordenar por

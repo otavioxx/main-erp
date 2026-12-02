@@ -44,7 +44,6 @@ class RelatorioVendaDialog(QDialog):
 
         # Grupo de datas - Layout horizontal
         grupo_data = QGroupBox("Período")
-        grupo_data.setProperty("class", "form-group")
         layout_data = QHBoxLayout()
         layout_data.setSpacing(10)
 
@@ -80,7 +79,6 @@ class RelatorioVendaDialog(QDialog):
 
         # Grupo de cliente
         grupo_cliente = QGroupBox("Cliente")
-        grupo_cliente.setProperty("class", "form-group")
         layout_cliente = QVBoxLayout()
 
         cliente_h_layout = QHBoxLayout()
@@ -101,7 +99,6 @@ class RelatorioVendaDialog(QDialog):
 
         # Grupo de status (apenas Concluída e Cancelada)
         grupo_status = QGroupBox("Status da Venda")
-        grupo_status.setProperty("class", "form-group")
         layout_status = QHBoxLayout()
 
         self.status_group = QButtonGroup(self)
@@ -125,7 +122,6 @@ class RelatorioVendaDialog(QDialog):
 
         # Grupo de forma de pagamento
         grupo_pagamento = QGroupBox("Forma de Pagamento")
-        grupo_pagamento.setProperty("class", "form-group")
         layout_pagamento = QHBoxLayout()
 
         self.pagamento_group = QButtonGroup(self)

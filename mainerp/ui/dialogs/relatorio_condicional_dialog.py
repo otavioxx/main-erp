@@ -44,7 +44,6 @@ class RelatorioCondicionalDialog(QDialog):
 
         # Grupo de datas - Layout horizontal
         grupo_data = QGroupBox("Período")
-        grupo_data.setProperty("class", "form-group")
         layout_data = QHBoxLayout()
         layout_data.setSpacing(10)
 
@@ -80,7 +79,6 @@ class RelatorioCondicionalDialog(QDialog):
 
         # Grupo de cliente
         grupo_cliente = QGroupBox("Cliente")
-        grupo_cliente.setProperty("class", "form-group")
         layout_cliente = QVBoxLayout()
 
         cliente_h_layout = QHBoxLayout()
@@ -101,7 +99,6 @@ class RelatorioCondicionalDialog(QDialog):
 
         # Grupo de status (Ativas, Convertidas, Devolvidas)
         grupo_status = QGroupBox("Status da Condicional")
-        grupo_status.setProperty("class", "form-group")
         layout_status = QHBoxLayout()
 
         self.status_group = QButtonGroup(self)

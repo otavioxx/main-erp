@@ -2,6 +2,15 @@
 
 ## 2026-12-01
 
+### Classes visuais sem estilo
+
+- 11 classes atribuídas por `setProperty("class", ...)` não tinham seletor em `styles.py`, então não mudavam a aparência. Decisão por classe: `subtitle` (títulos das listagens e total da devolução) ganhou cor principal, tamanho médio e peso 500; `valor-total` (resumo de Venda, Pedido e Condicional) ganhou cor principal, tamanho médio e negrito; `error` ganhou borda e fundo de perigo.
+- Removidas 44 marcações sem efeito: `clean-group`, `form-group` (o estilo global de `QGroupBox` já atende), `info-label` (o rótulo já usa `definir_estado_visual`), `configuracao-header-logo`, `valor-desconto` e `valor-frete` (não são estados, sem cor semântica). `primary-button`/`secondary-button` do aviso de recebimento passaram a `primary`/`secondary`.
+- A data inválida nos filtros de Vendas, Pedidos, Condicionais e Recebimentos e no diálogo de recebimento bloqueava o filtro sem indicação visível. As cinco cópias de `_marcar_campo_erro`/`_limpar_campo_erro` foram trocadas por `marcar_campo_invalido` em `ui/formulario.py`, que também mostra a dica "Data inválida. Use DD/MM/AAAA." e restaura a dica anterior ao limpar.
+- Devoluções alinhadas ao modelo das listagens: a data inválida também fica destacada; a grade ganhou o subtítulo "Devoluções"; o texto ao lado do título mostra o período, e não a quantidade, que já aparece no rodapé; Pesquisar fica à esquerda, e a ajuda, junto de Imprimir Comprovante. No diálogo, Alterar quantidade passou a secundário (a única ação primária é Registrar devolução), e o aviso de simulação recusada usa o estado de erro. `definir_estado_visual` aceita `None` para voltar ao estilo normal.
+- Pendente de decisão: as opções (`QRadioButton`) e as caixas de marcação (`QCheckBox`) usam o mesmo indicador quadrado preenchido e não se distinguem visualmente.
+- Testes: toda classe usada em `mainerp/ui` precisa ter seletor no QSS; campo inválido nos dois temas (cor, dica e restauração); tamanho, peso e cor de `subtitle` e `valor-total`. Ruff e 723 testes aprovados (3 pulados). As telas não foram conferidas visualmente no Windows a 100%.
+
 ### Diálogo de devolução reformulado
 
 - A tabela de itens passou a seguir as listagens e as tabelas de itens dos diálogos: somente leitura, `fixar_altura_linhas`, `configurar_interacao_listagem`, navegação por teclado e colunas fixas, incluindo cor e tamanho do produto. Os campos de quantidade dentro das células, mais altos que as linhas, foram removidos.

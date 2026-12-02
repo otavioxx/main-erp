@@ -63,7 +63,6 @@ class FornecedorDialog(QDialog):
 
     def criar_grupo_dados(self, layout):
         grupo_dados = QGroupBox("Dados do Fornecedor")
-        grupo_dados.setProperty("class", "clean-group")
         dados_layout = QVBoxLayout()
         dados_layout.setSpacing(8)
 
@@ -84,7 +83,6 @@ class FornecedorDialog(QDialog):
 
     def criar_grupo_contato(self, layout):
         grupo_contato = QGroupBox("Informações de Contato")
-        grupo_contato.setProperty("class", "clean-group")
         contato_layout = QVBoxLayout()
         contato_layout.setSpacing(8)
 
@@ -110,7 +108,6 @@ class FornecedorDialog(QDialog):
 
     def criar_grupo_observacoes(self, layout):
         grupo_obs = QGroupBox("Observações e Informações Adicionais")
-        grupo_obs.setProperty("class", "clean-group")
         obs_layout = QVBoxLayout()
         obs_layout.setSpacing(6)
 

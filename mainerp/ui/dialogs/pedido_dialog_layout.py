@@ -68,7 +68,6 @@ class _PedidoDialogLayout(ComponentMixin):
     def _criar_secao_fornecedor(self, layout):
         """Cria seção do fornecedor"""
         grupo_fornecedor = QGroupBox("Fornecedor")
-        grupo_fornecedor.setProperty("class", "clean-group")
 
         fornecedor_layout = QVBoxLayout()
         fornecedor_layout.setContentsMargins(8, 12, 8, 12)
@@ -92,7 +91,6 @@ class _PedidoDialogLayout(ComponentMixin):
     def _criar_secao_produtos(self, layout):
         """Cria seção dos produtos"""
         grupo_produtos = QGroupBox("Produtos do Pedido")
-        grupo_produtos.setProperty("class", "clean-group")
 
         produtos_layout = QVBoxLayout()
         produtos_layout.setContentsMargins(8, 12, 8, 12)
@@ -177,7 +175,6 @@ class _PedidoDialogLayout(ComponentMixin):
     def _criar_resumo_financeiro(self, layout):
         """Cria resumo financeiro ATUALIZADO com desconto"""
         grupo_resumo = QGroupBox("Resumo Financeiro")
-        grupo_resumo.setProperty("class", "clean-group")
 
         resumo_layout = QHBoxLayout()
         resumo_layout.setContentsMargins(12, 12, 12, 12)
@@ -201,7 +198,6 @@ class _PedidoDialogLayout(ComponentMixin):
         desconto_layout.addWidget(desconto_label)
 
         self.label_desconto = QLabel("R$ 0,00")
-        self.label_desconto.setProperty("class", "valor-desconto")
         self.label_desconto.setAlignment(Qt.AlignmentFlag.AlignRight)
         desconto_layout.addWidget(self.label_desconto)
         resumo_layout.addLayout(desconto_layout)
@@ -213,7 +209,6 @@ class _PedidoDialogLayout(ComponentMixin):
         frete_layout.addWidget(frete_label)
 
         self.label_frete = QLabel("R$ 0,00")
-        self.label_frete.setProperty("class", "valor-frete")
         self.label_frete.setAlignment(Qt.AlignmentFlag.AlignRight)
         frete_layout.addWidget(self.label_frete)
         resumo_layout.addLayout(frete_layout)

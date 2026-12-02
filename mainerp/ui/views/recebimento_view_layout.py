@@ -1,9 +1,5 @@
 """Componentes de RecebimentoView."""
 
-
-
-
-
 from PyQt6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -67,7 +63,6 @@ class _RecebimentoViewLayout(ComponentMixin):
     def _criar_grupo_filtros(self, layout):
         """Cria grupo de filtros com layout similar ao CondicionalView"""
         grupo_filtros = QGroupBox("Filtros")
-        grupo_filtros.setProperty("class", "clean-group")
 
         filtro_layout = QHBoxLayout()
         filtro_layout.setContentsMargins(8, 12, 8, 12)
@@ -127,7 +122,6 @@ class _RecebimentoViewLayout(ComponentMixin):
     def _criar_grupo_acoes(self, layout):
         """Cria grupo de ações"""
         grupo_acoes = QGroupBox("Ações")
-        grupo_acoes.setProperty("class", "clean-group")
 
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(8, 12, 8, 12)

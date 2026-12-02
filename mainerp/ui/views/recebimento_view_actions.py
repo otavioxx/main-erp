@@ -202,15 +202,3 @@ class _RecebimentoViewActions(ComponentMixin):
                 "Erro na Exportação",
                 f"Erro ao exportar relatório:\n{e!s}",
             )
-
-    def _marcar_campo_erro(self, campo):
-        """Marca campo com erro visual"""
-        campo.setProperty("class", "error")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
-
-    def _limpar_campo_erro(self, campo):
-        """Remove marcação de erro do campo"""
-        campo.setProperty("class", "")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)

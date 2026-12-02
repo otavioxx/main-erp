@@ -25,6 +25,7 @@ from mainerp.data.money import de_centavos
 from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import formatar_data, formatar_moeda, validar_data
 from mainerp.reports.print_devolucao import PrintDevolucao
+from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import configurar_modelo
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
@@ -97,10 +98,10 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         acoes_layout = QHBoxLayout(acoes)
         acoes_layout.setContentsMargins(8, 12, 8, 12)
         acoes_layout.setSpacing(8)
+        acoes_layout.addStretch()
         ajuda = QLabel("Para registrar uma devolução, use Devolver em Vendas.")
         ajuda.setProperty("class", "muted")
         acoes_layout.addWidget(ajuda)
-        acoes_layout.addStretch()
         self.btn_imprimir = QPushButton("Imprimir Comprovante")
         self.btn_imprimir.setProperty("class", "warning")
         self.btn_imprimir.clicked.connect(self._imprimir_comprovante)
@@ -111,6 +112,14 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         container.setFrameStyle(QFrame.Shape.StyledPanel | QFrame.Shadow.Raised)
         container_layout = QVBoxLayout(container)
         container_layout.setContentsMargins(0, 0, 0, 0)
+        titulo_frame = QFrame()
+        titulo_layout = QHBoxLayout(titulo_frame)
+        titulo_layout.setContentsMargins(8, 4, 8, 4)
+        subtitulo = QLabel("Devoluções")
+        subtitulo.setProperty("class", "subtitle")
+        titulo_layout.addWidget(subtitulo)
+        titulo_layout.addStretch()
+        container_layout.addWidget(titulo_frame)
         self.tabela = QTableWidget(0, 6)
         self.tabela.setHorizontalHeaderLabels(
             ["ID", "Data", "Venda", "Cliente", "Valor", "Ressarcimento"]
@@ -146,13 +155,28 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
             raise ValueError(texto)
         return datetime.strptime(texto, FORMATO_DATA).date()
 
+    @staticmethod
+    def _descrever_periodo(inicio, fim) -> str:
+        if inicio and fim:
+            return f"({inicio:{FORMATO_DATA}} a {fim:{FORMATO_DATA}})"
+        if inicio:
+            return f"(A partir de {inicio:{FORMATO_DATA}})"
+        if fim:
+            return f"(Até {fim:{FORMATO_DATA}})"
+        return "(Todas as datas)"
+
     def carregar_dados(self):
         """Consulta as devoluções do período informado."""
-        try:
-            inicio = self._converter(self.data_inicio.text())
-            fim = self._converter(self.data_fim.text())
-        except ValueError:
-            return
+        datas = []
+        for campo in (self.data_inicio, self.data_fim):
+            try:
+                datas.append(self._converter(campo.text()))
+            except ValueError:
+                marcar_campo_invalido(campo, DICA_DATA_INVALIDA)
+                return
+            marcar_campo_invalido(campo, None)
+        inicio, fim = datas
+        self.label_info.setText(self._descrever_periodo(inicio, fim))
         try:
             self.dados = Devolucao.listar(inicio, fim)
         except Exception as erro:
@@ -187,7 +211,6 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
                 if coluna != 3:
                     celula.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.tabela.setItem(indice, coluna, celula)
-        self.label_info.setText(f"({len(linhas)} devoluções)")
 
     def _limpar_filtros(self):
         self.busca_cliente.clear()

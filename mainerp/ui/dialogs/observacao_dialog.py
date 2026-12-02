@@ -41,7 +41,6 @@ class ObservacaoDialog(QDialog):
 
         # Grupo observação
         grupo_obs = QGroupBox("Observação")
-        grupo_obs.setProperty("class", "clean-group")
 
         obs_layout = QVBoxLayout()
         obs_layout.setContentsMargins(8, 12, 8, 12)

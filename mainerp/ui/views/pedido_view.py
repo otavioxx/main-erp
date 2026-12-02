@@ -35,6 +35,7 @@ from mainerp.domain.utils.pedido_utils import PedidoUtils
 from mainerp.reports.print_pedido import PrintPedido
 from mainerp.reports.print_relat_pedido import PrintRelatPedido
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
+from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import configurar_modelo
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
@@ -116,7 +117,6 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
     def _criar_grupo_filtros(self, layout):
         """Cria grupo de filtros similar ao VendaView"""
         grupo_filtros = QGroupBox("Filtros")
-        grupo_filtros.setProperty("class", "clean-group")
 
         filtro_layout = QHBoxLayout()
         filtro_layout.setContentsMargins(8, 12, 8, 12)
@@ -180,7 +180,6 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
     def _criar_grupo_acoes(self, layout):
         """Cria grupo de ações"""
         grupo_acoes = QGroupBox("Ações")
-        grupo_acoes.setProperty("class", "clean-group")
 
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(8, 12, 8, 12)
@@ -371,14 +370,14 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         data_fim = self.data_fim.text().strip()
 
         if data_inicio and not validar_data(data_inicio):
-            self._marcar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, DICA_DATA_INVALIDA)
             return
-        self._limpar_campo_erro(self.data_inicio)
+        marcar_campo_invalido(self.data_inicio, None)
 
         if data_fim and not validar_data(data_fim):
-            self._marcar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, DICA_DATA_INVALIDA)
             return
-        self._limpar_campo_erro(self.data_fim)
+        marcar_campo_invalido(self.data_fim, None)
 
         self._carregar_dados(
             data_inicio,
@@ -396,16 +395,16 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
 
         # Validação visual
         if data_inicio_str and not validar_data(data_inicio_str):
-            self._marcar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, DICA_DATA_INVALIDA)
             return
         else:
-            self._limpar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, None)
 
         if data_fim_str and not validar_data(data_fim_str):
-            self._marcar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, DICA_DATA_INVALIDA)
             return
         else:
-            self._limpar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, None)
 
         # CORREÇÃO: Aplicar filtros sempre nos dados originais
         dados_filtrados = self.dados.copy()  # Partir sempre dos dados originais
@@ -569,18 +568,6 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
 
         self.label_info.setText(" - ".join(info_parts) + ")")
 
-    def _marcar_campo_erro(self, campo):
-        """Marca campo com erro"""
-        campo.setProperty("class", "error")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
-
-    def _limpar_campo_erro(self, campo):
-        """Remove erro do campo"""
-        campo.setProperty("class", "")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
-
     def _limpar_filtros(self):
         """Limpa todos os filtros"""
         self.data_inicio.setText(
@@ -588,8 +575,8 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         )
         self.data_fim.setText(datetime.now().strftime("%d/%m/%Y"))
         self.busca_fornecedor.clear()
-        self._limpar_campo_erro(self.data_inicio)
-        self._limpar_campo_erro(self.data_fim)
+        marcar_campo_invalido(self.data_inicio, None)
+        marcar_campo_invalido(self.data_fim, None)
         self.fornecedor_filtro = None
         self.combo_status.setCurrentText("Todos")
         self._carregar_dados()

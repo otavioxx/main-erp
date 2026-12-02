@@ -14,6 +14,7 @@ from mainerp.domain.utils.helpers import (
     formatar_moeda,
     validar_data,
 )
+from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.table_items import NumericTableWidgetItem
@@ -50,16 +51,16 @@ class _CondicionalViewFilters(ComponentMixin):
 
         # Validação visual das datas
         if data_inicio_str and not validar_data(data_inicio_str):
-            self._marcar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, DICA_DATA_INVALIDA)
             return
         else:
-            self._limpar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, None)
 
         if data_fim_str and not validar_data(data_fim_str):
-            self._marcar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, DICA_DATA_INVALIDA)
             return
         else:
-            self._limpar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, None)
 
         # CORREÇÃO: Aplicar filtros sempre nos dados originais
         dados_filtrados = self.dados.copy()  # Partir sempre dos dados originais
@@ -283,18 +284,6 @@ class _CondicionalViewFilters(ComponentMixin):
         except ValueError:
             return None
 
-    def _marcar_campo_erro(self, campo):
-        """Marca campo com erro visual"""
-        campo.setProperty("class", "error")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
-
-    def _limpar_campo_erro(self, campo):
-        """Remove marcação de erro do campo"""
-        campo.setProperty("class", "")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
-
     def _limpar_filtros(self):
         """Limpa todos os filtros e recarrega condicionais"""
         self.data_inicio.setText(
@@ -303,6 +292,6 @@ class _CondicionalViewFilters(ComponentMixin):
         self.data_fim.setText(datetime.now().strftime("%d/%m/%Y"))
         self.busca_cliente.clear()
         self.combo_status.setCurrentText("Todos")
-        self._limpar_campo_erro(self.data_inicio)
-        self._limpar_campo_erro(self.data_fim)
+        marcar_campo_invalido(self.data_inicio, None)
+        marcar_campo_invalido(self.data_fim, None)
         self._carregar_condicionais()

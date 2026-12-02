@@ -23,6 +23,11 @@ As alterações são organizadas nas categorias:
 ### Alterado
 
 - Vendas com devolução não podem ser excluídas.
+- Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
+
+### Corrigido
+
+- Data inválida nos filtros (inclusive em Devoluções) e no recebimento agora fica destacada em vermelho, com a dica do formato correto. Antes, o filtro deixava de ser aplicado sem nenhum aviso.
 
 ## [0.14.0] - 2026-11-30
 

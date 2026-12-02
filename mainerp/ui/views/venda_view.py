@@ -36,6 +36,7 @@ from mainerp.reports.print_relat_venda import PrintRelatVenda
 from mainerp.reports.print_venda import PrintVenda
 from mainerp.ui.dialogs.devolucao_dialog import DevolucaoDialog
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
+from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import configurar_modelo
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_interacao_listagem
@@ -347,16 +348,16 @@ class VendaView(TableScrollNavigationMixin, QWidget):
 
         # Validação visual das datas
         if data_inicio_str and not validar_data(data_inicio_str):
-            self._marcar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, DICA_DATA_INVALIDA)
             return
         else:
-            self._limpar_campo_erro(self.data_inicio)
+            marcar_campo_invalido(self.data_inicio, None)
 
         if data_fim_str and not validar_data(data_fim_str):
-            self._marcar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, DICA_DATA_INVALIDA)
             return
         else:
-            self._limpar_campo_erro(self.data_fim)
+            marcar_campo_invalido(self.data_fim, None)
 
         datas_mudaram = (
             not hasattr(self, "_ultima_data_inicio")
@@ -471,18 +472,6 @@ class VendaView(TableScrollNavigationMixin, QWidget):
 
         self.label_info.setText(" - ".join(info_parts) + ")")
 
-    def _marcar_campo_erro(self, campo):
-        """Marca campo com erro visual"""
-        campo.setProperty("class", "error")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
-
-    def _limpar_campo_erro(self, campo):
-        """Remove marcação de erro do campo"""
-        campo.setProperty("class", "")
-        campo.style().unpolish(campo)
-        campo.style().polish(campo)
-
     def _limpar_filtros(self):
         """Limpa todos os filtros e recarrega vendas"""
         self.data_inicio.setText(
@@ -490,8 +479,8 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         )
         self.data_fim.setText(datetime.now().strftime("%d/%m/%Y"))
         self.busca_cliente.clear()
-        self._limpar_campo_erro(self.data_inicio)
-        self._limpar_campo_erro(self.data_fim)
+        marcar_campo_invalido(self.data_inicio, None)
+        marcar_campo_invalido(self.data_fim, None)
         self._carregar_vendas()
 
     # ========== MÉTODOS DE AÇÕES ==========

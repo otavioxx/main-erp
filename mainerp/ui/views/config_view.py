@@ -53,7 +53,6 @@ class ConfigView(QWidget):
 
         self.header_logo = QLabel()
         self.header_logo.setFixedSize(40, 40)
-        self.header_logo.setProperty("class", "configuracao-header-logo")
         self.atualizar_header_logo()
 
         titulo_bloco = QVBoxLayout()

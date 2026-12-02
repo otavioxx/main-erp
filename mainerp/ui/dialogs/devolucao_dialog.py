@@ -40,6 +40,7 @@ from mainerp.ui.dialogs.quantidade_dialog import (
 )
 from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
+from mainerp.ui.styles import definir_estado_visual
 from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
 
 # (título, largura; 0 = ocupa o espaço restante)
@@ -103,7 +104,6 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         layout.setContentsMargins(12, 12, 12, 12)
 
         info = QGroupBox("Venda")
-        info.setProperty("class", "clean-group")
         info_layout = QHBoxLayout(info)
         info_layout.setContentsMargins(8, 12, 8, 12)
         info_layout.setSpacing(24)
@@ -118,7 +118,6 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         layout.addWidget(info)
 
         itens = QGroupBox("Itens a devolver")
-        itens.setProperty("class", "clean-group")
         itens_layout = QVBoxLayout(itens)
         itens_layout.setContentsMargins(8, 12, 8, 12)
         itens_layout.addLayout(self._criar_acoes_itens())
@@ -135,7 +134,6 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         layout.addWidget(itens, 1)
 
         ressarcimento = QGroupBox("Ressarcimento")
-        ressarcimento.setProperty("class", "clean-group")
         ressarcimento_layout = QVBoxLayout(ressarcimento)
         ressarcimento_layout.setContentsMargins(8, 12, 8, 12)
         formas_layout = QHBoxLayout()
@@ -175,7 +173,7 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         acoes.addWidget(ajuda)
         acoes.addStretch()
         self.btn_quantidade = QPushButton("Alterar quantidade")
-        self.btn_quantidade.setProperty("class", "primary")
+        self.btn_quantidade.setProperty("class", "secondary")
         self.btn_quantidade.clicked.connect(self._alterar_quantidade)
         self.btn_devolver_tudo = QPushButton("Devolver tudo")
         self.btn_devolver_tudo.setProperty("class", "secondary")
@@ -310,6 +308,7 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
             or f"Abatido das parcelas: {_moeda(abatido)} · "
             f"A ressarcir: {_moeda(ressarcir)}"
         )
+        definir_estado_visual(self.resumo_label, "erro" if aviso else None)
         for botao in self.formas.buttons():
             botao.setEnabled(ressarcir > 0)
         return simulacao
