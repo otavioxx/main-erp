@@ -196,6 +196,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [ ] **Prioridade alta:** configurar estoque mínimo por produto e listar itens para reposição, considerando pedidos pendentes e fornecedor; criação do pedido continua manual.
 - [ ] **Prioridade alta:** destacar parcelas vencidas com dias de atraso e saldo em aberto por cliente.
 - [ ] **Prioridade média:** painel enxuto com vendas por período e produtos mais vendidos, estoque baixo e recebíveis vencidos.
+- [ ] **Prioridade média:** alertas que pedem ação no cabeçalho das listagens (ex.: parcelas vencidas em Recebimentos, condicionais vencidas), sem repetir informações já visíveis nos filtros ou no rodapé.
 - [ ] **Prioridade posterior:** avaliar contas a pagar e despesas, com visão simples de compromissos e fluxo de caixa.
 - [ ] **Evolução futura:** auditar alterações de vendas, preços e estoque, registrando quem alterou o quê e quando.
 - [ ] **Se houver uso em mais de um PC:** reavaliar a persistência compartilhada. A decisão atual é manter SQLite para uso em um único PC; PostgreSQL não está planejado enquanto esse cenário atender.

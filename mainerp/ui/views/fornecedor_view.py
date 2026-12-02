@@ -1,6 +1,7 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
+    QCheckBox,
     QFrame,
     QGroupBox,
     QHBoxLayout,
@@ -87,14 +88,11 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         header_layout = QHBoxLayout()
         header_layout.setContentsMargins(0, 0, 0, 0)
 
-        titulo = QLabel("Gerenciamento de Fornecedores")
+        titulo = QLabel("Fornecedores")
         titulo.setProperty("class", "title")
         header_layout.addWidget(titulo)
 
         # Label para mostrar estado do filtro
-        self.label_filtro = QLabel("(Mostrando apenas ativos - F11 para inativos)")
-        self.label_filtro.setProperty("class", "muted")
-        header_layout.addWidget(self.label_filtro)
         header_layout.addStretch()
 
         header_frame.setLayout(header_layout)
@@ -115,6 +113,11 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         self.busca_edit.setMaximumWidth(300)
         self.busca_edit.textChanged.connect(self._filtrar_fornecedores)
         filtro_layout.addWidget(self.busca_edit)
+
+        self.chk_inativos = QCheckBox("Mostrar inativos (F11)")
+        self.chk_inativos.setToolTip("Mostrar também os registros inativos (F11)")
+        self.chk_inativos.toggled.connect(self._definir_mostrar_inativos)
+        filtro_layout.addWidget(self.chk_inativos)
 
         filtro_layout.addStretch()
 
@@ -154,19 +157,6 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         # Layout principal
         container_layout = QVBoxLayout()
         container_layout.setContentsMargins(0, 0, 0, 0)
-
-        # Título
-        titulo_frame = QFrame()
-        titulo_layout = QHBoxLayout()
-        titulo_layout.setContentsMargins(8, 4, 8, 4)
-
-        titulo = QLabel("Fornecedores")
-        titulo.setProperty("class", "subtitle")
-        titulo_layout.addWidget(titulo)
-        titulo_layout.addStretch()
-
-        titulo_frame.setLayout(titulo_layout)
-        container_layout.addWidget(titulo_frame)
 
         # Tabela
         self.tabela_fornecedores = QTableWidget()
@@ -215,14 +205,8 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         try:
             if self.mostrar_inativos:
                 self.dados = Fornecedor.buscar_todos(apenas_ativos=False)
-                self.label_filtro.setText(
-                    "(Mostrando todos os registros - F11 para apenas ativos)"
-                )
             else:
                 self.dados = Fornecedor.buscar_todos(apenas_ativos=True)
-                self.label_filtro.setText(
-                    "(Mostrando apenas ativos - F11 para inativos)"
-                )
 
             self._filtrar_fornecedores()
 
@@ -475,8 +459,11 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         self._reativar_fornecedor()
 
     def toggle_mostrar_inativos(self):
-        """Alterna entre mostrar ativos/inativos - compatibilidade com F11"""
-        self.mostrar_inativos = not self.mostrar_inativos
+        """Alterna a caixa Mostrar inativos (atalho F11)."""
+        self.chk_inativos.toggle()
+
+    def _definir_mostrar_inativos(self, mostrar: bool):
+        self.mostrar_inativos = mostrar
         self._carregar_fornecedores()
 
     def keyPressEvent(self, event):

@@ -49,7 +49,12 @@ históricos, não critérios para a etapa atual.
 ## Tela-modelo de listagem
 
 Cada listagem mantém título, painel de filtros, barra de ações e grade com cabeçalho
-destacado e linhas alternadas. Pesquisar leva o foco ao campo de filtro, que continua
+destacado e linhas alternadas. O título é só o nome da tela, igual ao da barra lateral,
+sem texto auxiliar que repita os filtros ou a contagem do rodapé; a grade não tem
+subtítulo. Em Devoluções, uma dica no cabeçalho indica onde registrar a devolução. Nos
+cadastros, a caixa "Mostrar inativos (F11)" fica no painel de filtros. A caixa de
+marcação mostra um visto branco (`check-indicador.svg`, traço igual a
+`button_semantic_text`), diferente do indicador preenchido da opção única. Pesquisar leva o foco ao campo de filtro, que continua
 aplicando a busca como antes. O rodapé mostra a quantidade de registros exibidos após
 os filtros, não uma soma financeira.
 

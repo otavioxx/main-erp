@@ -48,14 +48,11 @@ class _CondicionalViewLayout(ComponentMixin):
         header_layout = QHBoxLayout()
         header_layout.setContentsMargins(0, 0, 0, 0)
 
-        titulo = QLabel("Gestão de Condicionais")
+        titulo = QLabel("Condicionais")
         titulo.setProperty("class", "title")
         header_layout.addWidget(titulo)
 
         # Label informativo sobre filtros
-        self.label_info = QLabel("(Últimos 30 dias)")
-        self.label_info.setProperty("class", "muted")
-        header_layout.addWidget(self.label_info)
         header_layout.addStretch()
 
         header_frame.setLayout(header_layout)
@@ -159,19 +156,6 @@ class _CondicionalViewLayout(ComponentMixin):
         # Layout principal
         container_layout = QVBoxLayout()
         container_layout.setContentsMargins(0, 0, 0, 0)
-
-        # Título
-        titulo_frame = QFrame()
-        titulo_layout = QHBoxLayout()
-        titulo_layout.setContentsMargins(8, 4, 8, 4)
-
-        titulo = QLabel("Condicionais")
-        titulo.setProperty("class", "subtitle")
-        titulo_layout.addWidget(titulo)
-        titulo_layout.addStretch()
-
-        titulo_frame.setLayout(titulo_layout)
-        container_layout.addWidget(titulo_frame)
 
         # Tabela
         self.tabela_condicionais = QTableWidget()

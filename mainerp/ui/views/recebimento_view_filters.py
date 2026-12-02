@@ -32,9 +32,6 @@ class _RecebimentoViewFilters(ComponentMixin):
     def _carregar_duplicatas(self):
         """Carrega duplicatas do banco - VERSÃO OTIMIZADA"""
         try:
-            # Mostrar estado de carregamento
-            self.label_info.setText("(Carregando...)")
-
             self.todas_duplicatas = Duplicata.buscar_para_recebimento()
 
             # Inicializar cache de parcelas
@@ -44,7 +41,6 @@ class _RecebimentoViewFilters(ComponentMixin):
             self._filtrar_duplicatas_otimizado()
 
         except Exception as e:
-            self.label_info.setText("(Erro ao carregar)")
             QMessageBox.critical(None, "Erro", f"Erro ao carregar duplicatas: {e!s}")
 
     def _inicializar_cache_parcelas(self):
@@ -76,7 +72,6 @@ class _RecebimentoViewFilters(ComponentMixin):
         """Filtra duplicatas - VERSÃO OTIMIZADA"""
         if not hasattr(self, "todas_duplicatas") or not self.todas_duplicatas:
             self.tabela_duplicatas.setRowCount(0)
-            self.label_info.setText("(0 duplicatas)")
             return
 
         status_filtro = self._get_status_selecionado()
@@ -146,7 +141,6 @@ class _RecebimentoViewFilters(ComponentMixin):
 
         self.duplicatas_filtradas = duplicatas_filtradas
         self._exibir_duplicatas_otimizado(duplicatas_filtradas)
-        self._atualizar_label_info()
 
     def _validar_status_filtro(self, status_filtro, status, data_vencimento, hoje):
         """Validação de status otimizada"""
@@ -298,31 +292,6 @@ class _RecebimentoViewFilters(ComponentMixin):
         pag_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         self.tabela_duplicatas.setItem(row, 7, pag_item)
 
-    def _atualizar_label_info(self):
-        """Atualiza label informativo"""
-        total_duplicatas = len(self.duplicatas_filtradas)
-        status = self._get_status_selecionado()
-        cliente = self.busca_cliente.text().strip()
-        data_inicio = self.data_inicio.text().strip()
-        data_fim = self.data_fim.text().strip()
-
-        info_parts = [f"({total_duplicatas} duplicatas"]
-
-        if status != "Todas":
-            info_parts.append(f"status: {status.lower()}")
-
-        if data_inicio or data_fim:
-            if data_inicio and data_fim:
-                info_parts.append(f"período: {data_inicio} a {data_fim}")
-            elif data_inicio:
-                info_parts.append(f"a partir de {data_inicio}")
-            elif data_fim:
-                info_parts.append(f"até {data_fim}")
-
-        if cliente:
-            info_parts.append(f"cliente: {cliente}")
-
-        self.label_info.setText(" - ".join(info_parts) + ")")
 
     def _get_status_selecionado(self):
         """Retorna status selecionado no ComboBox"""

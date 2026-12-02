@@ -44,7 +44,7 @@ ICONES = (
     "plus.svg", "pencil.svg", "trash-2.svg", "search.svg", "printer.svg",
     "rotate-ccw.svg", "circle-minus.svg", "circle-x.svg",
     "arrow-right-left.svg", "check.svg", "package-check.svg", "hand-coins.svg",
-    "file-text.svg",
+    "file-text.svg", "check-indicador.svg",
     "LICENSE-LUCIDE.txt", "LICENSE-FEATHER.txt",
 )
 VERSAO_ESTAVEL = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
