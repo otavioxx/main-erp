@@ -51,8 +51,11 @@ Recebimentos; os relatórios de Vendas, Pedidos e Condicionais não têm atalho.
 
 ## Visualizador (QPdfView)
 
-`VisualizadorPdf` é uma janela não modal, uma por documento, com o título do documento
-(por exemplo, "Comprovante de venda"). Oferece navegação entre páginas, zoom (largura da
+`VisualizadorPdf` abre maximizado, com o título do documento (por exemplo, "Comprovante de
+venda"), e bloqueia o restante do sistema até ser fechado (modal para o aplicativo). Pode
+ser minimizado: como, no Windows, uma janela com dona minimizada vira uma faixa no canto da
+tela, minimizar o visualizador minimiza o sistema inteiro, e restaurar o sistema traz o
+visualizador de volta, maximizado e à frente. Oferece navegação entre páginas, zoom (largura da
 página, página inteira e 50% a 300%), busca sem diferenciar maiúsculas com destaque dos
 resultados, salvar cópia, abrir no leitor externo e impressão. Comprovantes (retrato)
 abrem com a página inteira; relatórios (paisagem), pela largura.

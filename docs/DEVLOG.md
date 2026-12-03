@@ -2,13 +2,20 @@
 
 ## 2026-12-03
 
+### Testes: queda intermitente no CI ao aplicar o tema
+
+- O pytest do CI (Linux, offscreen) caiu com falha de segmentação em `QApplication.setStyleSheet`, chamado por `aplicar_tema` na preparação de `test_config_view` (2 de 4 execuções seguidas; repetida, passou). Não reproduziu no Windows.
+- Causa provável, confirmada em parte: a `ConfigView` criada nos testes continua viva após perder a última referência e só é destruída pelo coletor de ciclos do Python (verificado com `weakref`). Se a coleta ocorre durante o `setStyleSheet`, que percorre todos os widgets e executa código Python, um widget é destruído no meio do percurso.
+- `tests/conftest.py` ganhou uma fixture automática que executa `gc.collect()` ao fim de cada teste, levando a coleta para um ponto seguro. A suíte ficou cerca de 35 s mais lenta no Windows (909 aprovados, 3 ignorados). A eficácia só pode ser confirmada pelas execuções do CI.
+
 ### Visualizador de PDF integrado (Fase C1)
 
 - Decisões do usuário (2026-12-03): protótipo testado e aprovado; aprovada a dependência `PyQt6-Pdf` (afeta instalador e runtimes).
-- `mainerp/ui/dialogs/visualizador_pdf.py`: `VisualizadorPdf` (janela não modal, uma por documento) com os contornos do protótipo para o Qt 6.12; zoom inicial pela orientação (retrato: página inteira; paisagem: largura); `imprimir_documento` limita a renderização a 300 dpi (`DPI_IMPRESSAO`).
+- `mainerp/ui/dialogs/visualizador_pdf.py`: `VisualizadorPdf` com os contornos do protótipo para o Qt 6.12; zoom inicial pela orientação (retrato: página inteira; paisagem: largura); `imprimir_documento` limita a renderização a 300 dpi (`DPI_IMPRESSAO`).
 - `abrir_pdf` tenta o visualizador e, se `QtPdf` não importar, o arquivo não carregar ou houver exceção, abre no leitor externo (`ExportUtils.abrir_arquivo`). `mostrar_pdf` substitui o tratamento repetido em Vendas, Condicionais, Devoluções, Pedidos, Produtos e Recebimentos: abre o documento sem a mensagem com o caminho, explica a falha quando o gerador devolve `None` (antes "Arquivo salvo em: None") e, se nada abrir, informa o caminho.
 - Removidas a cópia `ProdutoView._abrir_arquivo` e, em commit próprio, `RecebimentoView.imprimir_comprovante`, sem uso (montaria o comprovante sem CPF e endereço).
 - Classe QSS `icone` para botões só com ícone (o `min-width` de 70 px impedia botões compactos). Ícones Lucide 0.468.0 `chevron-left`, `chevron-right`, `zoom-in`, `zoom-out`, `save` e `external-link`, convertidos para o formato de uma linha dos demais (a conversão foi conferida reproduzindo `printer.svg`), incluídos em `ICONES`.
+- Pedido do usuário: o visualizador abre maximizado, pode ser minimizado e bloqueia o sistema enquanto estiver aberto (`ApplicationModal`; antes era não modal, uma janela por documento). Testado no Windows: a janela com dona minimizada vira uma faixa no canto inferior esquerdo, fora da barra de tarefas; sem dona, iria para a barra, mas o sistema ficaria visível e travado e o relatório poderia abrir em outro monitor. Por isso, minimizar o visualizador minimiza a janela principal (as janelas com dona somem junto) e, quando ela é restaurada, um filtro de eventos traz o visualizador de volta maximizado e ativo.
 - Os botões do visualizador marcam o ícone com a propriedade `icone_listagem`, como as listagens, para `atualizar_icones_listagens` recolori-los na troca de tema com a janela aberta (antes ficavam na cor do tema anterior). O README deixou de citar etiquetas em PDF, que o sistema não gera.
 - `requirements.txt`: `PyQt6-Pdf>=6.140,<6.141`. A numeração do pacote (e da `Qt6Pdf.dll`) não acompanha a do Qt; a faixa fica na versão testada, e a abertura externa cobre uma falha de importação.
 - `# type: ignore[reportCallIssue]` nas chamadas `QTest.qWait` do teste novo (stubs do QTest, caso já previsto nas instruções).

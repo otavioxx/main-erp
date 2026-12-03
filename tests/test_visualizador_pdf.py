@@ -4,10 +4,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtPdf import QPdfDocument
 from PyQt6.QtPrintSupport import QPrinter
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+)
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfgen import canvas
 
@@ -294,3 +301,49 @@ def test_icones_acompanham_a_troca_de_tema(
         )
     finally:
         aplicar_tema(app, "light")
+
+
+def test_abre_maximizado_e_bloqueia_o_sistema(
+    app: QApplication, tmp_path: Path, leitor_externo: list[str]
+) -> None:
+    principal = QMainWindow()
+    principal.show()
+    caminho = _criar_pdf(tmp_path / "doc.pdf")
+    assert abrir_pdf(principal, str(caminho), "Relatório de vendas")
+    abertos = _visualizadores_abertos()
+    try:
+        assert len(abertos) == 1
+        visualizador = abertos[0]
+        assert visualizador.windowModality() == Qt.WindowModality.ApplicationModal
+        assert visualizador.windowState() & Qt.WindowState.WindowMaximized
+        assert visualizador.windowFlags() & Qt.WindowType.WindowMinimizeButtonHint
+        assert QApplication.activeModalWidget() is visualizador
+    finally:
+        for janela in abertos:
+            janela.close()
+        principal.close()
+
+
+def test_minimizar_leva_o_sistema_e_restaurar_traz_o_relatorio(
+    app: QApplication, tmp_path: Path
+) -> None:
+    principal = QMainWindow()
+    principal.show()
+    visualizador = VisualizadorPdf(
+        str(_criar_pdf(tmp_path / "doc.pdf")), "R", principal
+    )
+    visualizador.showMaximized()
+    try:
+        visualizador.showMinimized()
+        assert _esperar(principal.isMinimized)
+        assert not visualizador.isMinimized()
+        principal.showNormal()
+        assert _esperar(
+            lambda: (
+                bool(visualizador.windowState() & Qt.WindowState.WindowMaximized)
+                and visualizador.isVisible()
+            )
+        )
+    finally:
+        visualizador.close()
+        principal.close()

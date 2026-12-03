@@ -7,7 +7,7 @@ ou o arquivo não puder ser carregado, o PDF é aberto no leitor padrão do Wind
 import shutil
 from pathlib import Path
 
-from PyQt6.QtCore import QModelIndex, QPointF, QRect, QSize, Qt
+from PyQt6.QtCore import QEvent, QModelIndex, QObject, QPointF, QRect, QSize, Qt, QTimer
 from PyQt6.QtGui import (
     QGuiApplication,
     QIntValidator,
@@ -53,7 +53,12 @@ INDICE_PAGINA = 1
 
 
 class VisualizadorPdf(QDialog):
-    """Mostra um PDF com navegação, zoom, busca, cópia, abertura externa e impressão."""
+    """Mostra um PDF com navegação, zoom, busca, cópia, abertura externa e impressão.
+
+    Abre maximizado e bloqueia o restante do sistema até ser fechado. Minimizar o
+    visualizador minimiza o sistema inteiro: no Windows, uma janela com dona
+    minimizada vira uma faixa no canto da tela, fora da barra de tarefas.
+    """
 
     def __init__(
         self, caminho: str, titulo: str | None = None, parent: QWidget | None = None
@@ -61,8 +66,12 @@ class VisualizadorPdf(QDialog):
         super().__init__(parent)
         self.caminho = caminho
         self.setWindowTitle(titulo or Path(caminho).name)
+        self.setWindowFlag(Qt.WindowType.WindowMinimizeButtonHint, True)
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint, True)
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self._dimensionar()
+        if parent is not None:
+            parent.installEventFilter(self)
 
         self.documento = QPdfDocument(self)
         self.erro = self.documento.load(caminho)
@@ -105,6 +114,39 @@ class VisualizadorPdf(QDialog):
         self.resize(
             min(1100, int(area.width() * 0.9)), min(860, int(area.height() * 0.9))
         )
+
+    # ---- janela -----------------------------------------------------------------
+
+    def changeEvent(self, a0: QEvent | None) -> None:
+        super().changeEvent(a0)
+        dona = self.parentWidget()
+        if (
+            a0 is not None
+            and a0.type() == QEvent.Type.WindowStateChange
+            and self.isMinimized()
+            and dona is not None
+        ):
+            self.setWindowState(Qt.WindowState.WindowMaximized)
+            dona.showMinimized()
+
+    def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:
+        dona = self.parentWidget()
+        if (
+            a0 is dona
+            and dona is not None
+            and a1 is not None
+            and a1.type() == QEvent.Type.WindowStateChange
+            and not dona.isMinimized()
+            and self.isVisible()
+        ):
+            # Ao restaurar o sistema, o visualizador volta maximizado e à frente.
+            QTimer.singleShot(0, self._reexibir)
+        return super().eventFilter(a0, a1)
+
+    def _reexibir(self) -> None:
+        self.showMaximized()
+        self.raise_()
+        self.activateWindow()
 
     def _paisagem(self) -> bool:
         if self.documento.pageCount() == 0:
@@ -411,7 +453,7 @@ def abrir_pdf(parent: QWidget | None, caminho: str, titulo: str | None = None) -
             visualizador = VisualizadorPdf(caminho, titulo, janela)
             if visualizador.carregado:
                 visualizador.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-                visualizador.show()
+                visualizador.showMaximized()
                 return True
             visualizador.deleteLater()
         except Exception:

@@ -24,7 +24,7 @@ As alterações são organizadas nas categorias:
 - No cadastro de clientes, o quadro "Em aberto" mostra as parcelas e os vales-troca em aberto do cliente, com os totais.
 - Tela Devoluções, com consulta por período e cliente e reimpressão do comprovante.
 - Prazo de devolução configurável em Configurações. Após o prazo, o sistema pede confirmação antes de registrar a devolução.
-- Relatórios e comprovantes abrem em um visualizador dentro do sistema, com navegação entre páginas, zoom, busca no texto e impressão. Também é possível salvar uma cópia ou abrir o documento no leitor de PDF do Windows.
+- Relatórios e comprovantes abrem em um visualizador dentro do sistema, com navegação entre páginas, zoom, busca no texto e impressão. O visualizador abre maximizado e, enquanto estiver aberto, o restante do sistema fica bloqueado; minimizá-lo minimiza o sistema inteiro. Também é possível salvar uma cópia ou abrir o documento no leitor de PDF do Windows.
 
 ### Alterado
 
