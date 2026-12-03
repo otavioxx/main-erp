@@ -205,6 +205,86 @@ def test_venda_recusa_valor_de_vale_invalido(banco, forma, vale, mensagem):
     assert _contar_vendas(banco) == antes
 
 
+def _movimentos(banco: Database, venda_id: int) -> list[tuple]:
+    return (
+        banco.get_connection()
+        .execute(
+            "SELECT vale_id, tipo, valor_centavos FROM movimentos_vale "
+            "WHERE venda_id = ? ORDER BY id",
+            (venda_id,),
+        )
+        .fetchall()
+    )
+
+
+def test_cancelar_venda_paga_com_vale_devolve_a_cada_vale(banco):
+    antigo = _vale(banco, 7, 3000, dias_atras=5)
+    novo = _vale(banco, 7, 5000)
+    venda = Venda(
+        cliente_id=7,
+        total=100.0,
+        forma_pagamento="Pix",
+        status="concluida",
+        valor_vale=50.0,
+    )
+    venda_id = venda.salvar()
+    assert ValeTroca.saldo_cliente(7) == 3000
+
+    assert venda.cancelar()
+
+    assert _movimentos(banco, venda_id) == [
+        (antigo, "uso", -3000),
+        (novo, "uso", -2000),
+        (antigo, "estorno", 3000),
+        (novo, "estorno", 2000),
+    ]
+    assert ValeTroca.saldo_cliente(7) == 8000
+    with banco.transacao() as cursor:
+        assert ValeTroca.valor_usado_na_venda(cursor, venda_id) == 0
+        assert ValeTroca.estornar_venda(cursor, venda_id) == 0
+    assert banco.get_connection().execute(
+        "SELECT status FROM vendas WHERE id = ?", (venda_id,)
+    ).fetchone() == ("cancelada",)
+
+
+def test_cancelar_venda_sem_vale_nao_cria_movimentos(banco):
+    venda = Venda(cliente_id=7, total=100.0, forma_pagamento="Pix", status="concluida")
+    venda_id = venda.salvar()
+
+    assert venda.cancelar()
+
+    assert _movimentos(banco, venda_id) == []
+
+
+def test_venda_paga_com_vale_nao_pode_ser_excluida_nem_alterada(banco):
+    _vale(banco, 7, 3000)
+    venda = Venda(
+        cliente_id=7,
+        total=100.0,
+        forma_pagamento="Pix",
+        status="concluida",
+        valor_vale=30.0,
+    )
+    venda_id = venda.salvar()
+    salva = Venda.buscar_por_id(venda_id)
+    assert salva is not None
+
+    pode, motivo = salva.pode_ser_excluida()
+    assert not pode
+    assert "vale-troca não pode ser excluída" in motivo
+    assert "registre a devolução" in motivo
+    with pytest.raises(ErroERP, match="vale-troca não pode ser excluída"):
+        salva.excluir()
+    salva.observacao = "alterada"
+    with pytest.raises(ErroERP, match="vale-troca não pode ser alterada"):
+        salva.salvar()
+
+    assert banco.get_connection().execute(
+        "SELECT status, observacao FROM vendas WHERE id = ?", (venda_id,)
+    ).fetchone() == ("concluida", "")
+    assert ValeTroca.saldo_cliente(7) == 0
+
+
 def test_devolucao_no_crediario_conta_o_vale_como_valor_pago(banco):
     _vale(banco, 7, 3000)
     venda = Venda(

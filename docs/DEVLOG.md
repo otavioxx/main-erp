@@ -2,6 +2,13 @@
 
 ## 2026-12-03
 
+### Vale-troca: passo 3 (estorno e bloqueios)
+
+- Decisão (2026-12-03): a tela de Vendas não tem ação de cancelar (só Excluir e Devolver; `Venda.cancelar` existe apenas no modelo). O usuário decidiu não criar o botão: a venda paga com vale é desfeita pela devolução dos itens, e a parte paga com vale volta ao vale (passo 4).
+- `ValeTroca.estornar_venda` devolve a cada vale o que ele pagou da venda (usos menos estornos anteriores), com movimentos `estorno`; `Venda.cancelar` o chama na mesma transação, junto com o cancelamento das parcelas e a devolução do estoque.
+- Venda paga com vale não pode ser excluída (`_verificar_encerramento`, com mensagem que orienta a registrar a devolução) nem alterada (`_atualizar`). A chave estrangeira de `movimentos_vale.venda_id` continua como proteção adicional.
+- Testes: estorno em dois vales, venda sem vale, bloqueio de exclusão e de alteração. Ruff, Pyright e 865 testes aprovados em bancos isolados.
+
 ### Vale-troca: passo 2 (uso na venda)
 
 - Novo `mainerp/data/models/vale_troca.py` (`ValeTroca`) reúne emissão, uso, valor usado na venda e saldo do cliente; `Devolucao` passou a delegar a emissão e o saldo dos vales a ele.

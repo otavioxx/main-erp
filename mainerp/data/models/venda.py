@@ -198,6 +198,8 @@ class Venda(BaseModel):
             )
             if cursor.fetchone():
                 raise ValueError("Venda com devolução não pode ser alterada")
+            if ValeTroca.venda_usou_vale(cursor, venda_id):
+                raise ValueError("Venda paga com vale-troca não pode ser alterada")
 
             cursor.execute(query, params)
             if cursor.rowcount != 1:
@@ -264,6 +266,7 @@ class Venda(BaseModel):
                     """,
                     (venda_id,),
                 )
+                ValeTroca.estornar_venda(cursor, venda_id)
                 VendaUtils.devolver_estoque(venda_id)
 
             self.status = VendaStatus.CANCELADA
@@ -324,6 +327,16 @@ class Venda(BaseModel):
             )
         )
 
+    def usou_vale(self) -> bool:
+        """Verifica se parte da venda foi paga com vale-troca."""
+        return bool(
+            DatabaseUtils.executar_query(
+                "SELECT 1 FROM movimentos_vale "
+                "WHERE venda_id = ? AND tipo = 'uso' LIMIT 1",
+                (self._obter_id(),),
+            )
+        )
+
     def pode_ser_excluida(self) -> tuple[bool, str]:
         """Verifica se venda pode ser excluída"""
         return self._verificar_encerramento(cancelamento=False)
@@ -345,6 +358,12 @@ class Venda(BaseModel):
 
         if resultado[0][0] == VendaStatus.CANCELADA:
             return False, "Venda já está cancelada"
+
+        if not cancelamento and self.usou_vale():
+            return False, (
+                "Venda paga com vale-troca não pode ser excluída. "
+                "Para desfazê-la, registre a devolução dos itens."
+            )
 
         return True, ""
 

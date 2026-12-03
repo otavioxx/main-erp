@@ -19,6 +19,7 @@ As alterações são organizadas nas categorias:
 - Nas vendas no crediário, a devolução abate primeiro as últimas parcelas em aberto e só ressarce o que o cliente já pagou além dos itens que ficam com ele. Parcelas zeradas são canceladas, e o comprovante lista as parcelas ajustadas.
 - Ressarcimento da devolução em vale-troca, emitido em nome do cliente da venda. O comprovante mostra o número do vale; o vale não tem validade e não é convertido em dinheiro.
 - Uso do vale-troca no pagamento da venda: a tela mostra o saldo do cliente, o valor a usar e o restante, pago pela forma escolhida. No crediário, o vale reduz o valor financiado. Venda paga só com vale aparece com a forma "Vale-troca".
+- Venda paga com vale-troca não pode ser excluída nem alterada; para desfazê-la, registre a devolução dos itens.
 - Tela Devoluções, com consulta por período e cliente e reimpressão do comprovante.
 - Prazo de devolução configurável em Configurações. Após o prazo, o sistema pede confirmação antes de registrar a devolução.
 
