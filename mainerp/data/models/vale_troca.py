@@ -115,6 +115,21 @@ class ValeTroca:
         return cursor.fetchone()[0]
 
     @staticmethod
+    def emitido_em_devolucoes_da_venda(cursor, venda_id: int) -> int:
+        """Valor dos vales emitidos nas devoluções da venda."""
+        cursor.execute(
+            """
+            SELECT COALESCE(SUM(m.valor_centavos), 0)
+            FROM movimentos_vale m
+            JOIN vales_troca v ON v.id = m.vale_id
+            JOIN devolucoes d ON d.id = v.devolucao_id
+            WHERE d.venda_id = ? AND m.tipo = 'emissao'
+            """,
+            (venda_id,),
+        )
+        return cursor.fetchone()[0]
+
+    @staticmethod
     def saldo_cliente(cliente_id) -> int:
         """Soma, em centavos, o saldo de todos os vales-troca do cliente."""
         with obter_database().transacao() as cursor:
