@@ -16,7 +16,7 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 | 4 | Comprovante de devolução | `print_devolucao` | Devoluções › Imprimir (Ctrl+P) e Vendas, logo após registrar a devolução | A4 retrato | 60×60 | Devolvido, abatido, ressarcido e vale; linha de assinatura |
 | 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato | 60×60 | Valor recebido |
 | 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
-| 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 paisagem | 40×40 | Linha TOTAIS e resumo em duas linhas |
+| 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 retrato, no padrão (C3) | Proporcional | Linha de total, seção Totais e Observações |
 | 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 paisagem | 35×35 | Linha TOTAL e resumo |
 | 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 paisagem | 40×40 | Só o resumo (em aberto, recebido e geral) |
 | 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem | 30×30 | Linha TOTAL do valor em estoque e resumo |
@@ -65,7 +65,7 @@ Cada módulo migrado separa dados e desenho:
 - a classe `Print...` mantém a assinatura usada pela tela e devolve o caminho do arquivo ou
   `None` em caso de erro, registrado no log.
 
-Migrados: relatório de vendas (`print_relat_venda`). A comparação de cada migração usa o
+Migrados: relatórios de vendas (`print_relat_venda`) e de pedidos (`print_relat_pedido`). A comparação de cada migração usa o
 banco fictício: o mesmo PDF antes e depois e a mesma seleção de registros em todas as
 combinações de filtros.
 
@@ -153,6 +153,9 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
    `ProdutoView._abrir_arquivo` foram removidos com o visualizador.
 9. **Devoluções:** o relatório de vendas mostra o total original da venda, sem considerar
    devoluções. Decisão pendente, ligada à etapa 5 do módulo de devoluções.
+10. **Pedidos com observação** (corrigido na migração): o relatório de pedidos falhava
+    quando algum pedido do período tinha observação, porque o estilo pedia a fonte
+    `Helvetica-Italic`, que não existe no ReportLab (o nome é `Helvetica-Oblique`).
 
 Os itens 1 e 2 estão resolvidos no padrão visual (moeda brasileira aprovada em 2026-12-03;
 logo proporcional) e deixam de ocorrer em cada documento quando ele for migrado na C3. Os

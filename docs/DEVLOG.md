@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Relatório de pedidos no padrão novo (Fase C3)
+
+- `print_relat_pedido.py` no formato do relatório de vendas: `buscar_dados_relatorio_pedidos` (`DadosRelatorioPedidos`/`LinhaPedido`, em centavos), `desenhar_relatorio_pedidos` e a fachada `PrintRelatPedido.gerar_relatorio_por_periodo` com a assinatura usada por `PedidoView`.
+- O SQL saiu do módulo: `_buscar_pedidos_completos` era uma cópia de `Pedido.buscar_para_listagem` (mesma consulta, filtros e ordem), que passa a ser usada. O nome do fornecedor filtrado vem de `Fornecedor.buscar_por_id`. Datas vazias continuam significando período aberto; o quadro de filtros mostra "A partir de", "Até" ou "Todos" (antes, "Período:  a ").
+- Defeito encontrado ao gerar o "antes": com qualquer pedido com observação no período, o relatório falhava (`ValueError` do ReportLab: o estilo das observações usava `Helvetica-Italic`, nome inexistente; o correto é `Helvetica-Oblique`). Existia desde a reestruturação de 2026-11-07 e não era coberto por teste. A migração elimina o estilo; o "antes" visual foi gerado numa cópia do banco fictício sem observações.
+- Mudanças visíveis: retrato; fornecedor com o nome completo (antes cortado em 50 caracteres); situação sem cores (antes verde, vermelho e laranja) e desconto sem vermelho, pelo padrão para impressão; coluna "Produtos" (antes "Subtotal") com total na linha final; seção Totais com contagem por situação, produtos, descontos, frete e valor total; observações em seção própria, com o número do pedido. Fornecedor ausente aparece como "Fornecedor não informado" (antes provocaria erro).
+- Validação: comparação com o código anterior (Git) no banco fictício com 36 pedidos (dois fornecedores, três situações, frete, desconto, observações): 72 combinações de período (inclusive aberto), fornecedor e situação com a mesma seleção, ordem e valores. Totais do PDF antes e depois iguais (36 pedidos; 10/18/8; produtos R$ 165.357,00; descontos R$ 147,05; frete R$ 300,00; total R$ 165.509,95). `test_relatorio_pedidos.py` (9 testes); `test_money_reports.py` e `test_pedido_model.py` ajustados para a função nova.
+
 ### Relatório de vendas no padrão novo (Fase C3)
 
 - Primeiro relatório migrado. `print_relat_venda.py` passou a ter `buscar_dados_relatorio_vendas` (dados em centavos, `DadosRelatorioVendas`/`LinhaVenda`), `desenhar_relatorio_vendas` (só layout, com `ModeloPdf`) e a fachada `PrintRelatVenda.gerar_relatorio_por_periodo`, com a mesma assinatura usada por `VendaView`.

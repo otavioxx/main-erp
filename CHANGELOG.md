@@ -30,6 +30,7 @@ As alterações são organizadas nas categorias:
 
 - Ao gerar um relatório ou comprovante, o documento abre direto, sem a mensagem com o caminho do arquivo.
 - Relatório de vendas com novo visual, em página retrato e pensado para impressão: cabeçalho da empresa e paginação ("Página 1 de 2") em todas as páginas, quadro com os filtros usados, valores no formato brasileiro (R$ 1.234,56) e totais com quantidade de vendas, descontos, ticket médio e valor total. As vendas aparecem da mais recente para a mais antiga, como na tela.
+- Relatório de pedidos no mesmo padrão: página retrato, quadro de filtros, valores no formato brasileiro, nomes de fornecedor completos e totais por situação (pendentes, recebidos e cancelados) com valor dos produtos, descontos, frete e valor total. As observações dos pedidos aparecem em um quadro ao final.
 - Vendas com devolução não podem ser excluídas.
 - Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
 - Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
@@ -68,6 +69,7 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- O relatório de pedidos não era gerado quando algum pedido do período tinha observação.
 - Quando um relatório ou comprovante não pode ser gerado, o aviso explica a falha; antes, mostrava "Arquivo salvo em: None".
 - Em Condicionais, "Limpar filtros" voltava o status para "Todos" em vez de "Ativas"; em Clientes, Produtos e Fornecedores, não desmarcava "Mostrar inativos".
 - Data inválida nos filtros (inclusive em Devoluções) e no recebimento agora fica destacada em vermelho, com a dica do formato correto. Antes, o filtro deixava de ser aplicado sem nenhum aviso.
