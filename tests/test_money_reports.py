@@ -8,6 +8,7 @@ from test_database_migrations import DatabaseEsquema3, remover_colunas_reais_em_
 from mainerp.data import database_utils
 from mainerp.data.models import cliente as cliente_model
 from mainerp.data.models import condicional as condicional_model
+from mainerp.data.models import duplicata as duplicata_model
 from mainerp.data.models import empresa as empresa_model
 from mainerp.data.models import pedido as pedido_model
 from mainerp.domain.utils.venda_utils import VendaUtils
@@ -28,7 +29,6 @@ def database(tmp_path, monkeypatch):
     for module in (
         print_condicional,
         print_pedido,
-        print_relat_recebimento,
         print_venda,
     ):
         monkeypatch.setattr(module, "obter_database", lambda: database)
@@ -36,6 +36,7 @@ def database(tmp_path, monkeypatch):
     monkeypatch.setattr(cliente_model, "obter_database", lambda: database)
     monkeypatch.setattr(pedido_model, "obter_database", lambda: database)
     monkeypatch.setattr(condicional_model, "obter_database", lambda: database)
+    monkeypatch.setattr(duplicata_model, "obter_database", lambda: database)
 
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
@@ -130,10 +131,17 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
     assert dados_condicional.total_centavos == 630  # 3 x 2,14 - 0,12
     assert item_condicional[6] == 2.14
 
+    recebimentos = print_relat_recebimento.buscar_dados_relatorio_recebimentos(
+        None, None, "Todas", hoje=date(2026, 4, 1)
+    )
+    assert [p.valor_centavos for p in recebimentos.parcelas] == [501, 501]
+    assert (recebimentos.aberto_centavos, recebimentos.recebido_centavos) == (501, 502)
+    assert [p.parcela for p in recebimentos.parcelas] == ["1/2", "2/2"]
+
     arquivo = print_relat_recebimento.PrintRelatRecebimento.gerar_relatorio(
         None, None, "Todas", pasta_destino=str(tmp_path)
     )
-    assert Path(arquivo).exists()
+    assert arquivo is not None and Path(arquivo).exists()
 
 
 @pytest.mark.parametrize("sem_real", [False, True], ids=["esquema-3", "esquema-4"])

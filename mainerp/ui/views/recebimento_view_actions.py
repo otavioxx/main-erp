@@ -159,8 +159,6 @@ class _RecebimentoViewActions(ComponentMixin):
             data_inicio_str = self.data_inicio.text().strip()
             data_fim_str = self.data_fim.text().strip()
 
-            cliente_id = None
-
             if data_inicio_str and not validar_data(data_inicio_str):
                 QMessageBox.warning(
                     cast(QWidget, self), "Aviso", "Data inicial inválida"
@@ -171,7 +169,11 @@ class _RecebimentoViewActions(ComponentMixin):
                 return
 
             filename = PrintRelatRecebimento.gerar_relatorio(
-                data_inicio_str, data_fim_str, status_filtro, cliente_id, "relatorios"
+                data_inicio_str,
+                data_fim_str,
+                status_filtro,
+                self.busca_cliente.text(),
+                "relatorios",
             )
 
             mostrar_pdf(cast(QWidget, self), filename, "Relatório de recebimentos")

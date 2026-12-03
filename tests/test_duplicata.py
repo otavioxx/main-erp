@@ -225,8 +225,8 @@ def test_buscar_para_recebimento_le_valores_em_centavos(database):
 
     aberta = next(registro for registro in registros if registro[7] == "aberto")
     paga = next(registro for registro in registros if registro[7] == "pago")
-    assert (aberta[4], aberta[9]) == (11.0, 26.0)
-    assert (paga[4], paga[9]) == (9.0, 26.0)
+    assert (aberta[4], aberta[9], aberta[13]) == (11.0, 26.0, None)
+    assert (paga[4], paga[9], paga[13]) == (9.0, 26.0, 8.0)
 
 
 def test_ajustar_parcelas_persiste_novo_valor_em_centavos(database):

@@ -240,7 +240,10 @@ class Duplicata:
 
     @staticmethod
     def buscar_para_recebimento():
-        """Busca parcelas abertas e pagas no formato consumido pela tela de recebimentos."""
+        """Busca parcelas abertas e pagas no formato consumido pela tela de recebimentos.
+
+        O último campo é o valor recebido (``None`` nas parcelas em aberto).
+        """
         query = """
             SELECT
                 d.id,
@@ -255,7 +258,8 @@ class Duplicata:
                 v.total_centavos as venda_total,
                 v.data_venda,
                 NULL as forma_pagamento,
-                0 as is_paga
+                0 as is_paga,
+                NULL as valor_recebido
             FROM duplicatas d
             LEFT JOIN clientes c ON d.cliente_id = c.id
             LEFT JOIN vendas v ON d.venda_id = v.id
@@ -276,7 +280,8 @@ class Duplicata:
                 v.total_centavos as venda_total,
                 v.data_venda,
                 dp.forma_pagamento,
-                1 as is_paga
+                1 as is_paga,
+                dp.valor_recebido_centavos as valor_recebido
             FROM duplicatas_pagas dp
             LEFT JOIN clientes c ON dp.cliente_id = c.id
             LEFT JOIN vendas v ON dp.venda_id = v.id
@@ -290,7 +295,8 @@ class Duplicata:
                     float(de_centavos(dados[4])),
                     *dados[5:9],
                     float(de_centavos(dados[9])) if dados[9] is not None else 0.0,
-                    *dados[10:],
+                    *dados[10:13],
+                    float(de_centavos(dados[13])) if dados[13] is not None else None,
                 )
                 for dados in cursor.fetchall()
             ]
