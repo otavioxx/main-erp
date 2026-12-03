@@ -2,6 +2,28 @@
 
 ## 2026-12-03
 
+### Janela de restauração de backup redesenhada
+
+- Decisão do usuário (2026-12-03): opção A entre três protótipos (lista ao lado e detalhes; assistente em 3 passos; lista com resumo), com a caixa de confirmação do assistente no lugar da mensagem em maiúsculas.
+- `RestoreBackupDialog`: lista à esquerda (`QListWidget`, data amigável, origem e tamanho; abre com o mais recente selecionado) e cartão à direita com o resultado da verificação, a tabela "No backup / Hoje / Diferença" das tabelas de negócio (`TABELAS_COMPARADAS`), o aviso do que se perde e a confirmação, que habilita "Restaurar este backup". A verificação roda ao selecionar; uma seleção feita durante uma verificação fica pendente e resultados de um backup que já não está selecionado são descartados. Saíram o campo de caminho, o filtro, a tabela de tabelas internas e o botão "Verificar backup".
+- `VerifyBackupThread` recebe o banco atual (opcional) e acrescenta `current_counts`, lidos com `contar_registros_atuais` em modo somente leitura; falha nessa contagem não impede a restauração.
+- Correção: `_completar_informacoes_banco` usava `with sqlite3.connect(...)`, que não fecha a conexão. No Windows a cópia extraída do ZIP ficava presa, a pasta temporária não era apagada e cada verificação de ZIP registrava um erro no log (o backup continuava válido). Agora usa `contextlib.closing`.
+- Estilos `faixa` (com estados acento/sucesso/erro) e `faixa-aviso` para as mensagens em destaque.
+
+### Área da logo quadrada em Configurações
+
+- A área de pré-visualização do cartão Logo passou de 160×90 para 120×120 (`LOGO_LADO`). A imagem continua reduzida sem distorção (`KeepAspectRatio`), com 5 px de folga em cada lado. Sem entrada no CHANGELOG: a tela redesenhada ainda não foi publicada.
+
+### Foco da barra lateral com contorno contínuo
+
+- Pedido do usuário: o item da barra lateral com foco (o último clicado, que normalmente é o selecionado) tinha contorno tracejado. `QPushButton[class="nav-button"]:focus` passou a usar borda `solid` de 1 px em `nav_indicator`; a seleção continua marcada pelo fundo `nav_active` e pela faixa de 3 px à esquerda. `docs/identidade_visual.md` atualizado.
+
+### Campo de observação da devolução com duas linhas
+
+- Em "Devolução da venda", Observação passou de `UpperCaseSelectAllLineEdit` para `QTextEdit` com altura fixa de duas linhas (`LINHAS_OBSERVACAO`), calculada pelo espaçamento da fonte, a margem do documento e as margens do campo. O texto quebra na largura do campo.
+- Mantidos o comportamento anterior: maiúsculas e quebras de linha trocadas por espaço (`aplicar_maiuscula_widget`, como em `ObservacaoDialog`), limite de 200 caracteres (`LIMITE_OBSERVACAO`, aplicado no `textChanged`) e Tab para o próximo campo. O valor gravado é `toPlainText().strip()`.
+- Sem entrada no CHANGELOG: a tela de devoluções ainda não foi publicada.
+
 ### Vale-troca: passo 5 (parcelas e vales no cadastro de clientes)
 
 - Ao editar um cliente, o diálogo ganha à esquerda o quadro "Em aberto", no mesmo arranjo do histórico de entradas de produtos, com as abas "Parcelas (N)" (venda, número, vencimento e valor, por vencimento) e "Vales (N)" (vale, emissão, venda de origem e saldo, do mais antigo). Cada aba mostra o total ou um texto quando não há registros; tabelas somente leitura com `configurar_interacao_listagem` e `fixar_altura_linhas`, abas no estilo central de `styles.py`. Cadastro novo continua sem o quadro.

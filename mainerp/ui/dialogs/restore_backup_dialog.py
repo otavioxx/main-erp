@@ -4,15 +4,21 @@ Diálogo para Restauração de Backup
 
 import os
 import sqlite3
-from datetime import datetime
+from contextlib import closing
+from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPushButton,
     QTableWidget,
@@ -25,22 +31,103 @@ from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.config import obter_config
 from mainerp.data.db_utils import DatabaseManager
 from mainerp.data.restore import preparar_restauracao
-from mainerp.ui.backup_widgets import BarraProgressoBackup, CaminhoElididoLabel
+from mainerp.ui.backup_widgets import BarraProgressoBackup
 from mainerp.ui.dialog_base import DialogBase
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
 from mainerp.ui.icones import icone
 from mainerp.ui.styles import cores_ativas, definir_estado_visual
+from mainerp.ui.tabela import fixar_altura_linhas
+from mainerp.ui.theme_tokens import DIMENSOES
+
+LARGURA_LISTA = 250
+ALTURA_LINHA_COMPARACAO = 26
+
+# Prefixo do nome do arquivo -> origem mostrada ao usuário.
+ORIGENS_BACKUP = (
+    ("backup_automatico_", "Automático"),
+    ("backup_manual_", "Manual"),
+    ("pre_restore_", "Antes de restaurar"),
+    ("pre_migracao_", "Antes de atualizar"),
+)
+
+# Tabelas comparadas entre o backup e os dados de hoje, na ordem exibida.
+TABELAS_COMPARADAS = (
+    ("clientes", "Clientes"),
+    ("fornecedores", "Fornecedores"),
+    ("produtos", "Produtos"),
+    ("vendas", "Vendas"),
+    ("condicionais", "Condicionais"),
+    ("pedidos", "Pedidos"),
+    ("devolucoes", "Devoluções"),
+)
 
 
-class _DataBackupItem(QTableWidgetItem):
-    def __lt__(self, other: QTableWidgetItem) -> bool:
-        return float(self.data(Qt.ItemDataRole.UserRole) or 0) < float(
-            other.data(Qt.ItemDataRole.UserRole) or 0
-        )
+def origem_backup(nome_arquivo: str) -> str:
+    """Automático, Manual, Antes de restaurar ou Antes de atualizar."""
+    nome = nome_arquivo.lower()
+    for prefixo, origem in ORIGENS_BACKUP:
+        if nome.startswith(prefixo):
+            return origem
+    return "Arquivo ZIP" if nome.endswith(".zip") else "Arquivo de banco"
+
+
+def data_amigavel(momento: datetime, hoje: date | None = None) -> str:
+    """'hoje, 09:00', 'ontem, 09:00' ou '01/12/2026, 18:30'."""
+    hoje = hoje or date.today()
+    hora = momento.strftime("%H:%M")
+    if momento.date() == hoje:
+        return f"hoje, {hora}"
+    if momento.date() == hoje - timedelta(days=1):
+        return f"ontem, {hora}"
+    return f"{momento.strftime('%d/%m/%Y')}, {hora}"
+
+
+def tamanho_amigavel(tamanho_mb: float) -> str:
+    """Tamanho em MB com uma casa e vírgula; nunca mostra 0,0 MB."""
+    return f"{max(tamanho_mb, 0.1):.1f} MB".replace(".", ",")
+
+
+def _numero(valor: int | None) -> str:
+    return "—" if valor is None else f"{valor:,}".replace(",", ".")
+
+
+def _diferenca(no_backup: int | None, hoje: int | None) -> str:
+    """Quanto o backup tem a mais (+) ou a menos (−) que os dados de hoje."""
+    if no_backup is None or hoje is None:
+        return "—"
+    diferenca = no_backup - hoje
+    if diferenca == 0:
+        return "igual"
+    sinal = "+" if diferenca > 0 else "−"
+    return f"{sinal}{_numero(abs(diferenca))}"
+
+
+def contar_registros_atuais(caminho_banco: str) -> dict[str, int]:
+    """Conta os registros das tabelas comparadas, abrindo o banco só para leitura."""
+    if not caminho_banco or not os.path.exists(caminho_banco):
+        return {}
+    uri = Path(caminho_banco).resolve().as_uri() + "?mode=ro"
+    conexao = sqlite3.connect(uri, uri=True)
+    try:
+        existentes = {
+            linha[0]
+            for linha in conexao.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        return {
+            tabela: conexao.execute(f'SELECT COUNT(*) FROM "{tabela}"').fetchone()[0]
+            for tabela, _rotulo in TABELAS_COMPARADAS
+            if tabela in existentes
+        }
+    finally:
+        conexao.close()
 
 
 def _completar_informacoes_banco(info: dict, caminho: str) -> dict:
-    with sqlite3.connect(caminho) as conexao:
+    # closing: o "with" do sqlite3 só encerra a transação; sem fechar, o
+    # Windows mantém o arquivo preso e a pasta temporária do ZIP não é apagada.
+    with closing(sqlite3.connect(caminho)) as conexao:
         info["schema_version"] = conexao.execute("PRAGMA user_version").fetchone()[0]
         tabelas = [
             linha[0]
@@ -67,9 +154,10 @@ class VerifyBackupThread(QThread):
     verification_complete = pyqtSignal(dict)
     verification_error = pyqtSignal(str)
 
-    def __init__(self, backup_path):
+    def __init__(self, backup_path, banco_atual: str = ""):
         super().__init__()
         self.backup_path = backup_path
+        self.banco_atual = banco_atual
 
     def run(self):
         try:
@@ -85,6 +173,15 @@ class VerifyBackupThread(QThread):
             else:
                 info = self._get_db_info()
 
+            if info.get("is_valid") and self.banco_atual:
+                try:
+                    info["current_counts"] = contar_registros_atuais(self.banco_atual)
+                except sqlite3.Error:
+                    # A comparação é informativa: sem ela, a restauração continua.
+                    registrar_excecao(
+                        __name__, "Falha ao contar os registros do banco atual"
+                    )
+                    info["current_counts"] = {}
             self.verification_complete.emit(info)
 
         except Exception as e:
@@ -212,7 +309,7 @@ class RestoreBackupThread(QThread):
 
 
 class RestoreBackupDialog(DialogBase):
-    """Diálogo para restauração de backup"""
+    """Lista os backups à esquerda e, à direita, o que muda ao restaurar o escolhido."""
 
     restore_completed = pyqtSignal()  # Sinal emitido quando restauração é concluída
 
@@ -222,6 +319,8 @@ class RestoreBackupDialog(DialogBase):
         self.backup_info = None
         self.verify_thread = None
         self.restore_thread = None
+        self.arquivo_selecionado = ""
+        self._verificacao_pendente = ""
 
         self._init_ui()
         self._carregar_backups_locais()
@@ -243,101 +342,155 @@ class RestoreBackupDialog(DialogBase):
 
     def _init_ui(self):
         """Inicializa interface do diálogo"""
-        self.setWindowTitle("Restauração de Backup")
-        self.setMinimumSize(760, 620)
+        self.setWindowTitle("Restaurar backup")
+        self.setMinimumSize(860, 640)
 
         layout = QVBoxLayout(self)
-        layout.setSpacing(16)
-        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(14)
+        layout.setContentsMargins(24, 20, 24, 20)
 
         titulo = QLabel("Restaurar backup")
         titulo.setProperty("estiloVisual", "backup-titulo")
         layout.addWidget(titulo)
-        subtitulo = QLabel("Escolha um arquivo e verifique antes de restaurar.")
+        subtitulo = QLabel(
+            "Escolha a cópia que quer recuperar. A verificação é automática."
+        )
         subtitulo.setProperty("class", "muted")
         layout.addWidget(subtitulo)
 
-        self.selecao_panel = QWidget()
-        self.selecao_panel.setFixedHeight(200)
-        selecao_layout = QVBoxLayout(self.selecao_panel)
-        selecao_layout.setContentsMargins(0, 0, 0, 0)
-        selecao_layout.setSpacing(8)
-        self.arquivo_selecionado = ""
+        corpo = QHBoxLayout()
+        corpo.setSpacing(16)
+        corpo.addLayout(self._criar_lista_backups())
+        corpo.addWidget(self._criar_painel_detalhes(), 1)
+        layout.addLayout(corpo, 1)
 
-        file_layout = QHBoxLayout()
-        self.file_label = CaminhoElididoLabel("Nenhum arquivo selecionado")
-        file_layout.addWidget(self.file_label, 1)
+        button_layout = QHBoxLayout()
+        button_layout.addStretch()
+        btn_cancel = QPushButton("Cancelar")
+        btn_cancel.clicked.connect(self.reject)
+        btn_cancel.setProperty("class", "secondary")
+        self.btn_restore = QPushButton("Restaurar este backup")
+        self.btn_restore.setIcon(icone("rotate-ccw", cores_ativas().danger_text))
+        self.btn_restore.setIconSize(QSize(16, 16))
+        self.btn_restore.clicked.connect(self._iniciar_restauracao)
+        self.btn_restore.setEnabled(False)
+        self.btn_restore.setProperty("class", "danger")
+        button_layout.addWidget(btn_cancel)
+        button_layout.addWidget(self.btn_restore)
+        layout.addLayout(button_layout)
 
-        btn_browse = QPushButton("Procurar...")
-        btn_browse.setIcon(icone("folder-open", cores_ativas().accent_text))
-        btn_browse.setIconSize(QSize(16, 16))
-        btn_browse.clicked.connect(self._selecionar_arquivo)
-        btn_browse.setProperty("class", "secondary")
-        file_layout.addWidget(btn_browse)
-        selecao_layout.addLayout(file_layout)
+        self._mostrar_detalhes(False)
+        self._mostrar_status("", None)
 
-        filtro_layout = QHBoxLayout()
-        filtro_layout.addWidget(QLabel("Buscar:"))
-        self.filtro_backup = QLineEdit()
-        self.filtro_backup.setPlaceholderText("Nome ou tipo do backup")
-        self.filtro_backup.textChanged.connect(self._filtrar_backups)
-        filtro_layout.addWidget(self.filtro_backup, 1)
-        selecao_layout.addLayout(filtro_layout)
+    def _criar_lista_backups(self) -> QVBoxLayout:
+        coluna = QVBoxLayout()
+        coluna.setSpacing(8)
+        rotulo = QLabel("Backups disponíveis")
+        rotulo.setProperty("class", "config-field-label")
+        coluna.addWidget(rotulo)
 
-        self.backups_table = QTableWidget()
-        self.backups_table.setColumnCount(4)
-        self.backups_table.setHorizontalHeaderLabels(
-            ["Arquivo", "Tamanho", "Data", "Tipo"]
+        self.backups_lista = QListWidget()
+        self.backups_lista.setFixedWidth(LARGURA_LISTA)
+        self.backups_lista.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
         )
-        header = self.backups_table.horizontalHeader()
-        assert header is not None
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSortIndicatorShown(True)
-        self.backups_table.setSelectionBehavior(
-            QTableWidget.SelectionBehavior.SelectRows
+        self.backups_lista.setSpacing(2)
+        self.backups_lista.currentItemChanged.connect(self._backup_escolhido)
+        coluna.addWidget(self.backups_lista, 1)
+
+        self.lista_vazia_label = QLabel(
+            "Nenhum backup na pasta do PLUMA. Use “Abrir outro arquivo…”."
         )
-        self.backups_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.backups_table.setAlternatingRowColors(True)
-        self.backups_table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-        vertical_header = self.backups_table.verticalHeader()
-        if vertical_header is not None:
-            vertical_header.setVisible(False)
-        self.backups_table.cellDoubleClicked.connect(self._selecionar_backup_tabela)
-        selecao_layout.addWidget(self.backups_table)
+        self.lista_vazia_label.setProperty("class", "muted")
+        self.lista_vazia_label.setWordWrap(True)
+        self.lista_vazia_label.setFixedWidth(LARGURA_LISTA)
+        self.lista_vazia_label.setVisible(False)
+        coluna.addWidget(self.lista_vazia_label)
 
-        self.info_panel = QWidget()
-        self.info_panel.setFixedHeight(175)
-        info_layout = QVBoxLayout(self.info_panel)
-        info_layout.setContentsMargins(0, 0, 0, 0)
-        info_layout.setSpacing(6)
-        titulo_info = QLabel("Informações da verificação")
-        titulo_info.setProperty("class", "config-section-title")
-        info_layout.addWidget(titulo_info)
-        self.resumo_label = QLabel("Selecione um backup e clique em Verificar.")
-        self.resumo_label.setProperty("class", "muted")
-        info_layout.addWidget(self.resumo_label)
+        self.btn_outro_arquivo = QPushButton("Abrir outro arquivo…")
+        self.btn_outro_arquivo.setIcon(icone("folder-open", cores_ativas().accent_text))
+        self.btn_outro_arquivo.setIconSize(QSize(16, 16))
+        self.btn_outro_arquivo.setProperty("class", "secondary")
+        self.btn_outro_arquivo.setFixedWidth(LARGURA_LISTA)
+        self.btn_outro_arquivo.clicked.connect(self._selecionar_arquivo)
+        coluna.addWidget(self.btn_outro_arquivo)
+        return coluna
 
-        self.info_table = QTableWidget(0, 2)
-        self.info_table.setHorizontalHeaderLabels(["Informação", "Detalhe"])
-        info_header = self.info_table.horizontalHeader()
-        assert info_header is not None
-        info_header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        info_header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        info_vertical = self.info_table.verticalHeader()
-        if info_vertical is not None:
-            info_vertical.setVisible(False)
-        self.info_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.info_table.setAlternatingRowColors(True)
-        self.info_table.setMinimumHeight(110)
-        info_layout.addWidget(self.info_table)
+    def _criar_painel_detalhes(self) -> QFrame:
+        painel = QFrame()
+        painel.setProperty("class", "config-cartao")
+        lay = QVBoxLayout(painel)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(8)
+
+        cabecalho = QHBoxLayout()
+        cabecalho.setSpacing(8)
+        icone_backup = QLabel()
+        icone_backup.setPixmap(
+            icone("hard-drive-download", cores_ativas().text_primary).pixmap(18, 18)
+        )
+        cabecalho.addWidget(icone_backup)
+        self.titulo_backup = QLabel("Nenhum backup selecionado")
+        self.titulo_backup.setProperty("class", "config-cartao-titulo")
+        cabecalho.addWidget(self.titulo_backup, 1)
+        lay.addLayout(cabecalho)
+
+        self.descricao_backup = QLabel(
+            "Selecione um backup na lista para ver o conteúdo e compará-lo "
+            "com os dados de hoje."
+        )
+        self.descricao_backup.setProperty("class", "muted")
+        self.descricao_backup.setWordWrap(True)
+        lay.addWidget(self.descricao_backup)
+
+        self.status_label = QLabel("")
+        self.status_label.setProperty("estiloVisual", "faixa")
+        self.status_label.setWordWrap(True)
+        lay.addWidget(self.status_label)
+
+        self.comparacao_titulo = QLabel("O que muda se você restaurar")
+        self.comparacao_titulo.setProperty("class", "config-field-label")
+        lay.addWidget(self.comparacao_titulo)
+
+        self.comparacao_table = QTableWidget(0, 4)
+        self.comparacao_table.setHorizontalHeaderLabels(
+            ["", "No backup", "Hoje", "Diferença"]
+        )
+        cabecalho_tabela = self.comparacao_table.horizontalHeader()
+        assert cabecalho_tabela is not None
+        cabecalho_tabela.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for coluna in (1, 2, 3):
+            cabecalho_tabela.setSectionResizeMode(
+                coluna, QHeaderView.ResizeMode.ResizeToContents
+            )
+        vertical = self.comparacao_table.verticalHeader()
+        if vertical is not None:
+            vertical.setVisible(False)
+        self.comparacao_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.comparacao_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.NoSelection
+        )
+        self.comparacao_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.comparacao_table.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        fixar_altura_linhas(self.comparacao_table, ALTURA_LINHA_COMPARACAO)
+        lay.addWidget(self.comparacao_table)
+
+        self.aviso_label = QLabel("")
+        self.aviso_label.setProperty("estiloVisual", "faixa-aviso")
+        self.aviso_label.setWordWrap(True)
+        lay.addWidget(self.aviso_label)
+
+        self.confirmacao = QCheckBox(
+            "Entendi que os lançamentos posteriores ao backup serão perdidos"
+        )
+        self.confirmacao.toggled.connect(self._atualizar_botao_restaurar)
+        lay.addWidget(self.confirmacao)
 
         self.progress_container = QWidget()
         progress_layout = QHBoxLayout(self.progress_container)
         progress_layout.setContentsMargins(0, 0, 0, 0)
-        progress_layout.addStretch()
         self.progress_bar = BarraProgressoBackup()
         self.progress_bar.setRange(0, 100)
         progress_layout.addWidget(self.progress_bar)
@@ -349,108 +502,62 @@ class RestoreBackupDialog(DialogBase):
         progress_layout.addWidget(self.progress_percent)
         progress_layout.addStretch()
         self.progress_container.setVisible(False)
-        self.status_label = QLabel("")
-        self.status_label.setProperty("estiloVisual", "backup-status")
-        self.status_label.setWordWrap(True)
+        lay.addWidget(self.progress_container)
+        lay.addStretch()
+        return painel
 
-        self.status_panel = QWidget()
-        self.status_panel.setFixedHeight(48)
-        status_layout = QVBoxLayout(self.status_panel)
-        status_layout.setContentsMargins(0, 0, 0, 0)
-        status_layout.setSpacing(6)
-        status_layout.addWidget(self.progress_container)
-        status_layout.addWidget(self.status_label)
-        status_layout.addStretch()
+    def _mostrar_detalhes(self, visiveis: bool) -> None:
+        """Comparação, aviso e confirmação só aparecem para um backup válido."""
+        for widget in (
+            self.comparacao_titulo,
+            self.comparacao_table,
+            self.aviso_label,
+            self.confirmacao,
+        ):
+            widget.setVisible(visiveis)
 
-        layout.addWidget(self.selecao_panel)
-        layout.addWidget(self.info_panel)
-        layout.addWidget(self.status_panel)
-
-        button_layout = QHBoxLayout()
-        btn_cancel = QPushButton("Cancelar")
-        btn_cancel.clicked.connect(self.reject)
-        btn_cancel.setProperty("class", "secondary")
-        self.btn_verify = QPushButton("Verificar backup")
-        self.btn_verify.clicked.connect(self._verificar_backup)
-        self.btn_verify.setEnabled(False)
-        self.btn_verify.setProperty("class", "secondary")
-        self.btn_restore = QPushButton("Restaurar backup")
-        self.btn_restore.clicked.connect(self._iniciar_restauracao)
-        self.btn_restore.setEnabled(False)
-        self.btn_restore.setProperty("class", "danger")
-        button_layout.addWidget(btn_cancel)
-        button_layout.addStretch()
-        button_layout.addWidget(self.btn_verify)
-        button_layout.addWidget(self.btn_restore)
-        layout.addLayout(button_layout)
+    def _mostrar_status(self, texto: str, estado: str | None) -> None:
+        self.status_label.setText(texto)
+        self.status_label.setVisible(bool(texto))
+        definir_estado_visual(self.status_label, estado)
 
     def _carregar_backups_locais(self):
-        """Carrega lista de backups locais"""
+        """Lista os backups da pasta do PLUMA, do mais recente ao mais antigo."""
         backups_folder = os.path.join(os.path.dirname(self.current_db), "backups")
-        if os.path.exists(backups_folder):
-            backups = DatabaseManager.list_backups(backups_folder)
-            self.backups_table.setSortingEnabled(False)
-            self.backups_table.setRowCount(len(backups))
+        backups = DatabaseManager.list_backups(backups_folder)
+        for backup in backups:
+            self._adicionar_item(backup["path"], backup["modified"], backup["size_mb"])
+        self._atualizar_lista_vazia()
+        if self.backups_lista.count():
+            # Começa pelo mais recente, que já é verificado.
+            self.backups_lista.setCurrentRow(0)
 
-            for i, backup in enumerate(backups):
-                # Nome do arquivo
-                name_item = QTableWidgetItem(backup["name"])
-                name_item.setData(Qt.ItemDataRole.UserRole, backup["path"])
+    def _adicionar_item(
+        self, caminho: str, modificado: datetime, tamanho_mb: float, inicio=False
+    ) -> QListWidgetItem:
+        nome = os.path.basename(caminho)
+        item = QListWidgetItem(
+            f"{data_amigavel(modificado).capitalize()}\n"
+            f"{origem_backup(nome)} · {tamanho_amigavel(tamanho_mb)}"
+        )
+        item.setData(Qt.ItemDataRole.UserRole, caminho)
+        item.setToolTip(caminho)
+        linha = self.backups_lista.fontMetrics().lineSpacing()
+        item.setSizeHint(QSize(0, 2 * linha + DIMENSOES.espacamento * 2))
+        if inicio:
+            self.backups_lista.insertItem(0, item)
+        else:
+            self.backups_lista.addItem(item)
+        return item
 
-                # Tamanho
-                size_item = QTableWidgetItem(f"{backup['size_mb']:.2f} MB")
-                size_item.setTextAlignment(
-                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-                )
-
-                # Data
-                date_item = _DataBackupItem(backup["modified"].strftime("%d/%m %H:%M"))
-                date_item.setData(
-                    Qt.ItemDataRole.UserRole, backup["modified"].timestamp()
-                )
-
-                # Tipo
-                tipo = self._classificar_backup(backup)
-                type_item = QTableWidgetItem(tipo)
-                type_item.setData(Qt.ItemDataRole.UserRole, tipo)
-
-                self.backups_table.setItem(i, 0, name_item)
-                self.backups_table.setItem(i, 1, size_item)
-                self.backups_table.setItem(i, 2, date_item)
-                self.backups_table.setItem(i, 3, type_item)
-
-            self.backups_table.setSortingEnabled(True)
-            self.backups_table.sortItems(2, Qt.SortOrder.DescendingOrder)
-
-    @staticmethod
-    def _classificar_backup(backup):
-        nome = backup["name"].lower()
-        if nome.startswith("pre_restore_"):
-            return "Pré-restore"
-        if "automatico" in nome:
-            return "Automático"
-        return "ZIP" if backup["type"] == "zip" else "DB"
-
-    def _filtrar_backups(self, texto):
-        termo = texto.casefold()
-        for linha in range(self.backups_table.rowCount()):
-            nome = self.backups_table.item(linha, 0)
-            tipo = self.backups_table.item(linha, 3)
-            visivel = (
-                not termo
-                or (nome is not None and termo in nome.text().casefold())
-                or (
-                    tipo is not None
-                    and termo in str(tipo.data(Qt.ItemDataRole.UserRole)).casefold()
-                )
-            )
-            self.backups_table.setRowHidden(linha, not visivel)
+    def _atualizar_lista_vazia(self) -> None:
+        self.lista_vazia_label.setVisible(self.backups_lista.count() == 0)
 
     def _selecionar_arquivo(self):
         """Abre diálogo para selecionar arquivo de backup"""
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            "Selecionar Arquivo de Backup",
+            "Abrir arquivo de backup",
             "",
             "Arquivos de Backup (*.db *.zip);;Todos os arquivos (*.*)",
         )
@@ -458,112 +565,154 @@ class RestoreBackupDialog(DialogBase):
         if file_path:
             self._processar_arquivo_selecionado(file_path)
 
-    def _selecionar_backup_tabela(self, row, column):
-        """Seleciona backup da tabela"""
-        item = self.backups_table.item(row, 0)
-        if item is None:
-            return
-        file_path = item.data(Qt.ItemDataRole.UserRole)
-        if file_path:
-            self._processar_arquivo_selecionado(file_path)
-
     def _processar_arquivo_selecionado(self, file_path):
-        """Processa arquivo selecionado"""
-        self.arquivo_selecionado = file_path
-        self.file_label.definir_caminho(file_path)
-        self.btn_verify.setEnabled(True)
-        self.btn_restore.setEnabled(False)
+        """Seleciona o arquivo na lista, incluindo-o no topo se vier de fora."""
+        for linha in range(self.backups_lista.count()):
+            item = self.backups_lista.item(linha)
+            if item is not None and os.path.normcase(
+                str(item.data(Qt.ItemDataRole.UserRole))
+            ) == os.path.normcase(file_path):
+                self.backups_lista.setCurrentItem(item)
+                return
+        try:
+            modificado = datetime.fromtimestamp(os.path.getmtime(file_path))
+            tamanho = os.path.getsize(file_path) / (1024 * 1024)
+        except OSError:
+            modificado, tamanho = datetime.now(), 0.0
+        item = self._adicionar_item(file_path, modificado, tamanho, inicio=True)
+        self._atualizar_lista_vazia()
+        self.backups_lista.setCurrentItem(item)
+
+    def _backup_escolhido(self, atual, _anterior=None):
+        if atual is None:
+            return
+        caminho = str(atual.data(Qt.ItemDataRole.UserRole) or "")
+        if not caminho or caminho == self.arquivo_selecionado:
+            return
+        self.arquivo_selecionado = caminho
         self.backup_info = None
-        self.info_table.setRowCount(0)
-        self.resumo_label.setText(
-            "Arquivo selecionado. Clique em Verificar para continuar."
-        )
-        self.status_label.setText("")
+        self.confirmacao.setChecked(False)
+        self._atualizar_botao_restaurar()
+        self._mostrar_detalhes(False)
+        nome = os.path.basename(caminho)
+        self.titulo_backup.setText(nome)
+        self.descricao_backup.setText(origem_backup(nome))
+        self._verificar_backup()
 
     def _verificar_backup(self):
-        """Verifica o arquivo de backup selecionado"""
+        """Verifica o backup selecionado em segundo plano."""
         file_path = self.arquivo_selecionado
         if not file_path:
-            QMessageBox.warning(
-                self, "Aviso", "Selecione um arquivo de backup primeiro."
-            )
+            return
+        if self.verify_thread is not None and self.verify_thread.isRunning():
+            # Verifica o último escolhido assim que a verificação atual terminar.
+            self._verificacao_pendente = file_path
             return
 
-        # Desabilitar botões durante verificação
-        self.btn_verify.setEnabled(False)
-        self.btn_restore.setEnabled(False)
-
-        # Mostrar progresso
-        self.progress_bar.setRange(0, 0)
-        self.progress_percent.setText("…")
-        self.progress_container.setVisible(True)
-        self.status_label.setText(
-            "Verificando arquivo, estrutura e integridade do banco..."
-        )
-        definir_estado_visual(self.status_label, "acento")
-
-        # Criar e iniciar thread de verificação
-        self.verify_thread = VerifyBackupThread(file_path)
+        self._verificacao_pendente = ""
+        self._mostrar_status("Verificando o arquivo…", "acento")
+        self.verify_thread = VerifyBackupThread(file_path, self.current_db)
         self.verify_thread.verification_complete.connect(self._verificacao_concluida)
         self.verify_thread.verification_error.connect(self._verificacao_erro)
+        self.verify_thread.finished.connect(self._verificar_pendente)
         self.verify_thread.start()
 
+    def _verificar_pendente(self):
+        if self._verificacao_pendente:
+            self._verificar_backup()
+
+    def _resultado_antigo(self, caminho) -> bool:
+        """Resultado de um backup que já não é o selecionado."""
+        return bool(caminho) and caminho != self.arquivo_selecionado
+
     def _verificacao_concluida(self, info):
-        """Chamado quando a verificação é concluída"""
+        """Mostra o resultado da verificação e a comparação com os dados de hoje."""
+        if self._resultado_antigo(info.get("path")):
+            return
         self.backup_info = info
-        self.progress_container.setVisible(False)
+        modificado = info.get("modified")
+        nome = os.path.basename(info.get("path", self.arquivo_selecionado))
+        partes = [origem_backup(nome)]
+        if info.get("size_mb") is not None:
+            partes.append(tamanho_amigavel(info["size_mb"]))
+        if info.get("schema_version") is not None:
+            partes.append(f"versão do banco {info['schema_version']}")
+        self.descricao_backup.setText(" · ".join(partes))
+        if isinstance(modificado, datetime):
+            self.titulo_backup.setText(f"Backup de {data_amigavel(modificado)}")
 
-        if info.get("is_valid"):
-            total_tables = len(info.get("tables", []))
-            total_records = sum(info.get("record_counts", {}).values())
-            self.resumo_label.setText(
-                f"{total_tables} tabelas · {total_records:,} registros · "
-                f"0 erros · {info.get('type', '').upper() or '—'}".replace(",", ".")
+        if not info.get("is_valid"):
+            self._mostrar_detalhes(False)
+            self._mostrar_status(
+                "Este arquivo não pode ser restaurado: "
+                f"{info.get('error') or 'não é um backup válido do PLUMA'}.",
+                "erro",
             )
-            modificada = info.get("modified")
-            detalhes = [
-                ("Arquivo", os.path.basename(info["path"])),
-                ("Data", modificada.strftime("%d/%m/%Y %H:%M") if modificada else "—"),
-                ("Tamanho", f"{info.get('size_mb', 0):.2f} MB"),
-                ("Versão do banco", str(info.get("schema_version", "—"))),
+            self._atualizar_botao_restaurar()
+            return
+
+        self._mostrar_status(
+            "✓  Arquivo verificado: íntegro e compatível com esta versão.", "sucesso"
+        )
+        self._preencher_comparacao(
+            info.get("record_counts", {}), info.get("current_counts", {})
+        )
+        quando = (
+            modificado.strftime("%d/%m/%Y às %H:%M")
+            if isinstance(modificado, datetime)
+            else "a data do backup"
+        )
+        self.aviso_label.setText(
+            f"Tudo o que foi lançado depois de {quando} será perdido. Antes de "
+            "restaurar, o PLUMA guarda uma cópia dos dados atuais; depois fecha "
+            "e reabre sozinho para aplicar o backup."
+        )
+        self._mostrar_detalhes(True)
+        self._atualizar_botao_restaurar()
+
+    def _preencher_comparacao(self, no_backup, hoje) -> None:
+        linhas = [
+            (rotulo, no_backup.get(tabela), hoje.get(tabela))
+            for tabela, rotulo in TABELAS_COMPARADAS
+            if tabela in no_backup or tabela in hoje
+        ]
+        self.comparacao_table.setRowCount(len(linhas))
+        for linha, (rotulo, qtd_backup, qtd_hoje) in enumerate(linhas):
+            valores = [
+                rotulo,
+                _numero(qtd_backup),
+                _numero(qtd_hoje),
+                _diferenca(qtd_backup, qtd_hoje),
             ]
-            detalhes.extend(
-                (tabela, str(info.get("record_counts", {}).get(tabela, 0)))
-                for tabela in info.get("tables", [])
-            )
-            self._preencher_informacoes(detalhes)
-
-            self.btn_restore.setEnabled(True)
-            self.status_label.setText("Backup verificado e válido para restauração.")
-            definir_estado_visual(self.status_label, "sucesso")
-        else:
-            self._preencher_informacoes(
-                [("Erro", info.get("error", "Arquivo inválido"))]
-            )
-            self.resumo_label.setText(
-                f"0 tabelas · 0 registros · 1 erro · "
-                f"{info.get('type', '').upper() or '—'}"
-            )
-            self.status_label.setText("Backup inválido. Não pode ser restaurado.")
-            definir_estado_visual(self.status_label, "erro")
-
-        self.btn_verify.setEnabled(True)
-
-    def _preencher_informacoes(self, linhas):
-        self.info_table.setRowCount(len(linhas))
-        for linha, (rotulo, detalhe) in enumerate(linhas):
-            self.info_table.setItem(linha, 0, QTableWidgetItem(rotulo))
-            self.info_table.setItem(linha, 1, QTableWidgetItem(detalhe))
+            for coluna, valor in enumerate(valores):
+                item = QTableWidgetItem(valor)
+                if coluna:
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                    )
+                self.comparacao_table.setItem(linha, coluna, item)
+        # Altura exata das linhas: a comparação aparece inteira, sem rolagem.
+        cabecalho = self.comparacao_table.horizontalHeader()
+        altura_cabecalho = cabecalho.sizeHint().height() if cabecalho else 0
+        self.comparacao_table.setFixedHeight(
+            altura_cabecalho
+            + len(linhas) * ALTURA_LINHA_COMPARACAO
+            + 2 * self.comparacao_table.frameWidth()
+        )
 
     def _verificacao_erro(self, mensagem_erro):
         """Chamado quando ocorre erro na verificação"""
-        self.progress_container.setVisible(False)
-        self.btn_verify.setEnabled(True)
+        self.backup_info = None
+        self._mostrar_detalhes(False)
+        self._mostrar_status(f"Não foi possível verificar: {mensagem_erro}", "erro")
+        self._atualizar_botao_restaurar()
 
-        self._preencher_informacoes([("Erro", mensagem_erro)])
-        self.resumo_label.setText("0 tabelas · 0 registros · 1 erro · —")
-        self.status_label.setText(f"Erro na verificação: {mensagem_erro}")
-        definir_estado_visual(self.status_label, "erro")
+    def _atualizar_botao_restaurar(self, *_args) -> None:
+        ocupado = self.restore_thread is not None and self.restore_thread.isRunning()
+        valido = bool(self.backup_info and self.backup_info.get("is_valid"))
+        self.btn_restore.setEnabled(
+            valido and self.confirmacao.isChecked() and not ocupado
+        )
 
     def _iniciar_restauracao(self):
         """Inicia o processo de restauração"""
@@ -583,38 +732,20 @@ class RestoreBackupDialog(DialogBase):
             )
             return
 
-        # Confirmar restauração
-        reply = QMessageBox.warning(
-            self,
-            "CONFIRMAR RESTAURAÇÃO",
-            "ATENÇÃO: Esta ação irá SUBSTITUIR o banco de dados atual!\n\n"
-            "• Todos os dados atuais serão perdidos\n"
-            "• O sistema será fechado e a restauração ocorrerá na próxima abertura\n"
-            "• Um backup do estado atual será criado antes da restauração\n\n"
-            "Deseja continuar?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-
-        if reply != QMessageBox.StandardButton.Yes:
+        if not self.confirmacao.isChecked():
             return
 
-        # Desabilitar botões
-        self.btn_verify.setEnabled(False)
         self.btn_restore.setEnabled(False)
+        self.backups_lista.setEnabled(False)
+        self.btn_outro_arquivo.setEnabled(False)
+        self.confirmacao.setEnabled(False)
 
-        # Mostrar progresso
         self.progress_container.setVisible(True)
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
         self.progress_percent.setText("0%")
+        self._mostrar_status("Preparando o backup para a próxima abertura…", "acento")
 
-        self.status_label.setText(
-            "Preparando o backup para aplicação na próxima abertura..."
-        )
-        definir_estado_visual(self.status_label, "acento")
-
-        # Criar e iniciar thread de restauração
         self.restore_thread = RestoreBackupThread(
             self.backup_info["path"], self.current_db
         )
@@ -630,61 +761,50 @@ class RestoreBackupDialog(DialogBase):
         self.progress_bar.setValue(valor)
         self.progress_percent.setText(f"{valor}%")
 
-        # Atualizar mensagem de status
-        if valor < 30:
-            self.status_label.setText("Preparando restauração…")
-        elif valor < 60:
-            self.status_label.setText("Validando backup…")
-        elif valor < 90:
-            self.status_label.setText("Preparando restauração…")
-        else:
-            self.status_label.setText("Finalizando restauração…")
-
     def _restauracao_concluida(self, mensagem):
         """Chamado quando o backup foi preparado com sucesso."""
         if self.restore_thread is not None:
             self.restore_thread.wait()
         self.progress_bar.setValue(100)
         self.progress_percent.setText("100%")
-
-        self.status_label.setText(
-            f"{mensagem}\n\nO sistema será fechado; a restauração será aplicada "
-            "antes da próxima abertura."
+        self._mostrar_status(
+            f"{mensagem}. O PLUMA será fechado e a restauração aplicada na "
+            "próxima abertura.",
+            "sucesso",
         )
-        definir_estado_visual(self.status_label, "sucesso")
 
-        # Emitir sinal de restauração concluída
+        # O sistema principal trata o reinício.
         self.restore_completed.emit()
-
-        # Fechar o diálogo
         self.accept()
-
-        # O sistema principal deve tratar o reinício
 
     def _restauracao_erro(self, mensagem_erro):
         """Chamado quando ocorre erro na restauração"""
-        self.btn_verify.setEnabled(True)
-        self.btn_restore.setEnabled(True)
+        if self.restore_thread is not None:
+            self.restore_thread.wait()
         self.progress_container.setVisible(False)
-
-        self.status_label.setText(
-            f"Erro durante a restauração: {mensagem_erro}\n\n"
-            "A preparação falhou; nenhum dado atual foi substituído."
+        self.backups_lista.setEnabled(True)
+        self.btn_outro_arquivo.setEnabled(True)
+        self.confirmacao.setEnabled(True)
+        self._atualizar_botao_restaurar()
+        self._mostrar_status(
+            f"{mensagem_erro}. A preparação falhou; nenhum dado atual foi substituído.",
+            "erro",
         )
-        definir_estado_visual(self.status_label, "erro")
 
     def _pode_fechar(self):
         if self.restore_thread and self.restore_thread.isRunning():
             if hasattr(self, "status_label"):
-                self.status_label.setText(
-                    "Aguarde a conclusão da restauração antes de fechar esta janela."
+                self._mostrar_status(
+                    "Aguarde a conclusão da restauração antes de fechar esta janela.",
+                    "acento",
                 )
             return False
 
         if self.verify_thread and self.verify_thread.isRunning():
             if hasattr(self, "status_label"):
-                self.status_label.setText(
-                    "Aguarde a conclusão da verificação antes de fechar esta janela."
+                self._mostrar_status(
+                    "Aguarde a conclusão da verificação antes de fechar esta janela.",
+                    "acento",
                 )
             return False
 

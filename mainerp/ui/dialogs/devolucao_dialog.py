@@ -3,7 +3,7 @@
 from datetime import date
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtGui import QKeySequence, QShortcut, QTextCursor
 from PyQt6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
     QRadioButton,
     QTableWidget,
     QTableWidgetItem,
+    QTextEdit,
     QVBoxLayout,
 )
 
@@ -30,7 +31,7 @@ from mainerp.data.models.devolucao import (
 from mainerp.data.money import de_centavos
 from mainerp.domain.utils.devolucao_utils import dias_desde_venda
 from mainerp.domain.utils.helpers import (
-    UpperCaseSelectAllLineEdit,
+    aplicar_maiuscula_widget,
     formatar_data,
     formatar_moeda,
 )
@@ -46,6 +47,9 @@ from mainerp.ui.tabela import (
     configurar_interacao_listagem,
     fixar_altura_linhas,
 )
+
+LINHAS_OBSERVACAO = 2
+LIMITE_OBSERVACAO = 200
 
 # (título, largura; 0 = ocupa o espaço restante)
 COLUNAS = (
@@ -150,8 +154,7 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         formas_layout.addStretch()
         ressarcimento_layout.addLayout(formas_layout)
         ressarcimento_layout.addWidget(QLabel("Observação:"))
-        self.observacao = UpperCaseSelectAllLineEdit()
-        self.observacao.setMaxLength(200)
+        self.observacao = self._criar_campo_observacao()
         ressarcimento_layout.addWidget(self.observacao)
         layout.addWidget(ressarcimento)
 
@@ -168,6 +171,37 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         botoes.accepted.connect(self._confirmar)
         botoes.rejected.connect(self.reject)
         layout.addWidget(botoes)
+
+    def _criar_campo_observacao(self) -> QTextEdit:
+        """Campo de duas linhas: o texto quebra sozinho, sem aceitar Enter."""
+        campo = QTextEdit()
+        campo.setAcceptRichText(False)
+        campo.setTabChangesFocus(True)
+        campo.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
+        # Maiúsculas e quebras de linha viram espaço, como nas outras observações.
+        aplicar_maiuscula_widget(campo)
+        campo.textChanged.connect(lambda: self._limitar_observacao(campo))
+        campo.ensurePolished()
+        documento = campo.document()
+        margem_texto = round(documento.documentMargin()) if documento else 0
+        margens = campo.contentsMargins()
+        campo.setFixedHeight(
+            LINHAS_OBSERVACAO * campo.fontMetrics().lineSpacing()
+            + 2 * margem_texto
+            + margens.top()
+            + margens.bottom()
+        )
+        return campo
+
+    @staticmethod
+    def _limitar_observacao(campo: QTextEdit) -> None:
+        texto = campo.toPlainText()
+        if len(texto) <= LIMITE_OBSERVACAO:
+            return
+        campo.blockSignals(True)
+        campo.setPlainText(texto[:LIMITE_OBSERVACAO])
+        campo.moveCursor(QTextCursor.MoveOperation.End)
+        campo.blockSignals(False)
 
     def _criar_acoes_itens(self) -> QHBoxLayout:
         acoes = QHBoxLayout()
@@ -394,7 +428,7 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
 
         try:
             self.devolucao_id = Devolucao.registrar(
-                self.venda.id, quantidades, forma, self.observacao.text()
+                self.venda.id, quantidades, forma, self.observacao.toPlainText().strip()
             )
         except ErroERP as erro:
             QMessageBox.warning(self, "Devolução não registrada", str(erro))

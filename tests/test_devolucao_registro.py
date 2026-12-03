@@ -808,3 +808,25 @@ def test_dialogo_registra_devolucao_com_vale(banco, app, monkeypatch):
     assert dialogo.devolucao_id is not None
     assert Devolucao.saldo_vales_cliente(7) == 9400
     dialogo.deleteLater()
+
+
+def test_campo_de_observacao_tem_duas_linhas(banco, app) -> None:
+    from mainerp.ui.dialogs import devolucao_dialog
+
+    _venda(banco)
+    dialogo = devolucao_dialog.DevolucaoDialog(_venda_namespace(), "Maria")
+    dialogo.show()
+    app.processEvents()
+    campo = dialogo.observacao
+    linha = campo.fontMetrics().lineSpacing()
+    area_texto = campo.viewport()
+    assert area_texto is not None
+
+    assert 2 * linha <= area_texto.height() < 3 * linha
+    assert campo.tabChangesFocus()
+
+    campo.setPlainText("troca\nde tamanho")
+    assert campo.toPlainText() == "TROCA DE TAMANHO"
+    campo.setPlainText("x" * 250)
+    assert len(campo.toPlainText()) == 200
+    dialogo.close()
