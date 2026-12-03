@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Relatório de produtos no padrão novo (Fase C3)
+
+- `print_produto.py` no formato dos demais: `buscar_dados_relatorio_produtos` (`DadosRelatorioProdutos`/`LinhaProduto`, em centavos), `desenhar_relatorio_produtos` e a fachada `PrintProduto.gerar_relatorio_com_filtros`, com a assinatura usada por `ProdutoView`.
+- O SQL saiu do módulo: o fornecedor vem de `Produto.buscar_todos` (que já traz o nome pelo `LEFT JOIN`), no lugar de uma consulta por produto (`_get_fornecedor_por_id`). Removidos `gerar_relatorio_produtos` (só usado pela fachada), `calcular_lucro_percentual`, `calcular_markup_percentual`, `calcular_valor_estoque` e os métodos de título e filtros; `ProdutoUtils` (tela) não muda.
+- Decisões do usuário (2026-12-03): tirar lucro e markup dos relatórios (a coluna "Lucro %" saiu; a tela continua com as suas colunas); gerar o PDF com o aviso quando nenhum produto passa nos filtros (antes devolvia `None` e o visualizador mostrava falha); ordenar por nome com `chave_alfabetica`, como a tela. E, sobre a orientação: "o que for necessário, faça em paisagem". Em retrato, as dez colunas exigiam quebrar nome e fornecedor em várias linhas (protótipo descartado); o relatório usa `paisagem=True`.
+- Outras mudanças visíveis: quadro de filtros (situação, estoque e ordenação), subtítulo com a situação e o estoque, "Valor em estoque" em formato brasileiro (antes "R$ 1234.56"), linha de total com peças e valor em estoque, Totais com quantidade de produtos, peças e valor em estoque (custo).
+- Validação: banco fictício com 18 produtos acrescentados (inativos, sem estoque, custo zero, sem fornecedor, nomes acentuados e longos). Comparação com o código anterior (Git) em 90 combinações de estoque, situação, campo e direção de ordenação: mesma seleção, valores e fornecedor; mesma ordem exceto em 8 ordenações por nome (diferença só nos acentos, conferida); 10 combinações sem produtos, que antes não geravam o PDF. `test_relatorio_produtos.py` (11 testes).
+
 ### Relatório de recebimentos no padrão novo (Fase C3)
 
 - `print_relat_recebimento.py` no formato dos demais: `buscar_dados_relatorio_recebimentos` (`DadosRelatorioRecebimentos`/`LinhaRecebimento`, em centavos), `desenhar_relatorio_recebimentos` e a fachada `PrintRelatRecebimento.gerar_relatorio`, que agora devolve `None` em caso de erro (antes levantava `ErroERP`; `mostrar_pdf` explica a falha). O quarto parâmetro passou de `cliente_id` (a tela sempre mandava `None`) para `cliente_busca`, o texto do filtro de cliente.

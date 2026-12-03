@@ -19,7 +19,7 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 | 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 retrato, no padrão (C3) | Proporcional | Linha de total, seção Totais e Observações |
 | 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
-| 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem | 30×30 | Linha TOTAL do valor em estoque e resumo |
+| 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 
 Ctrl+P é Imprimir em Vendas, Pedidos, Condicionais e Devoluções e Relatório em Produtos e
 Recebimentos; os relatórios de Vendas, Pedidos e Condicionais não têm atalho.
@@ -66,7 +66,8 @@ Cada módulo migrado separa dados e desenho:
   `None` em caso de erro, registrado no log.
 
 Migrados: relatórios de vendas (`print_relat_venda`), de pedidos (`print_relat_pedido`), de
-condicionais (`print_relat_condicional`) e de recebimentos (`print_relat_recebimento`).
+condicionais (`print_relat_condicional`), de recebimentos (`print_relat_recebimento`) e de
+produtos (`print_produto`, em paisagem: dez colunas com nome e fornecedor longos).
 A comparação de cada migração usa o banco fictício: o mesmo PDF antes e depois e a mesma
 seleção de registros em todas as combinações de filtros.
 
