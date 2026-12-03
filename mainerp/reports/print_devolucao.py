@@ -192,6 +192,19 @@ class PrintDevolucao:
             vale_id = dados.get("vale_id")
             if vale_id:
                 resumo.append(["Vale-troca", f"Nº {vale_id}"])
+                valor_vale = dados.get("valor_vale_centavos") or 0
+                forma = dados["forma_ressarcimento"]
+                if forma and forma != "Vale-troca":
+                    resumo[3] = ["Forma de ressarcimento", f"Vale-troca + {forma}"]
+                    resumo.extend(
+                        [
+                            ["Em vale-troca", _moeda(valor_vale)],
+                            [
+                                f"Em {forma}",
+                                _moeda(dados["valor_ressarcido_centavos"] - valor_vale),
+                            ],
+                        ]
+                    )
             tabela_resumo = Table(resumo, colWidths=[90 * mm, 90 * mm])
             tabela_resumo.setStyle(
                 TableStyle(

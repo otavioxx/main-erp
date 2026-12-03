@@ -20,6 +20,8 @@ As alterações são organizadas nas categorias:
 - Ressarcimento da devolução em vale-troca, emitido em nome do cliente da venda. O comprovante mostra o número do vale; o vale não tem validade e não é convertido em dinheiro.
 - Uso do vale-troca no pagamento da venda: a tela mostra o saldo do cliente, o valor a usar e o restante, pago pela forma escolhida. No crediário, o vale reduz o valor financiado. Venda paga só com vale aparece com a forma "Vale-troca".
 - Venda paga com vale-troca não pode ser excluída nem alterada; para desfazê-la, registre a devolução dos itens.
+- Na devolução de uma venda paga com vale-troca, a parte paga com vale volta como vale; só o restante pode ser ressarcido em dinheiro, Pix ou cartão. O comprovante e a tela Devoluções mostram as duas partes.
+- No cadastro de clientes, o quadro "Em aberto" mostra as parcelas e os vales-troca em aberto do cliente, com os totais.
 - Tela Devoluções, com consulta por período e cliente e reimpressão do comprovante.
 - Prazo de devolução configurável em Configurações. Após o prazo, o sistema pede confirmação antes de registrar a devolução.
 

@@ -316,6 +316,200 @@ def test_devolucao_no_crediario_conta_o_vale_como_valor_pago(banco):
     assert simulacao.valor_ressarcir_centavos == 3000
 
 
+def _venda_com_vale(
+    banco: Database, forma: str, vale: float, itens: tuple[int, ...] = (4000, 6000)
+) -> tuple[int, list[int]]:
+    """Venda à vista de R$ 100,00 paga em parte (ou toda) com vale."""
+    venda_id = Venda(
+        cliente_id=7,
+        total=sum(itens) / 100,
+        forma_pagamento=forma,
+        status="concluida",
+        valor_vale=vale,
+    ).salvar()
+    ids = []
+    with banco.transacao() as cursor:
+        for indice, preco in enumerate(itens, 1):
+            cursor.execute(
+                "INSERT OR IGNORE INTO produtos (id, nome, estoque) VALUES (?, ?, 5)",
+                (indice, f"Produto {indice}"),
+            )
+            cursor.execute(
+                "INSERT INTO itens_venda (venda_id, produto_id, quantidade, "
+                "preco_unitario_centavos) VALUES (?, ?, 1, ?)",
+                (venda_id, indice, preco),
+            )
+            ids.append(cursor.lastrowid)
+    return venda_id, ids
+
+
+def _ressarcimento(banco: Database, devolucao_id: int) -> tuple:
+    return (
+        banco.get_connection()
+        .execute(
+            "SELECT valor_ressarcido_centavos, forma_ressarcimento "
+            "FROM devolucoes WHERE id = ?",
+            (devolucao_id,),
+        )
+        .fetchone()
+    )
+
+
+def test_devolucao_de_venda_paga_com_vale_devolve_essa_parte_em_vale(banco):
+    _vale(banco, 7, 3000)
+    venda_id, (item_a, item_b) = _venda_com_vale(banco, "Pix", 30.0)
+
+    simulacao = Devolucao.simular(venda_id, {item_a: 1, item_b: 1})
+    assert simulacao.valor_ressarcir_centavos == 10000
+    assert simulacao.valor_vale_obrigatorio_centavos == 3000
+    assert simulacao.valor_livre_centavos == 7000
+
+    devolucao_id = Devolucao.registrar(venda_id, {item_a: 1, item_b: 1}, "Pix")
+
+    assert _ressarcimento(banco, devolucao_id) == (10000, "Pix")
+    dados = Devolucao.dados_comprovante(devolucao_id)
+    assert dados["valor_vale_centavos"] == 3000
+    assert ValeTroca.saldo_cliente(7) == 3000
+    hoje = date.today()
+    assert Devolucao.listar(hoje, hoje)[0][5] == "Vale-troca + Pix"
+
+
+def test_devolucoes_parciais_devolvem_o_vale_primeiro_e_uma_so_vez(banco):
+    _vale(banco, 7, 3000)
+    venda_id, (item_a, item_b) = _venda_com_vale(banco, "Dinheiro", 30.0)
+
+    primeira = Devolucao.registrar(venda_id, {item_a: 1}, "Dinheiro")
+    segunda = Devolucao.registrar(venda_id, {item_b: 1}, "Dinheiro")
+
+    assert Devolucao.dados_comprovante(primeira)["valor_vale_centavos"] == 3000
+    assert Devolucao.dados_comprovante(segunda)["vale_id"] is None
+    assert _ressarcimento(banco, segunda) == (6000, "Dinheiro")
+    assert ValeTroca.saldo_cliente(7) == 3000
+
+
+def test_parte_livre_tambem_pode_voltar_em_vale(banco):
+    _vale(banco, 7, 3000)
+    venda_id, (item_a, item_b) = _venda_com_vale(banco, "Pix", 30.0)
+
+    devolucao_id = Devolucao.registrar(venda_id, {item_a: 1, item_b: 1}, "Vale-troca")
+
+    assert _ressarcimento(banco, devolucao_id) == (10000, "Vale-troca")
+    assert ValeTroca.saldo_cliente(7) == 10000
+    hoje = date.today()
+    assert Devolucao.listar(hoje, hoje)[0][5] == "Vale-troca"
+
+
+@pytest.mark.parametrize("forma", ["Pix", None])
+def test_venda_paga_so_com_vale_e_ressarcida_so_em_vale(banco, forma):
+    _vale(banco, 7, 10000)
+    venda_id, (item_a, _item_b) = _venda_com_vale(banco, "Vale-troca", 100.0)
+
+    devolucao_id = Devolucao.registrar(venda_id, {item_a: 1}, forma)
+
+    assert _ressarcimento(banco, devolucao_id) == (4000, "Vale-troca")
+    assert ValeTroca.saldo_cliente(7) == 4000
+
+
+def test_devolucao_no_crediario_com_vale_ressarce_em_vale(banco):
+    _vale(banco, 7, 3000)
+    venda_id = Venda(
+        cliente_id=7,
+        total=100.0,
+        forma_pagamento="Crediario",
+        status="parcelada",
+        parcelas=1,
+        valor_financiado=70.0,
+        valor_vale=30.0,
+    ).salvar()
+    with banco.transacao() as cursor:
+        cursor.execute(
+            "INSERT INTO itens_venda (id, venda_id, produto_id, quantidade, "
+            "preco_unitario_centavos) VALUES (1, ?, 1, 1, 10000)",
+            (venda_id,),
+        )
+        cursor.execute(
+            "INSERT INTO duplicatas (venda_id, cliente_id, numero_parcela, status, "
+            "valor_parcela_centavos, data_vencimento) "
+            "VALUES (?, 7, 1, 'aberto', 7000, ?)",
+            (venda_id, date.today() + timedelta(days=30)),
+        )
+
+    devolucao_id = Devolucao.registrar(venda_id, {1: 1}, None)
+
+    assert _ressarcimento(banco, devolucao_id) == (3000, "Vale-troca")
+    assert ValeTroca.saldo_cliente(7) == 3000
+
+
+def test_dialogo_com_ressarcimento_todo_em_vale_trava_a_forma(banco, app, monkeypatch):
+    from types import SimpleNamespace
+
+    from PyQt6.QtWidgets import QMessageBox
+
+    from mainerp.ui.dialogs import devolucao_dialog
+
+    _vale(banco, 7, 10000)
+    venda_id, _itens = _venda_com_vale(banco, "Vale-troca", 100.0)
+    mensagens = []
+    monkeypatch.setattr(
+        devolucao_dialog.QMessageBox,
+        "question",
+        lambda *args, **kwargs: (
+            mensagens.append(args[2]) or QMessageBox.StandardButton.Yes
+        ),
+    )
+    venda = SimpleNamespace(
+        id=venda_id, data_venda=date.today(), forma_pagamento="Vale-troca", total=100.0
+    )
+    dialogo = devolucao_dialog.DevolucaoDialog(venda, "Maria")
+    dialogo.definir_quantidade(0, 1)
+
+    assert not any(botao.isEnabled() for botao in dialogo.formas.buttons())
+    assert dialogo.forma_ressarcimento() == "Vale-troca"
+    assert "R$ 40,00 em vale-troca, pago com vale" in dialogo.resumo_label.text()
+    dialogo._confirmar()
+
+    assert "A ressarcir: R$ 40,00 em Vale-troca" in mensagens[0]
+    assert dialogo.devolucao_id is not None
+    assert ValeTroca.saldo_cliente(7) == 4000
+    dialogo.deleteLater()
+
+
+def test_dialogo_com_parte_em_vale_mostra_as_duas_formas(banco, app, monkeypatch):
+    from types import SimpleNamespace
+
+    from PyQt6.QtWidgets import QMessageBox
+
+    from mainerp.ui.dialogs import devolucao_dialog
+
+    _vale(banco, 7, 3000)
+    venda_id, _itens = _venda_com_vale(banco, "Pix", 30.0)
+    mensagens = []
+    monkeypatch.setattr(
+        devolucao_dialog.QMessageBox,
+        "question",
+        lambda *args, **kwargs: (
+            mensagens.append(args[2]) or QMessageBox.StandardButton.Yes
+        ),
+    )
+    venda = SimpleNamespace(
+        id=venda_id, data_venda=date.today(), forma_pagamento="Pix", total=100.0
+    )
+    dialogo = devolucao_dialog.DevolucaoDialog(venda, "Maria")
+    dialogo.definir_quantidade(0, 1)
+    dialogo.definir_quantidade(1, 1)
+    formas = {botao.text(): botao for botao in dialogo.formas.buttons()}
+    assert all(botao.isEnabled() for botao in formas.values())
+    formas["Pix"].setChecked(True)
+    dialogo._confirmar()
+
+    assert (
+        "A ressarcir: R$ 30,00 em Vale-troca (parte paga com vale) e R$ 70,00 em Pix"
+        in mensagens[0]
+    )
+    assert dialogo.devolucao_id is not None
+    dialogo.deleteLater()
+
+
 def _dialogo(monkeypatch, saldo: int, total: float = 100.0):
     from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
 
@@ -385,4 +579,148 @@ def test_pagamento_coberto_pelo_vale_usa_forma_vale_troca(monkeypatch):
     assert dados["valor_vale"] == 100
     assert dados["parcelas"] == 1
     assert dados["valor_entrada"] == 0
+    dialogo.deleteLater()
+
+
+def test_comprovante_com_ressarcimento_em_vale_e_pix(banco, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from mainerp.reports import print_devolucao
+
+    _vale(banco, 7, 3000)
+    venda_id, (item_a, item_b) = _venda_com_vale(banco, "Pix", 30.0)
+    devolucao_id = Devolucao.registrar(venda_id, {item_a: 1, item_b: 1}, "Pix")
+    monkeypatch.setattr(
+        print_devolucao.Empresa,
+        "buscar",
+        staticmethod(lambda: SimpleNamespace(nome="Loja", cnpj="", logo=None)),
+    )
+    tabelas = []
+    criar_tabela = print_devolucao.Table
+
+    def registrar_tabela(dados, *args, **kwargs):
+        tabelas.append(dados)
+        return criar_tabela(dados, *args, **kwargs)
+
+    monkeypatch.setattr(print_devolucao, "Table", registrar_tabela)
+
+    arquivo = print_devolucao.PrintDevolucao.gerar_comprovante(
+        devolucao_id, str(tmp_path / "relatorios")
+    )
+
+    with open(arquivo, "rb") as pdf:
+        assert pdf.read().startswith(b"%PDF")
+    linhas = [linha for dados in tabelas for linha in dados]
+    assert ["Forma de ressarcimento", "Vale-troca + Pix"] in linhas
+    assert ["Em vale-troca", "R$ 30,00"] in linhas
+    assert ["Em Pix", "R$ 70,00"] in linhas
+
+
+def test_vales_em_aberto_lista_so_os_com_saldo_do_mais_antigo(banco):
+    novo = _vale(banco, 7, 5000)
+    antigo = _vale(banco, 7, 3000, dias_atras=10)
+    _vale(banco, 8, 9000)
+    venda_id = _venda_vazia(banco)
+    with banco.transacao() as cursor:
+        ValeTroca.usar(cursor, 7, venda_id, 3000)
+
+    vales = ValeTroca.vales_em_aberto(7)
+
+    assert [(vale[0], vale[3]) for vale in vales] == [(novo, 5000)]
+    assert antigo not in [vale[0] for vale in vales]
+
+
+def _texto(tabela, linha: int, coluna: int) -> str:
+    item = tabela.item(linha, coluna)
+    assert item is not None
+    return item.text()
+
+
+def test_cadastro_de_cliente_mostra_parcelas_e_vales_em_aberto(banco, app, monkeypatch):
+    from PyQt6.QtWidgets import QLabel, QTableWidget
+
+    from mainerp.data.models.cliente import Cliente
+    from mainerp.ui.views.cliente_view import ClienteDialog
+
+    monkeypatch.setattr("mainerp.data.models.duplicata.obter_database", lambda: banco)
+    vale_id = _vale(banco, 7, 9400)
+    venda_id = _venda_vazia(banco)
+    with banco.transacao() as cursor:
+        cursor.executemany(
+            "INSERT INTO duplicatas (venda_id, cliente_id, numero_parcela, status, "
+            "valor_parcela_centavos, data_vencimento) VALUES (?, 7, ?, ?, ?, ?)",
+            [
+                (venda_id, 2, "aberto", 5000, "2027-02-01"),
+                (venda_id, 1, "aberto", 5001, "2027-01-01"),
+                (venda_id, 3, "cancelado", 5000, "2027-03-01"),
+            ],
+        )
+
+    dialogo = ClienteDialog(None, Cliente(id=7, nome="MARIA"))
+    abas = dialogo.abas_em_aberto
+
+    assert [abas.tabText(i) for i in range(abas.count())] == [
+        "Parcelas (2)",
+        "Vales (1)",
+    ]
+    parcelas = abas.widget(0)
+    assert parcelas is not None
+    tabela = parcelas.findChild(QTableWidget)
+    assert tabela is not None
+    assert [_texto(tabela, 0, c) for c in range(4)] == [
+        str(venda_id),
+        "1",
+        "01/01/2027",
+        "R$ 50,01",
+    ]
+    textos = [rotulo.text() for rotulo in parcelas.findChildren(QLabel)]
+    assert "Total em aberto: R$ 100,01" in textos
+    vales = abas.widget(1)
+    assert vales is not None
+    tabela_vales = vales.findChild(QTableWidget)
+    assert tabela_vales is not None
+    assert _texto(tabela_vales, 0, 0) == str(vale_id)
+    assert _texto(tabela_vales, 0, 3) == "R$ 94,00"
+    assert "Saldo em vales: R$ 94,00" in [
+        rotulo.text() for rotulo in vales.findChildren(QLabel)
+    ]
+    dialogo.deleteLater()
+
+
+def test_cadastro_de_cliente_sem_pendencias_e_cliente_novo(banco, app, monkeypatch):
+    from PyQt6.QtWidgets import QLabel
+
+    from mainerp.data.models.cliente import Cliente
+    from mainerp.ui.views.cliente_view import ClienteDialog
+
+    monkeypatch.setattr("mainerp.data.models.duplicata.obter_database", lambda: banco)
+    dialogo = ClienteDialog(None, Cliente(id=7, nome="MARIA"))
+    textos = [rotulo.text() for rotulo in dialogo.grupo_em_aberto.findChildren(QLabel)]
+    assert "Nenhuma parcela em aberto." in textos
+    assert "Nenhum vale-troca em aberto." in textos
+    dialogo.deleteLater()
+
+    novo = ClienteDialog()
+    assert not hasattr(novo, "grupo_em_aberto")
+    novo.deleteLater()
+
+
+def test_cadastro_de_cliente_avisa_falha_ao_carregar(banco, app, monkeypatch):
+    from PyQt6.QtWidgets import QLabel
+
+    from mainerp.data.models.cliente import Cliente
+    from mainerp.ui.views import cliente_view
+
+    def falhar(_cliente_id):
+        raise RuntimeError("banco indisponível")
+
+    monkeypatch.setattr(cliente_view.Duplicata, "buscar_por_cliente", falhar)
+    monkeypatch.setattr(cliente_view, "registrar_excecao", lambda *_args: None)
+
+    dialogo = cliente_view.ClienteDialog(None, Cliente(id=7, nome="MARIA"))
+
+    assert dialogo.abas_em_aberto.isHidden()
+    assert "Não foi possível carregar as parcelas e os vales." in [
+        rotulo.text() for rotulo in dialogo.grupo_em_aberto.findChildren(QLabel)
+    ]
     dialogo.deleteLater()

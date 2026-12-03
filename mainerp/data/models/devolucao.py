@@ -54,6 +54,14 @@ class SimulacaoDevolucao(NamedTuple):
     ajustes_parcelas: list[AjusteParcela]
     valor_abatido_centavos: int
     valor_ressarcir_centavos: int
+    # Parte do ressarcimento que volta obrigatoriamente como vale-troca,
+    # porque a venda foi paga com vale.
+    valor_vale_obrigatorio_centavos: int = 0
+
+    @property
+    def valor_livre_centavos(self) -> int:
+        """Parte do ressarcimento que pode ser paga na forma escolhida."""
+        return self.valor_ressarcir_centavos - self.valor_vale_obrigatorio_centavos
 
 
 class Devolucao:
@@ -71,20 +79,28 @@ class Devolucao:
 
         No crediário, reduz as parcelas em aberto das últimas para as primeiras;
         as zeradas passam a ``cancelado``. Com ressarcimento em vale-troca, emite
-        o vale para o cliente da venda. Tudo é gravado na mesma transação: se
-        qualquer etapa falhar, nada é alterado.
+        o vale para o cliente da venda. Se a venda foi paga com vale, essa parte
+        volta sempre como vale, e só o restante segue a forma escolhida. Tudo é
+        gravado na mesma transação: se qualquer etapa falhar, nada é alterado.
         """
         with obter_database().transacao() as cursor:
             simulacao = Devolucao._simular(cursor, venda_id, quantidades)
             ressarcir = simulacao.valor_ressarcir_centavos
             if (
-                ressarcir > 0
+                simulacao.valor_livre_centavos > 0
                 and forma_ressarcimento not in Devolucao.FORMAS_RESSARCIMENTO
             ):
                 raise ErroERP(
                     "Forma de ressarcimento inválida. "
                     "Use Dinheiro, Pix, Cartão ou Vale-troca."
                 )
+            if ressarcir > 0 and simulacao.valor_livre_centavos == 0:
+                forma_ressarcimento = Devolucao.FORMA_VALE
+            valor_vale = (
+                ressarcir
+                if forma_ressarcimento == Devolucao.FORMA_VALE
+                else simulacao.valor_vale_obrigatorio_centavos
+            )
 
             cursor.execute(
                 """
@@ -169,8 +185,8 @@ class Devolucao:
                 )
                 if cursor.rowcount != 1:
                     raise ErroERP("Produto da devolução não encontrado.")
-            if ressarcir > 0 and forma_ressarcimento == Devolucao.FORMA_VALE:
-                ValeTroca.emitir(cursor, simulacao.cliente_id, devolucao_id, ressarcir)
+            if valor_vale > 0:
+                ValeTroca.emitir(cursor, simulacao.cliente_id, devolucao_id, valor_vale)
             return devolucao_id
 
     @staticmethod
@@ -178,6 +194,8 @@ class Devolucao:
         """Lista devoluções no período (datas ``date``), da mais recente.
 
         Cada linha: id, data, venda, cliente, valor em centavos, ressarcimento.
+        Quando parte do ressarcimento foi em vale-troca e o restante em outra
+        forma, o ressarcimento aparece como "Vale-troca + <forma>".
         """
         condicoes, parametros = [], []
         if data_inicio:
@@ -191,9 +209,14 @@ class Devolucao:
             cursor.execute(
                 f"""
                 SELECT d.id, d.data_devolucao, d.venda_id, COALESCE(c.nome, ''),
-                       d.valor_total_centavos, d.forma_ressarcimento
+                       d.valor_total_centavos,
+                       CASE WHEN vt.id IS NOT NULL
+                                 AND d.forma_ressarcimento <> '{FORMA_VALE}'
+                            THEN '{FORMA_VALE} + ' || d.forma_ressarcimento
+                            ELSE d.forma_ressarcimento END
                 FROM devolucoes d
                 LEFT JOIN clientes c ON c.id = d.cliente_id
+                LEFT JOIN vales_troca vt ON vt.devolucao_id = d.id
                 {filtro}
                 ORDER BY d.data_devolucao DESC, d.id DESC
                 """,
@@ -210,7 +233,10 @@ class Devolucao:
                 SELECT d.id, d.data_devolucao, d.venda_id, v.data_venda,
                        COALESCE(c.nome, ''), c.cpf_cnpj, d.valor_total_centavos,
                        d.valor_abatido_centavos, d.valor_ressarcido_centavos,
-                       d.forma_ressarcimento, d.observacao, vt.id
+                       d.forma_ressarcimento, d.observacao, vt.id,
+                       (SELECT COALESCE(SUM(m.valor_centavos), 0)
+                          FROM movimentos_vale m
+                         WHERE m.vale_id = vt.id AND m.tipo = 'emissao')
                 FROM devolucoes d
                 LEFT JOIN vendas v ON v.id = d.venda_id
                 LEFT JOIN clientes c ON c.id = d.cliente_id
@@ -256,6 +282,7 @@ class Devolucao:
             "forma_ressarcimento",
             "observacao",
             "vale_id",
+            "valor_vale_centavos",
         )
         return dict(zip(chaves, linha, strict=True)) | {
             "itens": itens,
@@ -403,6 +430,11 @@ class Devolucao:
             sum(parcela[3] for parcela in parcelas),
         )
         ajustes, _excedente = planejar_abatimento(parcelas, abatido)
+        vale_pendente = max(
+            0,
+            ValeTroca.valor_usado_na_venda(cursor, venda_id)
+            - ValeTroca.emitido_em_devolucoes_da_venda(cursor, venda_id),
+        )
         return SimulacaoDevolucao(
             venda_id=venda_id,
             cliente_id=cliente_id,
@@ -411,6 +443,7 @@ class Devolucao:
             ajustes_parcelas=ajustes,
             valor_abatido_centavos=abatido,
             valor_ressarcir_centavos=ressarcir,
+            valor_vale_obrigatorio_centavos=min(ressarcir, vale_pendente),
         )
 
     @staticmethod
