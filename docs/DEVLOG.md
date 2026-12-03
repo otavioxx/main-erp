@@ -2,6 +2,10 @@
 
 ## 2026-12-03
 
+### Área da logo quadrada em Configurações
+
+- A área de pré-visualização do cartão Logo passou de 160×90 para 120×120 (`LOGO_LADO`). A imagem continua reduzida sem distorção (`KeepAspectRatio`), com 5 px de folga em cada lado. Sem entrada no CHANGELOG: a tela redesenhada ainda não foi publicada.
+
 ### Foco da barra lateral com contorno contínuo
 
 - Pedido do usuário: o item da barra lateral com foco (o último clicado, que normalmente é o selecionado) tinha contorno tracejado. `QPushButton[class="nav-button"]:focus` passou a usar borda `solid` de 1 px em `nav_indicator`; a seleção continua marcada pelo fundo `nav_active` e pela faixa de 3 px à esquerda. `docs/identidade_visual.md` atualizado.

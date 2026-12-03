@@ -74,7 +74,8 @@ UFS = (
     "TO",
 )
 
-LOGO_LARGURA, LOGO_ALTURA = 160, 90
+# Área quadrada da logo; a imagem é reduzida sem distorcer.
+LOGO_LADO = 120
 AJUDA_ENDERECO_ANTIGO = (
     "O endereço cadastrado antes foi colocado em Logradouro. "
     "Separe número, bairro, cidade e CEP nos campos certos e salve."
@@ -279,7 +280,7 @@ class ConfigView(QWidget):
         linha.setSpacing(12)
 
         self.logo_label = QLabel()
-        self.logo_label.setFixedSize(LOGO_LARGURA, LOGO_ALTURA)
+        self.logo_label.setFixedSize(LOGO_LADO, LOGO_LADO)
         self.logo_label.setProperty("estiloVisual", "configuracao-logo")
         self.logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.logo_label.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -558,8 +559,8 @@ class ConfigView(QWidget):
         else:
             self.logo_label.setPixmap(
                 pixmap.scaled(
-                    LOGO_LARGURA - 10,
-                    LOGO_ALTURA - 10,
+                    LOGO_LADO - 10,
+                    LOGO_LADO - 10,
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation,
                 )

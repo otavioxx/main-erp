@@ -213,6 +213,7 @@ def test_logo_mostra_troca_e_remove(
 ) -> None:
     tela = _tela(ambiente)
     assert tela.logo_label.text() == "Sem logo"
+    assert tela.logo_label.width() == tela.logo_label.height()
     assert not tela.btn_remover_logo.isEnabled()
 
     arquivo = tmp_path / "logo.png"
