@@ -30,7 +30,7 @@ from mainerp.data.database import obter_database
 from mainerp.ui.dialog_base import DialogBase
 from mainerp.ui.dialogs.backup_dialog import ultimo_backup
 from mainerp.ui.icones import icone
-from mainerp.ui.splash_pluma import pixmap_simbolo
+from mainerp.ui.splash_pluma import pixmap_simbolo, pixmap_simbolo_navegacao
 from mainerp.ui.styles import cores_ativas
 
 logger = logging.getLogger(__name__)
@@ -196,6 +196,33 @@ def registrar_novidades_lidas(marcador: Path) -> None:
             temporario.unlink()
 
 
+# Categoria do CHANGELOG -> etiqueta no singular e no plural.
+CATEGORIAS_RESUMO = (
+    ("Adicionado", "novidade", "novidades"),
+    ("Alterado", "melhoria", "melhorias"),
+    ("Corrigido", "correção", "correções"),
+)
+TAMANHO_SIMBOLO_NOVIDADES = 52
+
+
+def resumir_novidades(notas: str) -> list[str]:
+    """Etiquetas como '1 novidade', '10 melhorias', somando todas as versões."""
+    contagem = {categoria: 0 for categoria, _um, _varios in CATEGORIAS_RESUMO}
+    categoria: str | None = None
+    for linha in notas.splitlines():
+        if linha.startswith("### "):
+            categoria = linha[4:].strip()
+        elif linha.startswith("## "):
+            categoria = None
+        elif categoria in contagem and linha.startswith("- "):
+            contagem[categoria] += 1
+    return [
+        f"{contagem[categoria]} {um if contagem[categoria] == 1 else varios}"
+        for categoria, um, varios in CATEGORIAS_RESUMO
+        if contagem[categoria]
+    ]
+
+
 class NovidadesDialog(DialogBase):
     """Exibe as alterações incluídas em uma atualização."""
 
@@ -208,20 +235,21 @@ class NovidadesDialog(DialogBase):
         super().__init__(parent)
 
         self.setWindowTitle("Novidades da atualização")
-        self.setFixedSize(650, 500)
+        self.setFixedSize(650, 540)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+        layout.addWidget(self._criar_cabecalho(versao, resumir_novidades(notas)))
 
-        layout.addWidget(QLabel(f"<h2>PLUMA atualizado para a versão {versao}</h2>"))
-
-        descricao = QLabel("Confira as novidades incluídas nesta atualização.")
-        descricao.setWordWrap(True)
-        layout.addWidget(descricao)
+        corpo = QVBoxLayout()
+        corpo.setContentsMargins(16, 0, 16, 16)
+        layout.addLayout(corpo, 1)
 
         self.novidades = QTextBrowser()
         self.novidades.setOpenExternalLinks(False)
         self.novidades.setMarkdown(notas)
-        layout.addWidget(self.novidades, 1)
+        corpo.addWidget(self.novidades, 1)
 
         botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
 
@@ -231,7 +259,49 @@ class NovidadesDialog(DialogBase):
 
         botoes.rejected.connect(self.reject)
         botoes.accepted.connect(self.accept)
-        layout.addWidget(botoes)
+        corpo.addWidget(botoes)
+
+    def _criar_cabecalho(self, versao: str, etiquetas: list[str]) -> QFrame:
+        """Faixa da marca: símbolo, mensagem positiva, versão e resumo."""
+        faixa = QFrame()
+        faixa.setProperty("class", "novidades-faixa")
+        linha = QHBoxLayout(faixa)
+        linha.setContentsMargins(24, 18, 24, 18)
+        linha.setSpacing(16)
+
+        simbolo = QLabel()
+        simbolo.setProperty("class", "novidades-simbolo")
+        simbolo.setPixmap(
+            pixmap_simbolo_navegacao(
+                cores_ativas(), TAMANHO_SIMBOLO_NOVIDADES, self.devicePixelRatioF()
+            )
+        )
+        linha.addWidget(simbolo, 0, Qt.AlignmentFlag.AlignTop)
+
+        textos = QVBoxLayout()
+        textos.setSpacing(6)
+        self.titulo = QLabel("Tudo pronto! O PLUMA está atualizado.")
+        self.titulo.setProperty("class", "novidades-titulo")
+        textos.addWidget(self.titulo)
+        subtitulo = QLabel("Veja o que melhorou para o seu dia a dia.")
+        subtitulo.setProperty("class", "novidades-texto")
+        textos.addWidget(subtitulo)
+
+        selos = QHBoxLayout()
+        selos.setSpacing(8)
+        self.selo_versao = QLabel(f"Versão {versao}")
+        self.selo_versao.setProperty("class", "novidades-versao")
+        selos.addWidget(self.selo_versao)
+        self.etiquetas: list[QLabel] = []
+        for texto in etiquetas:
+            etiqueta = QLabel(texto)
+            etiqueta.setProperty("class", "novidades-etiqueta")
+            selos.addWidget(etiqueta)
+            self.etiquetas.append(etiqueta)
+        selos.addStretch()
+        textos.addLayout(selos)
+        linha.addLayout(textos, 1)
+        return faixa
 
 
 def mostrar_novidades_apos_atualizacao(

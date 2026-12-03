@@ -236,10 +236,14 @@ from mainerp.ui.dialogs.sobre_atualizacoes_dialog import NovidadesDialog
 from mainerp.ui.styles import aplicar_tema
 app = QApplication([])
 aplicar_tema(app, sys.argv[1])
-dialog = NovidadesDialog("0.12.0", "## 0.12.0\\n\\n- Nova tela")
+notas = "## 0.12.0\\n\\n### Adicionado\\n\\n- Nova tela\\n\\n### Corrigido\\n\\n- A\\n- B"
+dialog = NovidadesDialog("0.12.0", notas)
 QTimer.singleShot(0, dialog.close)
 dialog.exec()
 assert "Nova tela" in dialog.novidades.toPlainText()
+assert dialog.titulo.text() == "Tudo pronto! O PLUMA está atualizado."
+assert dialog.selo_versao.text() == "Versão 0.12.0"
+assert [e.text() for e in dialog.etiquetas] == ["1 novidade", "2 correções"]
 assert not dialog.isVisible()
 """
     resultado = subprocess.run(
@@ -252,6 +256,37 @@ assert not dialog.isVisible()
         check=False,
     )
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+
+
+def test_resumo_das_novidades_soma_versoes_e_usa_singular() -> None:
+    notas = """## [0.13.0] - 20/11/2026
+
+### Adicionado
+
+- Uma tela
+  - detalhe que não conta
+
+### Removido
+
+- Algo antigo
+
+## [0.14.0] - 30/11/2026
+
+### Alterado
+
+- Melhoria 1
+- Melhoria 2
+
+### Corrigido
+
+- Correção
+"""
+    assert novidades_ui.resumir_novidades(notas) == [
+        "1 novidade",
+        "2 melhorias",
+        "1 correção",
+    ]
+    assert novidades_ui.resumir_novidades("## 0.1.0\n\n- Sem categoria") == []
 
 
 HISTORICO = """# Histórico
