@@ -2,6 +2,20 @@
 
 ## 2026-12-03
 
+### Inventário dos relatórios em PDF (Fase C1)
+
+- Levantados os 10 documentos de `mainerp/reports/` (5 comprovantes A4 retrato e 5 relatórios A4 paisagem): pontos de abertura, atalhos, página, logo, totais, saída e abertura. Registro completo em `docs/relatorios.md`.
+- `QtPdf`/`QtPdfWidgets` não vêm no PyQt6 6.12: estão em `PyQt6-Pdf` e `PyQt6-Pdf-Qt6` (~5 MB instalados, sem WebEngine). A compatibilidade de versão fica para o protótipo do `QPdfView`.
+- Problemas encontrados, não corrigidos: formato de moeda inconsistente, logo distorcido, desconto ignorado no comprovante da condicional, nome de arquivo repetido para o mesmo cliente no mesmo dia, "Arquivo salvo em: None" em falhas, ausência de reimpressão do comprovante de recebimento e código sem uso.
+- Validação: os 10 PDFs foram gerados com dados fictícios em pasta de dados isolada (`MAINERP_DATA` no diretório temporário, esquema 7) e conferidos renderizados. Só documentação alterada; nenhum teste executado.
+
+### Protótipo do visualizador com QPdfView (Fase C1)
+
+- Diálogo independente, fora do repositório, em ambientes virtuais limpos (PyQt6 6.12.0 + `PyQt6-Pdf` 6.140.1, Python 3.15 e 3.10): navegação, zoom, ajuste à largura e à página, busca com destaque, salvar cópia, abrir externamente e impressão funcionaram com os 10 PDFs nos dois temas.
+- Contornos do Qt 6.12: `jump` não rola dentro da página atual (rolagem calculada pela altura do conteúdo); `QSpinBox` com o QSS do app fica sem área de texto (usar `QLineEdit` com validador); o `min-width` do QSS impede botões compactos.
+- A impressão pelo QtPdf é rasterizada; com o limite de 300 dpi, o arquivo enviado caiu de 13 MB para 1,4 MB em 2 páginas. Validada só com a saída em PDF do Qt.
+- Item não concluído: faltam o uso interativo, uma instalação limpa do Windows e a aprovação da nova dependência (afeta instalador e runtimes). Detalhes em `docs/relatorios.md`.
+
 ### Cabeçalho da tela de novidades
 
 - Decisão do usuário (2026-12-03): opção A dos protótipos (faixa da marca com o símbolo) com as etiquetas de contagem da opção C.
