@@ -2,6 +2,33 @@
 
 ## 2026-12-03
 
+### Visualizador de PDF integrado (Fase C1)
+
+- Decisões do usuário (2026-12-03): protótipo testado e aprovado; aprovada a dependência `PyQt6-Pdf` (afeta instalador e runtimes).
+- `mainerp/ui/dialogs/visualizador_pdf.py`: `VisualizadorPdf` (janela não modal, uma por documento) com os contornos do protótipo para o Qt 6.12; zoom inicial pela orientação (retrato: página inteira; paisagem: largura); `imprimir_documento` limita a renderização a 300 dpi (`DPI_IMPRESSAO`).
+- `abrir_pdf` tenta o visualizador e, se `QtPdf` não importar, o arquivo não carregar ou houver exceção, abre no leitor externo (`ExportUtils.abrir_arquivo`). `mostrar_pdf` substitui o tratamento repetido em Vendas, Condicionais, Devoluções, Pedidos, Produtos e Recebimentos: abre o documento sem a mensagem com o caminho, explica a falha quando o gerador devolve `None` (antes "Arquivo salvo em: None") e, se nada abrir, informa o caminho.
+- Removidas a cópia `ProdutoView._abrir_arquivo` e, em commit próprio, `RecebimentoView.imprimir_comprovante`, sem uso (montaria o comprovante sem CPF e endereço).
+- Classe QSS `icone` para botões só com ícone (o `min-width` de 70 px impedia botões compactos). Ícones Lucide 0.468.0 `chevron-left`, `chevron-right`, `zoom-in`, `zoom-out`, `save` e `external-link`, convertidos para o formato de uma linha dos demais (a conversão foi conferida reproduzindo `printer.svg`), incluídos em `ICONES`.
+- Os botões do visualizador marcam o ícone com a propriedade `icone_listagem`, como as listagens, para `atualizar_icones_listagens` recolori-los na troca de tema com a janela aberta (antes ficavam na cor do tema anterior). O README deixou de citar etiquetas em PDF, que o sistema não gera.
+- `requirements.txt`: `PyQt6-Pdf>=6.140,<6.141`. A numeração do pacote (e da `Qt6Pdf.dll`) não acompanha a do Qt; a faixa fica na versão testada, e a abertura externa cobre uma falha de importação.
+- `# type: ignore[reportCallIssue]` nas chamadas `QTest.qWait` do teste novo (stubs do QTest, caso já previsto nas instruções).
+- Validação: Ruff; Pyright basic (3.12 e 3.10) nos arquivos alterados; 906 testes aprovados e 3 ignorados em dados isolados, incluindo 19 novos (`test_visualizador_pdf.py`: navegação, zoom, busca, salvar cópia, impressão em PDF com intervalo e tamanho, abertura externa sem QtPdf e com arquivo inválido, avisos de `mostrar_pdf`, ícones). Capturas do diálogo real nos dois temas. Instalação isolada nova (`git archive` da branch + `instalar.py --sem-atalhos`, Python 3.15): o runtime recebeu PyQt6 6.12.1 e `PyQt6-Pdf` 6.140.1, a release trouxe os ícones e o módulo, e o visualizador carregou um PDF. Não testado: máquina Windows nova, atualização a partir da 0.14.0 instalada e impressoras reais (C4).
+- Numa execução da suíte, `test_inicializacao_mostra_novidades_uma_vez` encerrou o subprocesso com violação de acesso (0xC0000005). Repetido 10 vezes nesta branch, passou todas; na `main`, falhou 1 em 10. Instabilidade anterior, sem relação com o visualizador; segue sem diagnóstico.
+
+### Inventário dos relatórios em PDF (Fase C1)
+
+- Levantados os 10 documentos de `mainerp/reports/` (5 comprovantes A4 retrato e 5 relatórios A4 paisagem): pontos de abertura, atalhos, página, logo, totais, saída e abertura. Registro completo em `docs/relatorios.md`.
+- `QtPdf`/`QtPdfWidgets` não vêm no PyQt6 6.12: estão em `PyQt6-Pdf` e `PyQt6-Pdf-Qt6` (~5 MB instalados, sem WebEngine). A compatibilidade de versão fica para o protótipo do `QPdfView`.
+- Problemas encontrados, não corrigidos: formato de moeda inconsistente, logo distorcido, desconto ignorado no comprovante da condicional, nome de arquivo repetido para o mesmo cliente no mesmo dia, "Arquivo salvo em: None" em falhas, ausência de reimpressão do comprovante de recebimento e código sem uso.
+- Validação: os 10 PDFs foram gerados com dados fictícios em pasta de dados isolada (`MAINERP_DATA` no diretório temporário, esquema 7) e conferidos renderizados. Só documentação alterada; nenhum teste executado.
+
+### Protótipo do visualizador com QPdfView (Fase C1)
+
+- Diálogo independente, fora do repositório, em ambientes virtuais limpos (PyQt6 6.12.0 + `PyQt6-Pdf` 6.140.1, Python 3.15 e 3.10): navegação, zoom, ajuste à largura e à página, busca com destaque, salvar cópia, abrir externamente e impressão funcionaram com os 10 PDFs nos dois temas.
+- Contornos do Qt 6.12: `jump` não rola dentro da página atual (rolagem calculada pela altura do conteúdo); `QSpinBox` com o QSS do app fica sem área de texto (usar `QLineEdit` com validador); o `min-width` do QSS impede botões compactos.
+- A impressão pelo QtPdf é rasterizada; com o limite de 300 dpi, o arquivo enviado caiu de 13 MB para 1,4 MB em 2 páginas. Validada só com a saída em PDF do Qt.
+- Ao fim do protótipo faltavam o uso interativo, uma instalação limpa e a aprovação da nova dependência; resolvidos na integração (acima). Detalhes em `docs/relatorios.md`.
+
 ### Cabeçalho da tela de novidades
 
 - Decisão do usuário (2026-12-03): opção A dos protótipos (faixa da marca com o símbolo) com as etiquetas de contagem da opção C.

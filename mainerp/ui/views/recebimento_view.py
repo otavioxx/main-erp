@@ -5,15 +5,12 @@ View de Recebimentos - Otimizada para performance
 import logging
 
 from PyQt6.QtWidgets import (
-    QMessageBox,
     QWidget,
 )
 
-from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import (
     criar_pasta_se_nao_existir,
 )
-from mainerp.reports.print_comprovante_recebimento import PrintComprovanteRecebimento
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
 from mainerp.ui.listagem_modelo import (
     Acao,
@@ -138,46 +135,6 @@ class RecebimentoView(
         self._processar_recebimento_com_retorno(
             duplicata, valor_recebido, data_recebimento, forma_pagamento
         )
-
-    def imprimir_comprovante(self, duplicata=None):
-        """Método público para compatibilidade"""
-        # Método simplificado para compatibilidade
-        if duplicata is None:
-            duplicata = self._get_duplicata_selecionada()
-
-        if not duplicata:
-            QMessageBox.warning(self, "Aviso", "Selecione uma duplicata para imprimir")
-            return
-
-        # Lógica básica de impressão
-        try:
-            dados = {
-                "id": duplicata[0],
-                "venda_id": duplicata[2],
-                "cliente_id": duplicata[1],
-                "numero_parcela": duplicata[3],
-                "valor_original": float(duplicata[4]),
-                "valor_recebido": float(duplicata[4]),
-                "data_vencimento": duplicata[5],
-                "data_pagamento": duplicata[6] if len(duplicata) > 6 else None,
-                "forma_pagamento": (
-                    duplicata[11] if len(duplicata) > 11 else "Não informada"
-                ),
-                "cliente_nome": duplicata[8],
-                "cpf_cnpj": "",
-                "endereco": "",
-                "venda_total": float(duplicata[9]) if len(duplicata) > 9 else 0,
-                "data_venda": duplicata[10] if len(duplicata) > 10 else None,
-            }
-
-            filename = PrintComprovanteRecebimento.gerar_comprovante(
-                dados, "relatorios"
-            )
-            if filename:
-                ExportUtils.abrir_arquivo(filename)
-
-        except Exception as e:
-            QMessageBox.critical(self, "Erro", f"Erro ao imprimir: {e!s}")
 
     def imprimir_relatorio(self):
         """Método público para compatibilidade"""

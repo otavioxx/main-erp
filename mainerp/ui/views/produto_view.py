@@ -3,9 +3,6 @@ View de Produtos - Padronizada com sistema de estilos e correções de ordenaç�
 """
 
 import logging
-import os
-import subprocess
-import sys
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QColor
@@ -32,6 +29,7 @@ from mainerp.reports.print_produto import PrintProduto
 from mainerp.ui.dialogs.busca_especifica_dialog import BuscaEspecificaDialog
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 from mainerp.ui.dialogs.relatorio_produto_dialog import RelatorioProdutoDialog
+from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
     NOME_BARRA_ACOES,
@@ -858,11 +856,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 filtros=filtros, pasta_destino="relatorios"
             )
 
-            if filename:
-                self._abrir_arquivo(filename)
-                self._mostrar_sucesso("Relatório gerado com sucesso!")
-            else:
-                self._mostrar_aviso("Não foi possível gerar o relatório")
+            mostrar_pdf(self, filename, "Relatório de produtos")
 
         except Exception as e:
             registrar_excecao(
@@ -872,23 +866,6 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             self._mostrar_erro(
                 "Erro na Exportação", f"Erro ao exportar produtos:\n{e!s}"
             )
-
-    def _abrir_arquivo(self, filename):
-        """Abre arquivo gerado"""
-        try:
-            if os.name == "nt":
-                os.startfile(filename)
-            elif os.name == "posix":
-                subprocess.run(
-                    ["open" if sys.platform == "darwin" else "xdg-open", filename],
-                    check=False,
-                )
-        except Exception as e:
-            registrar_excecao(
-                __name__,
-                "Exception handled in ProdutoView._abrir_arquivo in views/produto_view.py",
-            )
-            self._mostrar_aviso(f"Não foi possível abrir automaticamente:\n{e}")
 
     def _mostrar_menu_contexto(self, pos):
         """Menu contextual"""

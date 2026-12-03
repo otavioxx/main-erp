@@ -10,13 +10,13 @@ from PyQt6.QtWidgets import (
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.duplicata import Duplicata
-from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import (
     validar_data,
 )
 from mainerp.reports.print_comprovante_recebimento import PrintComprovanteRecebimento
 from mainerp.reports.print_relat_recebimento import PrintRelatRecebimento
 from mainerp.ui.dialogs.recebimento_dialog import RecebimentoDialog
+from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 
 logger = logging.getLogger(__name__)
@@ -135,19 +135,7 @@ class _RecebimentoViewActions(ComponentMixin):
             filename = PrintComprovanteRecebimento.gerar_comprovante(
                 dados_duplicata, "relatorios"
             )
-            if filename:
-                if ExportUtils.abrir_arquivo(filename):
-                    logger.info("Comprovante de recebimento gerado")
-                else:
-                    QMessageBox.information(
-                        cast(QWidget, self),
-                        "Sucesso",
-                        f"Comprovante salvo em:\n{filename}\n\nNão foi possível abrir automaticamente.",
-                    )
-            else:
-                QMessageBox.warning(
-                    cast(QWidget, self), "Erro", "Não foi possível gerar o comprovante."
-                )
+            mostrar_pdf(cast(QWidget, self), filename, "Comprovante de recebimento")
 
         except Exception as e:
             QMessageBox.critical(
@@ -186,16 +174,7 @@ class _RecebimentoViewActions(ComponentMixin):
                 data_inicio_str, data_fim_str, status_filtro, cliente_id, "relatorios"
             )
 
-            if filename and ExportUtils.abrir_arquivo(filename):
-                QMessageBox.information(
-                    cast(QWidget, self), "Sucesso", f"Relatório exportado:\n{filename}"
-                )
-            else:
-                QMessageBox.warning(
-                    cast(QWidget, self),
-                    "Arquivo salvo",
-                    f"Arquivo salvo em: {filename}\nNão foi possível abrir automaticamente.",
-                )
+            mostrar_pdf(cast(QWidget, self), filename, "Relatório de recebimentos")
         except Exception as e:
             QMessageBox.critical(
                 cast(QWidget, self),

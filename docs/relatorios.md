@@ -1,0 +1,109 @@
+# Relatórios em PDF
+
+Situação dos documentos PDF do PLUMA, levantada em 2026-12-03 para a Fase C do
+`ROADMAP.md` (visualizador, aparência e estrutura). Serve de referência para as etapas
+C1 a C3; atualize a tabela quando um relatório for migrado.
+
+## Inventário
+
+Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemplate`.
+
+| # | Documento | Módulo | Onde é aberto | Página | Logo | Totais |
+|---|---|---|---|---|---|---|
+| 1 | Comprovante de venda | `print_venda` | Vendas › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Subtotal, desconto, total da venda e total a pagar; parcelas do crediário |
+| 2 | Comprovante de pedido | `print_pedido` | Pedidos › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Subtotal, desconto (vermelho), frete (azul) e total geral |
+| 3 | Comprovante de condicional | `print_condicional` | Condicionais › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Total |
+| 4 | Comprovante de devolução | `print_devolucao` | Devoluções › Imprimir (Ctrl+P) e Vendas, logo após registrar a devolução | A4 retrato | 60×60 | Devolvido, abatido, ressarcido e vale; linha de assinatura |
+| 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato | 60×60 | Valor recebido |
+| 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 paisagem | 40×40 | Linha TOTAL e resumo |
+| 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 paisagem | 40×40 | Linha TOTAIS e resumo em duas linhas |
+| 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 paisagem | 35×35 | Linha TOTAL e resumo |
+| 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 paisagem | 40×40 | Só o resumo (em aberto, recebido e geral) |
+| 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem | 30×30 | Linha TOTAL do valor em estoque e resumo |
+
+Ctrl+P é Imprimir em Vendas, Pedidos, Condicionais e Devoluções e Relatório em Produtos e
+Recebimentos; os relatórios de Vendas, Pedidos e Condicionais não têm atalho.
+
+## Características comuns
+
+- Fonte Helvetica (padrão do ReportLab).
+- Cabeçalho: logo, nome, CNPJ e endereço da empresa, seguidos de uma faixa azul sólida
+  `#366092`, cor que não pertence à paleta de `identidade_visual.md`.
+- Tabelas com cabeçalho `#366092` e texto branco, linhas alternadas `#F8F8F8` e grade cinza.
+- Rodapé "Emitido em" ou "Relatório gerado em", sem numeração de páginas. Em relatórios de
+  várias páginas, só o cabeçalho das colunas se repete.
+- Cada módulo define seus próprios estilos, cabeçalho e rodapé; não há componentes
+  compartilhados. Os relatórios por período fazem as consultas SQL no próprio módulo.
+
+## Saída e abertura
+
+- As telas passam a pasta relativa `"relatorios"`; ela aponta para
+  `dados\relatorios\` porque `preparar_ambiente` (`mainerp/core/paths.py`) torna a pasta
+  de dados o diretório de trabalho.
+- `limpar_pasta_relatorios` (`mainerp/app.py`) apaga os arquivos dessa pasta a cada
+  inicialização: os PDFs são temporários.
+- Nomes: `VENDA_<cliente>_<dd-mm-aaaa>.pdf` e `CONDICIONAL_<cliente>_<dd-mm-aaaa>.pdf`; os
+  demais usam número e/ou data e hora (`relatorio_vendas_<aaaammdd_hhmmss>.pdf`).
+- Abertura por `mostrar_pdf` (`mainerp/ui/dialogs/visualizador_pdf.py`), usada por todas
+  as telas: mostra o PDF no visualizador do sistema; se o `QtPdf` não estiver disponível
+  ou o arquivo não carregar, abre no leitor padrão do Windows (`ExportUtils.abrir_arquivo`).
+  Sem arquivo gerado, avisa a falha; se nada abrir, informa onde o arquivo foi salvo.
+
+## Visualizador (QPdfView)
+
+`VisualizadorPdf` é uma janela não modal, uma por documento, com o título do documento
+(por exemplo, "Comprovante de venda"). Oferece navegação entre páginas, zoom (largura da
+página, página inteira e 50% a 300%), busca sem diferenciar maiúsculas com destaque dos
+resultados, salvar cópia, abrir no leitor externo e impressão. Comprovantes (retrato)
+abrem com a página inteira; relatórios (paisagem), pela largura.
+
+Atalhos: Ctrl+F (busca), Enter e Shift+Enter (próximo e anterior resultado), Ctrl+P
+(imprimir), Ctrl+S (salvar cópia), Ctrl++ e Ctrl+- (zoom), Ctrl+0 (largura da página),
+Esc (fechar).
+
+Dependência: `QtPdf` e `QtPdfWidgets` não vêm no PyQt6. Estão em `PyQt6-Pdf` (bindings,
+cerca de 120 KB) e `PyQt6-Pdf-Qt6` (`Qt6Pdf.dll`, `Qt6PdfWidgets.dll` e
+`Qt6PdfQuick.dll`; cerca de 2,8 MB baixados e 5 MB instalados), com licenças GPL-3.0 e
+LGPL-3, as mesmas do PyQt6, sem WebEngine. `requirements.txt` fixa
+`PyQt6-Pdf>=6.140,<6.141`, a versão testada; a numeração desses pacotes não acompanha a
+do Qt. A instalação e cada atualização instalam o pacote no runtime pelo `pip`.
+
+Particularidades do Qt 6.12:
+
+- `QPdfPageNavigator.jump` não rola até um ponto da página atual. A rolagem até o
+  resultado da busca é calculada pela altura do conteúdo (`_rolar_para`).
+- `QSpinBox` com o QSS do aplicativo deixa a área de texto com 1 px; o número da página
+  usa `QLineEdit` com `QIntValidator`.
+- O `min-width` do QSS dos botões impede botões compactos; os botões só com ícone usam a
+  classe `icone`.
+- A impressão pelo QtPdf é rasterizada. A renderização é limitada a 300 dpi
+  (`DPI_IMPRESSAO`): a 1200 dpi, 2 páginas geravam 13 MB; a 300 dpi, 1,4 MB, com texto
+  nítido. Validada pela saída em PDF do Qt; impressoras reais ficam para a Fase C4.
+
+## Problemas encontrados
+
+Observados nos PDFs gerados com dados fictícios em banco isolado.
+
+1. **Moeda:** venda, pedido, condicional, produtos e relatório de vendas mostram ponto
+   decimal ("R$ 3000.00"); os resumos de vendas e produtos usam formato americano
+   ("R$ 4,234.56"); o relatório de vendas mistura "R$ 0,00" e "R$ 10.00" na mesma coluna.
+   `formatar_moeda` (`mainerp/domain/utils/helpers.py`) não usa separador de milhar. Só a
+   devolução formata corretamente ("R$ 297,59").
+2. **Logo distorcido:** largura e altura fixas e iguais; um logo retangular fica esticado.
+3. **Desconto da condicional:** o comprovante ignora `desconto_centavos`; o relatório o
+   aplica. A mesma condicional aparece com totais diferentes.
+4. **Nome de arquivo repetido:** duas vendas (ou condicionais) do mesmo cliente no mesmo
+   dia geram o mesmo nome; a segunda sobrescreve a primeira ou falha se o PDF estiver aberto.
+5. **Comprovante de recebimento:** não há reimpressão; só é gerado no momento do recebimento.
+6. **Falha de geração** (corrigido com o visualizador): vários módulos devolvem `None`,
+   e a tela mostrava "Arquivo salvo em: None"; `mostrar_pdf` passou a explicar a falha.
+7. **Textos e colunas:** a venda repete "TOTAL DA VENDA" e "TOTAL A PAGAR" e mostra
+   "CONCLUIDA" sem acento; a coluna ID do relatório de recebimentos mistura ids de
+   `duplicatas` e `duplicatas_pagas`; o relatório de recebimentos não tem linha de total.
+8. **Código sem uso:** `PrintVenda.gerar_relatorio_vendas_periodo` e o padrão
+   `pasta_destino="imprecoes"`. `RecebimentoView.imprimir_comprovante` e a cópia
+   `ProdutoView._abrir_arquivo` foram removidos com o visualizador.
+9. **Devoluções:** o relatório de vendas mostra o total original da venda, sem considerar
+   devoluções. Decisão pendente, ligada à etapa 5 do módulo de devoluções.
+
+Os itens 1, 3 e 4 mudam o comportamento visível e dependem de aprovação.

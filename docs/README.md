@@ -24,5 +24,7 @@ este índice direciona para os procedimentos completos.
 
 - [Identidade visual](identidade_visual.md): princípios, interface, paleta, implementação
   e validação.
+- [Relatórios em PDF](relatorios.md): inventário dos documentos, saída, abertura e
+  problemas conhecidos.
 - [Histórico técnico](DEVLOG.md): decisões e progresso de desenvolvimento.
 - [Histórico de versões](../CHANGELOG.md): alterações relevantes para os usuários.

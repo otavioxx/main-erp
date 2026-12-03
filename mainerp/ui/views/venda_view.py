@@ -22,7 +22,6 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.venda import Venda
-from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import (
     criar_pasta_se_nao_existir,
     formatar_data,
@@ -35,6 +34,7 @@ from mainerp.reports.print_relat_venda import PrintRelatVenda
 from mainerp.reports.print_venda import PrintVenda
 from mainerp.ui.dialogs.devolucao_dialog import DevolucaoDialog
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
+from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, CampoData, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
@@ -579,7 +579,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             filename = PrintDevolucao.gerar_comprovante(
                 dialogo.devolucao_id, "relatorios"
             )
-            self._tratar_arquivo_gerado(filename, "Comprovante gerado")
+            self._tratar_arquivo_gerado(filename, "Comprovante de devolução")
         except ErroERP as erro:
             self._mostrar_erro("Erro na Impressão", str(erro))
 
@@ -630,7 +630,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
                 data_inicio, data_fim, cliente_id, status, forma_pagamento, "relatorios"
             )
 
-            self._tratar_arquivo_gerado(filename, "Relatório exportado")
+            self._tratar_arquivo_gerado(filename, "Relatório de vendas")
 
         except Exception as e:
             registrar_excecao(
@@ -659,7 +659,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
 
         try:
             filename = PrintVenda.gerar_comprovante(venda.id, "relatorios")
-            self._tratar_arquivo_gerado(filename, "Comprovante gerado")
+            self._tratar_arquivo_gerado(filename, "Comprovante de venda")
 
         except Exception as e:
             registrar_excecao(
@@ -671,14 +671,9 @@ class VendaView(TableScrollNavigationMixin, QWidget):
                 f"Ocorreu um erro ao gerar o comprovante:\n{e!s}",
             )
 
-    def _tratar_arquivo_gerado(self, filename, mensagem_sucesso):
-        """Trata arquivo gerado (relatório ou comprovante)"""
-        if filename and ExportUtils.abrir_arquivo(filename):
-            self._mostrar_sucesso(f"{mensagem_sucesso}:\n{filename}")
-        else:
-            self._mostrar_aviso(
-                f"Arquivo salvo em: {filename}\nNão foi possível abrir automaticamente."
-            )
+    def _tratar_arquivo_gerado(self, filename, titulo):
+        """Mostra o arquivo gerado (relatório ou comprovante) no visualizador."""
+        mostrar_pdf(self, filename, titulo)
 
     # ========== MÉTODOS DE INTERFACE ==========
 

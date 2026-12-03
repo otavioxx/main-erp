@@ -24,9 +24,11 @@ As alterações são organizadas nas categorias:
 - No cadastro de clientes, o quadro "Em aberto" mostra as parcelas e os vales-troca em aberto do cliente, com os totais.
 - Tela Devoluções, com consulta por período e cliente e reimpressão do comprovante.
 - Prazo de devolução configurável em Configurações. Após o prazo, o sistema pede confirmação antes de registrar a devolução.
+- Relatórios e comprovantes abrem em um visualizador dentro do sistema, com navegação entre páginas, zoom, busca no texto e impressão. Também é possível salvar uma cópia ou abrir o documento no leitor de PDF do Windows.
 
 ### Alterado
 
+- Ao gerar um relatório ou comprovante, o documento abre direto, sem a mensagem com o caminho do arquivo.
 - Vendas com devolução não podem ser excluídas.
 - Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
 - Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
@@ -65,6 +67,7 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- Quando um relatório ou comprovante não pode ser gerado, o aviso explica a falha; antes, mostrava "Arquivo salvo em: None".
 - Em Condicionais, "Limpar filtros" voltava o status para "Todos" em vez de "Ativas"; em Clientes, Produtos e Fornecedores, não desmarcava "Mostrar inativos".
 - Data inválida nos filtros (inclusive em Devoluções) e no recebimento agora fica destacada em vermelho, com a dica do formato correto. Antes, o filtro deixava de ser aplicado sem nenhum aviso.
 - Vendas antigas no crediário em que a soma da entrada, dos recebimentos e das parcelas em aberto não fechava com o total são corrigidas automaticamente na atualização: diferenças de até 5 centavos são acertadas na última parcela em aberto, e recebimentos lançados acima do total de uma venda já quitada passam a somar exatamente o total.
