@@ -39,12 +39,32 @@ Estas instruções definem os padrões que devem ser seguidos pelo GitHub Copilo
 - Não reescreva arquivos inteiros sem necessidade.
 - Não remova funcionalidades sem autorização.
 - Não crie abstrações, dependências ou arquivos desnecessários.
-- Não altere arquivos fora do escopo solicitado.
+- Não altere arquivos fora do escopo solicitado, exceto pelas melhorias autorizadas em "Melhoria do código existente".
 - Preserve a compatibilidade com dados, funcionalidades e versões anteriores.
 - Não introduza soluções temporárias sem justificativa.
 - Evite duplicação de código e responsabilidades.
 - Não presuma a existência de funções, classes, módulos ou arquivos sem verificar.
 - Antes de alterar uma implementação, verifique onde ela é utilizada e quais componentes dependem dela.
+
+### Melhoria do código existente
+
+Há autorização para alterar código já existente, inclusive escrito por outras pessoas ou fora da tarefa atual, com estes objetivos:
+
+- reaproveitamento de funções, componentes e serviços;
+- refatoração;
+- remoção de código sem uso;
+- otimização;
+- aperfeiçoamento;
+- padronização, incluindo formatação pelo Ruff.
+
+Condições:
+
+- Preserve o comportamento visível ao usuário, as regras de negócio e a compatibilidade com dados e versões anteriores. Mudanças de comportamento continuam exigindo aprovação.
+- Confirme que o código removido não é usado antes de removê-lo.
+- Mantenha os testes passando e crie testes quando a alteração não estiver coberta.
+- Separe essas melhorias da funcionalidade em andamento, em commits próprios (por exemplo, `refactor:` ou `style:`), sempre que possível.
+- Registre no DEVLOG as melhorias relevantes e informe na resposta o que foi alterado.
+- Esta autorização não se aplica a migrações e estrutura do banco, launcher, instalador, atualização, assinaturas e licenciamento: alterações nessas áreas continuam exigindo a análise e a aprovação descritas nas seções 4, 7 e 8.
 
 ### Entrega de código
 
@@ -65,7 +85,7 @@ Para cada tarefa:
 2. Analise as implementações relacionadas.
 3. Identifique dependências e possíveis efeitos colaterais.
 4. Avalie a solução mais simples e adequada.
-5. Implemente somente o escopo solicitado ou aprovado.
+5. Implemente o escopo solicitado ou aprovado e, quando útil, as melhorias autorizadas na seção 2.
 6. Execute os testes pertinentes.
 7. Verifique se a implementação funcionou.
 8. Atualize o DEVLOG.md e, quando aplicável, o CHANGELOG.md.
@@ -75,8 +95,8 @@ Para cada tarefa:
 
 - Trabalhe uma etapa por vez.
 - Conclua e valide a etapa atual antes de iniciar outra.
-- Não misture refatorações não relacionadas à tarefa.
-- Não amplie o escopo por iniciativa própria.
+- Separe refatorações não relacionadas à tarefa em commits próprios.
+- Não amplie o escopo funcional por iniciativa própria; as melhorias de código autorizadas na seção 2 são permitidas.
 - Não considere uma alteração concluída enquanto houver falhas relacionadas a ela.
 - Quando uma tarefa depender de decisões importantes, apresente as alternativas e aguarde aprovação.
 - Não execute operações irreversíveis sem autorização.
@@ -201,8 +221,33 @@ Manter compatibilidade com o nível `basic` de análise do Pylance.
 - Evite variáveis e parâmetros sem utilização.
 - Não ignore diagnósticos sem justificativa técnica.
 - Respeite a versão mínima de Python definida pelo projeto.
+- Os testes seguem as mesmas regras do código do aplicativo.
 
 Não modifique as configurações do Ruff, Pylance ou VSCode apenas para ocultar problemas introduzidos pelo código.
+
+#### Problemas recorrentes e como evitá-los
+
+- **Métodos do Qt que podem retornar `None`** (`item()`, `view()`, `horizontalHeader()`, `widget()`, `itemAt()`, `currentItem()` etc.): confira antes de usar (`reportOptionalMemberAccess`). No aplicativo, trate o `None` com `if`; nos testes, use `assert item is not None`. Para ler células em testes, use um helper como `_texto(tabela, linha, coluna)` em vez de `tabela.item(l, c).text()`.
+- **`getattr`/`hasattr` não estreitam o tipo**: `if getattr(obj, "logo", None): usar(obj.logo)` gera erro. Guarde o valor em uma variável local e use a variável (`logo = getattr(obj, "logo", None)`; `if logo: usar(logo)`). Para verificar o tipo, use `isinstance(valor, datetime)`, e não `hasattr(valor, "strftime")`.
+- **Parâmetros apenas lidos**: anote com `Sequence`, `Iterable` ou `Mapping` (de `collections.abc`), não com `list` ou `dict`. `list` é invariável: `list[tuple[str, ...]]` não é aceito onde se espera `list[tuple[str | None, ...]]`.
+- **`QTest` do PyQt6** (`keyClick`, `keyClicks`, `mouseClick` etc.): os stubs declaram esses métodos sem `@staticmethod`, e o Pylance trata o widget como `self`. Use `# type: ignore[reportCallIssue]` somente na linha da chamada; passar o modificador explicitamente não resolve.
+- **Versão mínima (3.10)**: o VS Code analisa com o Python do `.venv` (3.12), mas o código precisa ser válido em 3.10. Recursos mais novos (por exemplo, `sqlite3.Error.sqlite_errorcode`, de 3.11) devem ser acessados com `getattr` no aplicativo.
+- **`# type: ignore`**: sempre com a regra específica (`# type: ignore[reportCallIssue]`), nunca genérico, e somente quando o problema estiver fora do projeto (stubs de bibliotecas) ou não puder ser resolvido com tipagem. Registre a justificativa no DEVLOG quando o caso for novo.
+- **Parâmetros de fixtures não usados** (`app`, `banco`) aparecem apenas como dica esmaecida e não exigem correção.
+
+#### Verificação dos diagnósticos
+
+- O Pyright (o mesmo verificador do Pylance) está em `requirements-dev.txt`. Execute-o no nível `basic`, também com `pythonVersion` 3.10; por padrão a linha de comando usa o nível `standard`, mais rígido que o do projeto.
+- O painel Problemas, mesmo com `diagnosticMode: workspace`, não mostra os diagnósticos de todos os arquivos (os testes, por exemplo, só aparecem quando analisados individualmente). Não conclua que o projeto está limpo apenas pelo painel geral.
+- Após criar ou editar um arquivo Python, confira os diagnósticos desse arquivo especificamente (abrindo-o no editor ou consultando os diagnósticos por arquivo), incluindo os testes alterados e os módulos que usam funções cuja assinatura mudou.
+
+### Criação e edição de arquivos
+
+- Salve arquivos de texto em UTF-8 sem BOM. No PowerShell, `Set-Content`/`Add-Content` usam a codificação ANSI e `Out-File`/`>` podem gravar BOM ou UTF-16; prefira as ferramentas de edição do editor ou informe `-Encoding utf8` explicitamente.
+- O repositório guarda finais de linha LF e o Git converte para CRLF na cópia local (`core.autocrlf=true`). Não converta finais de linha de arquivos inteiros. No Git Bash, `sed -i`, `printf >>` e heredocs gravam LF e podem deixar o arquivo misto; confira com `git ls-files --eol <arquivo>` (o esperado é `w/crlf`).
+- Formate com `python -m ruff format <arquivo>` somente os arquivos criados ou editados. Há arquivos antigos fora do padrão (`ruff format --check .` lista-os): neles, não rode `ruff format`, porque o arquivo inteiro seria reformatado; formate manualmente apenas o trecho alterado. Formatá-los é uma alteração separada (`style:`), não parte de outra tarefa.
+- Após editar, execute `python -m ruff check .` e os testes pertinentes antes de considerar o arquivo concluído.
+- Em funções novas, anote os tipos dos parâmetros e do retorno, inclusive em helpers de testes.
 
 ## 7. Segurança
 

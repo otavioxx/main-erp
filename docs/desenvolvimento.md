@@ -54,8 +54,19 @@ python -m pytest
 Testes sempre com dados e instalações isolados, nunca com dados de produção.
 
 O workflow **Qualidade** roda os checks **Ruff** e **pytest** em pull requests para
-`main`. O ruleset **Qualidade da main** exige um pull request e a aprovação dos
-dois checks pelo GitHub Actions. Isso não aciona a publicação de releases.
+`main`, e o workflow **Interface Windows** roda o check **Interface Windows (125% e 150%)**.
+O ruleset **Qualidade da main** exige um pull request e a aprovação dos três checks pelo
+GitHub Actions. Isso não aciona a publicação de releases.
+
+## Fluxo no GitHub
+
+- A `main` não recebe push direto: cada tarefa vai em uma branch com prefixo do tipo
+  (`feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`, `ci/`, `release/`).
+- O pull request segue o modelo `.github/pull_request_template.md`.
+- A integração é sempre por merge commit (squash e rebase estão desativados), para o
+  histórico local continuar igual ao remoto. Depois do merge, a branch remota é apagada
+  automaticamente; apague a local com `git branch -d <branch>` após `git pull`.
+- `.github/copilot-instructions.md` é uma cópia de `CLAUDE.md`: altere os dois juntos.
 
 ## Criar uma migração do banco
 

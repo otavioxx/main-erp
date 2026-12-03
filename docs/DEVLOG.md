@@ -2,6 +2,15 @@
 
 ## 2026-12-02
 
+### Organização do repositório no GitHub
+
+- Branches já integradas à `main` apagadas no GitHub e no PC (25 remotas), incluindo `ci/quality-checks` e `fix/windows-powershell-test-encoding`, cujo conteúdo já estava na `main`. PR #1 (`ci/windows-ui-dpi`) fechado: o workflow dele já estava na `main`. PR #15 integrado.
+- Repositório: só merge commit (squash e rebase desativados) e branch remota apagada automaticamente após o merge. Ruleset "Qualidade da main": merge commit como único método e check "Interface Windows (125% e 150%)" obrigatório, além de Ruff e pytest.
+- `.github/copilot-instructions.md` sincronizado com `CLAUDE.md` (faltavam as regras do Pylance, de edição de arquivos e de melhoria do código existente).
+- `windows-ui.yml` passou a usar `actions/checkout@v6` e `actions/setup-python@v6`, como `quality.yml`. `release.yml` continua em v4/v5, porque só roda com tag e não pode ser validado por PR; atualizar na preparação de uma release.
+- `.gitattributes` com `* text=auto`: o repositório já guardava todos os textos com LF, então nada foi renormalizado; a regra só torna explícito o comportamento.
+- Novo modelo de PR (`.github/pull_request_template.md`) e seção "Fluxo no GitHub" em `docs/desenvolvimento.md`.
+
 ### Tela Configurações redesenhada
 
 - Decisões do usuário: página única em cartões (Empresa e Logo à esquerda; Backup e restauração, Aparência e Devoluções à direita), sem modo Editar, tema aplicado com reinício, mais informações de backup, cartão próprio para a logo e endereço separado em partes.
