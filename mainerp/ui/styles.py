@@ -593,9 +593,9 @@ class ConstrutorEstilos:
         }}
 
         QPushButton[class="nav-button"]:focus {{
-            border-top: {self.dimensoes.borda}px dashed {self.cores.tokens.nav_indicator};
-            border-right: {self.dimensoes.borda}px dashed {self.cores.tokens.nav_indicator};
-            border-bottom: {self.dimensoes.borda}px dashed {self.cores.tokens.nav_indicator};
+            border-top: {self.dimensoes.borda}px solid {self.cores.tokens.nav_indicator};
+            border-right: {self.dimensoes.borda}px solid {self.cores.tokens.nav_indicator};
+            border-bottom: {self.dimensoes.borda}px solid {self.cores.tokens.nav_indicator};
         }}
 
         QPushButton[class="nav-button"]:pressed {{

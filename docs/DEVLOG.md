@@ -2,6 +2,10 @@
 
 ## 2026-12-03
 
+### Foco da barra lateral com contorno contínuo
+
+- Pedido do usuário: o item da barra lateral com foco (o último clicado, que normalmente é o selecionado) tinha contorno tracejado. `QPushButton[class="nav-button"]:focus` passou a usar borda `solid` de 1 px em `nav_indicator`; a seleção continua marcada pelo fundo `nav_active` e pela faixa de 3 px à esquerda. `docs/identidade_visual.md` atualizado.
+
 ### Campo de observação da devolução com duas linhas
 
 - Em "Devolução da venda", Observação passou de `UpperCaseSelectAllLineEdit` para `QTextEdit` com altura fixa de duas linhas (`LINHAS_OBSERVACAO`), calculada pelo espaçamento da fonte, a margem do documento e as margens do campo. O texto quebra na largura do campo.

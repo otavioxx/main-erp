@@ -58,6 +58,7 @@ As alterações são organizadas nas categorias:
 - Os botões que dependem de um registro ficam desabilitados até que um registro seja selecionado e quando a situação dele não permite a ação.
 - Em Clientes, Fornecedores e Produtos, Inativar e Reativar viraram um único botão, que muda conforme o registro selecionado.
 - A tecla Delete exclui, cancela ou inativa o registro selecionado na lista, sempre com confirmação.
+- O contorno do item com foco na barra lateral passou de tracejado para contínuo.
 - Quando um produto não pode entrar numa venda ou condicional porque todo o estoque está reservado, o aviso lista as condicionais que o reservam (número, cliente, devolução prevista e se está atrasada) e indica como liberá-lo. Na condicional, o aviso não fala mais em "vendido".
 
 ### Corrigido

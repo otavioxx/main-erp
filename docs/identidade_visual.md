@@ -36,8 +36,8 @@ seções: **Movimento** (Vendas, Condicionais, Pedidos, Recebimentos, Devoluçõ
 **Cadastros** (Clientes, Produtos, Fornecedores) e, no rodapé, **Sistema**
 (Configurações, Sobre e a versão). Os nomes usam só a inicial maiúscula, com 12 px
 entre o ícone e o texto. O item ativo tem fundo `nav_active`, faixa de 3 px em
-`nav_indicator` e texto branco em negrito; o foco de teclado é um contorno tracejado
-em `nav_indicator`, diferente da seleção. A largura permanece em 220 unidades Qt para
+`nav_indicator` e texto branco em negrito; o foco de teclado é um contorno contínuo
+de 1 px em `nav_indicator`, diferente da seleção. A largura permanece em 220 unidades Qt para
 acomodar os rótulos; a altura dos itens medida no Windows a 100% foi de 32 unidades.
 O preenchimento vertical de botões, campos e listas suspensas foi reduzido. A fonte
 base permanece Segoe UI 12 pt e as linhas das sete listagens permanecem em 22 unidades:
