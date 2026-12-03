@@ -12,6 +12,9 @@ Devolucao = devolucao_model.Devolucao
 def database(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "devolucoes.db"))
     monkeypatch.setattr(devolucao_model, "obter_database", lambda: database)
+    monkeypatch.setattr(
+        "mainerp.data.models.vale_troca.obter_database", lambda: database
+    )
     yield database
     database.close_connection()
 

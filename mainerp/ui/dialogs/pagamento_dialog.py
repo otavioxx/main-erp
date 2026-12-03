@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.data.models.vale_troca import FORMA_VALE, ValeTroca
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
     SelectAllDoubleSpinBox,
@@ -53,6 +54,9 @@ class PagamentoDialog(QDialog):
         super().__init__(parent)
         self.valor_total = float(de_centavos(para_centavos(valor_total)))
         self.cliente_id = cliente_id
+        self.saldo_vale_centavos = (
+            ValeTroca.saldo_cliente(cliente_id) if cliente_id else 0
+        )
         self._init_ui()
 
     def _init_ui(self):
@@ -70,6 +74,33 @@ class PagamentoDialog(QDialog):
         valor_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(valor_label)
 
+        # Vale-troca (só aparece quando o cliente tem saldo)
+        self.vale_group = QGroupBox("Vale-troca")
+        vale_layout = QVBoxLayout(self.vale_group)
+        vale_layout.addWidget(
+            QLabel(
+                "Saldo disponível: "
+                f"{formatar_moeda(float(de_centavos(self.saldo_vale_centavos)))}"
+            )
+        )
+        vale_h_layout = QHBoxLayout()
+        vale_h_layout.addWidget(QLabel("Usar do vale:"))
+        self.vale_input = _EntradaManual()
+        editor_vale = _EditorEntrada(self.vale_input)
+        self.vale_input.setLineEdit(editor_vale)
+        self.vale_input.setDecimals(2)
+        limite_vale = min(self.saldo_vale_centavos, para_centavos(self.valor_total))
+        self.vale_input.setRange(0, float(de_centavos(max(0, limite_vale))))
+        self.vale_input.setValue(float(de_centavos(max(0, limite_vale))))
+        self.vale_input.setPrefix("R$ ")
+        editor_vale.setTextMargins(DIMENSOES.espacamento, 0, DIMENSOES.espacamento, 0)
+        vale_h_layout.addWidget(self.vale_input)
+        vale_layout.addLayout(vale_h_layout)
+        self.label_restante = QLabel()
+        vale_layout.addWidget(self.label_restante)
+        self.vale_group.setVisible(self.saldo_vale_centavos > 0)
+        layout.addWidget(self.vale_group)
+
         # Forma de pagamento - MUDANÇA AQUI: Layout horizontal
         pagamento_group = QGroupBox("Forma de Pagamento")
         pagamento_layout = QHBoxLayout()  # Mudado de QVBoxLayout para QHBoxLayout
@@ -86,6 +117,7 @@ class PagamentoDialog(QDialog):
 
         self.rb_dinheiro.setChecked(True)
         pagamento_group.setLayout(pagamento_layout)
+        self.pagamento_group = pagamento_group
         layout.addWidget(pagamento_group)
 
         self.entrada_group = QGroupBox("Valor de Entrada")
@@ -171,6 +203,7 @@ class PagamentoDialog(QDialog):
 
         self.parcelas_spinner.valueChanged.connect(self._calcular_parcela)
         self.entrada_input.valueChanged.connect(self._calcular_parcela)
+        self.vale_input.valueChanged.connect(self._atualizar_campos)
 
         # AGORA SIM PODE CHAMAR O MÉTODO
         self._atualizar_campos()
@@ -197,9 +230,26 @@ class PagamentoDialog(QDialog):
             y = (screen.height() - self.height()) // 2
             self.move(x, y)
 
+    def _vale_centavos(self) -> int:
+        return para_centavos(self.vale_input.value()) if self.saldo_vale_centavos else 0
+
+    def _restante_centavos(self) -> int:
+        """Valor a pagar pela forma de pagamento, depois do vale."""
+        return para_centavos(self.valor_total) - self._vale_centavos()
+
+    def _pago_so_com_vale(self) -> bool:
+        return self._vale_centavos() > 0 and self._restante_centavos() == 0
+
     def _atualizar_campos(self):
         """Mostra/oculta campos baseado na forma de pagamento"""
-        is_crediario = self.rb_crediario.isChecked()
+        restante = self._restante_centavos()
+        self.label_restante.setText(
+            f"Restante a pagar: {formatar_moeda(float(de_centavos(restante)))}"
+        )
+        so_vale = self._pago_so_com_vale()
+        self.pagamento_group.setEnabled(not so_vale)
+        self.entrada_input.setMaximum(float(de_centavos(max(0, restante))))
+        is_crediario = self.rb_crediario.isChecked() and not so_vale
 
         self.entrada_group.setVisible(is_crediario)
         # Verificar se os grupos existem antes de tentar modificá-los
@@ -224,7 +274,7 @@ class PagamentoDialog(QDialog):
             return
 
         if self.rb_crediario.isChecked():
-            valor_financiado_centavos = para_centavos(self.valor_total) - para_centavos(
+            valor_financiado_centavos = self._restante_centavos() - para_centavos(
                 self.entrada_input.value()
             )
             self.label_financiado.setText(
@@ -267,10 +317,10 @@ class PagamentoDialog(QDialog):
             QMessageBox.warning(self, "Erro", erro)
             return
 
-        if self.rb_crediario.isChecked():
+        if self.rb_crediario.isChecked() and not self._pago_so_com_vale():
             try:
                 financiado = VendaCalculator.calcular_financiado_centavos(
-                    para_centavos(self.valor_total),
+                    self._restante_centavos(),
                     para_centavos(self.entrada_input.value()),
                 )
             except ValueError as erro:
@@ -297,7 +347,11 @@ class PagamentoDialog(QDialog):
 
     def get_dados(self):
         """Retorna dados do pagamento - COMPATÍVEL COM CÓDIGO ORIGINAL"""
-        if self.rb_dinheiro.isChecked():
+        so_vale = self._pago_so_com_vale()
+        crediario = self.rb_crediario.isChecked() and not so_vale
+        if so_vale:
+            forma = FORMA_VALE
+        elif self.rb_dinheiro.isChecked():
             forma = "Dinheiro"
         elif self.rb_pix.isChecked():
             forma = "Pix"
@@ -306,11 +360,11 @@ class PagamentoDialog(QDialog):
         else:
             forma = "Crediario"
 
-        parcelas = self.parcelas_spinner.value() if self.rb_crediario.isChecked() else 1
+        parcelas = self.parcelas_spinner.value() if crediario else 1
 
         # MODIFICADO: Converter string de data para objeto date
         data_vencimento = None
-        if self.rb_crediario.isChecked():
+        if crediario:
             data_texto = self.data_vencimento.text().strip()
             try:
                 data_vencimento = datetime.strptime(data_texto, "%d/%m/%Y").date()
@@ -318,20 +372,16 @@ class PagamentoDialog(QDialog):
                 # Se houver erro na conversão, usar data padrão
                 data_vencimento = (datetime.now() + timedelta(days=30)).date()
 
-        entrada_centavos = (
-            para_centavos(self.entrada_input.value())
-            if self.rb_crediario.isChecked()
-            else 0
-        )
+        entrada_centavos = para_centavos(self.entrada_input.value()) if crediario else 0
         valor_financiado = (
             float(
                 de_centavos(
                     VendaCalculator.calcular_financiado_centavos(
-                        para_centavos(self.valor_total), entrada_centavos
+                        self._restante_centavos(), entrada_centavos
                     )
                 )
             )
-            if self.rb_crediario.isChecked()
+            if crediario
             else self.valor_total
         )
 
@@ -342,4 +392,5 @@ class PagamentoDialog(QDialog):
             "data_primeiro_vencimento": data_vencimento,
             "valor_entrada": float(de_centavos(entrada_centavos)),
             "valor_financiado": valor_financiado,
+            "valor_vale": float(de_centavos(self._vale_centavos())),
         }

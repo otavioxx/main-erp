@@ -2,6 +2,22 @@
 
 ## 2026-12-03
 
+### Vale-troca: passo 3 (estorno e bloqueios)
+
+- Decisão (2026-12-03): a tela de Vendas não tem ação de cancelar (só Excluir e Devolver; `Venda.cancelar` existe apenas no modelo). O usuário decidiu não criar o botão: a venda paga com vale é desfeita pela devolução dos itens, e a parte paga com vale volta ao vale (passo 4).
+- `ValeTroca.estornar_venda` devolve a cada vale o que ele pagou da venda (usos menos estornos anteriores), com movimentos `estorno`; `Venda.cancelar` o chama na mesma transação, junto com o cancelamento das parcelas e a devolução do estoque.
+- Venda paga com vale não pode ser excluída (`_verificar_encerramento`, com mensagem que orienta a registrar a devolução) nem alterada (`_atualizar`). A chave estrangeira de `movimentos_vale.venda_id` continua como proteção adicional.
+- Testes: estorno em dois vales, venda sem vale, bloqueio de exclusão e de alteração. Ruff, Pyright e 865 testes aprovados em bancos isolados.
+
+### Vale-troca: passo 2 (uso na venda)
+
+- Novo `mainerp/data/models/vale_troca.py` (`ValeTroca`) reúne emissão, uso, valor usado na venda e saldo do cliente; `Devolucao` passou a delegar a emissão e o saldo dos vales a ele.
+- Uso: `ValeTroca.usar` abate o valor dos vales do cliente do mais antigo para o mais novo, um movimento `uso` (negativo) por vale, e recusa valor acima do saldo. `Venda` recebe `valor_vale`; ao inserir, a venda e os movimentos do vale são gravados na mesma transação (decisão F), e uma falha no vale impede a gravação da venda. Itens, estoque e parcelas continuam em gravações separadas, conforme a atomicidade adiada para depois da 0.15.0.
+- Validações no modelo: o vale vai de zero ao total, exige cliente e só é aceito ao registrar a venda; a forma "Vale-troca" exige o vale igual ao total.
+- Tela de pagamento: com saldo, mostra o quadro Vale-troca (saldo, "Usar do vale", sugerido com o menor valor entre saldo e total, e restante a pagar). Se o vale cobre o total, a forma de pagamento fica desabilitada e a venda é gravada como "Vale-troca". No crediário, o vale entra como parte da entrada: a entrada informada fica limitada ao restante e o financiado é total − vale − entrada. A entrada gravada continua sendo só o valor pago na forma de pagamento.
+- Devolução no crediário: o valor pago passa a somar o vale usado na venda, para que a devolução não cobre de novo o que foi pago com vale. Como o restante será ressarcido (dinheiro ou vale) fica para o passo 4.
+- Testes: novo `tests/test_vale_troca.py` (ordem de consumo, saldo insuficiente, transação da venda, forma "Vale-troca", validações, devolução no crediário e tela de pagamento). Os testes que abrem a tela de pagamento passaram a fixar saldo zero, para não consultar o banco padrão. Ruff, Pyright e 862 testes aprovados em bancos isolados; no nível `standard` do Pyright, `venda.py` mantém os 2 avisos de sobrescrita de método que já existiam.
+
 ### Vale-troca: decisões e passo 1 (emissão)
 
 - Decisões do usuário, somadas às regras de 01/12: venda paga só com vale grava a forma "Vale-troca"; o vale pode ser usado no crediário, como parte da entrada, reduzindo o valor financiado; com vários vales, o mais antigo é consumido primeiro, sem escolha manual; na devolução de venda paga com vale, a parte paga com vale volta como vale e só o restante pode ser ressarcido em dinheiro, Pix ou cartão; venda que usou vale não pode ser alterada nem excluída, só cancelada, com estorno ao vale; o movimento do vale é gravado na mesma transação da venda; no formulário de clientes, um quadro como o de produtos, com abas de parcelas em aberto e de vales em aberto.

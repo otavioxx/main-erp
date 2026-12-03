@@ -22,6 +22,7 @@ def banco(tmp_path, monkeypatch):
         "mainerp.data.database_utils.obter_database",
         "mainerp.data.models.base_model.obter_database",
         "mainerp.data.models.venda.obter_database",
+        "mainerp.data.models.vale_troca.obter_database",
     ):
         monkeypatch.setattr(alvo, lambda: banco)
     with banco.transacao() as cursor:
@@ -753,7 +754,7 @@ def test_falha_ao_emitir_vale_desfaz_toda_a_devolucao(banco, monkeypatch):
     def falhar(*_args, **_kwargs):
         raise ErroERP("Falha simulada no vale.")
 
-    monkeypatch.setattr(Devolucao, "_emitir_vale", staticmethod(falhar))
+    monkeypatch.setattr(devolucao_model.ValeTroca, "emitir", staticmethod(falhar))
     with pytest.raises(ErroERP, match="Falha simulada"):
         Devolucao.registrar(42, {camisa: 1}, "Vale-troca")
 
