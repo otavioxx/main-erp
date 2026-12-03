@@ -134,8 +134,8 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 ### C1. Visualizador
 
 - [x] Inventariar os 10 relatórios: onde são abertos, tamanho de página, logos, totais e impressão. Resultado em `docs/relatorios.md`.
-- [ ] Prototipar `QPdfView` em diálogo independente: navegação, zoom, ajuste de largura, busca, salvar como, abrir externamente e imprimir. `QtPdf` e `QtPdfWidgets` não vêm no PyQt6: validar `PyQt6-Pdf` com a versão do PyQt6 em uso e numa instalação limpa do Windows.
-- [ ] Integrar nos pontos de abertura (`ExportUtils.abrir_arquivo` e `ProdutoView._abrir_arquivo`), mantendo a abertura externa como opção e como alternativa em caso de falha.
+- [x] Prototipar `QPdfView` em diálogo independente: navegação, zoom, ajuste de largura, busca, salvar como, abrir externamente e imprimir. `QtPdf` e `QtPdfWidgets` não vêm no PyQt6: validar `PyQt6-Pdf` com a versão do PyQt6 em uso e numa instalação limpa do Windows.
+- [x] Integrar nos pontos de abertura (`ExportUtils.abrir_arquivo` e `ProdutoView._abrir_arquivo`), mantendo a abertura externa como opção e como alternativa em caso de falha.
 
 ### C2. Aparência
 

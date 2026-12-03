@@ -44,56 +44,45 @@ Recebimentos; os relatórios de Vendas, Pedidos e Condicionais não têm atalho.
   inicialização: os PDFs são temporários.
 - Nomes: `VENDA_<cliente>_<dd-mm-aaaa>.pdf` e `CONDICIONAL_<cliente>_<dd-mm-aaaa>.pdf`; os
   demais usam número e/ou data e hora (`relatorio_vendas_<aaaammdd_hhmmss>.pdf`).
-- Abertura por `ExportUtils.abrir_arquivo` (`os.startfile`); Produtos usa uma cópia própria,
-  `ProdutoView._abrir_arquivo`. Se a abertura falhar, a tela informa onde o arquivo foi
-  salvo. Impressão e "salvar como" dependem do leitor externo.
+- Abertura por `mostrar_pdf` (`mainerp/ui/dialogs/visualizador_pdf.py`), usada por todas
+  as telas: mostra o PDF no visualizador do sistema; se o `QtPdf` não estiver disponível
+  ou o arquivo não carregar, abre no leitor padrão do Windows (`ExportUtils.abrir_arquivo`).
+  Sem arquivo gerado, avisa a falha; se nada abrir, informa onde o arquivo foi salvo.
 
-## Visualizador embutido (QPdfView)
+## Visualizador (QPdfView)
 
-O PyQt6 instalado (6.12) não inclui `QtPdf` nem `QtPdfWidgets`. Eles vêm em pacotes
-separados: `PyQt6-Pdf` (bindings, cerca de 120 KB) e `PyQt6-Pdf-Qt6` (`Qt6Pdf.dll`,
-`Qt6PdfWidgets.dll` e `Qt6PdfQuick.dll`; cerca de 2,8 MB baixados e 5 MB instalados).
-Licenças: GPL-3.0 e LGPL-3, as mesmas do PyQt6. O WebEngine não é necessário. Em
-2026-12-03 o PyPI oferecia só as versões 6.140.x desses pacotes.
+`VisualizadorPdf` é uma janela não modal, uma por documento, com o título do documento
+(por exemplo, "Comprovante de venda"). Oferece navegação entre páginas, zoom (largura da
+página, página inteira e 50% a 300%), busca sem diferenciar maiúsculas com destaque dos
+resultados, salvar cópia, abrir no leitor externo e impressão. Comprovantes (retrato)
+abrem com a página inteira; relatórios (paisagem), pela largura.
 
-### Protótipo (2026-12-03)
+Atalhos: Ctrl+F (busca), Enter e Shift+Enter (próximo e anterior resultado), Ctrl+P
+(imprimir), Ctrl+S (salvar cópia), Ctrl++ e Ctrl+- (zoom), Ctrl+0 (largura da página),
+Esc (fechar).
 
-Diálogo independente, fora do repositório, com o tema e os ícones do aplicativo, testado
-em ambientes virtuais limpos com PyQt6 6.12.0 e `PyQt6-Pdf` 6.140.1, em Python 3.15 e 3.10.
+Dependência: `QtPdf` e `QtPdfWidgets` não vêm no PyQt6. Estão em `PyQt6-Pdf` (bindings,
+cerca de 120 KB) e `PyQt6-Pdf-Qt6` (`Qt6Pdf.dll`, `Qt6PdfWidgets.dll` e
+`Qt6PdfQuick.dll`; cerca de 2,8 MB baixados e 5 MB instalados), com licenças GPL-3.0 e
+LGPL-3, as mesmas do PyQt6, sem WebEngine. `requirements.txt` fixa
+`PyQt6-Pdf>=6.140,<6.141`, a versão testada; a numeração desses pacotes não acompanha a
+do Qt. A instalação e cada atualização instalam o pacote no runtime pelo `pip`.
 
-- Funcionou nos 10 PDFs: abertura, renderização, várias páginas, navegação, zoom (largura,
-  página inteira e 50% a 300%), busca sem diferenciar maiúsculas com destaque dos
-  resultados, temas claro e escuro (a página continua branca).
-- Ajustes necessários no Qt 6.12:
-  - `QPdfPageNavigator.jump` não rola até um ponto da página atual. O protótipo calcula
-    a rolagem pela altura do conteúdo (`_rolar_para`).
-  - `QSpinBox` com o QSS do aplicativo deixa a área de texto com 1 px. Use `QLineEdit`
-    com `QIntValidator`.
-  - O `min-width` do QSS dos botões impede botões compactos. Na integração, é preciso uma
-    classe própria em `styles.py`.
-- Impressão: `QPrintDialog` com intervalo de páginas e orientação pela primeira página.
-  O QtPdf imprime imagem, não vetor: a 1200 dpi, 2 páginas geraram 13 MB; com a
-  renderização limitada a 300 dpi, 1,4 MB, com texto nítido. Validado só pela saída em
-  PDF do Qt; falta impressora real (Fase C4).
-- Salvar cópia (`QFileDialog` + cópia do arquivo) e abrir no leitor externo
-  (`os.startfile`) foram implementados, mas não exercitados pelos testes automatizados.
+Particularidades do Qt 6.12:
 
-Pendências antes da integração:
-
-- Uso interativo pelo usuário, incluindo os diálogos de salvar e imprimir.
-- Instalação limpa do Windows: os testes usaram ambientes virtuais novos, não uma máquina
-  nova.
-- Incluir `PyQt6-Pdf` em `requirements.txt` afeta o instalador e a criação dos runtimes
-  nas atualizações. É uma alteração de distribuição e exige aprovação. Fixar a versão
-  junto com a do PyQt6.
-- Ícones Lucide para anterior/próxima, zoom, salvar e abrir externamente (licença e
-  `ICONES` em `criar_release.py`).
-- Plano de contingência: se `QtPdf` não puder ser importado, abrir no leitor externo
-  como hoje.
+- `QPdfPageNavigator.jump` não rola até um ponto da página atual. A rolagem até o
+  resultado da busca é calculada pela altura do conteúdo (`_rolar_para`).
+- `QSpinBox` com o QSS do aplicativo deixa a área de texto com 1 px; o número da página
+  usa `QLineEdit` com `QIntValidator`.
+- O `min-width` do QSS dos botões impede botões compactos; os botões só com ícone usam a
+  classe `icone`.
+- A impressão pelo QtPdf é rasterizada. A renderização é limitada a 300 dpi
+  (`DPI_IMPRESSAO`): a 1200 dpi, 2 páginas geravam 13 MB; a 300 dpi, 1,4 MB, com texto
+  nítido. Validada pela saída em PDF do Qt; impressoras reais ficam para a Fase C4.
 
 ## Problemas encontrados
 
-Observados nos PDFs gerados com dados fictícios em banco isolado; nenhum foi corrigido.
+Observados nos PDFs gerados com dados fictícios em banco isolado.
 
 1. **Moeda:** venda, pedido, condicional, produtos e relatório de vendas mostram ponto
    decimal ("R$ 3000.00"); os resumos de vendas e produtos usam formato americano
@@ -106,15 +95,15 @@ Observados nos PDFs gerados com dados fictícios em banco isolado; nenhum foi co
 4. **Nome de arquivo repetido:** duas vendas (ou condicionais) do mesmo cliente no mesmo
    dia geram o mesmo nome; a segunda sobrescreve a primeira ou falha se o PDF estiver aberto.
 5. **Comprovante de recebimento:** não há reimpressão; só é gerado no momento do recebimento.
-6. **Falha de geração:** vários módulos devolvem `None`, e a tela mostra
-   "Arquivo salvo em: None".
+6. **Falha de geração** (corrigido com o visualizador): vários módulos devolvem `None`,
+   e a tela mostrava "Arquivo salvo em: None"; `mostrar_pdf` passou a explicar a falha.
 7. **Textos e colunas:** a venda repete "TOTAL DA VENDA" e "TOTAL A PAGAR" e mostra
    "CONCLUIDA" sem acento; a coluna ID do relatório de recebimentos mistura ids de
    `duplicatas` e `duplicatas_pagas`; o relatório de recebimentos não tem linha de total.
-8. **Código sem uso:** `PrintVenda.gerar_relatorio_vendas_periodo`,
-   `RecebimentoView.imprimir_comprovante` (montaria o comprovante sem CPF e endereço), o
-   padrão `pasta_destino="imprecoes"` e a cópia `ProdutoView._abrir_arquivo`.
+8. **Código sem uso:** `PrintVenda.gerar_relatorio_vendas_periodo` e o padrão
+   `pasta_destino="imprecoes"`. `RecebimentoView.imprimir_comprovante` e a cópia
+   `ProdutoView._abrir_arquivo` foram removidos com o visualizador.
 9. **Devoluções:** o relatório de vendas mostra o total original da venda, sem considerar
    devoluções. Decisão pendente, ligada à etapa 5 do módulo de devoluções.
 
-Os itens 1, 3, 4 e 6 mudam o comportamento visível e dependem de aprovação.
+Os itens 1, 3 e 4 mudam o comportamento visível e dependem de aprovação.
