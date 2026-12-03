@@ -241,11 +241,7 @@ class _CondicionalDialogQuickEntry(ComponentMixin):
             # Validações de estoque
             estoque_disponivel = self._calcular_estoque_disponivel(produto)
             if estoque_disponivel <= 0:
-                QMessageBox.warning(
-                    self,
-                    "Produto sem estoque",
-                    f"O produto '{produto.nome}' está sem estoque disponível e não pode ser vendido.",
-                )
+                self._avisar_sem_estoque(produto)
                 return
 
             if quantidade > estoque_disponivel:

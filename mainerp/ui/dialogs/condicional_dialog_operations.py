@@ -27,6 +27,7 @@ from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
 from mainerp.ui.dialogs.quantidade_dialog import (
     digitar_valor_no_dialogo,
+    mensagem_sem_estoque,
     nome_com_variacao,
     solicitar_quantidade,
 )
@@ -105,6 +106,15 @@ class _CondicionalDialogOperations(ComponentMixin):
         condicional_id = getattr(self.condicional_id, "id", self.condicional_id)
         return produto.calcular_estoque_disponivel(condicional_id)
 
+    def _avisar_sem_estoque(self, produto) -> None:
+        """Informa que o produto não tem unidades livres e o motivo."""
+        condicional_id = getattr(self.condicional_id, "id", self.condicional_id)
+        QMessageBox.warning(
+            self,
+            "Produto sem estoque",
+            mensagem_sem_estoque(produto, "incluído na condicional", condicional_id),
+        )
+
     def _processar_produto(self, produto):
         """Processa produto selecionado com validações"""
         if produto.preco_venda <= 0:
@@ -117,11 +127,7 @@ class _CondicionalDialogOperations(ComponentMixin):
 
         estoque_disponivel = self._calcular_estoque_disponivel(produto)
         if estoque_disponivel <= 0:
-            QMessageBox.warning(
-                self,
-                "Produto sem estoque",
-                f"O produto '{produto.nome}' está sem estoque disponível e não pode ser vendido.",
-            )
+            self._avisar_sem_estoque(produto)
             return
 
         quantidade = solicitar_quantidade(

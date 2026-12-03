@@ -1,5 +1,14 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-03
+
+### Aviso de produto sem estoque explica as reservas
+
+- `Produto.listar_reservas_em_condicionais` devolve as condicionais ativas que reservam o produto (id, cliente, devolução prevista, quantidade), das mais antigas às mais novas, com o mesmo filtro de `buscar_quantidade_em_condicionais`.
+- `mensagem_sem_estoque` (em `quantidade_dialog.py`, junto de `nome_com_variacao`) monta o aviso: sem estoque físico, a frase simples; com estoque todo reservado, lista até 5 condicionais e marca as atrasadas. A condicional em edição ou em conversão é ignorada, como no cálculo do disponível.
+- As quatro mensagens repetidas (venda e condicional, busca e digitação do código) passaram a usar `_avisar_sem_estoque`. Na condicional, a ação é "incluído na condicional", não "vendido".
+- O aviso de quantidade maior que o disponível ("Estoque insuficiente") não foi alterado.
+
 ## 2026-12-02
 
 ### Migração 7: saldos divergentes do crediário

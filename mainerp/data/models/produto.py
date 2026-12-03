@@ -126,6 +126,35 @@ class Produto(BaseModel):
             raise TypeError("A consulta de condicionais ativas não retornou uma lista.")
         return int(resultado[0][0]) if resultado else 0
 
+    @staticmethod
+    def listar_reservas_em_condicionais(
+        produto_id, ignorar_condicional_id=None
+    ) -> list[tuple[int, str, str | None, int]]:
+        """Condicionais ativas que reservam o produto, das mais antigas às mais novas.
+
+        Cada item: (id da condicional, cliente, devolução prevista, quantidade).
+        """
+        resultado = Produto.executar_query(
+            """
+            SELECT c.id, COALESCE(cl.nome, ''), c.data_prevista_devolucao,
+                   SUM(ic.quantidade)
+            FROM itens_condicional ic
+            INNER JOIN condicionais c ON c.id = ic.condicional_id
+            LEFT JOIN clientes cl ON cl.id = c.cliente_id
+            WHERE ic.produto_id = ? AND c.status = 'ativa'
+              AND (? IS NULL OR c.id <> ?)
+            GROUP BY c.id
+            ORDER BY c.data_prevista_devolucao, c.id
+            """,
+            (produto_id, ignorar_condicional_id, ignorar_condicional_id),
+        )
+        if not isinstance(resultado, list):
+            raise TypeError("A consulta de condicionais ativas não retornou uma lista.")
+        return [
+            (int(id_), str(cliente), data, int(quantidade))
+            for id_, cliente, data, quantidade in resultado
+        ]
+
     def calcular_estoque_disponivel(self, ignorar_condicional_id=None) -> int:
         """Estoque que pode ser vendido ou entregue: físico menos condicionais ativas."""
         estoque = int(self.estoque or 0)

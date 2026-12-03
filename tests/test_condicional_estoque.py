@@ -1,3 +1,4 @@
+from datetime import date
 from types import SimpleNamespace
 from typing import cast
 
@@ -10,6 +11,7 @@ from mainerp.data.models.produto import Produto
 from mainerp.ui.dialogs.condicional_dialog_operations import (
     _CondicionalDialogOperations,
 )
+from mainerp.ui.dialogs.quantidade_dialog import mensagem_sem_estoque
 from mainerp.ui.dialogs.venda_dialog_operations import _VendaDialogOperations
 
 
@@ -122,3 +124,69 @@ def test_telas_ignoram_a_reserva_da_propria_condicional():
     assert calcular_venda(venda(condicional.id), produto) == 5
     assert calcular_condicional(tela_condicional(None), produto) == 0
     assert calcular_condicional(tela_condicional(condicional.id), produto) == 5
+
+
+def _reservar(quantidade: int, saida: date, prevista: date) -> int:
+    condicional = condicional_model.Condicional(
+        cliente_id=1, data_condicional=saida, data_prevista_devolucao=prevista
+    )
+    condicional.itens = [
+        {"produto_id": 1, "quantidade": quantidade, "preco_unitario": 20}
+    ]
+    condicional.salvar()
+    assert condicional.id is not None
+    return condicional.id
+
+
+@pytest.mark.usefixtures("database")
+def test_aviso_sem_estoque_lista_as_condicionais_que_reservam():
+    antiga = _reservar(1, date(2026, 6, 30), date(2026, 7, 3))
+    futura = _reservar(4, date(2099, 1, 1), date(2099, 1, 8))
+
+    mensagem = mensagem_sem_estoque(_produto(), "incluído na condicional")
+
+    assert "não pode ser incluído na condicional" in mensagem
+    assert "vendido" not in mensagem
+    assert (
+        f"• 1 unidade na condicional #{antiga} (cliente Cliente, "
+        "devolução prevista em 03/07/2026, atrasada)"
+    ) in mensagem
+    assert (
+        f"• 4 unidades na condicional #{futura} (cliente Cliente, "
+        "devolução prevista em 08/01/2099)"
+    ) in mensagem
+    assert mensagem.index(f"#{antiga}") < mensagem.index(f"#{futura}")
+    assert "Marcar Devolvida" in mensagem
+
+
+@pytest.mark.usefixtures("database")
+def test_aviso_sem_estoque_ignora_a_condicional_em_conversao():
+    convertida = _reservar(2, date(2026, 6, 30), date(2026, 7, 3))
+    outra = _reservar(3, date(2026, 6, 30), date(2026, 7, 3))
+
+    mensagem = mensagem_sem_estoque(_produto(), "vendido", convertida)
+
+    assert f"#{outra}" in mensagem
+    assert f"#{convertida}" not in mensagem
+
+
+def test_aviso_sem_estoque_fisico_nao_cita_condicionais(database):
+    _reservar(1, date(2026, 6, 30), date(2026, 7, 3))
+    with database.transacao() as cursor:
+        cursor.execute("UPDATE produtos SET estoque = 0 WHERE id = 1")
+
+    assert mensagem_sem_estoque(_produto(), "vendido") == (
+        "O produto 'Camisa' está sem estoque e não pode ser vendido."
+    )
+
+
+def test_aviso_sem_estoque_resume_muitas_condicionais(database):
+    with database.transacao() as cursor:
+        cursor.execute("UPDATE produtos SET estoque = 7 WHERE id = 1")
+    for _ in range(7):
+        _reservar(1, date(2026, 6, 30), date(2026, 7, 3))
+
+    mensagem = mensagem_sem_estoque(_produto(), "vendido")
+
+    assert mensagem.count("• 1 unidade") == 5
+    assert "• e mais 2 condicional(is)" in mensagem
