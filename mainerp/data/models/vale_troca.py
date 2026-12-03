@@ -72,6 +72,37 @@ class ValeTroca:
                 break
 
     @staticmethod
+    def estornar_venda(cursor, venda_id: int) -> int:
+        """Devolve a cada vale o que ele pagou da venda; retorna o total estornado."""
+        cursor.execute(
+            """
+            SELECT vale_id, -SUM(valor_centavos) FROM movimentos_vale
+            WHERE venda_id = ? AND tipo IN ('uso', 'estorno')
+            GROUP BY vale_id
+            HAVING -SUM(valor_centavos) > 0
+            ORDER BY vale_id
+            """,
+            (venda_id,),
+        )
+        estornos = cursor.fetchall()
+        for vale_id, valor in estornos:
+            cursor.execute(
+                "INSERT INTO movimentos_vale (vale_id, tipo, venda_id, valor_centavos) "
+                "VALUES (?, 'estorno', ?, ?)",
+                (vale_id, venda_id, valor),
+            )
+        return sum(valor for _, valor in estornos)
+
+    @staticmethod
+    def venda_usou_vale(cursor, venda_id: int) -> bool:
+        """Indica se a venda tem uso de vale-troca registrado."""
+        cursor.execute(
+            "SELECT 1 FROM movimentos_vale WHERE venda_id = ? AND tipo = 'uso' LIMIT 1",
+            (venda_id,),
+        )
+        return cursor.fetchone() is not None
+
+    @staticmethod
     def valor_usado_na_venda(cursor, venda_id: int) -> int:
         """Valor líquido de vale usado na venda (usos menos estornos)."""
         cursor.execute(

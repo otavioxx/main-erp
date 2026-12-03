@@ -193,7 +193,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [ ] **Prioridade alta:** emitir e resgatar vales-troca vinculados ao cliente, com saldo auditável, uso parcial e reversão em vendas canceladas.
   - [x] Emissão do vale como forma de ressarcimento da devolução, com número no comprovante.
   - [x] Uso do vale na venda (à vista e como entrada no crediário), consumindo o mais antigo primeiro, na mesma transação da venda.
-  - [ ] Estorno ao vale no cancelamento; venda que usou vale não pode ser alterada nem excluída.
+  - [x] Estorno ao vale no cancelamento; venda que usou vale não pode ser alterada nem excluída (desfeita pela devolução, sem botão de cancelar).
   - [ ] Devolução de venda paga com vale: a parte paga com vale volta como vale.
   - [ ] Quadro no formulário de clientes com abas de parcelas em aberto e vales em aberto.
 - [x] **Prioridade alta:** conciliar devoluções de vendas a prazo com parcelas em aberto e o valor já pago antes de emitir crédito.
