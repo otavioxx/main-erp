@@ -110,6 +110,12 @@ class ConstrutorEstilos:
             border-color: {self.cores.border_primary};
         }}
 
+        QPushButton[class="icone"] {{
+            min-width: {self.dimensoes.altura_controle_minima}px;
+            max-width: {self.dimensoes.altura_controle_minima}px;
+            padding: 0px;
+        }}
+
         QPushButton[class="success"] {{
             background-color: {self.cores.success};
             border-color: {self.cores.success_border};

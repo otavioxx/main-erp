@@ -1,17 +1,19 @@
 """Componentes de CondicionalView."""
 
 from datetime import datetime
+from typing import cast
 
 from PyQt6.QtWidgets import (
     QMessageBox,
+    QWidget,
 )
 
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.condicional import Condicional
-from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.reports.print_condicional import PrintCondicional
 from mainerp.reports.print_relat_condicional import PrintRelatCondicional
 from mainerp.ui.dialogs.relatorio_condicional_dialog import RelatorioCondicionalDialog
+from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 
 __all__ = ["_CondicionalViewReports"]
@@ -43,7 +45,7 @@ class _CondicionalViewReports(ComponentMixin):
                 data_inicio, data_fim, status, cliente_id, "relatorios"
             )
 
-            self._tratar_arquivo_gerado(filename, "Relatório exportado")
+            self._tratar_arquivo_gerado(filename, "Relatório de condicionais")
 
         except Exception as e:
             registrar_excecao(
@@ -72,7 +74,7 @@ class _CondicionalViewReports(ComponentMixin):
 
         try:
             filename = PrintCondicional.gerar_comprovante(condicional.id, "relatorios")
-            self._tratar_arquivo_gerado(filename, "Comprovante gerado")
+            self._tratar_arquivo_gerado(filename, "Comprovante de condicional")
 
         except Exception as e:
             registrar_excecao(
@@ -84,14 +86,9 @@ class _CondicionalViewReports(ComponentMixin):
                 f"Ocorreu um erro ao gerar o comprovante:\n{e!s}",
             )
 
-    def _tratar_arquivo_gerado(self, filename, mensagem_sucesso):
-        """Trata arquivo gerado (relatório ou comprovante)"""
-        if filename and ExportUtils.abrir_arquivo(filename):
-            self._mostrar_sucesso(f"{mensagem_sucesso}:\n{filename}")
-        else:
-            self._mostrar_aviso(
-                f"Arquivo salvo em: {filename}\nNão foi possível abrir automaticamente."
-            )
+    def _tratar_arquivo_gerado(self, filename, titulo):
+        """Mostra o arquivo gerado (relatório ou comprovante) no visualizador."""
+        mostrar_pdf(cast(QWidget, self), filename, titulo)
 
     def _get_nome_cliente(self, cliente_id):
         """Obtém o nome do cliente pelo ID"""

@@ -21,9 +21,9 @@ from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.money import de_centavos
-from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import formatar_data, formatar_moeda, validar_data
 from mainerp.reports.print_devolucao import PrintDevolucao
+from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, CampoData, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
     NOME_BARRA_ACOES,
@@ -272,12 +272,4 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         except ErroERP as erro:
             QMessageBox.critical(self, "Erro na Impressão", str(erro))
             return
-        if filename and ExportUtils.abrir_arquivo(filename):
-            QMessageBox.information(self, "Sucesso", f"Comprovante gerado:\n{filename}")
-        else:
-            QMessageBox.warning(
-                self,
-                "Aviso",
-                f"Arquivo salvo em: {filename}\n"
-                "Não foi possível abrir automaticamente.",
-            )
+        mostrar_pdf(self, filename, "Comprovante de devolução")

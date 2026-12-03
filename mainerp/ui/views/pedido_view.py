@@ -23,7 +23,6 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.pedido import Pedido
-from mainerp.domain.utils.export_utils import ExportUtils
 from mainerp.domain.utils.helpers import (
     criar_pasta_se_nao_existir,
     formatar_data,
@@ -34,6 +33,7 @@ from mainerp.domain.utils.pedido_utils import PedidoUtils
 from mainerp.reports.print_pedido import PrintPedido
 from mainerp.reports.print_relat_pedido import PrintRelatPedido
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
+from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, CampoData, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
@@ -766,16 +766,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
                 data_inicio, data_fim, fornecedor_id, status, "relatorios"
             )
 
-            if filename and ExportUtils.abrir_arquivo(filename):
-                QMessageBox.information(
-                    self, "Sucesso", f"Relatório exportado:\n{filename}"
-                )
-            else:
-                QMessageBox.warning(
-                    self,
-                    "Arquivo salvo",
-                    f"Arquivo salvo em: {filename}\nNão foi possível abrir automaticamente.",
-                )
+            mostrar_pdf(self, filename, "Relatório de pedidos")
         except Exception as e:
             QMessageBox.critical(
                 self, "Erro na Exportação", f"Erro ao exportar pedidos:\n{e!s}"
@@ -789,16 +780,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             return
         try:
             filename = PrintPedido.gerar_comprovante(pedido.id, "relatorios")
-            if filename and ExportUtils.abrir_arquivo(filename):
-                QMessageBox.information(
-                    self, "Sucesso", f"Comprovante gerado:\n{filename}"
-                )
-            else:
-                QMessageBox.warning(
-                    self,
-                    "Arquivo salvo",
-                    f"Arquivo salvo em: {filename}\nNão foi possível abrir automaticamente.",
-                )
+            mostrar_pdf(self, filename, "Comprovante de pedido")
         except Exception as e:
             QMessageBox.critical(
                 self, "Erro na Impressão", f"Erro ao gerar comprovante:\n{e!s}"
