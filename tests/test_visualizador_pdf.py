@@ -7,7 +7,7 @@ import pytest
 from PyQt6.QtPdf import QPdfDocument
 from PyQt6.QtPrintSupport import QPrinter
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfgen import canvas
 
@@ -21,7 +21,7 @@ from mainerp.ui.dialogs.visualizador_pdf import (
     mostrar_pdf,
 )
 from mainerp.ui.icones import icone
-from mainerp.ui.styles import aplicar_tema
+from mainerp.ui.styles import aplicar_tema, cores_ativas
 
 
 @pytest.fixture
@@ -268,3 +268,29 @@ def test_mostrar_pdf_informa_o_caminho_quando_nada_abre(
 )
 def test_icones_do_visualizador(app: QApplication, nome: str) -> None:
     assert not icone(nome, "#000000").isNull()
+
+
+def _cor_do_icone(botao: QPushButton) -> str:
+    imagem = botao.icon().pixmap(48, 48).toImage()
+    for x in range(imagem.width()):
+        for y in range(imagem.height()):
+            cor = imagem.pixelColor(x, y)
+            if cor.alpha() == 255:
+                return cor.name()
+    return ""
+
+
+def test_icones_acompanham_a_troca_de_tema(
+    app: QApplication, visualizador: VisualizadorPdf
+) -> None:
+    assert _cor_do_icone(visualizador.btn_mais) == cores_ativas().text_primary.lower()
+    try:
+        aplicar_tema(app, "dark")
+        escuro = cores_ativas()
+        assert _cor_do_icone(visualizador.btn_mais) == escuro.text_primary.lower()
+        assert (
+            _cor_do_icone(visualizador.btn_imprimir)
+            == escuro.button_semantic_text.lower()
+        )
+    finally:
+        aplicar_tema(app, "light")

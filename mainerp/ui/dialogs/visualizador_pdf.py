@@ -123,6 +123,8 @@ class VisualizadorPdf(QDialog):
         cores = cores_ativas()
         cor = cores.button_semantic_text if classe == "primary" else cores.text_primary
         botao.setIcon(icone(nome_icone, cor))
+        # Com a janela aberta, a troca de tema recolore o ícone como nas listagens.
+        botao.setProperty("icone_listagem", nome_icone)
         botao.setIconSize(QSize(16, 16))
         return botao
 
