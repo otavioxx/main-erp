@@ -1,5 +1,5 @@
 import io
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,7 +10,7 @@ from PyQt6.QtPdf import QPdfDocument
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.reports import padrao_pdf
-from mainerp.reports.padrao_pdf import ModeloPdf, moeda, moeda_centavos
+from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda, moeda_centavos
 
 
 @pytest.fixture
@@ -77,6 +77,22 @@ def test_moeda_aceita_decimal_float_texto_e_none() -> None:
     assert moeda(4234.56) == "R$ 4.234,56"
     assert moeda("10.005") == "R$ 10,01"
     assert moeda(None) == "R$ 0,00"
+
+
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [
+        ("2026-11-20", "20/11/2026"),
+        ("2026-11-20 14:30:00", "20/11/2026"),
+        (date(2026, 1, 2), "02/01/2026"),
+        (datetime(2026, 1, 2, 3, 4), "02/01/2026"),
+        ("20/11/2026", "20/11/2026"),
+        ("", ""),
+        (None, ""),
+    ],
+)
+def test_data_br(valor: object, esperado: str) -> None:
+    assert data_br(valor) == esperado
 
 
 def test_registra_a_source_sans() -> None:

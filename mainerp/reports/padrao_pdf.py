@@ -11,7 +11,7 @@ import functools
 import io
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -101,6 +101,22 @@ def moeda_centavos(centavos: int) -> str:
 def moeda(valor: Decimal | float | int | str | None) -> str:
     """Formata um valor em reais (Decimal, float ou texto numérico)."""
     return moeda_centavos(para_centavos(valor))
+
+
+def data_br(valor: object) -> str:
+    """Data no formato dd/mm/aaaa a partir de date, datetime ou texto ISO.
+
+    Texto em outro formato volta como veio; ``None`` vira texto vazio.
+    """
+    if valor is None:
+        return ""
+    if isinstance(valor, date | datetime):
+        return valor.strftime("%d/%m/%Y")
+    texto = str(valor).strip()
+    try:
+        return datetime.strptime(texto[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+    except ValueError:
+        return texto
 
 
 def _texto(valor: object) -> str:

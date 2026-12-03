@@ -6,6 +6,7 @@ import pytest
 from test_database_migrations import DatabaseEsquema3, remover_colunas_reais_em_memoria
 
 from mainerp.data import database_utils
+from mainerp.data.models import cliente as cliente_model
 from mainerp.data.models import empresa as empresa_model
 from mainerp.domain.utils.venda_utils import VendaUtils
 from mainerp.reports import (
@@ -28,11 +29,11 @@ def database(tmp_path, monkeypatch):
         print_relat_condicional,
         print_relat_pedido,
         print_relat_recebimento,
-        print_relat_venda,
         print_venda,
     ):
         monkeypatch.setattr(module, "obter_database", lambda: database)
     monkeypatch.setattr(empresa_model, "obter_database", lambda: database)
+    monkeypatch.setattr(cliente_model, "obter_database", lambda: database)
 
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
@@ -111,7 +112,6 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
     item_venda = print_venda.PrintVenda.buscar_itens_venda_detalhados(1)[0]
     parcelas = print_venda.PrintVenda.buscar_parcelas_venda(1)
     pedido = print_relat_pedido.PrintRelatPedido._buscar_pedidos_completos()[0]
-    venda = print_relat_venda.PrintRelatVenda._buscar_vendas_com_cliente()[0]
     condicional = print_relat_condicional.PrintRelatCondicional
     dados_condicional = condicional._buscar_condicionais_com_cliente()[0]
     item_condicional = (
@@ -123,8 +123,6 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
     assert [parcela[1] for parcela in parcelas] == [5.01, 5.02]
     assert pedido[4:6] == (8.64, 1.23)
     assert pedido[8] == 0.45
-    assert venda[3] == 10.02
-    assert venda[7] == 0.34
     assert dados_condicional[6] == 0.12
     assert condicional._calcular_total_condicional(1) == 6.42
     assert item_condicional[6] == 2.14
@@ -183,13 +181,11 @@ def test_listagem_filtros_e_pdfs_de_venda(database, monkeypatch, tmp_path, sem_r
             )
         ]
         relatorio = print_relat_venda.PrintRelatVenda
-        assert relatorio._buscar_vendas_com_cliente()[-1][3:8] == (
-            12.34,
-            "Pix",
-            "concluida",
-            1,
-            0.56,
+        dados = print_relat_venda.buscar_dados_relatorio_vendas(hoje_br, hoje_br, 1)
+        assert dados.vendas == (
+            print_relat_venda.LinhaVenda(1, hoje_br, "Cliente", "Pix", 1, 56, 1234),
         )
+        assert dados.cliente == "Cliente"
         pdfs = (
             relatorio.gerar_relatorio_por_periodo(
                 hoje_br, hoje_br, 1, "concluida", "Pix", str(tmp_path)
