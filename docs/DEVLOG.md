@@ -2,6 +2,45 @@
 
 ## 2026-12-03
 
+### Vale-troca: passo 5 (parcelas e vales no cadastro de clientes)
+
+- Ao editar um cliente, o diálogo ganha à esquerda o quadro "Em aberto", no mesmo arranjo do histórico de entradas de produtos, com as abas "Parcelas (N)" (venda, número, vencimento e valor, por vencimento) e "Vales (N)" (vale, emissão, venda de origem e saldo, do mais antigo). Cada aba mostra o total ou um texto quando não há registros; tabelas somente leitura com `configurar_interacao_listagem` e `fixar_altura_linhas`, abas no estilo central de `styles.py`. Cadastro novo continua sem o quadro.
+- `ValeTroca.vales_em_aberto` lista os vales com saldo. Falha ao carregar os dados é registrada no log e mostra um aviso no quadro, sem impedir a edição do cliente.
+- Visual conferido em capturas offscreen dos temas claro e escuro, a 100%: o quadro ocupa 2/5 da largura (mínimo de 360) para a coluna de vencimento não ser cortada, e a coluna "Parcela" passou a "Nº".
+- Testes: lista de vales em aberto, quadro com parcelas e vales, sem pendências, cliente novo e falha ao carregar. Ruff, Pyright e 878 testes aprovados em bancos isolados.
+- `test_inicializacao_aplica_restauracao_antes_da_interface` (abre o aplicativo num processo separado) falhou de forma intermitente durante ou logo após execuções da suíte completa nos passos 4 e 5. Isolado, passou em 35 execuções seguidas; a gravação do sinal de abertura ocorre antes do laço de eventos, sem corrida com o temporizador do teste. Sem causa identificada; tratado como instabilidade sob carga, a acompanhar no CI.
+
+### Vale-troca: passo 4 (devolução de venda paga com vale)
+
+- A simulação calcula `valor_vale_obrigatorio_centavos`: o menor valor entre o ressarcimento e o vale usado na venda que ainda não voltou em vales de devoluções anteriores (`ValeTroca.emitido_em_devolucoes_da_venda`). Essa parte volta sempre como vale, antes da parte livre; `valor_livre_centavos` é o restante.
+- `registrar`: a forma só é exigida quando há parte livre; sem parte livre, a forma gravada é "Vale-troca". Um único vale por devolução recebe a parte obrigatória ou, se a forma escolhida for "Vale-troca", todo o ressarcimento. `forma_ressarcimento` guarda a forma da parte livre; a listagem mostra "Vale-troca + <forma>" quando há as duas partes, e `dados_comprovante` traz `valor_vale_centavos`.
+- Comprovante em PDF com a forma combinada e as linhas "Em vale-troca" e "Em <forma>". O diálogo informa a parte paga com vale no resumo e na confirmação; quando todo o ressarcimento é obrigatoriamente em vale, as formas ficam desabilitadas com "Vale-troca" marcada.
+- Com a decisão do passo 3, a devolução é a forma de desfazer uma venda paga com vale: a devolução total devolve ao vale exatamente o que foi pago com ele.
+- Testes: venda à vista com vale e Pix, devoluções parciais (o vale volta primeiro e uma única vez), parte livre também em vale, venda paga só com vale, crediário com vale, diálogo e PDF. Ruff, Pyright e 874 testes aprovados em bancos isolados. Numa das execuções completas, `test_inicializacao_aplica_restauracao_antes_da_interface` falhou e passou ao repetir, isolado e na suíte completa, sem relação com a alteração.
+
+### Vale-troca: passo 3 (estorno e bloqueios)
+
+- Decisão (2026-12-03): a tela de Vendas não tem ação de cancelar (só Excluir e Devolver; `Venda.cancelar` existe apenas no modelo). O usuário decidiu não criar o botão: a venda paga com vale é desfeita pela devolução dos itens, e a parte paga com vale volta ao vale (passo 4).
+- `ValeTroca.estornar_venda` devolve a cada vale o que ele pagou da venda (usos menos estornos anteriores), com movimentos `estorno`; `Venda.cancelar` o chama na mesma transação, junto com o cancelamento das parcelas e a devolução do estoque.
+- Venda paga com vale não pode ser excluída (`_verificar_encerramento`, com mensagem que orienta a registrar a devolução) nem alterada (`_atualizar`). A chave estrangeira de `movimentos_vale.venda_id` continua como proteção adicional.
+- Testes: estorno em dois vales, venda sem vale, bloqueio de exclusão e de alteração. Ruff, Pyright e 865 testes aprovados em bancos isolados.
+
+### Vale-troca: passo 2 (uso na venda)
+
+- Novo `mainerp/data/models/vale_troca.py` (`ValeTroca`) reúne emissão, uso, valor usado na venda e saldo do cliente; `Devolucao` passou a delegar a emissão e o saldo dos vales a ele.
+- Uso: `ValeTroca.usar` abate o valor dos vales do cliente do mais antigo para o mais novo, um movimento `uso` (negativo) por vale, e recusa valor acima do saldo. `Venda` recebe `valor_vale`; ao inserir, a venda e os movimentos do vale são gravados na mesma transação (decisão F), e uma falha no vale impede a gravação da venda. Itens, estoque e parcelas continuam em gravações separadas, conforme a atomicidade adiada para depois da 0.15.0.
+- Validações no modelo: o vale vai de zero ao total, exige cliente e só é aceito ao registrar a venda; a forma "Vale-troca" exige o vale igual ao total.
+- Tela de pagamento: com saldo, mostra o quadro Vale-troca (saldo, "Usar do vale", sugerido com o menor valor entre saldo e total, e restante a pagar). Se o vale cobre o total, a forma de pagamento fica desabilitada e a venda é gravada como "Vale-troca". No crediário, o vale entra como parte da entrada: a entrada informada fica limitada ao restante e o financiado é total − vale − entrada. A entrada gravada continua sendo só o valor pago na forma de pagamento.
+- Devolução no crediário: o valor pago passa a somar o vale usado na venda, para que a devolução não cobre de novo o que foi pago com vale. Como o restante será ressarcido (dinheiro ou vale) fica para o passo 4.
+- Testes: novo `tests/test_vale_troca.py` (ordem de consumo, saldo insuficiente, transação da venda, forma "Vale-troca", validações, devolução no crediário e tela de pagamento). Os testes que abrem a tela de pagamento passaram a fixar saldo zero, para não consultar o banco padrão. Ruff, Pyright e 862 testes aprovados em bancos isolados; no nível `standard` do Pyright, `venda.py` mantém os 2 avisos de sobrescrita de método que já existiam.
+
+### Vale-troca: decisões e passo 1 (emissão)
+
+- Decisões do usuário, somadas às regras de 01/12: venda paga só com vale grava a forma "Vale-troca"; o vale pode ser usado no crediário, como parte da entrada, reduzindo o valor financiado; com vários vales, o mais antigo é consumido primeiro, sem escolha manual; na devolução de venda paga com vale, a parte paga com vale volta como vale e só o restante pode ser ressarcido em dinheiro, Pix ou cartão; venda que usou vale não pode ser alterada nem excluída, só cancelada, com estorno ao vale; o movimento do vale é gravado na mesma transação da venda; no formulário de clientes, um quadro como o de produtos, com abas de parcelas em aberto e de vales em aberto.
+- Passos: 1 emissão na devolução; 2 uso na venda; 3 estorno no cancelamento; 4 devolução de venda paga com vale; 5 quadro no cliente. Não há migração nova: as tabelas `vales_troca` e `movimentos_vale` são da migração 5.
+- Passo 1: "Vale-troca" passou a ser forma de ressarcimento (`Devolucao.FORMA_VALE`). Com valor a ressarcir, `registrar` cria o vale do cliente da venda e o movimento `emissao` na mesma transação da devolução; sem valor a ressarcir (crediário só com abatimento), nenhum vale é emitido. `dados_comprovante` traz `vale_id`, e o comprovante em PDF mostra o número do vale e as condições de uso. A confirmação do diálogo lembra que o vale é do titular, sem validade e não vira dinheiro.
+- Testes: emissão e saldo, vários vales do mesmo cliente, ausência de vale em dinheiro e no crediário sem ressarcimento, reversão de toda a devolução em falha na emissão, PDF e diálogo. Ruff, Pyright (3.10 e 3.12) e 847 testes aprovados em bancos isolados.
+
 ### Aviso de produto sem estoque explica as reservas
 
 - `Produto.listar_reservas_em_condicionais` devolve as condicionais ativas que reservam o produto (id, cliente, devolução prevista, quantidade), das mais antigas às mais novas, com o mesmo filtro de `buscar_quantidade_em_condicionais`.

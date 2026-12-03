@@ -22,6 +22,7 @@ def banco(tmp_path, monkeypatch):
         "mainerp.data.database_utils.obter_database",
         "mainerp.data.models.base_model.obter_database",
         "mainerp.data.models.venda.obter_database",
+        "mainerp.data.models.vale_troca.obter_database",
     ):
         monkeypatch.setattr(alvo, lambda: banco)
     with banco.transacao() as cursor:
@@ -104,7 +105,7 @@ def test_devolucoes_parciais_somam_o_valor_da_venda(banco):
     assert _estoques(banco) == {1: 6, 2: 7}
 
 
-@pytest.mark.parametrize("forma", ["Vale-troca", None])
+@pytest.mark.parametrize("forma", ["Boleto", None])
 def test_registrar_recusa_forma_invalida_quando_ha_ressarcimento(banco, forma):
     camisa, _calca = _venda(banco)
 
@@ -694,4 +695,116 @@ def test_tabela_do_dialogo_segue_o_padrao_das_listagens(banco, app, monkeypatch)
     dialogo.btn_limpar.click()
     assert dialogo.quantidades == [0, 0]
     assert dialogo.total_label.text() == "Total a devolver: R$ 0,00"
+    dialogo.deleteLater()
+
+
+def _vales(banco):
+    return (
+        banco.get_connection()
+        .execute(
+            """
+            SELECT v.id, v.cliente_id, v.devolucao_id, v.data_emissao,
+                   m.tipo, m.venda_id, m.valor_centavos
+            FROM vales_troca v JOIN movimentos_vale m ON m.vale_id = v.id
+            ORDER BY v.id, m.id
+            """
+        )
+        .fetchall()
+    )
+
+
+def test_ressarcimento_em_vale_emite_vale_para_o_cliente(banco):
+    camisa, calca = _venda(banco)
+
+    devolucao_id = Devolucao.registrar(42, {camisa: 1}, "Vale-troca")
+
+    hoje = date.today().isoformat()
+    assert _devolucao(banco, devolucao_id) == (9400, 0, 9400, "Vale-troca")
+    assert _vales(banco) == [(1, 7, devolucao_id, hoje, "emissao", None, 9400)]
+    assert Devolucao.saldo_vale(1) == 9400
+    assert Devolucao.dados_comprovante(devolucao_id)["vale_id"] == 1
+
+    segunda = Devolucao.registrar(42, {calca: 1}, "Vale-troca")
+    assert Devolucao.saldo_vales_cliente(7) == 9400 + 18800
+    assert Devolucao.dados_comprovante(segunda)["vale_id"] == 2
+    assert _estoques(banco) == {1: 6, 2: 6}
+
+
+def test_ressarcimento_em_dinheiro_nao_emite_vale(banco):
+    camisa, _calca = _venda(banco)
+
+    devolucao_id = Devolucao.registrar(42, {camisa: 1}, "Pix")
+
+    assert _vales(banco) == []
+    assert Devolucao.dados_comprovante(devolucao_id)["vale_id"] is None
+
+
+def test_crediario_sem_valor_a_ressarcir_nao_emite_vale(banco):
+    camisa, _calca = _crediario(banco, [15667, 15667, 15666])
+
+    devolucao_id = Devolucao.registrar(42, {camisa: 1}, "Vale-troca")
+
+    assert _devolucao(banco, devolucao_id) == (9400, 9400, 0, None)
+    assert _vales(banco) == []
+
+
+def test_falha_ao_emitir_vale_desfaz_toda_a_devolucao(banco, monkeypatch):
+    camisa, _calca = _venda(banco)
+
+    def falhar(*_args, **_kwargs):
+        raise ErroERP("Falha simulada no vale.")
+
+    monkeypatch.setattr(devolucao_model.ValeTroca, "emitir", staticmethod(falhar))
+    with pytest.raises(ErroERP, match="Falha simulada"):
+        Devolucao.registrar(42, {camisa: 1}, "Vale-troca")
+
+    assert banco.get_connection().execute(
+        "SELECT COUNT(*) FROM devolucoes"
+    ).fetchone() == (0,)
+    assert _vales(banco) == []
+    assert _estoques(banco) == {1: 5, 2: 5}
+
+
+def test_comprovante_em_pdf_com_vale_e_gerado(banco, tmp_path, monkeypatch):
+    from mainerp.reports import print_devolucao
+
+    camisa, _calca = _venda(banco)
+    devolucao_id = Devolucao.registrar(42, {camisa: 1}, "Vale-troca")
+    monkeypatch.setattr(
+        print_devolucao.Empresa,
+        "buscar",
+        staticmethod(lambda: SimpleNamespace(nome="Loja", cnpj="", logo=None)),
+    )
+
+    arquivo = print_devolucao.PrintDevolucao.gerar_comprovante(
+        devolucao_id, str(tmp_path / "relatorios")
+    )
+
+    with open(arquivo, "rb") as pdf:
+        assert pdf.read().startswith(b"%PDF")
+
+
+def test_dialogo_registra_devolucao_com_vale(banco, app, monkeypatch):
+    from mainerp.ui.dialogs import devolucao_dialog
+
+    _venda(banco)
+    mensagens = []
+    monkeypatch.setattr(
+        devolucao_dialog.QMessageBox,
+        "question",
+        lambda *args, **kwargs: (
+            mensagens.append(args[2]) or QMessageBox.StandardButton.Yes
+        ),
+    )
+    dialogo = devolucao_dialog.DevolucaoDialog(_venda_namespace(), "Maria")
+    formas = {botao.text(): botao for botao in dialogo.formas.buttons()}
+    assert list(formas) == ["Dinheiro", "Pix", "Cartão", "Vale-troca"]
+    formas["Vale-troca"].setChecked(True)
+    dialogo.definir_quantidade(0, 1)
+    dialogo._confirmar()
+
+    assert "A ressarcir: R$ 94,00 em Vale-troca" in mensagens[0]
+    assert "não é convertido em dinheiro" in mensagens[0]
+    assert dialogo.devolucao_id is not None
+    assert Devolucao.saldo_vales_cliente(7) == 9400
     dialogo.deleteLater()

@@ -306,15 +306,23 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         total = simulacao.valor_total_centavos if simulacao else 0
         abatido = simulacao.valor_abatido_centavos if simulacao else 0
         ressarcir = simulacao.valor_ressarcir_centavos if simulacao else 0
+        vale = simulacao.valor_vale_obrigatorio_centavos if simulacao else 0
+        livre = ressarcir - vale
         self.total_label.setText(f"Total a devolver: {_moeda(total)}")
-        self.resumo_label.setText(
-            aviso
-            or f"Abatido das parcelas: {_moeda(abatido)} · "
+        resumo = (
+            f"Abatido das parcelas: {_moeda(abatido)} · "
             f"A ressarcir: {_moeda(ressarcir)}"
         )
+        if vale:
+            resumo += f" ({_moeda(vale)} em vale-troca, pago com vale)"
+        self.resumo_label.setText(aviso or resumo)
         definir_estado_visual(self.resumo_label, "erro" if aviso else None)
         for botao in self.formas.buttons():
-            botao.setEnabled(ressarcir > 0)
+            botao.setEnabled(livre > 0)
+        if ressarcir > 0 and livre == 0:
+            for botao in self.formas.buttons():
+                if botao.text() == Devolucao.FORMA_VALE:
+                    botao.setChecked(True)
         return simulacao
 
     # ------------------------------------------------------------------
@@ -346,16 +354,30 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
             QMessageBox.warning(self, "Aviso", self.resumo_label.text())
             return
         forma = self.forma_ressarcimento()
+        vale = simulacao.valor_vale_obrigatorio_centavos
+        livre = simulacao.valor_livre_centavos
         linhas = [f"Valor devolvido: {_moeda(simulacao.valor_total_centavos)}"]
         if simulacao.valor_abatido_centavos:
             linhas.append(
                 "Abatido das parcelas em aberto: "
                 f"{_moeda(simulacao.valor_abatido_centavos)}"
             )
-        if simulacao.valor_ressarcir_centavos:
+        if vale and livre and forma != Devolucao.FORMA_VALE:
             linhas.append(
-                f"A ressarcir: {_moeda(simulacao.valor_ressarcir_centavos)} em {forma}"
+                f"A ressarcir: {_moeda(vale)} em {Devolucao.FORMA_VALE} "
+                f"(parte paga com vale) e {_moeda(livre)} em {forma}"
             )
+        elif simulacao.valor_ressarcir_centavos:
+            linhas.append(
+                f"A ressarcir: {_moeda(simulacao.valor_ressarcir_centavos)} em "
+                f"{Devolucao.FORMA_VALE if not livre else forma}"
+            )
+        if simulacao.valor_ressarcir_centavos:
+            if vale or forma == Devolucao.FORMA_VALE:
+                linhas.append(
+                    "O vale é de uso exclusivo do cliente, sem validade, "
+                    "e não é convertido em dinheiro."
+                )
         else:
             linhas.append("Sem valor a ressarcir.")
         resposta = QMessageBox.question(

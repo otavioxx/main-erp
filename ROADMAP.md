@@ -191,6 +191,11 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
   - [x] Vendas à vista, com ressarcimento em dinheiro, Pix ou cartão, comprovante e prazo configurável.
   - [x] Vendas no crediário, com abatimento das parcelas em aberto pelo saldo real.
 - [ ] **Prioridade alta:** emitir e resgatar vales-troca vinculados ao cliente, com saldo auditável, uso parcial e reversão em vendas canceladas.
+  - [x] Emissão do vale como forma de ressarcimento da devolução, com número no comprovante.
+  - [x] Uso do vale na venda (à vista e como entrada no crediário), consumindo o mais antigo primeiro, na mesma transação da venda.
+  - [x] Estorno ao vale no cancelamento; venda que usou vale não pode ser alterada nem excluída (desfeita pela devolução, sem botão de cancelar).
+  - [x] Devolução de venda paga com vale: a parte paga com vale volta como vale.
+  - [x] Quadro no formulário de clientes com abas de parcelas em aberto e vales em aberto.
 - [x] **Prioridade alta:** conciliar devoluções de vendas a prazo com parcelas em aberto e o valor já pago antes de emitir crédito.
 - [ ] **Prioridade alta:** testar devolução, estoque, crediário, saldo do vale e cancelamento da venda.
 - [ ] **Prioridade alta:** configurar estoque mínimo por produto e listar itens para reposição, considerando pedidos pendentes e fornecedor; criação do pedido continua manual.
