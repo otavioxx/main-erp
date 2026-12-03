@@ -189,6 +189,9 @@ class PrintDevolucao:
                 ["Valor ressarcido", _moeda(dados["valor_ressarcido_centavos"])],
                 ["Forma de ressarcimento", dados["forma_ressarcimento"] or "-"],
             ]
+            vale_id = dados.get("vale_id")
+            if vale_id:
+                resumo.append(["Vale-troca", f"Nº {vale_id}"])
             tabela_resumo = Table(resumo, colWidths=[90 * mm, 90 * mm])
             tabela_resumo.setStyle(
                 TableStyle(
@@ -234,6 +237,18 @@ class PrintDevolucao:
                     )
                 )
                 elements.append(tabela_parcelas)
+            if vale_id:
+                elements.extend(
+                    [
+                        Spacer(1, 6 * mm),
+                        Paragraph(
+                            "Vale-troca de uso exclusivo do titular, sem validade, "
+                            "para compras na loja. Pode ser usado em partes e não "
+                            "é convertido em dinheiro.",
+                            estilo_normal,
+                        ),
+                    ]
+                )
             if dados["observacao"]:
                 elements.extend(
                     [

@@ -356,6 +356,11 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
             linhas.append(
                 f"A ressarcir: {_moeda(simulacao.valor_ressarcir_centavos)} em {forma}"
             )
+            if forma == Devolucao.FORMA_VALE:
+                linhas.append(
+                    "O vale é de uso exclusivo do cliente, sem validade, "
+                    "e não é convertido em dinheiro."
+                )
         else:
             linhas.append("Sem valor a ressarcir.")
         resposta = QMessageBox.question(

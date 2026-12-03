@@ -2,6 +2,13 @@
 
 ## 2026-12-03
 
+### Vale-troca: decisões e passo 1 (emissão)
+
+- Decisões do usuário, somadas às regras de 01/12: venda paga só com vale grava a forma "Vale-troca"; o vale pode ser usado no crediário, como parte da entrada, reduzindo o valor financiado; com vários vales, o mais antigo é consumido primeiro, sem escolha manual; na devolução de venda paga com vale, a parte paga com vale volta como vale e só o restante pode ser ressarcido em dinheiro, Pix ou cartão; venda que usou vale não pode ser alterada nem excluída, só cancelada, com estorno ao vale; o movimento do vale é gravado na mesma transação da venda; no formulário de clientes, um quadro como o de produtos, com abas de parcelas em aberto e de vales em aberto.
+- Passos: 1 emissão na devolução; 2 uso na venda; 3 estorno no cancelamento; 4 devolução de venda paga com vale; 5 quadro no cliente. Não há migração nova: as tabelas `vales_troca` e `movimentos_vale` são da migração 5.
+- Passo 1: "Vale-troca" passou a ser forma de ressarcimento (`Devolucao.FORMA_VALE`). Com valor a ressarcir, `registrar` cria o vale do cliente da venda e o movimento `emissao` na mesma transação da devolução; sem valor a ressarcir (crediário só com abatimento), nenhum vale é emitido. `dados_comprovante` traz `vale_id`, e o comprovante em PDF mostra o número do vale e as condições de uso. A confirmação do diálogo lembra que o vale é do titular, sem validade e não vira dinheiro.
+- Testes: emissão e saldo, vários vales do mesmo cliente, ausência de vale em dinheiro e no crediário sem ressarcimento, reversão de toda a devolução em falha na emissão, PDF e diálogo. Ruff, Pyright (3.10 e 3.12) e 847 testes aprovados em bancos isolados.
+
 ### Aviso de produto sem estoque explica as reservas
 
 - `Produto.listar_reservas_em_condicionais` devolve as condicionais ativas que reservam o produto (id, cliente, devolução prevista, quantidade), das mais antigas às mais novas, com o mesmo filtro de `buscar_quantidade_em_condicionais`.

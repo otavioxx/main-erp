@@ -1,7 +1,8 @@
 """Devoluções de vendas e saldo de vales-troca.
 
 Vendas à vista e no crediário; no crediário, a devolução abate as parcelas em
-aberto pelo saldo real. O ressarcimento é registrado em dinheiro, Pix ou cartão.
+aberto pelo saldo real. O ressarcimento é registrado em dinheiro, Pix ou cartão,
+ou emitido como vale-troca nominal ao cliente da venda.
 """
 
 from datetime import date
@@ -55,7 +56,8 @@ class SimulacaoDevolucao(NamedTuple):
 
 
 class Devolucao:
-    FORMAS_RESSARCIMENTO = ("Dinheiro", "Pix", "Cartão")
+    FORMA_VALE = "Vale-troca"
+    FORMAS_RESSARCIMENTO = ("Dinheiro", "Pix", "Cartão", FORMA_VALE)
 
     @staticmethod
     def registrar(
@@ -67,7 +69,8 @@ class Devolucao:
         """Registra a devolução, devolve os itens ao estoque e retorna o id.
 
         No crediário, reduz as parcelas em aberto das últimas para as primeiras;
-        as zeradas passam a ``cancelado``. Tudo é gravado na mesma transação: se
+        as zeradas passam a ``cancelado``. Com ressarcimento em vale-troca, emite
+        o vale para o cliente da venda. Tudo é gravado na mesma transação: se
         qualquer etapa falhar, nada é alterado.
         """
         with obter_database().transacao() as cursor:
@@ -78,7 +81,8 @@ class Devolucao:
                 and forma_ressarcimento not in Devolucao.FORMAS_RESSARCIMENTO
             ):
                 raise ErroERP(
-                    "Forma de ressarcimento inválida. Use Dinheiro, Pix ou Cartão."
+                    "Forma de ressarcimento inválida. "
+                    "Use Dinheiro, Pix, Cartão ou Vale-troca."
                 )
 
             cursor.execute(
@@ -164,7 +168,29 @@ class Devolucao:
                 )
                 if cursor.rowcount != 1:
                     raise ErroERP("Produto da devolução não encontrado.")
+            if ressarcir > 0 and forma_ressarcimento == Devolucao.FORMA_VALE:
+                Devolucao._emitir_vale(
+                    cursor, simulacao.cliente_id, devolucao_id, ressarcir
+                )
             return devolucao_id
+
+    @staticmethod
+    def _emitir_vale(cursor, cliente_id, devolucao_id, valor_centavos) -> int:
+        """Cria o vale-troca da devolução com o movimento de emissão."""
+        cursor.execute(
+            "INSERT INTO vales_troca (cliente_id, devolucao_id, data_emissao) "
+            "VALUES (?, ?, ?)",
+            (cliente_id, devolucao_id, date.today()),
+        )
+        vale_id = cursor.lastrowid
+        if not isinstance(vale_id, int):
+            raise ErroERP("Não foi possível emitir o vale-troca.")
+        cursor.execute(
+            "INSERT INTO movimentos_vale (vale_id, tipo, valor_centavos) "
+            "VALUES (?, 'emissao', ?)",
+            (vale_id, valor_centavos),
+        )
+        return vale_id
 
     @staticmethod
     def listar(data_inicio=None, data_fim=None) -> list[tuple]:
@@ -203,10 +229,11 @@ class Devolucao:
                 SELECT d.id, d.data_devolucao, d.venda_id, v.data_venda,
                        COALESCE(c.nome, ''), c.cpf_cnpj, d.valor_total_centavos,
                        d.valor_abatido_centavos, d.valor_ressarcido_centavos,
-                       d.forma_ressarcimento, d.observacao
+                       d.forma_ressarcimento, d.observacao, vt.id
                 FROM devolucoes d
                 LEFT JOIN vendas v ON v.id = d.venda_id
                 LEFT JOIN clientes c ON c.id = d.cliente_id
+                LEFT JOIN vales_troca vt ON vt.devolucao_id = d.id
                 WHERE d.id = ?
                 """,
                 (devolucao_id,),
@@ -247,6 +274,7 @@ class Devolucao:
             "valor_ressarcido_centavos",
             "forma_ressarcimento",
             "observacao",
+            "vale_id",
         )
         return dict(zip(chaves, linha, strict=True)) | {
             "itens": itens,
