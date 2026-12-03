@@ -2,6 +2,12 @@
 
 ## 2026-12-03
 
+### Campo de observação da devolução com duas linhas
+
+- Em "Devolução da venda", Observação passou de `UpperCaseSelectAllLineEdit` para `QTextEdit` com altura fixa de duas linhas (`LINHAS_OBSERVACAO`), calculada pelo espaçamento da fonte, a margem do documento e as margens do campo. O texto quebra na largura do campo.
+- Mantidos o comportamento anterior: maiúsculas e quebras de linha trocadas por espaço (`aplicar_maiuscula_widget`, como em `ObservacaoDialog`), limite de 200 caracteres (`LIMITE_OBSERVACAO`, aplicado no `textChanged`) e Tab para o próximo campo. O valor gravado é `toPlainText().strip()`.
+- Sem entrada no CHANGELOG: a tela de devoluções ainda não foi publicada.
+
 ### Vale-troca: passo 5 (parcelas e vales no cadastro de clientes)
 
 - Ao editar um cliente, o diálogo ganha à esquerda o quadro "Em aberto", no mesmo arranjo do histórico de entradas de produtos, com as abas "Parcelas (N)" (venda, número, vencimento e valor, por vencimento) e "Vales (N)" (vale, emissão, venda de origem e saldo, do mais antigo). Cada aba mostra o total ou um texto quando não há registros; tabelas somente leitura com `configurar_interacao_listagem` e `fixar_altura_linhas`, abas no estilo central de `styles.py`. Cadastro novo continua sem o quadro.
