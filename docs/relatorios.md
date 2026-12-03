@@ -17,7 +17,7 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 | 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato | 60×60 | Valor recebido |
 | 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 retrato, no padrão (C3) | Proporcional | Linha de total, seção Totais e Observações |
-| 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 paisagem | 35×35 | Linha TOTAL e resumo |
+| 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 paisagem | 40×40 | Só o resumo (em aberto, recebido e geral) |
 | 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem | 30×30 | Linha TOTAL do valor em estoque e resumo |
 
@@ -65,7 +65,8 @@ Cada módulo migrado separa dados e desenho:
 - a classe `Print...` mantém a assinatura usada pela tela e devolve o caminho do arquivo ou
   `None` em caso de erro, registrado no log.
 
-Migrados: relatórios de vendas (`print_relat_venda`) e de pedidos (`print_relat_pedido`). A comparação de cada migração usa o
+Migrados: relatórios de vendas (`print_relat_venda`), de pedidos (`print_relat_pedido`) e de
+condicionais (`print_relat_condicional`). A comparação de cada migração usa o
 banco fictício: o mesmo PDF antes e depois e a mesma seleção de registros em todas as
 combinações de filtros.
 

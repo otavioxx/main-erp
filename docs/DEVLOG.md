@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Relatório de condicionais no padrão novo (Fase C3)
+
+- `print_relat_condicional.py` no mesmo formato: `buscar_dados_relatorio_condicionais` (`DadosRelatorioCondicionais`/`LinhaCondicional`, em centavos), `desenhar_relatorio_condicionais` e a fachada `PrintRelatCondicional.gerar_relatorio_por_periodo`, com a assinatura usada pela tela.
+- O SQL saiu do módulo: a lista vem de `Condicional.buscar_todas` (a consulta da tela: mesmas colunas e contagem de linhas de itens), o total de cada condicional de `Condicional.buscar_por_id(...).calcular_subtotal_centavos()` menos o desconto, sem ficar negativo (a mesma conta da tela, que o relatório repetia com SQL próprio), e o nome do cliente filtrado de `Condicional.buscar_nome_cliente`. Período, situação e cliente continuam filtrados em Python, como antes; o filtro "Ativas" inclui condicionais sem situação gravada.
+- Ordem: data decrescente e número (antes, só número decrescente). "Itens" continua contando as linhas de itens, não as peças.
+- O banco fictício da C1 tinha a situação "aberta", que o sistema não grava (os valores são "ativa", "devolvida" e "convertida"); corrigido no script de comparação antes de gerar o "antes".
+- Validação: comparação com o código anterior (Git) no banco fictício com 42 condicionais no período (dois clientes, três situações, devolução prevista ausente, descontos, uma condicional sem itens e com desconto): 45 combinações de período, situação e cliente com a mesma seleção, itens e totais. Totais do PDF antes e depois iguais (42 condicionais, 102 itens, R$ 12.322,60). `test_relatorio_condicionais.py` (10 testes); `test_money_reports.py` ajustado.
+
 ### Relatório de pedidos no padrão novo (Fase C3)
 
 - `print_relat_pedido.py` no formato do relatório de vendas: `buscar_dados_relatorio_pedidos` (`DadosRelatorioPedidos`/`LinhaPedido`, em centavos), `desenhar_relatorio_pedidos` e a fachada `PrintRelatPedido.gerar_relatorio_por_periodo` com a assinatura usada por `PedidoView`.
