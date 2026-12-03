@@ -33,9 +33,16 @@ def _mostrar_em_janela(campo: QLineEdit) -> QWidget:
     layout.addWidget(QLineEdit())
     layout.addWidget(campo)
     janela.show()
-    janela.activateWindow()
-    # O foco só chega a janelas ativas.
-    assert QTest.qWaitForWindowActive(janela)  # type: ignore[reportCallIssue]
+    # O foco só chega a janelas ativas. Outra janela de teste ainda aberta
+    # pode tomar a ativação; por isso a janela é reativada algumas vezes.
+    ativa = False
+    for _ in range(5):
+        janela.raise_()
+        janela.activateWindow()
+        ativa = QTest.qWaitForWindowActive(janela, 1000)  # type: ignore[reportCallIssue]
+        if ativa:
+            break
+    assert ativa
     return janela
 
 

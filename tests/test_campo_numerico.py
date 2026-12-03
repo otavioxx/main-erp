@@ -45,9 +45,16 @@ def _mostrar(janela: QWidget, campo: QAbstractSpinBox) -> QLineEdit:
     assert layout is not None
     layout.addWidget(campo)
     janela.show()
-    janela.activateWindow()
-    # O foco só chega a janelas ativas.
-    assert QTest.qWaitForWindowActive(janela)  # type: ignore[reportCallIssue]
+    # O foco só chega a janelas ativas. Outra janela de teste ainda aberta
+    # pode tomar a ativação; por isso a janela é reativada algumas vezes.
+    ativa = False
+    for _ in range(5):
+        janela.raise_()
+        janela.activateWindow()
+        ativa = QTest.qWaitForWindowActive(janela, 1000)  # type: ignore[reportCallIssue]
+        if ativa:
+            break
+    assert ativa
     editor = campo.findChild(QLineEdit)
     assert editor is not None
     return editor
