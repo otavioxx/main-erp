@@ -2,6 +2,12 @@
 
 ## 2026-12-03
 
+### Cabeçalho da tela de novidades
+
+- Decisão do usuário (2026-12-03): opção A dos protótipos (faixa da marca com o símbolo) com as etiquetas de contagem da opção C.
+- `NovidadesDialog._criar_cabecalho`: faixa `novidades-faixa` em `nav_bg` com borda inferior de 3 px em `nav_indicator` (no tema escuro `nav_bg` quase se confunde com o fundo da janela), símbolo de `pixmap_simbolo_navegacao`, título, subtítulo, selo da versão e etiquetas. Janela passou de 650×500 para 650×540 para manter a área das notas.
+- `resumir_novidades` conta os itens de primeiro nível de Adicionado, Alterado e Corrigido em todas as versões exibidas (singular e plural); outras categorias não geram etiqueta.
+
 ### Janela de restauração de backup redesenhada
 
 - Decisão do usuário (2026-12-03): opção A entre três protótipos (lista ao lado e detalhes; assistente em 3 passos; lista com resumo), com a caixa de confirmação do assistente no lugar da mensagem em maiúsculas.

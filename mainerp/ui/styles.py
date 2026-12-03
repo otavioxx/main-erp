@@ -749,6 +749,36 @@ class ConstrutorEstilos:
             border: none;
             border-bottom: {self.dimensoes.borda}px solid {self.cores.border_primary};
         }}
+        QFrame[class="novidades-faixa"] {{
+            background-color: {self.cores.tokens.nav_bg};
+            border: none;
+            border-bottom: 3px solid {self.cores.tokens.nav_indicator};
+        }}
+        QLabel[class="novidades-simbolo"] {{
+            background-color: transparent;
+        }}
+        QLabel[class="novidades-titulo"] {{
+            font-size: {self.fonte.tamanho_grande}px;
+            font-weight: 700;
+            color: {self.cores.tokens.button_semantic_text};
+            background-color: transparent;
+        }}
+        QLabel[class="novidades-texto"] {{
+            color: {self.cores.tokens.nav_text};
+            background-color: transparent;
+        }}
+        QLabel[class="novidades-versao"] {{
+            background-color: {self.cores.tokens.nav_indicator};
+            color: {self.cores.tokens.nav_bg};
+            padding: 2px 8px;
+            font-weight: 700;
+        }}
+        QLabel[class="novidades-etiqueta"] {{
+            background-color: {self.cores.tokens.nav_hover};
+            color: {self.cores.tokens.nav_text};
+            padding: 2px 8px;
+            font-weight: 600;
+        }}
         QLabel[class="sobre-nome"] {{
             font-size: {self.fonte.tamanho_titulo + 6}px;
             font-weight: 700;
