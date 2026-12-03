@@ -435,6 +435,7 @@ class _VendaDialogOperations(ComponentMixin):
             data_primeiro_vencimento = dados_pagamento["data_primeiro_vencimento"]
             valor_entrada = dados_pagamento["valor_entrada"]
             valor_financiado = dados_pagamento["valor_financiado"]
+            valor_vale = dados_pagamento.get("valor_vale", 0.0)
 
             from mainerp.data.models.duplicata import Duplicata
             from mainerp.data.models.venda import Venda
@@ -445,16 +446,13 @@ class _VendaDialogOperations(ComponentMixin):
                 cliente_id=self.cliente_selecionado.id,
                 total=total_venda,
                 forma_pagamento=forma_pagamento,
-                status=(
-                    "concluida"
-                    if forma_pagamento in ["Dinheiro", "Pix", "Cartão"]
-                    else "parcelada"
-                ),
+                status=("concluida" if forma_pagamento != "Crediario" else "parcelada"),
                 parcelas=parcelas,
                 desconto=self.desconto_total,
                 observacao=observacao,
                 valor_entrada=valor_entrada,
                 valor_financiado=valor_financiado,
+                valor_vale=valor_vale,
             )
             venda_id = venda.salvar()
 

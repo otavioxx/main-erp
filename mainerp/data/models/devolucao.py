@@ -10,6 +10,7 @@ from typing import Any, NamedTuple
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import obter_database
+from mainerp.data.models.vale_troca import FORMA_VALE, ValeTroca
 from mainerp.domain.utils.devolucao_utils import (
     AjusteParcela,
     calcular_abatimento_e_ressarcimento,
@@ -56,7 +57,7 @@ class SimulacaoDevolucao(NamedTuple):
 
 
 class Devolucao:
-    FORMA_VALE = "Vale-troca"
+    FORMA_VALE = FORMA_VALE
     FORMAS_RESSARCIMENTO = ("Dinheiro", "Pix", "Cartão", FORMA_VALE)
 
     @staticmethod
@@ -169,28 +170,8 @@ class Devolucao:
                 if cursor.rowcount != 1:
                     raise ErroERP("Produto da devolução não encontrado.")
             if ressarcir > 0 and forma_ressarcimento == Devolucao.FORMA_VALE:
-                Devolucao._emitir_vale(
-                    cursor, simulacao.cliente_id, devolucao_id, ressarcir
-                )
+                ValeTroca.emitir(cursor, simulacao.cliente_id, devolucao_id, ressarcir)
             return devolucao_id
-
-    @staticmethod
-    def _emitir_vale(cursor, cliente_id, devolucao_id, valor_centavos) -> int:
-        """Cria o vale-troca da devolução com o movimento de emissão."""
-        cursor.execute(
-            "INSERT INTO vales_troca (cliente_id, devolucao_id, data_emissao) "
-            "VALUES (?, ?, ?)",
-            (cliente_id, devolucao_id, date.today()),
-        )
-        vale_id = cursor.lastrowid
-        if not isinstance(vale_id, int):
-            raise ErroERP("Não foi possível emitir o vale-troca.")
-        cursor.execute(
-            "INSERT INTO movimentos_vale (vale_id, tipo, valor_centavos) "
-            "VALUES (?, 'emissao', ?)",
-            (vale_id, valor_centavos),
-        )
-        return vale_id
 
     @staticmethod
     def listar(data_inicio=None, data_fim=None) -> list[tuple]:
@@ -434,7 +415,7 @@ class Devolucao:
 
     @staticmethod
     def _valor_pago(cursor, venda_id) -> int:
-        """Entrada e recebimentos no crediário; o total nas vendas à vista."""
+        """Entrada, vale usado e recebimentos no crediário; o total à vista."""
         cursor.execute(
             """
             SELECT forma_pagamento, total_centavos, valor_entrada_centavos
@@ -452,7 +433,10 @@ class Devolucao:
             """,
             (venda_id,),
         )
-        return (entrada or 0) + cursor.fetchone()[0]
+        recebido = cursor.fetchone()[0]
+        return (
+            (entrada or 0) + recebido + ValeTroca.valor_usado_na_venda(cursor, venda_id)
+        )
 
     @staticmethod
     def simular(venda_id, quantidades: dict[int, int]) -> SimulacaoDevolucao:
@@ -479,14 +463,4 @@ class Devolucao:
     @staticmethod
     def saldo_vales_cliente(cliente_id) -> int:
         """Soma, em centavos, o saldo de todos os vales-troca do cliente."""
-        with obter_database().transacao() as cursor:
-            cursor.execute(
-                """
-                SELECT COALESCE(SUM(m.valor_centavos), 0)
-                FROM movimentos_vale m
-                JOIN vales_troca v ON v.id = m.vale_id
-                WHERE v.cliente_id = ?
-                """,
-                (cliente_id,),
-            )
-            return cursor.fetchone()[0]
+        return ValeTroca.saldo_cliente(cliente_id)

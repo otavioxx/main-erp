@@ -10,6 +10,7 @@ from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import obter_database
 from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.base_model import BaseModel
+from mainerp.data.models.vale_troca import FORMA_VALE, ValeTroca
 from mainerp.data.money import de_centavos, para_centavos
 
 
@@ -29,6 +30,7 @@ class FormaPagamento:
     CARTAO = "Cartão"
     PIX = "Pix"
     CREDIARIO = "Crediario"
+    VALE_TROCA = FORMA_VALE
 
 
 class Venda(BaseModel):
@@ -49,6 +51,7 @@ class Venda(BaseModel):
         observacao="",
         valor_entrada=0.0,
         valor_financiado=None,
+        valor_vale=0.0,
     ):
         self.id = id
         self.cliente_id = cliente_id
@@ -63,11 +66,14 @@ class Venda(BaseModel):
         self.valor_financiado = (
             float(valor_financiado) if valor_financiado is not None else self.total
         )
+        # Valor pago com vale-troca; usado apenas ao inserir a venda.
+        self.valor_vale = float(valor_vale) if valor_vale else 0.0
 
     def salvar(self) -> int:
         """Salva venda no banco de dados"""
         try:
             self._validar_total()
+            self._validar_vale()
             if self.id:
                 return self._atualizar()
             else:
@@ -92,6 +98,22 @@ class Venda(BaseModel):
 
         raise ValueError(erro)
 
+    def _validar_vale(self):
+        vale = para_centavos(self.valor_vale)
+        total = para_centavos(self.total)
+        if self.forma_pagamento == FormaPagamento.VALE_TROCA and vale != total:
+            raise ValueError("Venda paga com vale-troca deve usar o vale no total.")
+        if not vale:
+            return
+        if self.id:
+            raise ValueError("O vale-troca só pode ser usado ao registrar a venda.")
+        if vale < 0 or vale > total:
+            raise ValueError(
+                "O valor do vale-troca deve ser positivo e até o total da venda."
+            )
+        if not self.cliente_id:
+            raise ValueError("Informe o cliente titular do vale-troca.")
+
     def _inserir(self) -> int:
         """Insere nova venda"""
         query = """
@@ -114,7 +136,21 @@ class Venda(BaseModel):
             para_centavos(self.valor_financiado),
         )
 
-        venda_id = DatabaseUtils.executar_query(query, params)
+        vale = para_centavos(self.valor_vale)
+        if vale:
+            cliente_id = self.cliente_id
+            if not cliente_id:
+                raise ValueError("Informe o cliente titular do vale-troca.")
+            # A venda e o uso do vale são gravados juntos: se o saldo não
+            # bastar, nada é gravado.
+            with obter_database().transacao() as cursor:
+                cursor.execute(query, params)
+                venda_id = cursor.lastrowid
+                if not isinstance(venda_id, int):
+                    raise RuntimeError("A inserção da venda não retornou um ID.")
+                ValeTroca.usar(cursor, cliente_id, venda_id, vale)
+        else:
+            venda_id = DatabaseUtils.executar_query(query, params)
         if not isinstance(venda_id, int):
             raise RuntimeError("A inserção da venda não retornou um ID.")
         self.id = venda_id

@@ -192,7 +192,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
   - [x] Vendas no crediário, com abatimento das parcelas em aberto pelo saldo real.
 - [ ] **Prioridade alta:** emitir e resgatar vales-troca vinculados ao cliente, com saldo auditável, uso parcial e reversão em vendas canceladas.
   - [x] Emissão do vale como forma de ressarcimento da devolução, com número no comprovante.
-  - [ ] Uso do vale na venda (à vista e como entrada no crediário), consumindo o mais antigo primeiro, na mesma transação da venda.
+  - [x] Uso do vale na venda (à vista e como entrada no crediário), consumindo o mais antigo primeiro, na mesma transação da venda.
   - [ ] Estorno ao vale no cancelamento; venda que usou vale não pode ser alterada nem excluída.
   - [ ] Devolução de venda paga com vale: a parte paga com vale volta como vale.
   - [ ] Quadro no formulário de clientes com abas de parcelas em aberto e vales em aberto.

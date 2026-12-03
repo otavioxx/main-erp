@@ -30,6 +30,15 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
+@pytest.fixture(autouse=True)
+def _sem_vale_troca(monkeypatch):
+    """A tela de pagamento consulta o saldo de vale; aqui o cliente não tem vale."""
+    monkeypatch.setattr(
+        "mainerp.data.models.vale_troca.ValeTroca.saldo_cliente",
+        staticmethod(lambda _cliente_id: 0),
+    )
+
+
 @pytest.fixture
 def banco_vendas(tmp_path, monkeypatch):
     banco = Database(str(tmp_path / "venda_valor_minimo.db"))
