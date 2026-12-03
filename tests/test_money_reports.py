@@ -8,6 +8,7 @@ from test_database_migrations import DatabaseEsquema3, remover_colunas_reais_em_
 from mainerp.data import database_utils
 from mainerp.data.models import cliente as cliente_model
 from mainerp.data.models import empresa as empresa_model
+from mainerp.data.models import pedido as pedido_model
 from mainerp.domain.utils.venda_utils import VendaUtils
 from mainerp.reports import (
     print_condicional,
@@ -27,13 +28,13 @@ def database(tmp_path, monkeypatch):
         print_condicional,
         print_pedido,
         print_relat_condicional,
-        print_relat_pedido,
         print_relat_recebimento,
         print_venda,
     ):
         monkeypatch.setattr(module, "obter_database", lambda: database)
     monkeypatch.setattr(empresa_model, "obter_database", lambda: database)
     monkeypatch.setattr(cliente_model, "obter_database", lambda: database)
+    monkeypatch.setattr(pedido_model, "obter_database", lambda: database)
 
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
@@ -111,7 +112,7 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
     item_pedido = print_pedido.PrintPedido.buscar_itens_pedido(1)[0]
     item_venda = print_venda.PrintVenda.buscar_itens_venda_detalhados(1)[0]
     parcelas = print_venda.PrintVenda.buscar_parcelas_venda(1)
-    pedido = print_relat_pedido.PrintRelatPedido._buscar_pedidos_completos()[0]
+    pedido = print_relat_pedido.buscar_dados_relatorio_pedidos(None, None).pedidos[0]
     condicional = print_relat_condicional.PrintRelatCondicional
     dados_condicional = condicional._buscar_condicionais_com_cliente()[0]
     item_condicional = (
@@ -121,8 +122,8 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
     assert item_pedido[7:9] == (3.21, 6.42)
     assert item_venda[6] == 5.01
     assert [parcela[1] for parcela in parcelas] == [5.01, 5.02]
-    assert pedido[4:6] == (8.64, 1.23)
-    assert pedido[8] == 0.45
+    assert (pedido.total_centavos, pedido.frete_centavos) == (864, 123)
+    assert pedido.desconto_centavos == 45
     assert dados_condicional[6] == 0.12
     assert condicional._calcular_total_condicional(1) == 6.42
     assert item_condicional[6] == 2.14

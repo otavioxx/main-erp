@@ -7,9 +7,10 @@ from mainerp.data.models import base_model
 from mainerp.data.models import pedido as pedido_model
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.data.models.produto import Produto
+from mainerp.data.money import para_centavos
 from mainerp.domain.utils.helpers import formatar_moeda
 from mainerp.domain.utils.pedido_utils import PedidoUtils
-from mainerp.reports.print_relat_pedido import PrintRelatPedido
+from mainerp.reports.print_relat_pedido import buscar_dados_relatorio_pedidos
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
 
 
@@ -189,7 +190,7 @@ def test_modelo_tela_finalizacao_e_relatorio_preservam_total(
     for modulo in (
         "mainerp.data.database_utils",
         "mainerp.data.models.base_model",
-        "mainerp.reports.print_relat_pedido",
+        "mainerp.data.models.pedido",
     ):
         monkeypatch.setattr(f"{modulo}.obter_database", lambda: database)
     with database.transacao() as cursor:
@@ -239,9 +240,9 @@ def test_modelo_tela_finalizacao_e_relatorio_preservam_total(
     ) == (subtotal, total_esperado)
     relatorio = next(
         linha
-        for linha in PrintRelatPedido._buscar_pedidos_completos()
-        if linha[0] == pedido_id
+        for linha in buscar_dados_relatorio_pedidos(None, None).pedidos
+        if linha.numero == pedido_id
     )
-    assert relatorio[4] == total_esperado
+    assert relatorio.total_centavos == para_centavos(total_esperado)
     dialogo.deleteLater()
     app.processEvents()
