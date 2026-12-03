@@ -59,6 +59,7 @@ As alterações são organizadas nas categorias:
 - Em Clientes, Fornecedores e Produtos, Inativar e Reativar viraram um único botão, que muda conforme o registro selecionado.
 - A tecla Delete exclui, cancela ou inativa o registro selecionado na lista, sempre com confirmação.
 - O contorno do item com foco na barra lateral passou de tracejado para contínuo.
+- Janela de restauração de backup redesenhada: os backups aparecem por data e origem (automático, manual, antes de restaurar ou de atualizar), a verificação é feita ao selecionar, e o painel ao lado mostra quantos clientes, produtos, vendas e outros registros o backup tem em comparação com os dados de hoje. A restauração exige marcar a confirmação de que os lançamentos posteriores ao backup serão perdidos.
 - Quando um produto não pode entrar numa venda ou condicional porque todo o estoque está reservado, o aviso lista as condicionais que o reservam (número, cliente, devolução prevista e se está atrasada) e indica como liberá-lo. Na condicional, o aviso não fala mais em "vendido".
 
 ### Corrigido

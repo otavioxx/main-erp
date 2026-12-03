@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Janela de restauração de backup redesenhada
+
+- Decisão do usuário (2026-12-03): opção A entre três protótipos (lista ao lado e detalhes; assistente em 3 passos; lista com resumo), com a caixa de confirmação do assistente no lugar da mensagem em maiúsculas.
+- `RestoreBackupDialog`: lista à esquerda (`QListWidget`, data amigável, origem e tamanho; abre com o mais recente selecionado) e cartão à direita com o resultado da verificação, a tabela "No backup / Hoje / Diferença" das tabelas de negócio (`TABELAS_COMPARADAS`), o aviso do que se perde e a confirmação, que habilita "Restaurar este backup". A verificação roda ao selecionar; uma seleção feita durante uma verificação fica pendente e resultados de um backup que já não está selecionado são descartados. Saíram o campo de caminho, o filtro, a tabela de tabelas internas e o botão "Verificar backup".
+- `VerifyBackupThread` recebe o banco atual (opcional) e acrescenta `current_counts`, lidos com `contar_registros_atuais` em modo somente leitura; falha nessa contagem não impede a restauração.
+- Correção: `_completar_informacoes_banco` usava `with sqlite3.connect(...)`, que não fecha a conexão. No Windows a cópia extraída do ZIP ficava presa, a pasta temporária não era apagada e cada verificação de ZIP registrava um erro no log (o backup continuava válido). Agora usa `contextlib.closing`.
+- Estilos `faixa` (com estados acento/sucesso/erro) e `faixa-aviso` para as mensagens em destaque.
+
 ### Área da logo quadrada em Configurações
 
 - A área de pré-visualização do cartão Logo passou de 160×90 para 120×120 (`LOGO_LADO`). A imagem continua reduzida sem distorção (`KeepAspectRatio`), com 5 px de folga em cada lado. Sem entrada no CHANGELOG: a tela redesenhada ainda não foi publicada.

@@ -1,13 +1,13 @@
 import os
 import sqlite3
 import zipfile
-from datetime import datetime
+from datetime import date, datetime
 from types import SimpleNamespace
 from typing import cast
 
 import pytest
 from PyQt6.QtGui import QCloseEvent
-from PyQt6.QtWidgets import QApplication, QMessageBox, QSplitter
+from PyQt6.QtWidgets import QApplication, QListWidget, QMessageBox, QTableWidget
 
 from mainerp.data.database import Database
 from mainerp.data.db_utils import DatabaseManager
@@ -15,6 +15,10 @@ from mainerp.data.restore import preparar_restauracao
 from mainerp.ui.dialogs.restore_backup_dialog import (
     RestoreBackupDialog,
     VerifyBackupThread,
+    contar_registros_atuais,
+    data_amigavel,
+    origem_backup,
+    tamanho_amigavel,
 )
 
 
@@ -235,8 +239,61 @@ def test_launcher_antigo_nao_prepara_restauracao(monkeypatch):
     app.processEvents()
 
 
-def test_interface_de_restauracao_prioriza_leitura_e_fluxo(tmp_path, monkeypatch):
-    app = QApplication.instance() or QApplication([])
+def test_textos_amigaveis_dos_backups():
+    hoje = date(2026, 12, 3)
+    assert data_amigavel(datetime(2026, 12, 3, 9, 5), hoje) == "hoje, 09:05"
+    assert data_amigavel(datetime(2026, 12, 2, 18, 30), hoje) == "ontem, 18:30"
+    assert data_amigavel(datetime(2026, 11, 25, 10, 12), hoje) == "25/11/2026, 10:12"
+    assert origem_backup("backup_automatico_20261203_0900_x.db") == "Automático"
+    assert origem_backup("backup_manual_20261201.db") == "Manual"
+    assert origem_backup("pre_restore_20261125.db") == "Antes de restaurar"
+    assert origem_backup("pre_migracao_v4_para_v5_x.db") == "Antes de atualizar"
+    assert origem_backup("Copia.ZIP") == "Arquivo ZIP"
+    assert origem_backup("copia.db") == "Arquivo de banco"
+    assert tamanho_amigavel(0.8) == "0,8 MB"
+    assert tamanho_amigavel(0.01) == "0,1 MB"
+
+
+def test_conta_registros_atuais_sem_alterar_o_banco(tmp_path):
+    arquivo = tmp_path / "erp.db"
+    banco = Database(str(arquivo))
+    conn = banco.get_connection()
+    conn.executemany("INSERT INTO clientes (nome) VALUES (?)", [("A",), ("B",)])
+    conn.commit()
+    banco.close_connection()
+    antes = arquivo.read_bytes()
+
+    contagens = contar_registros_atuais(str(arquivo))
+
+    assert contagens["clientes"] == 2
+    assert contagens["vendas"] == 0
+    assert arquivo.read_bytes() == antes
+    arquivo.unlink()  # nenhuma conexão ficou aberta
+    assert contar_registros_atuais(str(arquivo)) == {}
+
+
+def test_verificacao_de_zip_apaga_copia_temporaria_e_compara_com_hoje(tmp_path):
+    atual = tmp_path / "erp.db"
+    banco = Database(str(atual))
+    conn = banco.get_connection()
+    conn.execute("INSERT INTO clientes (nome) VALUES ('ATUAL')")
+    conn.commit()
+    banco.close_connection()
+    arquivo = tmp_path / "backup.zip"
+    with zipfile.ZipFile(arquivo, "w") as zipf:
+        zipf.write(atual, "erp.db")
+    resultados = []
+    thread = VerifyBackupThread(str(arquivo), str(atual))
+    thread.verification_complete.connect(resultados.append)
+
+    thread.run()
+
+    assert resultados[0]["is_valid"]
+    assert "error" not in resultados[0]
+    assert resultados[0]["current_counts"]["clientes"] == 1
+
+
+def _dialogo_com_backups(tmp_path, monkeypatch):
     atual = tmp_path / "dados" / "erp.db"
     pasta_backups = atual.parent / "backups"
     pasta_backups.mkdir(parents=True)
@@ -251,66 +308,172 @@ def test_interface_de_restauracao_prioriza_leitura_e_fluxo(tmp_path, monkeypatch
     arquivos[2].write_bytes(b"db")
     for indice, arquivo in enumerate(arquivos):
         os.utime(arquivo, (1_700_000_000 + indice, 1_700_000_000 + indice))
-
     monkeypatch.setattr(
         "mainerp.ui.dialogs.restore_backup_dialog.obter_config",
         lambda: SimpleNamespace(obter_caminho_banco=lambda: str(atual)),
+    )
+    verificados = []
+    monkeypatch.setattr(
+        RestoreBackupDialog,
+        "_verificar_backup",
+        lambda self: verificados.append(self.arquivo_selecionado),
+    )
+    return RestoreBackupDialog(), arquivos, verificados
+
+
+def _texto_item(lista: QListWidget, linha: int) -> str:
+    item = lista.item(linha)
+    assert item is not None
+    return item.text()
+
+
+def _texto_celula(tabela: QTableWidget, linha: int, coluna: int) -> str:
+    item = tabela.item(linha, coluna)
+    assert item is not None
+    return item.text()
+
+
+def _info_valida(caminho):
+    return {
+        "is_valid": True,
+        "path": caminho,
+        "size_mb": 1.25,
+        "modified": datetime(2026, 11, 20, 23, 48),
+        "type": "zip",
+        "schema_version": 6,
+        "record_counts": {"clientes": 12, "produtos": 8, "vendas": 1320},
+        "current_counts": {"clientes": 15, "produtos": 8, "vendas": 1351},
+    }
+
+
+def test_lista_backups_com_data_e_origem_e_verifica_ao_selecionar(
+    tmp_path, monkeypatch
+):
+    app = QApplication.instance() or QApplication([])
+    dialogo, arquivos, verificados = _dialogo_com_backups(tmp_path, monkeypatch)
+    dialogo.show()
+    app.processEvents()
+
+    textos = [_texto_item(dialogo.backups_lista, i) for i in range(3)]
+    assert textos[0].endswith("Antes de restaurar · 0,1 MB")
+    assert textos[1].split("\n")[1].startswith("Manual")
+    assert textos[2].split("\n")[1].startswith("Automático")
+    assert (
+        textos[0].split("\n")[0]
+        == data_amigavel(datetime.fromtimestamp(1_700_000_002)).capitalize()
+    )
+    assert not dialogo.lista_vazia_label.isVisible()
+    # Abre com o mais recente selecionado e já em verificação.
+    assert dialogo.backups_lista.currentRow() == 0
+    assert verificados == [str(arquivos[2])]
+    assert not dialogo.comparacao_table.isVisible()
+    assert not dialogo.btn_restore.isEnabled()
+
+    dialogo.backups_lista.setCurrentRow(1)
+    assert verificados[-1] == str(arquivos[1])
+    assert dialogo.titulo_backup.text() == arquivos[1].name
+
+    dialogo.close()
+    app.processEvents()
+
+
+def test_backup_valido_mostra_comparacao_e_exige_confirmacao(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    dialogo, arquivos, _ = _dialogo_com_backups(tmp_path, monkeypatch)
+    dialogo.show()
+    dialogo.backups_lista.setCurrentRow(1)
+    caminho = str(arquivos[1])
+
+    dialogo._verificacao_concluida(_info_valida(caminho))
+    app.processEvents()
+
+    assert dialogo.titulo_backup.text() == "Backup de 20/11/2026, 23:48"
+    assert dialogo.descricao_backup.text() == "Manual · 1,2 MB · versão do banco 6"
+    assert dialogo.status_label.property("estadoVisual") == "sucesso"
+    tabela = dialogo.comparacao_table
+    assert tabela.isVisible() and tabela.rowCount() == 3
+    linhas = [
+        [_texto_celula(tabela, linha, coluna) for coluna in range(4)]
+        for linha in range(3)
+    ]
+    assert linhas == [
+        ["Clientes", "12", "15", "−3"],
+        ["Produtos", "8", "8", "igual"],
+        ["Vendas", "1.320", "1.351", "−31"],
+    ]
+    barra = tabela.verticalScrollBar()
+    assert barra is not None and barra.maximum() == 0
+    assert "20/11/2026 às 23:48" in dialogo.aviso_label.text()
+    assert not dialogo.btn_restore.isEnabled()
+
+    dialogo.confirmacao.setChecked(True)
+    assert dialogo.btn_restore.isEnabled()
+
+    # Trocar de backup desfaz a confirmação.
+    dialogo.backups_lista.setCurrentRow(0)
+    assert not dialogo.confirmacao.isChecked()
+    assert not dialogo.btn_restore.isEnabled()
+    dialogo.close()
+    app.processEvents()
+
+
+def test_resultado_de_backup_anterior_e_ignorado_e_invalido_nao_restaura(
+    tmp_path, monkeypatch
+):
+    app = QApplication.instance() or QApplication([])
+    dialogo, arquivos, _ = _dialogo_com_backups(tmp_path, monkeypatch)
+    dialogo.show()
+    assert dialogo.arquivo_selecionado == str(arquivos[2])
+
+    dialogo._verificacao_concluida(_info_valida(str(arquivos[1])))
+    assert dialogo.backup_info is None
+    assert not dialogo.comparacao_table.isVisible()
+
+    dialogo._verificacao_concluida(
+        {"is_valid": False, "path": str(arquivos[2]), "error": "banco incompleto"}
+    )
+    assert "banco incompleto" in dialogo.status_label.text()
+    assert dialogo.status_label.property("estadoVisual") == "erro"
+    assert not dialogo.confirmacao.isVisible()
+    assert not dialogo.btn_restore.isEnabled()
+    dialogo.close()
+    app.processEvents()
+
+
+def test_arquivo_externo_entra_no_topo_da_lista(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    dialogo, arquivos, verificados = _dialogo_com_backups(tmp_path, monkeypatch)
+    externo = tmp_path / "pendrive" / "copia.zip"
+    externo.parent.mkdir()
+    externo.write_bytes(b"zip")
+
+    dialogo._processar_arquivo_selecionado(str(externo))
+    assert dialogo.backups_lista.count() == 4
+    primeiro = dialogo.backups_lista.item(0)
+    assert primeiro is not None and "Arquivo ZIP" in primeiro.text()
+    assert verificados[-1] == str(externo)
+
+    # Um arquivo que já está na lista só é selecionado.
+    dialogo._processar_arquivo_selecionado(str(arquivos[0]))
+    assert dialogo.backups_lista.count() == 4
+    assert verificados[-1] == str(arquivos[0])
+    dialogo.close()
+    app.processEvents()
+
+
+def test_sem_backups_orienta_abrir_arquivo(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        "mainerp.ui.dialogs.restore_backup_dialog.obter_config",
+        lambda: SimpleNamespace(obter_caminho_banco=lambda: str(tmp_path / "erp.db")),
     )
     dialogo = RestoreBackupDialog()
     dialogo.show()
     app.processEvents()
 
-    assert dialogo.selecao_panel.height() == 200
-    assert dialogo.info_panel.height() == 175
-    assert dialogo.status_panel.height() == 48
-    assert not dialogo.findChildren(QSplitter)
-    cabecalho_vertical = dialogo.backups_table.verticalHeader()
-    assert cabecalho_vertical is not None and cabecalho_vertical.isHidden()
-    assert dialogo.backups_table.rowCount() == 3
-    textos = {}
-    for linha, coluna in ((0, 0), (0, 2), (0, 3), (1, 3), (2, 3)):
-        item = dialogo.backups_table.item(linha, coluna)
-        assert item is not None
-        textos[linha, coluna] = item.text()
-    assert textos[0, 0] == arquivos[2].name
-    assert textos[0, 2].count("/") == 1
-    assert textos[0, 3] == "Pré-restore"
-    assert textos[1, 3] == "ZIP"
-    assert textos[2, 3] == "Automático"
-
-    dialogo.filtro_backup.setText("automatico")
-    assert [dialogo.backups_table.isRowHidden(i) for i in range(3)] == [
-        True,
-        True,
-        False,
-    ]
-    dialogo.filtro_backup.clear()
-
-    caminho = str(arquivos[1])
-    dialogo._processar_arquivo_selecionado(caminho)
-    assert dialogo.file_label.toolTip() == caminho
-    assert dialogo.file_label.text() != caminho
-
-    dialogo._verificacao_concluida(
-        {
-            "is_valid": True,
-            "path": caminho,
-            "size_mb": 1.25,
-            "modified": datetime(2026, 11, 20, 23, 48),
-            "type": "zip",
-            "schema_version": 4,
-            "tables": ["clientes", "produtos"],
-            "record_counts": {"clientes": 12, "produtos": 8},
-        }
-    )
-    assert dialogo.btn_restore.isEnabled()
-    assert dialogo.status_label.property("estadoVisual") == "sucesso"
-    assert dialogo.resumo_label.text() == "2 tabelas · 20 registros · 0 erros · ZIP"
-    assert dialogo.info_table.rowCount() == 6
-    assert dialogo.progress_bar.width() == 260
-    assert dialogo.progress_bar.height() == 4
-    assert dialogo.status_label.font().pixelSize() <= 12
-
+    assert dialogo.backups_lista.count() == 0
+    assert dialogo.lista_vazia_label.isVisible()
+    assert dialogo.btn_outro_arquivo.isEnabled()
     dialogo.close()
     app.processEvents()
 

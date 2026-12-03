@@ -26,7 +26,9 @@ o banco de produção:
 
 1. Prepare um ambiente de teste separado e defina `MAINERP_DATA` para uma pasta exclusiva
    desse teste, conforme o [guia de desenvolvimento](desenvolvimento.md).
-2. Use a função de restauração nas Configurações para selecionar a cópia externa.
+2. Em Configurações, clique em **Restaurar…** e use **Abrir outro arquivo…** para
+   selecionar a cópia externa. Confira a verificação e a comparação com os dados atuais,
+   marque a confirmação e clique em **Restaurar este backup**.
 3. Após o reinício do aplicativo, confira se os dados esperados estão presentes e se os
    totais importantes correspondem à origem conhecida.
 4. Encerre o ambiente de teste sem substituir os dados de produção.

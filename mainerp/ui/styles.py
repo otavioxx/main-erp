@@ -795,6 +795,28 @@ class ConstrutorEstilos:
         QLabel[estiloVisual="backup-status"] {{
             font-size: {self.fonte.tamanho_pequeno}px;
         }}
+        QLabel[estiloVisual="faixa"], QLabel[estiloVisual="faixa-aviso"] {{
+            padding: 8px 10px;
+            border: {self.dimensoes.borda}px solid {self.cores.tokens.info_border};
+            background-color: {self.cores.tokens.info_bg};
+            color: {self.cores.tokens.info_text};
+            font-weight: 400;
+        }}
+        QLabel[estiloVisual="faixa"][estadoVisual="sucesso"] {{
+            border-color: {self.cores.tokens.success_border};
+            background-color: {self.cores.tokens.success_bg};
+            color: {self.cores.tokens.success_text};
+        }}
+        QLabel[estiloVisual="faixa"][estadoVisual="erro"] {{
+            border-color: {self.cores.tokens.danger_border};
+            background-color: {self.cores.tokens.danger_bg};
+            color: {self.cores.tokens.danger_text};
+        }}
+        QLabel[estiloVisual="faixa-aviso"] {{
+            border-color: {self.cores.tokens.warning_border};
+            background-color: {self.cores.tokens.warning_bg};
+            color: {self.cores.tokens.warning_text};
+        }}
         QScrollArea[estiloVisual="config-page-scroll"] {{
             border: none;
             background-color: transparent;
