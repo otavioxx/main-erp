@@ -130,6 +130,29 @@ class ValeTroca:
         return cursor.fetchone()[0]
 
     @staticmethod
+    def vales_em_aberto(cliente_id) -> list[tuple[int, str, int, int]]:
+        """Vales do cliente com saldo, do mais antigo ao mais novo.
+
+        Cada linha: id do vale, data de emissão, venda de origem e saldo em centavos.
+        """
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                SELECT v.id, v.data_emissao, d.venda_id,
+                       COALESCE(SUM(m.valor_centavos), 0) AS saldo
+                FROM vales_troca v
+                JOIN devolucoes d ON d.id = v.devolucao_id
+                LEFT JOIN movimentos_vale m ON m.vale_id = v.id
+                WHERE v.cliente_id = ?
+                GROUP BY v.id
+                HAVING saldo > 0
+                ORDER BY v.data_emissao, v.id
+                """,
+                (cliente_id,),
+            )
+            return cursor.fetchall()
+
+    @staticmethod
     def saldo_cliente(cliente_id) -> int:
         """Soma, em centavos, o saldo de todos os vales-troca do cliente."""
         with obter_database().transacao() as cursor:
