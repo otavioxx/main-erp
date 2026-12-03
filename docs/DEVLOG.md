@@ -2,6 +2,13 @@
 
 ## 2026-12-02
 
+### Migração 7: saldos divergentes do crediário
+
+- Decisão (2026-12-02): corrigir automaticamente as vendas antigas no crediário em que entrada + recebido + parcelas em aberto difere do total. Diferenças de até 5 centavos vão para a última parcela em aberto. Em venda sem parcelas em aberto com recebido acima do total, o excedente é eliminado: sai do valor recebido acima do original de cada parcela, da última para a primeira, sem ser transferido para outras vendas nem virar crédito.
+- `_migracao_007_saldos_do_crediario` só altera dados (sem mudança estrutural). Ignora vendas canceladas, com devolução, com parcelas em estado diferente de `aberto`/`cancelado`, diferenças acima do limite com parcela em aberto, parcela que ficaria sem valor e excedente que não venha de recebimento acima do original. Bancos legados sem as colunas necessárias não são alterados. Cada ajuste vai para o log; o backup pré-migração continua sendo criado.
+- Validação em cópia isolada do backup real (esquema 4 → 7): as 29 vendas divergentes foram corrigidas (28 por 1 a 4 centavos na última parcela e a venda 47, cujo recebimento de R$ 159,92 numa parcela de R$ 70,00 passou a R$ 70,00), nenhuma venda no crediário ficou divergente, as contagens das tabelas se mantiveram e `integrity_check` e `foreign_key_check` passaram. O total recebido registrado caiu R$ 89,92, conforme a decisão.
+- O teste da migração 6 passou a fixar o esquema 6. Ruff, Pyright (3.10 e 3.12) e 837 testes aprovados em bancos isolados.
+
 ### Organização do repositório no GitHub
 
 - Branches já integradas à `main` apagadas no GitHub e no PC (25 remotas), incluindo `ci/quality-checks` e `fix/windows-powershell-test-encoding`, cujo conteúdo já estava na `main`. PR #1 (`ci/windows-ui-dpi`) fechado: o workflow dele já estava na `main`. PR #15 integrado.

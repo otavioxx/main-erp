@@ -58,6 +58,7 @@ As alterações são organizadas nas categorias:
 
 - Em Condicionais, "Limpar filtros" voltava o status para "Todos" em vez de "Ativas"; em Clientes, Produtos e Fornecedores, não desmarcava "Mostrar inativos".
 - Data inválida nos filtros (inclusive em Devoluções) e no recebimento agora fica destacada em vermelho, com a dica do formato correto. Antes, o filtro deixava de ser aplicado sem nenhum aviso.
+- Vendas antigas no crediário em que a soma da entrada, dos recebimentos e das parcelas em aberto não fechava com o total são corrigidas automaticamente na atualização: diferenças de até 5 centavos são acertadas na última parcela em aberto, e recebimentos lançados acima do total de uma venda já quitada passam a somar exatamente o total.
 
 ## [0.14.0] - 2026-11-30
 

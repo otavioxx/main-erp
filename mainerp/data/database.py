@@ -1,4 +1,5 @@
 # \erp\database.py
+import logging
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -8,6 +9,11 @@ from typing import ClassVar, Iterator
 
 from mainerp.core.config import config
 from mainerp.data.money import para_centavos
+
+logger = logging.getLogger(__name__)
+
+# Maior diferença, em centavos, corrigida na parcela em aberto pela migração 7.
+LIMITE_AJUSTE_PARCELA_CENTAVOS = 5
 
 
 def _adaptar_data(valor: date) -> str:
@@ -59,6 +65,7 @@ class Database:
         (4, "_migracao_004_remover_colunas_reais"),
         (5, "_migracao_005_devolucoes_e_vales_troca"),
         (6, "_migracao_006_endereco_da_empresa"),
+        (7, "_migracao_007_saldos_do_crediario"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -434,6 +441,165 @@ class Database:
         cursor = self.get_connection().cursor()
         for coluna in COLUNAS_ENDERECO_EMPRESA:
             self._garantir_coluna(cursor, "empresa", coluna, "TEXT DEFAULT ''")
+
+    def _migracao_007_saldos_do_crediario(self):
+        """Corrige divergências antigas entre o total e as parcelas do crediário.
+
+        Vendas registradas antes do cálculo em centavos podem ter entrada +
+        recebido + parcelas em aberto diferente do total. São corrigidos dois
+        casos, sem alterar a estrutura do banco:
+
+        - diferença de até ``LIMITE_AJUSTE_PARCELA_CENTAVOS`` com parcela em
+          aberto: a última parcela em aberto absorve a diferença;
+        - venda sem parcela em aberto com recebido acima do total: o excedente
+          é retirado do valor recebido acima do original de cada parcela, da
+          última para a primeira.
+
+        Ficam de fora vendas canceladas, com devolução, com parcelas em estado
+        diferente de ``aberto`` ou ``cancelado`` e os casos que não se encaixam
+        nas regras acima.
+        """
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        necessarias = {
+            "vendas": {"status", "total_centavos", "valor_entrada_centavos"},
+            "duplicatas": {
+                "venda_id",
+                "numero_parcela",
+                "data_vencimento",
+                "status",
+                "valor_parcela_centavos",
+            },
+            "duplicatas_pagas": {
+                "venda_id",
+                "numero_parcela",
+                "valor_original_centavos",
+                "valor_recebido_centavos",
+            },
+            "devolucoes": {"venda_id"},
+        }
+        for tabela, colunas in necessarias.items():
+            if not colunas <= set(self._colunas(cursor, tabela)):
+                return  # banco legado incompleto: não há crediário a corrigir
+
+        vendas = conn.execute(
+            """
+            SELECT v.id, v.total_centavos,
+                   COALESCE(v.valor_entrada_centavos, 0),
+                   (SELECT COALESCE(SUM(valor_parcela_centavos), 0) FROM duplicatas d
+                     WHERE d.venda_id = v.id AND d.status = 'aberto'),
+                   (SELECT COUNT(*) FROM duplicatas d
+                     WHERE d.venda_id = v.id AND d.status = 'aberto'),
+                   (SELECT COALESCE(SUM(valor_recebido_centavos), 0)
+                      FROM duplicatas_pagas p WHERE p.venda_id = v.id)
+              FROM vendas v
+             WHERE COALESCE(v.status, '') <> 'cancelada'
+               AND v.total_centavos IS NOT NULL
+               AND (EXISTS (SELECT 1 FROM duplicatas d WHERE d.venda_id = v.id)
+                    OR EXISTS (SELECT 1 FROM duplicatas_pagas p
+                                WHERE p.venda_id = v.id))
+               AND NOT EXISTS (SELECT 1 FROM devolucoes dv WHERE dv.venda_id = v.id)
+               AND NOT EXISTS (SELECT 1 FROM duplicatas d WHERE d.venda_id = v.id
+                                 AND COALESCE(d.status, '')
+                                     NOT IN ('aberto', 'cancelado'))
+            """
+        ).fetchall()
+
+        parcelas_ajustadas = recebimentos_ajustados = 0
+        for venda_id, total, entrada, aberto, qtd_aberto, recebido in vendas:
+            diferenca = entrada + aberto + recebido - total
+            if diferenca == 0:
+                continue
+            if qtd_aberto:
+                if self._ajustar_ultima_parcela(conn, venda_id, diferenca):
+                    parcelas_ajustadas += 1
+            elif diferenca > 0 and self._retirar_excedente_recebido(
+                conn, venda_id, diferenca
+            ):
+                recebimentos_ajustados += 1
+
+        if parcelas_ajustadas or recebimentos_ajustados:
+            logger.info(
+                "Migração 7: %d venda(s) com a última parcela ajustada e %d "
+                "com recebimento acima do total corrigido.",
+                parcelas_ajustadas,
+                recebimentos_ajustados,
+            )
+
+    @staticmethod
+    def _ajustar_ultima_parcela(
+        conn: sqlite3.Connection, venda_id: int, diferenca: int
+    ) -> bool:
+        """Retira ``diferenca`` da última parcela em aberto (migração 7)."""
+        if abs(diferenca) > LIMITE_AJUSTE_PARCELA_CENTAVOS:
+            return False
+        parcela = conn.execute(
+            """
+            SELECT id, valor_parcela_centavos FROM duplicatas
+             WHERE venda_id = ? AND status = 'aberto'
+             ORDER BY numero_parcela DESC, data_vencimento DESC, id DESC
+             LIMIT 1
+            """,
+            (venda_id,),
+        ).fetchone()
+        novo_valor = parcela[1] - diferenca
+        if novo_valor < 1:
+            return False
+        conn.execute(
+            "UPDATE duplicatas SET valor_parcela_centavos = ? WHERE id = ?",
+            (novo_valor, parcela[0]),
+        )
+        logger.info(
+            "Migração 7: venda %d, parcela %d ajustada de %d para %d centavos.",
+            venda_id,
+            parcela[0],
+            parcela[1],
+            novo_valor,
+        )
+        return True
+
+    @staticmethod
+    def _retirar_excedente_recebido(
+        conn: sqlite3.Connection, venda_id: int, excedente: int
+    ) -> bool:
+        """Reduz recebimentos acima do valor original até o total (migração 7).
+
+        Só altera quando todo o excedente cabe no valor recebido acima do
+        original das parcelas; caso contrário, nada é alterado.
+        """
+        recebimentos = conn.execute(
+            """
+            SELECT id, valor_original_centavos, valor_recebido_centavos
+              FROM duplicatas_pagas
+             WHERE venda_id = ?
+               AND valor_recebido_centavos > valor_original_centavos
+             ORDER BY numero_parcela DESC, id DESC
+            """,
+            (venda_id,),
+        ).fetchall()
+        if sum(recebido - original for _, original, recebido in recebimentos) < (
+            excedente
+        ):
+            return False
+
+        restante = excedente
+        for pagamento_id, original, recebido in recebimentos:
+            if restante == 0:
+                break
+            retirar = min(recebido - original, restante)
+            conn.execute(
+                "UPDATE duplicatas_pagas SET valor_recebido_centavos = ? WHERE id = ?",
+                (recebido - retirar, pagamento_id),
+            )
+            logger.info(
+                "Migração 7: venda %d, recebimento %d ajustado de %d para %d centavos.",
+                venda_id,
+                pagamento_id,
+                recebido,
+                recebido - retirar,
+            )
+            restante -= retirar
+        return True
 
     def _migracao_003_valores_monetarios_centavos(self):
         cursor = self.get_connection().cursor()
