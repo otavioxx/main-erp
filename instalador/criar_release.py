@@ -49,6 +49,9 @@ ICONES = (
     "save.svg", "external-link.svg",
     "LICENSE-LUCIDE.txt", "LICENSE-FEATHER.txt",
 )
+FONTES = (
+    "SourceSans3-Regular.ttf", "SourceSans3-Bold.ttf", "LICENSE-SOURCE-SANS.txt",
+)
 VERSAO_ESTAVEL = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -97,6 +100,15 @@ def arquivos_do_release():
                 raise ValueError(f"Link simbólico não permitido no ícone: {caminho}")
             if not caminho.is_file():
                 raise FileNotFoundError(f"Ícone ou licença ausente: {caminho}")
+            yield caminho
+    if (PROJETO / "mainerp" / "reports" / "padrao_pdf.py").is_file():
+        pasta = PROJETO / "mainerp" / "reports" / "fontes"
+        for nome in FONTES:
+            caminho = pasta / nome
+            if any(p.is_symlink() for p in (caminho, pasta, pasta.parent, pasta.parent.parent)):
+                raise ValueError(f"Link simbólico não permitido na fonte: {caminho}")
+            if not caminho.is_file():
+                raise FileNotFoundError(f"Fonte ou licença ausente: {caminho}")
             yield caminho
 
 
