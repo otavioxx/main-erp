@@ -15,7 +15,7 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 | 3 | Comprovante de condicional | `print_condicional` | Condicionais › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Total |
 | 4 | Comprovante de devolução | `print_devolucao` | Devoluções › Imprimir (Ctrl+P) e Vendas, logo após registrar a devolução | A4 retrato | 60×60 | Devolvido, abatido, ressarcido e vale; linha de assinatura |
 | 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato | 60×60 | Valor recebido |
-| 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 paisagem | 40×40 | Linha TOTAL e resumo |
+| 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 paisagem | 40×40 | Linha TOTAIS e resumo em duas linhas |
 | 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 paisagem | 35×35 | Linha TOTAL e resumo |
 | 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 paisagem | 40×40 | Só o resumo (em aberto, recebido e geral) |
@@ -53,6 +53,21 @@ passam a usá-lo um a um na migração da Fase C3; até lá, valem as caracterí
   "PLUMA" à direita.
 - **Moeda:** formato brasileiro em todos os PDFs, com separador de milhar
   ("R$ 1.234,56"; negativos "-R$ 25,00"): `moeda` e `moeda_centavos`.
+
+## Estrutura dos relatórios migrados (Fase C3)
+
+Cada módulo migrado separa dados e desenho:
+
+- uma função `buscar_dados_...` consulta pelos repositórios e modelos existentes (sem SQL
+  no módulo do relatório), calcula em centavos e devolve uma `dataclass` imutável com os
+  textos já prontos para exibir (datas dd/mm/aaaa, rótulos como "Crediário");
+- uma função `desenhar_...` recebe esses dados e só monta o PDF com `ModeloPdf`;
+- a classe `Print...` mantém a assinatura usada pela tela e devolve o caminho do arquivo ou
+  `None` em caso de erro, registrado no log.
+
+Migrados: relatório de vendas (`print_relat_venda`). A comparação de cada migração usa o
+banco fictício: o mesmo PDF antes e depois e a mesma seleção de registros em todas as
+combinações de filtros.
 
 ## Características atuais
 

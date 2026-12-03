@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Relatório de vendas no padrão novo (Fase C3)
+
+- Primeiro relatório migrado. `print_relat_venda.py` passou a ter `buscar_dados_relatorio_vendas` (dados em centavos, `DadosRelatorioVendas`/`LinhaVenda`), `desenhar_relatorio_vendas` (só layout, com `ModeloPdf`) e a fachada `PrintRelatVenda.gerar_relatorio_por_periodo`, com a mesma assinatura usada por `VendaView`.
+- O SQL saiu do módulo: a busca reaproveita `VendaRepository.buscar_vendas_com_filtros` (período e cliente no SQL, colunas em centavos e nome do cliente), e o nome do cliente filtrado vem de `Cliente.buscar_por_id`. Antes o relatório lia todas as vendas do banco e filtrava em Python. Situação e forma de pagamento continuam filtradas por igualdade com o valor gravado, como antes (o filtro "Concluída" não inclui as vendas parceladas, e, sem filtro, as canceladas entram nos totais).
+- Removidos `_buscar_vendas_com_cliente`, `gerar_relatorio` (só usado pela fachada) e `_formatar_data`; `data_br` foi para `padrao_pdf.py`, para os próximos relatórios.
+- Mudanças visíveis, dentro do padrão aprovado: retrato, quadro de filtros (período, cliente, situação e pagamento), moeda brasileira, linha de total com descontos e total (antes o "TOTAL:" ficava sob a coluna Parcelas), seção Totais com quantidade, descontos, ticket médio e valor total, rótulos "Crediário" e "Concluída" no lugar dos valores gravados. Ordem: data decrescente e número (a da tela de vendas); antes, só número decrescente.
+- Validação: comparação com o código anterior (lido do Git) no banco fictício da C1 com 42 vendas (dois clientes, venda sem cliente, canceladas, parceladas e descontos): as 216 combinações de período, cliente, situação e forma de pagamento selecionaram as mesmas vendas, com os mesmos totais, descontos e nome do cliente. PDFs antes e depois conferidos renderizados (mesma quantidade e total: 42 vendas, R$ 147.531,96). Ruff; Pyright basic (3.12 e 3.10); `test_relatorio_vendas.py` (6 testes) e testes de `data_br`; `test_money_reports.py` ajustado para a função nova.
+
 ### Padrão visual dos PDFs e componentes compartilhados (Fase C2)
 
 - Decisões do usuário (2026-12-03): um primeiro protótipo (cabeçalho com filete azul, tabelas com linhas zebradas) foi recusado; o usuário enviou como referência um pedido de compra de outro ERP e pediu menos fundos, impressão econômica e retrato sempre que possível. Aprovados: o segundo protótipo (seções emolduradas com barra de título, grade de rótulo e valor, tabelas com grade completa, cabeçalho em caixas repetido em toda página, rodapé paginado), a fonte Source Sans 3 e a moeda no formato brasileiro em todos os PDFs.
