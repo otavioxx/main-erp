@@ -2,9 +2,10 @@
 
 import re
 
-from PyQt6.QtWidgets import QDialogButtonBox, QWidget
+from PyQt6.QtWidgets import QAbstractSpinBox, QDialogButtonBox, QLineEdit, QWidget
 
 from mainerp.domain.utils.helpers import SelectAllLineEdit, validar_data
+from mainerp.ui.theme_tokens import DIMENSOES
 
 DICA_DATA_INVALIDA = "Data inválida. Use DD/MM/AAAA."
 
@@ -20,6 +21,17 @@ def configurar_botoes_formulario(botoes: QDialogButtonBox) -> None:
         raise RuntimeError("Não foi possível criar os botões do formulário.")
     confirmar.setProperty("class", "primary")
     cancelar.setProperty("class", "secondary")
+
+
+def ajustar_recuo_campo_numerico(campo: QAbstractSpinBox) -> None:
+    """Afasta o número das bordas do campo numérico.
+
+    O padding do QSS não chega ao editor interno do spin box.
+    """
+    editor = campo.findChild(QLineEdit)
+    if editor is None:
+        raise RuntimeError("Campo numérico sem editor de texto.")
+    editor.setTextMargins(DIMENSOES.espacamento, 0, DIMENSOES.espacamento, 0)
 
 
 def marcar_campo_invalido(campo: QWidget, dica: str | None) -> None:

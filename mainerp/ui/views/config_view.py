@@ -38,8 +38,10 @@ from mainerp.ui.dialogs.backup_dialog import (
     ultimo_backup,
 )
 from mainerp.ui.dialogs.restore_backup_dialog import RestoreBackupDialog
+from mainerp.ui.formulario import ajustar_recuo_campo_numerico
 from mainerp.ui.icones import icone
 from mainerp.ui.styles import cores_ativas
+from mainerp.ui.theme_tokens import DIMENSOES
 
 UFS = (
     "",
@@ -383,7 +385,15 @@ class ConfigView(QWidget):
         self.prazo_devolucao_spin.setRange(
             Config.PRAZO_DEVOLUCAO_MINIMO, Config.PRAZO_DEVOLUCAO_MAXIMO
         )
-        self.prazo_devolucao_spin.setFixedWidth(80)
+        ajustar_recuo_campo_numerico(self.prazo_devolucao_spin)
+        # Três dígitos (até 365) + recuo do texto (2x), padding do QSS (2x) e bordas.
+        # ensurePolished aplica a fonte do tema antes de medir.
+        self.prazo_devolucao_spin.ensurePolished()
+        self.prazo_devolucao_spin.setFixedWidth(
+            self.prazo_devolucao_spin.fontMetrics().horizontalAdvance("000")
+            + 4 * DIMENSOES.espacamento
+            + 6
+        )
         self.prazo_devolucao_spin.valueChanged.connect(self._atualizar_barra)
         linha.addWidget(self.prazo_devolucao_spin)
         linha.addWidget(self._criar_rotulo("dias"))
