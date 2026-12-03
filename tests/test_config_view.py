@@ -446,3 +446,18 @@ def test_empresa_guarda_e_le_as_partes_do_endereco(
         assert Empresa.buscar().bairro == "CENTRO"
     finally:
         banco.close_connection()
+
+
+def test_prazo_tem_recuo_e_largura_de_tres_digitos(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    campo = tela.prazo_devolucao_spin
+    editor = campo.findChild(QLineEdit)
+    assert editor is not None
+    assert editor.textMargins().left() > 0
+
+    campo.setValue(365)
+    ambiente.app.processEvents()
+    largura_texto = editor.fontMetrics().horizontalAdvance("365")
+    margens = editor.textMargins()
+    assert editor.width() - margens.left() - margens.right() >= largura_texto
+    assert campo.width() < 3 * largura_texto + 40

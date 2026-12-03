@@ -253,7 +253,7 @@ def test_fechamento_reinicia_agendamento_somente_se_interrompido(monkeypatch, ce
 
     from mainerp.ui.views.main_window import MainWindow
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])  # o teste precisa do app
     operacoes = []
     service = SimpleNamespace(
         em_execucao=False,
@@ -271,7 +271,9 @@ def test_fechamento_reinicia_agendamento_somente_se_interrompido(monkeypatch, ce
         ),
         windowTitle=lambda: "MainERP",
     )
-    monkeypatch.setattr(app, "quit", lambda: operacoes.append("quit"))
+    # Na classe: na instância, o monkeypatch deixa um ciclo de referências
+    # que faz o coletor de lixo destruir o QApplication nos testes seguintes.
+    monkeypatch.setattr(QApplication, "quit", lambda *_args: operacoes.append("quit"))
 
     class Dialogo:
         def __init__(self, _parent):

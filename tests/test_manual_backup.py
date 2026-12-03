@@ -188,7 +188,9 @@ def test_fechamento_nao_dispensa_dialogo_ao_perder_backup_recente(
     )
     avisos, operacoes = [], []
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args))
-    monkeypatch.setattr(app, "quit", lambda: operacoes.append("quit"))
+    # Na classe: na instância, o monkeypatch deixa um ciclo de referências
+    # que faz o coletor de lixo destruir o QApplication nos testes seguintes.
+    monkeypatch.setattr(QApplication, "quit", lambda *_args: operacoes.append("quit"))
     janela = SimpleNamespace(
         config_view=SimpleNamespace(confirmar_saida=lambda: True),
         backup_automatico=SimpleNamespace(
