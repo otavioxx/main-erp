@@ -293,7 +293,9 @@ Em cada lote, usar uma instalação ou dados de teste isolados e:
 
 Os relatórios PDF devem seguir a mesma identidade visual do aplicativo.
 
-Os relatórios atuais usam ReportLab. A Fase 4.2 ainda avaliará o motor e os componentes
-compartilhados; não há decisão de usar template HTML. Após essa escolha, adaptar a
-identidade aos documentos e validar contraste e impressão, sem pressupor que o tema
-escuro da interface seja apropriado para papel.
+Os relatórios usam ReportLab. O padrão dos PDFs foi definido na Fase C2 do ROADMAP e está
+descrito em [relatorios.md](relatorios.md#padrão-visual-fase-c2): documentos pensados para
+papel e impressora a toner, com texto preto, linhas cinza e um único fundo claro nos
+títulos. Eles não seguem o tema escuro nem usam o azul da interface. A fonte é a
+Source Sans 3, livre e embutida no PDF, em vez da Segoe UI das telas, que não pode ser
+distribuída.
