@@ -1,4 +1,5 @@
 import sqlite3
+from collections.abc import Sequence
 
 import pytest
 
@@ -17,6 +18,10 @@ class DatabaseEsquema4(Database):
 
 class DatabaseEsquema5(Database):
     MIGRACOES = Database.MIGRACOES[:5]
+
+
+class DatabaseEsquema6(Database):
+    MIGRACOES = Database.MIGRACOES[:6]
 
 
 COLUNAS_REAIS = {
@@ -521,7 +526,7 @@ def test_migracao_6_separa_endereco_da_empresa_sem_alterar_dados(tmp_path):
     conn.commit()
     banco.close_connection()
 
-    banco = Database(str(caminho))
+    banco = DatabaseEsquema6(str(caminho))
     try:
         conn = banco.get_connection()
         assert banco.versao_esquema() == 6
@@ -534,3 +539,137 @@ def test_migracao_6_separa_endereco_da_empresa_sem_alterar_dados(tmp_path):
     finally:
         banco.close_connection()
     assert list((tmp_path / "backups").glob("pre_migracao_v5_para_v6_*.db"))
+
+
+def _venda_crediario(
+    conn: sqlite3.Connection,
+    venda_id: int,
+    total: int,
+    abertas: list[int],
+    pagas: Sequence[tuple[int, int]] = (),
+    *,
+    entrada: int = 0,
+    status: str = "parcelada",
+) -> None:
+    """Grava venda no crediário com parcelas abertas e recebimentos (original, recebido)."""
+    conn.execute(
+        "INSERT INTO vendas (id, cliente_id, forma_pagamento, status, total_centavos, "
+        "valor_entrada_centavos) VALUES (?, 7, 'Crediario', ?, ?, ?)",
+        (venda_id, status, total, entrada),
+    )
+    for numero, (original, recebido) in enumerate(pagas, start=1):
+        conn.execute(
+            "INSERT INTO duplicatas_pagas (venda_id, cliente_id, numero_parcela, "
+            "valor_original_centavos, valor_recebido_centavos, forma_pagamento) "
+            "VALUES (?, 7, ?, ?, ?, 'Pix')",
+            (venda_id, numero, original, recebido),
+        )
+    for numero, valor in enumerate(abertas, start=len(pagas) + 1):
+        conn.execute(
+            "INSERT INTO duplicatas (venda_id, cliente_id, numero_parcela, status, "
+            "valor_parcela_centavos, data_vencimento) "
+            "VALUES (?, 7, ?, 'aberto', ?, '2026-01-01')",
+            (venda_id, numero, valor),
+        )
+
+
+def _abertas(conn: sqlite3.Connection, venda_id: int) -> list[int]:
+    return [
+        linha[0]
+        for linha in conn.execute(
+            "SELECT valor_parcela_centavos FROM duplicatas WHERE venda_id = ? "
+            "ORDER BY numero_parcela",
+            (venda_id,),
+        )
+    ]
+
+
+def _recebidos(conn: sqlite3.Connection, venda_id: int) -> list[int]:
+    return [
+        linha[0]
+        for linha in conn.execute(
+            "SELECT valor_recebido_centavos FROM duplicatas_pagas WHERE venda_id = ? "
+            "ORDER BY numero_parcela",
+            (venda_id,),
+        )
+    ]
+
+
+def test_migracao_7_corrige_saldos_divergentes_do_crediario(tmp_path):
+    caminho = tmp_path / "esquema6.db"
+    banco = DatabaseEsquema6(str(caminho))
+    conn = banco.get_connection()
+    conn.execute("INSERT INTO clientes (id, nome) VALUES (7, 'Cliente')")
+    # Centavos de arredondamento, a menos e a mais, com e sem recebimento.
+    _venda_crediario(conn, 1, 28000, [9333, 9333, 9333])
+    _venda_crediario(conn, 2, 30332, [2333] * 11 + [2335, 2336])
+    _venda_crediario(conn, 3, 55790, [13948] * 3, [(13948, 13947)])
+    _venda_crediario(conn, 4, 30000, [9999, 10000], entrada=10000)
+    # Recebido acima do total, sem parcelas em aberto.
+    _venda_crediario(conn, 5, 14000, [], [(7000, 15992), (7000, 7000)])
+    # Venda correta.
+    _venda_crediario(conn, 6, 30000, [10000, 10000], [(10000, 10000)])
+    conn.commit()
+    banco.close_connection()
+
+    banco = Database(str(caminho))
+    try:
+        conn = banco.get_connection()
+        assert banco.versao_esquema() == 7
+        assert _abertas(conn, 1) == [9333, 9333, 9334]
+        assert _abertas(conn, 2) == [2333] * 11 + [2335, 2334]
+        assert _abertas(conn, 3) == [13948, 13948, 13947]
+        assert _abertas(conn, 4) == [9999, 10001]
+        assert _recebidos(conn, 5) == [7000, 7000]
+        assert _abertas(conn, 6) == [10000, 10000]
+        assert _recebidos(conn, 6) == [10000]
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+    finally:
+        banco.close_connection()
+    assert list((tmp_path / "backups").glob("pre_migracao_v6_para_v7_*.db"))
+
+
+def test_migracao_7_nao_altera_casos_fora_da_regra(tmp_path):
+    caminho = tmp_path / "esquema6.db"
+    banco = DatabaseEsquema6(str(caminho))
+    conn = banco.get_connection()
+    conn.execute("INSERT INTO clientes (id, nome) VALUES (7, 'Cliente')")
+    conn.execute("INSERT INTO produtos (id, nome) VALUES (1, 'Produto')")
+    # Diferença acima do limite com parcela em aberto.
+    _venda_crediario(conn, 1, 28000, [9333, 9333, 9340])
+    # Venda cancelada.
+    _venda_crediario(conn, 2, 28000, [9333, 9333, 9333], status="cancelada")
+    # Venda com devolução.
+    _venda_crediario(conn, 3, 28000, [9333, 9333, 9333])
+    conn.execute(
+        "INSERT INTO devolucoes (venda_id, cliente_id, data_devolucao) "
+        "VALUES (3, 7, '2026-12-01')"
+    )
+    # Recebido a menos, sem parcela em aberto.
+    _venda_crediario(conn, 4, 14000, [], [(7000, 6999), (7000, 7000)])
+    # Excedente que não vem de recebimento acima do original.
+    _venda_crediario(conn, 5, 14000, [], [(7000, 7000), (7000, 7000)], entrada=500)
+    # Parcela que absorveria a diferença ficaria sem valor.
+    _venda_crediario(conn, 6, 9999, [10000, 1])
+    # Parcela em estado legado.
+    _venda_crediario(conn, 7, 28000, [9333, 9333, 9333])
+    conn.execute(
+        "UPDATE duplicatas SET status = 'pago' "
+        "WHERE venda_id = 7 AND numero_parcela = 1"
+    )
+    conn.commit()
+    banco.close_connection()
+
+    banco = Database(str(caminho))
+    try:
+        conn = banco.get_connection()
+        assert banco.versao_esquema() == 7
+        assert _abertas(conn, 1) == [9333, 9333, 9340]
+        assert _abertas(conn, 2) == [9333, 9333, 9333]
+        assert _abertas(conn, 3) == [9333, 9333, 9333]
+        assert _recebidos(conn, 4) == [6999, 7000]
+        assert _recebidos(conn, 5) == [7000, 7000]
+        assert _abertas(conn, 6) == [10000, 1]
+        assert _abertas(conn, 7) == [9333, 9333, 9333]
+    finally:
+        banco.close_connection()

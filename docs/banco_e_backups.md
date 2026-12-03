@@ -15,7 +15,13 @@ backups de esquemas anteriores continuam válidos e recebem essas tabelas ao
 serem migrados. A migração 6 adiciona à tabela `empresa` as partes do endereço
 (`logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf` e `cep`);
 `empresa.endereco` é mantido e passa a guardar o endereço montado a partir das
-partes, que é o que os PDFs usam.
+partes, que é o que os PDFs usam. A migração 7 não altera a estrutura: corrige
+vendas antigas no crediário em que entrada + recebido + parcelas em aberto difere
+do total. Diferenças de até 5 centavos vão para a última parcela em aberto; numa
+venda sem parcelas em aberto, o recebido acima do total é retirado do valor
+recebido acima do original de cada parcela. Vendas canceladas, com devolução,
+com parcelas em estado legado ou fora dessas regras não são alteradas. Cada
+ajuste é registrado no log do aplicativo.
 
 Antes de migrar um banco existente com tabelas, é criado um backup em
 `dados\backups\pre_migracao_*.db`.
