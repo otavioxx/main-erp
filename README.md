@@ -12,7 +12,7 @@ A versão publicada é definida por `APP_VERSION` em `mainerp/core/config.py`.
 
 - Registro de vendas à vista ou parceladas, recebimentos e movimentações de estoque.
 - Controle de condicionais e pedidos de compra.
-- Relatórios e etiquetas em PDF, com visualizador e impressão dentro do sistema.
+- Relatórios e comprovantes em PDF, com visualizador e impressão dentro do sistema.
 - Backups automáticos e manuais, com validação e fluxo de restauração.
 - Temas claro e escuro, com preferência persistida.
 - Atualizações online por launcher, com verificação de assinatura Ed25519 e SHA-256 e

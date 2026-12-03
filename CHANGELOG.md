@@ -29,7 +29,6 @@ As alterações são organizadas nas categorias:
 ### Alterado
 
 - Ao gerar um relatório ou comprovante, o documento abre direto, sem a mensagem com o caminho do arquivo.
-
 - Vendas com devolução não podem ser excluídas.
 - Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
 - Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
