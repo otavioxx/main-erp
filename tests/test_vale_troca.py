@@ -614,3 +614,113 @@ def test_comprovante_com_ressarcimento_em_vale_e_pix(banco, tmp_path, monkeypatc
     assert ["Forma de ressarcimento", "Vale-troca + Pix"] in linhas
     assert ["Em vale-troca", "R$ 30,00"] in linhas
     assert ["Em Pix", "R$ 70,00"] in linhas
+
+
+def test_vales_em_aberto_lista_so_os_com_saldo_do_mais_antigo(banco):
+    novo = _vale(banco, 7, 5000)
+    antigo = _vale(banco, 7, 3000, dias_atras=10)
+    _vale(banco, 8, 9000)
+    venda_id = _venda_vazia(banco)
+    with banco.transacao() as cursor:
+        ValeTroca.usar(cursor, 7, venda_id, 3000)
+
+    vales = ValeTroca.vales_em_aberto(7)
+
+    assert [(vale[0], vale[3]) for vale in vales] == [(novo, 5000)]
+    assert antigo not in [vale[0] for vale in vales]
+
+
+def _texto(tabela, linha: int, coluna: int) -> str:
+    item = tabela.item(linha, coluna)
+    assert item is not None
+    return item.text()
+
+
+def test_cadastro_de_cliente_mostra_parcelas_e_vales_em_aberto(banco, app, monkeypatch):
+    from PyQt6.QtWidgets import QLabel, QTableWidget
+
+    from mainerp.data.models.cliente import Cliente
+    from mainerp.ui.views.cliente_view import ClienteDialog
+
+    monkeypatch.setattr("mainerp.data.models.duplicata.obter_database", lambda: banco)
+    vale_id = _vale(banco, 7, 9400)
+    venda_id = _venda_vazia(banco)
+    with banco.transacao() as cursor:
+        cursor.executemany(
+            "INSERT INTO duplicatas (venda_id, cliente_id, numero_parcela, status, "
+            "valor_parcela_centavos, data_vencimento) VALUES (?, 7, ?, ?, ?, ?)",
+            [
+                (venda_id, 2, "aberto", 5000, "2027-02-01"),
+                (venda_id, 1, "aberto", 5001, "2027-01-01"),
+                (venda_id, 3, "cancelado", 5000, "2027-03-01"),
+            ],
+        )
+
+    dialogo = ClienteDialog(None, Cliente(id=7, nome="MARIA"))
+    abas = dialogo.abas_em_aberto
+
+    assert [abas.tabText(i) for i in range(abas.count())] == [
+        "Parcelas (2)",
+        "Vales (1)",
+    ]
+    parcelas = abas.widget(0)
+    assert parcelas is not None
+    tabela = parcelas.findChild(QTableWidget)
+    assert tabela is not None
+    assert [_texto(tabela, 0, c) for c in range(4)] == [
+        str(venda_id),
+        "1",
+        "01/01/2027",
+        "R$ 50,01",
+    ]
+    textos = [rotulo.text() for rotulo in parcelas.findChildren(QLabel)]
+    assert "Total em aberto: R$ 100,01" in textos
+    vales = abas.widget(1)
+    assert vales is not None
+    tabela_vales = vales.findChild(QTableWidget)
+    assert tabela_vales is not None
+    assert _texto(tabela_vales, 0, 0) == str(vale_id)
+    assert _texto(tabela_vales, 0, 3) == "R$ 94,00"
+    assert "Saldo em vales: R$ 94,00" in [
+        rotulo.text() for rotulo in vales.findChildren(QLabel)
+    ]
+    dialogo.deleteLater()
+
+
+def test_cadastro_de_cliente_sem_pendencias_e_cliente_novo(banco, app, monkeypatch):
+    from PyQt6.QtWidgets import QLabel
+
+    from mainerp.data.models.cliente import Cliente
+    from mainerp.ui.views.cliente_view import ClienteDialog
+
+    monkeypatch.setattr("mainerp.data.models.duplicata.obter_database", lambda: banco)
+    dialogo = ClienteDialog(None, Cliente(id=7, nome="MARIA"))
+    textos = [rotulo.text() for rotulo in dialogo.grupo_em_aberto.findChildren(QLabel)]
+    assert "Nenhuma parcela em aberto." in textos
+    assert "Nenhum vale-troca em aberto." in textos
+    dialogo.deleteLater()
+
+    novo = ClienteDialog()
+    assert not hasattr(novo, "grupo_em_aberto")
+    novo.deleteLater()
+
+
+def test_cadastro_de_cliente_avisa_falha_ao_carregar(banco, app, monkeypatch):
+    from PyQt6.QtWidgets import QLabel
+
+    from mainerp.data.models.cliente import Cliente
+    from mainerp.ui.views import cliente_view
+
+    def falhar(_cliente_id):
+        raise RuntimeError("banco indisponível")
+
+    monkeypatch.setattr(cliente_view.Duplicata, "buscar_por_cliente", falhar)
+    monkeypatch.setattr(cliente_view, "registrar_excecao", lambda *_args: None)
+
+    dialogo = cliente_view.ClienteDialog(None, Cliente(id=7, nome="MARIA"))
+
+    assert dialogo.abas_em_aberto.isHidden()
+    assert "Não foi possível carregar as parcelas e os vales." in [
+        rotulo.text() for rotulo in dialogo.grupo_em_aberto.findChildren(QLabel)
+    ]
+    dialogo.deleteLater()

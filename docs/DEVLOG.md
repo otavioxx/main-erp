@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Vale-troca: passo 5 (parcelas e vales no cadastro de clientes)
+
+- Ao editar um cliente, o diálogo ganha à esquerda o quadro "Em aberto", no mesmo arranjo do histórico de entradas de produtos, com as abas "Parcelas (N)" (venda, número, vencimento e valor, por vencimento) e "Vales (N)" (vale, emissão, venda de origem e saldo, do mais antigo). Cada aba mostra o total ou um texto quando não há registros; tabelas somente leitura com `configurar_interacao_listagem` e `fixar_altura_linhas`, abas no estilo central de `styles.py`. Cadastro novo continua sem o quadro.
+- `ValeTroca.vales_em_aberto` lista os vales com saldo. Falha ao carregar os dados é registrada no log e mostra um aviso no quadro, sem impedir a edição do cliente.
+- Visual conferido em capturas offscreen dos temas claro e escuro, a 100%: o quadro ocupa 2/5 da largura (mínimo de 360) para a coluna de vencimento não ser cortada, e a coluna "Parcela" passou a "Nº".
+- Testes: lista de vales em aberto, quadro com parcelas e vales, sem pendências, cliente novo e falha ao carregar. Ruff, Pyright e 878 testes aprovados em bancos isolados.
+- `test_inicializacao_aplica_restauracao_antes_da_interface` (abre o aplicativo num processo separado) falhou de forma intermitente durante ou logo após execuções da suíte completa nos passos 4 e 5. Isolado, passou em 35 execuções seguidas; a gravação do sinal de abertura ocorre antes do laço de eventos, sem corrida com o temporizador do teste. Sem causa identificada; tratado como instabilidade sob carga, a acompanhar no CI.
+
 ### Vale-troca: passo 4 (devolução de venda paga com vale)
 
 - A simulação calcula `valor_vale_obrigatorio_centavos`: o menor valor entre o ressarcimento e o vale usado na venda que ainda não voltou em vales de devoluções anteriores (`ValeTroca.emitido_em_devolucoes_da_venda`). Essa parte volta sempre como vale, antes da parte livre; `valor_livre_centavos` é o restante.

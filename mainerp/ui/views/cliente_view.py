@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -22,7 +23,14 @@ from PyQt6.QtWidgets import (
 
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.cliente import Cliente
-from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
+from mainerp.data.models.duplicata import Duplicata
+from mainerp.data.models.vale_troca import ValeTroca
+from mainerp.data.money import de_centavos
+from mainerp.domain.utils.helpers import (
+    aplicar_maiuscula_formulario,
+    formatar_data,
+    formatar_moeda,
+)
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
 from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.listagem_modelo import (
@@ -44,7 +52,11 @@ from mainerp.ui.listagem_modelo import (
 )
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
-from mainerp.ui.tabela import configurar_listagem_padrao
+from mainerp.ui.tabela import (
+    configurar_interacao_listagem,
+    configurar_listagem_padrao,
+    fixar_altura_linhas,
+)
 from mainerp.ui.table_items import (
     NumericTableWidgetItem,
     TextoTableWidgetItem,
@@ -68,8 +80,9 @@ class ClienteDialog(QDialog):
 
     def _init_ui(self):
         self.setWindowTitle("Cadastro de Cliente")
-        self.setMinimumWidth(500)
-        self.resize(500, 650)
+        editando = self.cliente.id is not None
+        self.setMinimumWidth(900 if editando else 500)
+        self.resize(950 if editando else 500, 650)
 
         layout = QVBoxLayout()
         layout.setSpacing(12)
@@ -81,7 +94,14 @@ class ClienteDialog(QDialog):
         conteudo_layout = QVBoxLayout(conteudo)
         conteudo_layout.setSpacing(12)
         conteudo_layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(area)
+        if editando:
+            corpo = QHBoxLayout()
+            corpo.setSpacing(12)
+            corpo.addWidget(self._criar_grupo_em_aberto(), 2)
+            corpo.addWidget(area, 3)
+            layout.addLayout(corpo)
+        else:
+            layout.addWidget(area)
         area.setWidget(conteudo)
 
         # Dados Pessoais
@@ -162,6 +182,118 @@ class ClienteDialog(QDialog):
 
         self.setLayout(layout)
         self.nome_edit.setFocus()
+
+    def _criar_grupo_em_aberto(self) -> QGroupBox:
+        """Parcelas e vales-troca em aberto do cliente, somente para consulta."""
+        self.grupo_em_aberto = QGroupBox("Em aberto")
+        self.grupo_em_aberto.setMinimumWidth(360)
+        grupo_layout = QVBoxLayout(self.grupo_em_aberto)
+        grupo_layout.setSpacing(6)
+        self.abas_em_aberto = QTabWidget()
+        grupo_layout.addWidget(self.abas_em_aberto)
+
+        cliente_id = self.cliente.id
+        try:
+            parcelas = [
+                parcela
+                for parcela in Duplicata.buscar_por_cliente(cliente_id)
+                if parcela[7] == "aberto"
+            ]
+            vales = ValeTroca.vales_em_aberto(cliente_id)
+        except Exception:
+            registrar_excecao(__name__, "Erro ao carregar parcelas e vales do cliente")
+            aviso = QLabel("Não foi possível carregar as parcelas e os vales.")
+            aviso.setWordWrap(True)
+            grupo_layout.insertWidget(0, aviso)
+            self.abas_em_aberto.setVisible(False)
+            return self.grupo_em_aberto
+
+        self.abas_em_aberto.addTab(
+            self._criar_aba_em_aberto(
+                ["Venda", "Nº", "Vencimento", "Valor R$"],
+                [
+                    (
+                        str(venda_id),
+                        str(numero),
+                        formatar_data(vencimento),
+                        formatar_moeda(valor),
+                    )
+                    for _id, venda_id, _cliente, numero, valor, vencimento, *_ in (
+                        parcelas
+                    )
+                ],
+                "Nenhuma parcela em aberto.",
+                f"Total em aberto: {formatar_moeda(sum(p[4] for p in parcelas))}",
+            ),
+            f"Parcelas ({len(parcelas)})",
+        )
+        self.abas_em_aberto.addTab(
+            self._criar_aba_em_aberto(
+                ["Vale", "Emissão", "Venda", "Saldo R$"],
+                [
+                    (
+                        str(vale_id),
+                        formatar_data(emissao),
+                        str(venda_id),
+                        formatar_moeda(float(de_centavos(saldo))),
+                    )
+                    for vale_id, emissao, venda_id, saldo in vales
+                ],
+                "Nenhum vale-troca em aberto.",
+                "Saldo em vales: "
+                f"{formatar_moeda(float(de_centavos(sum(v[3] for v in vales))))}",
+            ),
+            f"Vales ({len(vales)})",
+        )
+        return self.grupo_em_aberto
+
+    @staticmethod
+    def _criar_aba_em_aberto(
+        cabecalhos: list[str],
+        linhas: list[tuple[str, ...]],
+        texto_vazio: str,
+        texto_total: str,
+    ) -> QWidget:
+        """Aba com a tabela somente leitura e o total; o valor fica na última coluna."""
+        aba = QWidget()
+        aba_layout = QVBoxLayout(aba)
+        aba_layout.setContentsMargins(6, 6, 6, 6)
+        aba_layout.setSpacing(6)
+        if not linhas:
+            aba_layout.addWidget(QLabel(texto_vazio))
+            aba_layout.addStretch()
+            return aba
+
+        tabela = QTableWidget(len(linhas), len(cabecalhos))
+        tabela.setObjectName("tabelaEmAberto")
+        tabela.setHorizontalHeaderLabels(cabecalhos)
+        configurar_interacao_listagem(tabela, ordenar=False)
+        fixar_altura_linhas(tabela)
+        cabecalho_vertical = tabela.verticalHeader()
+        if cabecalho_vertical is not None:
+            cabecalho_vertical.setVisible(False)
+        alinhamento_numerico = (
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        ultima = len(cabecalhos) - 1
+        for linha, valores in enumerate(linhas):
+            for coluna, valor in enumerate(valores):
+                item = QTableWidgetItem(valor)
+                if coluna == ultima:
+                    item.setTextAlignment(alinhamento_numerico)
+                tabela.setItem(linha, coluna, item)
+        cabecalho = tabela.horizontalHeader()
+        if cabecalho is not None:
+            for coluna in range(len(cabecalhos)):
+                cabecalho.setSectionResizeMode(
+                    coluna, QHeaderView.ResizeMode.ResizeToContents
+                )
+            cabecalho.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        aba_layout.addWidget(tabela)
+        total = QLabel(texto_total)
+        total.setAlignment(Qt.AlignmentFlag.AlignRight)
+        aba_layout.addWidget(total)
+        return aba
 
     def get_data(self):
         self.cliente.nome = self.nome_edit.text().strip()
