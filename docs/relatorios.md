@@ -18,7 +18,7 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 | 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 retrato, no padrão (C3) | Proporcional | Linha de total, seção Totais e Observações |
 | 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
-| 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 paisagem | 40×40 | Só o resumo (em aberto, recebido e geral) |
+| 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem | 30×30 | Linha TOTAL do valor em estoque e resumo |
 
 Ctrl+P é Imprimir em Vendas, Pedidos, Condicionais e Devoluções e Relatório em Produtos e
@@ -65,10 +65,10 @@ Cada módulo migrado separa dados e desenho:
 - a classe `Print...` mantém a assinatura usada pela tela e devolve o caminho do arquivo ou
   `None` em caso de erro, registrado no log.
 
-Migrados: relatórios de vendas (`print_relat_venda`), de pedidos (`print_relat_pedido`) e de
-condicionais (`print_relat_condicional`). A comparação de cada migração usa o
-banco fictício: o mesmo PDF antes e depois e a mesma seleção de registros em todas as
-combinações de filtros.
+Migrados: relatórios de vendas (`print_relat_venda`), de pedidos (`print_relat_pedido`), de
+condicionais (`print_relat_condicional`) e de recebimentos (`print_relat_recebimento`).
+A comparação de cada migração usa o banco fictício: o mesmo PDF antes e depois e a mesma
+seleção de registros em todas as combinações de filtros.
 
 ## Características atuais
 
@@ -148,7 +148,8 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
    e a tela mostrava "Arquivo salvo em: None"; `mostrar_pdf` passou a explicar a falha.
 7. **Textos e colunas:** a venda repete "TOTAL DA VENDA" e "TOTAL A PAGAR" e mostra
    "CONCLUIDA" sem acento; a coluna ID do relatório de recebimentos mistura ids de
-   `duplicatas` e `duplicatas_pagas`; o relatório de recebimentos não tem linha de total.
+   `duplicatas` e `duplicatas_pagas`; o relatório de recebimentos não tem linha de total
+   (relatório de recebimentos corrigido na migração: sem a coluna ID e com linha de total).
 8. **Código sem uso:** `PrintVenda.gerar_relatorio_vendas_periodo` e o padrão
    `pasta_destino="imprecoes"`. `RecebimentoView.imprimir_comprovante` e a cópia
    `ProdutoView._abrir_arquivo` foram removidos com o visualizador.
@@ -157,6 +158,10 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
 10. **Pedidos com observação** (corrigido na migração): o relatório de pedidos falhava
     quando algum pedido do período tinha observação, porque o estilo pedia a fonte
     `Helvetica-Italic`, que não existe no ReportLab (o nome é `Helvetica-Oblique`).
+11. **Recebimentos diferente da tela** (corrigido na migração, com aprovação): o relatório
+    ignorava o cliente digitado no filtro, mostrava na coluna Valor o recebido das parcelas
+    pagas (a tela mostra o valor original) e, nas parcelas em aberto, a forma de pagamento
+    da venda ("Crediario").
 
 Os itens 1 e 2 estão resolvidos no padrão visual (moeda brasileira aprovada em 2026-12-03;
 logo proporcional) e deixam de ocorrer em cada documento quando ele for migrado na C3. Os

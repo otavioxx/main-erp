@@ -32,6 +32,7 @@ As alterações são organizadas nas categorias:
 - Relatório de vendas com novo visual, em página retrato e pensado para impressão: cabeçalho da empresa e paginação ("Página 1 de 2") em todas as páginas, quadro com os filtros usados, valores no formato brasileiro (R$ 1.234,56) e totais com quantidade de vendas, descontos, ticket médio e valor total. As vendas aparecem da mais recente para a mais antiga, como na tela.
 - Relatório de pedidos no mesmo padrão: página retrato, quadro de filtros, valores no formato brasileiro, nomes de fornecedor completos e totais por situação (pendentes, recebidos e cancelados) com valor dos produtos, descontos, frete e valor total. As observações dos pedidos aparecem em um quadro ao final.
 - Relatório de condicionais no mesmo padrão: página retrato, quadro de filtros, valores no formato brasileiro e totais com quantidade de condicionais, itens, contagem de ativas, convertidas e devolvidas e valor total. As condicionais aparecem da mais recente para a mais antiga.
+- Relatório de recebimentos no mesmo padrão, agora em página retrato: quadro de filtros, parcela no formato "2/3", como na tela, no lugar do código interno, data e forma do pagamento só nas parcelas pagas, situação Aberta, Vencida ou Paga, linha de total e totais em aberto, vencido e recebido, com a quantidade de parcelas.
 - Vendas com devolução não podem ser excluídas.
 - Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
 - Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
@@ -71,6 +72,8 @@ As alterações são organizadas nas categorias:
 ### Corrigido
 
 - O relatório de pedidos não era gerado quando algum pedido do período tinha observação.
+- O relatório de recebimentos ignorava o cliente digitado no filtro da tela e saía com todos os clientes.
+- No relatório de recebimentos, uma parcela paga com valor diferente do original aparecia com o valor recebido na coluna Valor; agora mostra o valor da parcela, e o recebido entra no total recebido.
 - Quando um relatório ou comprovante não pode ser gerado, o aviso explica a falha; antes, mostrava "Arquivo salvo em: None".
 - Em Condicionais, "Limpar filtros" voltava o status para "Todos" em vez de "Ativas"; em Clientes, Produtos e Fornecedores, não desmarcava "Mostrar inativos".
 - Data inválida nos filtros (inclusive em Devoluções) e no recebimento agora fica destacada em vermelho, com a dica do formato correto. Antes, o filtro deixava de ser aplicado sem nenhum aviso.

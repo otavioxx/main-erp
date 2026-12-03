@@ -2,6 +2,15 @@
 
 ## 2026-12-03
 
+### Relatório de recebimentos no padrão novo (Fase C3)
+
+- `print_relat_recebimento.py` no formato dos demais: `buscar_dados_relatorio_recebimentos` (`DadosRelatorioRecebimentos`/`LinhaRecebimento`, em centavos), `desenhar_relatorio_recebimentos` e a fachada `PrintRelatRecebimento.gerar_relatorio`, que agora devolve `None` em caso de erro (antes levantava `ErroERP`; `mostrar_pdf` explica a falha). O quarto parâmetro passou de `cliente_id` (a tela sempre mandava `None`) para `cliente_busca`, o texto do filtro de cliente.
+- O SQL saiu do módulo: a lista vem de `Duplicata.buscar_para_recebimento`, a mesma da tela, que ganhou no fim o valor recebido (`None` nas parcelas em aberto; as posições usadas pela tela não mudaram), e o total de parcelas de `Duplicata.contar_parcelas_por_venda`.
+- Os filtros da tela (`_validar_status_filtro`, `_validar_data_filtro` e a busca por nome) foram para `domain/utils/recebimento_utils.py` (`filtrar_recebimentos`), usado pela tela e pelo relatório, que passam a selecionar as mesmas parcelas. `chave_alfabetica` foi para `domain/utils/helpers.py`, com reexportação em `ui/table_items.py`, para o relatório não importar a interface. `descrever_periodo` saiu do relatório de pedidos para `padrao_pdf.py`.
+- Decisões do usuário (2026-12-03): tirar a coluna ID, que misturava ids de `duplicatas` e `duplicatas_pagas` (a parcela é identificada por venda e "n/total"); mostrar o valor original da parcela, sem coluna de recebido (o recebido fica só nos totais); aplicar o filtro de cliente da tela; mostrar a forma de pagamento só nas parcelas pagas.
+- Outras mudanças visíveis: retrato (antes paisagem); situação Aberta, Vencida ou Paga; linha de total da coluna Valor; Totais com parcelas e valores em aberto, vencidos e pagos, recebido e total geral (em aberto + recebido, a mesma conta de antes). "Vencidas" usa a data local, como a tela; o SQL antigo usava `date('now')`, em UTC. Ordem: data de referência (vencimento nas abertas, pagamento nas pagas), nome do cliente sem acentos e número da parcela; antes o desempate no mesmo dia usava a data da venda nas parcelas em aberto.
+- Validação: banco fictício com 36 vendas parceladas acrescentadas (três clientes, um com acento, parcelas vencidas, a vencer e pagas, recebido diferente do original, três formas, pagamento sem data). Comparação com o código anterior (Git) em 64 combinações de período (inclusive aberto) e situação, sem filtro de cliente: mesma seleção, valores, recebido, forma e totais em aberto e recebido; a sequência de datas é igual em todas, e a ordem muda só no desempate em 37. `test_relatorio_recebimentos.py` (17 testes); `test_money_reports.py` e `test_duplicata.py` ajustados.
+
 ### Relatório de condicionais no padrão novo (Fase C3)
 
 - `print_relat_condicional.py` no mesmo formato: `buscar_dados_relatorio_condicionais` (`DadosRelatorioCondicionais`/`LinhaCondicional`, em centavos), `desenhar_relatorio_condicionais` e a fachada `PrintRelatCondicional.gerar_relatorio_por_periodo`, com a assinatura usada pela tela.
