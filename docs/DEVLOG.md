@@ -2,6 +2,12 @@
 
 ## 2026-12-03
 
+### Testes: queda intermitente no CI ao aplicar o tema
+
+- O pytest do CI (Linux, offscreen) caiu com falha de segmentação em `QApplication.setStyleSheet`, chamado por `aplicar_tema` na preparação de `test_config_view` (2 de 4 execuções seguidas; repetida, passou). Não reproduziu no Windows.
+- Causa provável, confirmada em parte: a `ConfigView` criada nos testes continua viva após perder a última referência e só é destruída pelo coletor de ciclos do Python (verificado com `weakref`). Se a coleta ocorre durante o `setStyleSheet`, que percorre todos os widgets e executa código Python, um widget é destruído no meio do percurso.
+- `tests/conftest.py` ganhou uma fixture automática que executa `gc.collect()` ao fim de cada teste, levando a coleta para um ponto seguro. A suíte ficou cerca de 35 s mais lenta no Windows (909 aprovados, 3 ignorados). A eficácia só pode ser confirmada pelas execuções do CI.
+
 ### Visualizador de PDF integrado (Fase C1)
 
 - Decisões do usuário (2026-12-03): protótipo testado e aprovado; aprovada a dependência `PyQt6-Pdf` (afeta instalador e runtimes).
