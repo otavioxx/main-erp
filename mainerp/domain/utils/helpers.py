@@ -1,6 +1,7 @@
 # \erp\utils\helpers.py
 import os
 import re
+import unicodedata
 from datetime import datetime
 
 from PyQt6.QtCore import QEvent, QObject, Qt
@@ -39,6 +40,17 @@ def formatar_data(data, formato_origem="%Y-%m-%d", formato_destino="%d/%m/%Y"):
             return data
 
     return str(data)
+
+
+def chave_alfabetica(texto: str | None) -> str:
+    """Chave de ordem alfabética que ignora acentos e maiúsculas/minúsculas.
+
+    A comparação padrão (Qt e SQLite) usa o código do caractere: "ÁGUA" ficaria
+    depois de "ZEBRA". Aqui "Á" é comparado como "A".
+    """
+    decomposto = unicodedata.normalize("NFKD", texto or "")
+    sem_acentos = "".join(c for c in decomposto if not unicodedata.combining(c))
+    return sem_acentos.casefold()
 
 
 def validar_data(data_str, formato="%d/%m/%Y"):

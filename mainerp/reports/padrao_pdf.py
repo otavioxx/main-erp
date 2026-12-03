@@ -119,6 +119,17 @@ def data_br(valor: object) -> str:
         return texto
 
 
+def descrever_periodo(data_inicio: str | None, data_fim: str | None) -> str:
+    """Período de um filtro de datas (dd/mm/aaaa); datas vazias deixam o período aberto."""
+    if data_inicio and data_fim:
+        return f"{data_inicio} a {data_fim}"
+    if data_inicio:
+        return f"A partir de {data_inicio}"
+    if data_fim:
+        return f"Até {data_fim}"
+    return "Todos"
+
+
 def _texto(valor: object) -> str:
     """Texto de usuário pronto para um Paragraph (sem marcação)."""
     if valor is None:

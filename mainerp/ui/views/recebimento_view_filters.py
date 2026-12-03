@@ -17,10 +17,11 @@ from mainerp.domain.utils.helpers import (
     formatar_moeda,
     validar_data,
 )
+from mainerp.domain.utils.recebimento_utils import filtrar_recebimentos
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.styles import cores_ativas
-from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
+from mainerp.ui.table_items import NumericTableWidgetItem
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,6 @@ class _RecebimentoViewFilters(ComponentMixin):
         status_filtro = self._get_status_selecionado()
         data_inicio_str = self.data_inicio.text().strip()
         data_fim_str = self.data_fim.text().strip()
-        cliente_nome_busca = chave_alfabetica(self.busca_cliente.text().strip())
 
         # Validação rápida de datas
         if data_inicio_str and not validar_data(data_inicio_str):
@@ -95,7 +95,6 @@ class _RecebimentoViewFilters(ComponentMixin):
         # Converter datas uma vez
         data_inicio = None
         data_fim = None
-        hoje = datetime.now().date()
 
         if data_inicio_str:
             try:
@@ -109,77 +108,14 @@ class _RecebimentoViewFilters(ComponentMixin):
             except (ValueError, TypeError):
                 pass
 
-        duplicatas_filtradas = []
-
-        # Filtro otimizado em uma passada
-        for dup in self.todas_duplicatas:
-            # Acesso direto por índice
-            status = dup[7]  # status
-            cliente_nome = dup[8]  # cliente_nome
-            data_vencimento = dup[5]  # data_vencimento
-            data_pagamento = dup[6]  # data_pagamento
-
-            # 1. Filtro de status (mais rápido primeiro)
-            if not self._validar_status_filtro(
-                status_filtro, status, data_vencimento, hoje
-            ):
-                continue
-
-            # 2. Filtro por nome do cliente
-            if cliente_nome_busca:
-                nome_atual = chave_alfabetica(str(cliente_nome) if cliente_nome else "")
-                if cliente_nome_busca not in nome_atual:
-                    continue
-
-            # 3. Filtro de data
-            if not self._validar_data_filtro(
-                status, data_vencimento, data_pagamento, data_inicio, data_fim
-            ):
-                continue
-
-            duplicatas_filtradas.append(dup)
-
-        self.duplicatas_filtradas = duplicatas_filtradas
-        self._exibir_duplicatas_otimizado(duplicatas_filtradas)
-
-    def _validar_status_filtro(self, status_filtro, status, data_vencimento, hoje):
-        """Validação de status otimizada"""
-        if status_filtro == "Abertas":
-            return status == "aberto"
-        elif status_filtro == "Vencidas":
-            if status != "aberto":
-                return False
-            if not data_vencimento:
-                return False
-            try:
-                data_venc = datetime.strptime(data_vencimento, "%Y-%m-%d").date()
-                return data_venc < hoje
-            except (ValueError, TypeError):
-                return False
-        elif status_filtro == "Pagas":
-            return status == "pago"
-        elif status_filtro == "Todas":
-            return True
-        return False
-
-    def _validar_data_filtro(
-        self, status, data_vencimento, data_pagamento, data_inicio, data_fim
-    ):
-        """Validação de data otimizada"""
-        data_referencia = data_vencimento if status == "aberto" else data_pagamento
-
-        if not data_referencia:
-            return not data_inicio and not data_fim
-
-        try:
-            data_ref = datetime.strptime(data_referencia, "%Y-%m-%d").date()
-
-            if data_inicio and data_ref < data_inicio:
-                return False
-
-            return not (data_fim and data_ref > data_fim)
-        except (ValueError, TypeError):
-            return False
+        self.duplicatas_filtradas = filtrar_recebimentos(
+            self.todas_duplicatas,
+            status_filtro,
+            data_inicio,
+            data_fim,
+            self.busca_cliente.text(),
+        )
+        self._exibir_duplicatas_otimizado(self.duplicatas_filtradas)
 
     def _exibir_duplicatas_otimizado(self, duplicatas):
         """Exibe duplicatas na tabela - VERSÃO OTIMIZADA"""

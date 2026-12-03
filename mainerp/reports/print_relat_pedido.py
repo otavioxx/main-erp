@@ -14,7 +14,12 @@ from mainerp.data.models.empresa import Empresa
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.data.models.pedido import Pedido
 from mainerp.data.money import para_centavos
-from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda_centavos
+from mainerp.reports.padrao_pdf import (
+    ModeloPdf,
+    data_br,
+    descrever_periodo,
+    moeda_centavos,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -86,16 +91,6 @@ def _data_iso(data: str | None) -> str | None:
     return datetime.strptime(data, "%d/%m/%Y").strftime("%Y-%m-%d")
 
 
-def _descrever_periodo(data_inicio: str | None, data_fim: str | None) -> str:
-    if data_inicio and data_fim:
-        return f"{data_inicio} a {data_fim}"
-    if data_inicio:
-        return f"A partir de {data_inicio}"
-    if data_fim:
-        return f"Até {data_fim}"
-    return "Todos"
-
-
 def buscar_dados_relatorio_pedidos(
     data_inicio: str | None,
     data_fim: str | None,
@@ -135,7 +130,7 @@ def buscar_dados_relatorio_pedidos(
         nome_fornecedor = fornecedor.nome if fornecedor else f"Nº {fornecedor_id}"
 
     return DadosRelatorioPedidos(
-        periodo=_descrever_periodo(data_inicio, data_fim),
+        periodo=descrever_periodo(data_inicio, data_fim),
         fornecedor=nome_fornecedor,
         situacao=ROTULOS_SITUACAO.get(status, status) if status else "Todas",
         pedidos=tuple(pedidos),
