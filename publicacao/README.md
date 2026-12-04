@@ -10,7 +10,8 @@ Procedimento completo: [publicar uma release](../docs/publicar_release.md).
 |---|---|
 | `criar_instalador.py` | Gera o instalador autocontido `MainERP-Instalador-<versão>.pyz`, com os arquivos de `instalador/` e o código da release. Usa `criar_release.py` de `instalador/`. |
 | `instalador_bootstrap.py` | Torna-se o `__main__.py` do `.pyz`: extrai o pacote em uma pasta temporária e executa `instalador/instalar.py`. |
-| `assinar_release.py` | Assina os pacotes de release com Ed25519 (chave no secret `MAINERP_ED25519_PRIVATE_KEY`). |
+| `assinar_release.py` | Assina os pacotes de release com Ed25519 (chave no secret `MAINERP_ED25519_PRIVATE_KEY` do environment `release`). |
 | `verificar_release.py` | Compara a tag candidata com a release `latest` pela API do GitHub; é executado pelo workflow antes de empacotar e publicar. |
+| `conferir_release.py` | Confere a release `latest` publicada: maior versão estável, tag na `main`, artefatos, SHA-256 e assinaturas Ed25519. É executado pelo workflow "Conferir release" todo dia e em publicações feitas por fora. |
 | `gerar_chave_assinatura.py` | Gera o par de chaves Ed25519 de assinatura de releases (uso único). |
 | `publicar_atualizacao.bat` | Gera o ZIP da versão configurada e o coloca em `sistema\atualizacoes\` do usuário atual. |
