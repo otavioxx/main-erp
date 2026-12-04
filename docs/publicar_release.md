@@ -13,7 +13,8 @@ Para instalar, atualizar ou voltar de versão em um computador, veja
 1. Atualizar `APP_VERSION` e o `CHANGELOG.md`.
 2. Executar `.\verificar.bat`.
 3. Testar a instalação e a atualização em uma instalação de teste.
-4. Verificar as alterações, criar o commit e enviar `main` ao GitHub.
+4. Verificar as alterações, criar o commit em uma branch `release/` e integrá-la à `main`
+   por pull request.
 5. Validar a tag.
 6. Criar e enviar a tag anotada.
 7. Acompanhar o GitHub Actions.
@@ -101,13 +102,23 @@ git status
 git diff
 ```
 
-Adicione somente os arquivos revisados e crie o commit:
+A `main` não aceita envio direto: prepare a versão em uma branch `release/` e integre-a por
+pull request, depois que os checks obrigatórios passarem. Adicione somente os arquivos
+revisados:
 
 ```powershell
+git switch -c release/v0.10.11
 git add <arquivos revisados>
 git commit -m "chore: prepara a versão 0.10.11"
-git push origin main
+git push -u origin release/v0.10.11
+gh pr create --fill
+gh pr checks --watch
+gh pr merge --merge
+git switch main
+git pull --ff-only
 ```
+
+A tag é criada depois, sobre a `main` atualizada.
 
 ## 5. Validar a tag
 
