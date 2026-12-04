@@ -10,10 +10,13 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from instalador import criar_release
 from publicacao import conferir_release
 
-VERSAO = "0.15.0"
+VERSAO = criar_release.ler_versao()
 TAG = f"v{VERSAO}"
+ZIP = f"MainERP-{VERSAO}.zip"
+PYZ = f"MainERP-Instalador-{VERSAO}.pyz"
 
 
 def _chave_publica_b64(chave: Ed25519PrivateKey) -> str:
@@ -27,33 +30,35 @@ def _assinar(chave: Ed25519PrivateKey, dados: bytes) -> bytes:
     return base64.b64encode(chave.sign(dados)) + b"\n"
 
 
-def _zip_release(versao: str) -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as pacote:
-        pacote.writestr("release.json", json.dumps({"version": versao}))
-        pacote.writestr("main.py", "print('PLUMA')\n")
-    return buffer.getvalue()
+def _com_release_json(zip_dados: bytes, versao: str) -> bytes:
+    """Copia o ZIP trocando só a versão do ``release.json``."""
+    saida = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(zip_dados)) as origem,
+        zipfile.ZipFile(saida, "w") as destino,
+    ):
+        for nome in origem.namelist():
+            dados = origem.read(nome)
+            if nome == "release.json":
+                info = json.loads(dados)
+                info["version"] = versao
+                dados = json.dumps(info).encode()
+            destino.writestr(nome, dados)
+    return saida.getvalue()
 
 
-def _artefatos(chave: Ed25519PrivateKey, versao: str = VERSAO) -> dict[str, bytes]:
-    zip_nome = f"MainERP-{versao}.zip"
-    pyz_nome = f"MainERP-Instalador-{versao}.pyz"
-    zip_dados = _zip_release(versao)
-    pyz_dados = b"PK instalador"
-    manifesto = {
-        "version": versao,
-        "url": zip_nome,
-        "sha256": hashlib.sha256(zip_dados).hexdigest(),
-    }
+def _artefatos(
+    chave: Ed25519PrivateKey, pacotes: Mapping[str, bytes]
+) -> dict[str, bytes]:
+    """Os seis artefatos de uma release, a partir dos pacotes reais do repositório."""
+    zip_dados, pyz_dados = pacotes[ZIP], pacotes[PYZ]
     return {
-        zip_nome: zip_dados,
-        f"{zip_nome}.sig": _assinar(chave, zip_dados),
-        pyz_nome: pyz_dados,
-        f"{pyz_nome}.sig": _assinar(chave, pyz_dados),
-        "instalador.sha256": (
-            f"{hashlib.sha256(pyz_dados).hexdigest()}  {pyz_nome}\n".encode()
-        ),
-        "version.json": json.dumps(manifesto).encode(),
+        ZIP: zip_dados,
+        f"{ZIP}.sig": _assinar(chave, zip_dados),
+        PYZ: pyz_dados,
+        f"{PYZ}.sig": _assinar(chave, pyz_dados),
+        "instalador.sha256": f"{hashlib.sha256(pyz_dados).hexdigest()}  {PYZ}\n".encode(),
+        "version.json": pacotes["version.json"],
     }
 
 
@@ -101,8 +106,10 @@ def chave() -> Ed25519PrivateKey:
     return Ed25519PrivateKey.generate()
 
 
-def test_release_integra_e_conferida(chave: Ed25519PrivateKey) -> None:
-    api = _Api(_artefatos(chave))
+def test_release_integra_e_conferida(
+    chave: Ed25519PrivateKey, pacotes_release: Mapping[str, bytes]
+) -> None:
+    api = _Api(_artefatos(chave, pacotes_release))
 
     tag = conferir_release.conferir(
         api.consultar, api.baixar, _chave_publica_b64(chave)
@@ -137,33 +144,44 @@ def test_maior_release_ignora_rascunhos_e_pre_releases() -> None:
     assert conferir_release.maior_release_estavel(releases)["tag_name"] == "v0.15.0"
 
 
-def test_latest_que_nao_e_a_maior_versao_e_recusada(chave: Ed25519PrivateKey) -> None:
-    api = _Api(_artefatos(chave), releases=[_release("v0.16.0"), _release(TAG)])
+def test_latest_que_nao_e_a_maior_versao_e_recusada(
+    chave: Ed25519PrivateKey, pacotes_release: Mapping[str, bytes]
+) -> None:
+    api = _Api(
+        _artefatos(chave, pacotes_release),
+        releases=[_release("v99.0.0"), _release(TAG)],
+    )
 
-    with pytest.raises(ValueError, match="maior versão publicada é v0.16.0"):
+    with pytest.raises(ValueError, match="maior versão publicada é v99.0.0"):
         conferir_release.conferir(api.consultar, api.baixar, _chave_publica_b64(chave))
 
 
 @pytest.mark.parametrize("status", ["behind", "diverged"])
-def test_tag_fora_da_main_e_recusada(chave: Ed25519PrivateKey, status: str) -> None:
-    api = _Api(_artefatos(chave), status_main=status)
+def test_tag_fora_da_main_e_recusada(
+    chave: Ed25519PrivateKey, pacotes_release: Mapping[str, bytes], status: str
+) -> None:
+    api = _Api(_artefatos(chave, pacotes_release), status_main=status)
 
     with pytest.raises(ValueError, match="não aponta para um commit da main"):
         conferir_release.conferir(api.consultar, api.baixar, _chave_publica_b64(chave))
 
 
-def test_artefato_ausente_e_recusado(chave: Ed25519PrivateKey) -> None:
-    arquivos = _artefatos(chave)
-    del arquivos[f"MainERP-{VERSAO}.zip.sig"]
+def test_artefato_ausente_e_recusado(
+    chave: Ed25519PrivateKey, pacotes_release: Mapping[str, bytes]
+) -> None:
+    arquivos = _artefatos(chave, pacotes_release)
+    del arquivos[f"{ZIP}.sig"]
     api = _Api(arquivos)
 
     with pytest.raises(ValueError, match="Faltam"):
         conferir_release.conferir(api.consultar, api.baixar, _chave_publica_b64(chave))
 
 
-def test_assinatura_de_outra_chave_e_recusada(chave: Ed25519PrivateKey) -> None:
+def test_assinatura_de_outra_chave_e_recusada(
+    chave: Ed25519PrivateKey, pacotes_release: Mapping[str, bytes]
+) -> None:
     outra = Ed25519PrivateKey.generate()
-    api = _Api(_artefatos(outra))
+    api = _Api(_artefatos(outra, pacotes_release))
 
     with pytest.raises(ValueError, match="Assinatura Ed25519 inválida"):
         conferir_release.conferir(api.consultar, api.baixar, _chave_publica_b64(chave))
@@ -177,9 +195,7 @@ def test_assinatura_de_outra_chave_e_recusada(chave: Ed25519PrivateKey) -> None:
             "version.json indica",
         ),
         (
-            lambda a: a.__setitem__(
-                f"MainERP-{VERSAO}.zip", _zip_release(VERSAO) + b"x"
-            ),
+            lambda a: a.__setitem__(ZIP, a[ZIP] + b"x"),
             "SHA-256 do version.json",
         ),
         (
@@ -189,25 +205,29 @@ def test_assinatura_de_outra_chave_e_recusada(chave: Ed25519PrivateKey) -> None:
     ],
 )
 def test_artefatos_divergentes_sao_recusados(
-    chave: Ed25519PrivateKey, alterar: Any, mensagem: str
+    chave: Ed25519PrivateKey,
+    pacotes_release: Mapping[str, bytes],
+    alterar: Any,
+    mensagem: str,
 ) -> None:
-    arquivos = _artefatos(chave)
+    arquivos = _artefatos(chave, pacotes_release)
     alterar(arquivos)
 
     with pytest.raises(ValueError, match=mensagem):
         conferir_release.conferir_artefatos(VERSAO, arquivos, _chave_publica_b64(chave))
 
 
-def test_zip_com_outra_versao_e_recusado(chave: Ed25519PrivateKey) -> None:
-    arquivos = _artefatos(chave)
-    zip_nome = f"MainERP-{VERSAO}.zip"
-    arquivos[zip_nome] = _zip_release("0.9.0")
-    arquivos[f"{zip_nome}.sig"] = _assinar(chave, arquivos[zip_nome])
+def test_zip_com_outra_versao_e_recusado(
+    chave: Ed25519PrivateKey, pacotes_release: Mapping[str, bytes]
+) -> None:
+    arquivos = _artefatos(chave, pacotes_release)
+    arquivos[ZIP] = _com_release_json(arquivos[ZIP], "0.9.0")
+    arquivos[f"{ZIP}.sig"] = _assinar(chave, arquivos[ZIP])
     manifesto = json.loads(arquivos["version.json"])
-    manifesto["sha256"] = hashlib.sha256(arquivos[zip_nome]).hexdigest()
+    manifesto["sha256"] = hashlib.sha256(arquivos[ZIP]).hexdigest()
     arquivos["version.json"] = json.dumps(manifesto).encode()
 
-    with pytest.raises(ValueError, match="O ZIP contém a versão '0.9.0'"):
+    with pytest.raises(ValueError, match="release.json indica '0.9.0'"):
         conferir_release.conferir_artefatos(VERSAO, arquivos, _chave_publica_b64(chave))
 
 
@@ -224,7 +244,7 @@ def test_sem_releases_publicadas_nao_ha_o_que_conferir(
 
 
 def test_sem_latest_com_release_publicada_e_recusado(chave: Ed25519PrivateKey) -> None:
-    api = _Api({}, releases=[_release("v0.15.0")])
+    api = _Api({}, releases=[_release(TAG)])
     api.latest = None
 
     with pytest.raises(RuntimeError, match="não retornou latest"):

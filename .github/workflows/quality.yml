@@ -39,3 +39,8 @@ jobs:
           sudo apt-get install --yes libegl1 libgl1
       - run: python -m pip install -r requirements-dev.txt
       - run: MAINERP_DATA="$RUNNER_TEMP/pluma-dados" python -m pytest
+      - name: Gerar e conferir o pacote de release
+        run: |
+          python instalador/criar_release.py
+          python publicacao/criar_instalador.py
+          python -m publicacao.conferir_pacote

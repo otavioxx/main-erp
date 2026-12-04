@@ -8,14 +8,12 @@ artefatos ausentes, divergentes ou sem assinatura válida.
 
 import base64
 import hashlib
-import io
 import json
 import os
 import re
 import sys
 import urllib.error
 import urllib.request
-import zipfile
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -24,7 +22,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from instalador import criar_release
-from publicacao import verificar_release
+from publicacao import conferir_pacote, verificar_release
 
 LAUNCHER = Path(__file__).resolve().parents[1] / "instalador" / "launcher.pyw"
 # Versão estável atual ou tag histórica de dois componentes (v0.09, v0.10).
@@ -91,27 +89,16 @@ def _verificar_assinatura(
 def conferir_artefatos(
     versao: str, arquivos: Mapping[str, bytes], chave_publica_b64: str
 ) -> None:
-    """Confere manifesto, hashes, versão do pacote e assinaturas da release."""
+    """Confere manifesto, hashes, conteúdo dos pacotes e assinaturas da release."""
     zip_nome = f"MainERP-{versao}.zip"
     pyz_nome = f"MainERP-Instalador-{versao}.pyz"
     ausentes = sorted(artefatos_esperados(versao) - set(arquivos))
     if ausentes:
         raise ValueError(f"Artefatos ausentes: {', '.join(ausentes)}.")
 
-    try:
-        manifesto = json.loads(arquivos["version.json"].decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as erro:
-        raise ValueError("version.json inválido.") from erro
-    if not isinstance(manifesto, dict):
-        raise ValueError("version.json inválido.")
-    if manifesto.get("version") != versao:
-        raise ValueError(
-            f"version.json indica {manifesto.get('version')!r}, e não {versao}."
-        )
-    if manifesto.get("url") != zip_nome:
-        raise ValueError(f"version.json aponta para {manifesto.get('url')!r}.")
-    if str(manifesto.get("sha256", "")).lower() != _sha256(arquivos[zip_nome]):
-        raise ValueError("O SHA-256 do version.json não confere com o ZIP.")
+    conferir_pacote.conferir_manifesto(
+        versao, arquivos["version.json"], arquivos[zip_nome]
+    )
 
     linha = arquivos["instalador.sha256"].decode("utf-8", "replace").split()
     if len(linha) != 2 or linha[1].lstrip("*") != pyz_nome:
@@ -120,12 +107,10 @@ def conferir_artefatos(
         raise ValueError("O SHA-256 do instalador.sha256 não confere com o .pyz.")
 
     try:
-        with zipfile.ZipFile(io.BytesIO(arquivos[zip_nome])) as pacote:
-            versao_pacote = json.loads(pacote.read("release.json")).get("version")
-    except (zipfile.BadZipFile, KeyError, json.JSONDecodeError) as erro:
-        raise ValueError("ZIP da release inválido.") from erro
-    if versao_pacote != versao:
-        raise ValueError(f"O ZIP contém a versão {versao_pacote!r}, e não {versao}.")
+        conferir_pacote.conferir_zip(arquivos[zip_nome], versao)
+        conferir_pacote.conferir_pyz(arquivos[pyz_nome], versao, arquivos[zip_nome])
+    except (KeyError, UnicodeDecodeError, json.JSONDecodeError) as erro:
+        raise ValueError(f"Pacote da release inválido: {erro}.") from erro
 
     chave = Ed25519PublicKey.from_public_bytes(
         base64.b64decode(chave_publica_b64, validate=True)

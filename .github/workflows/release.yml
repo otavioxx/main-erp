@@ -72,6 +72,9 @@ jobs:
           python publicacao/criar_instalador.py
           (cd dist && sha256sum "MainERP-Instalador-${GITHUB_REF_NAME#v}.pyz" > instalador.sha256)
 
+      - name: Check package contents
+        run: python -m publicacao.conferir_pacote
+
       - name: Sign release packages with Ed25519
         env:
           MAINERP_ED25519_PRIVATE_KEY: ${{ secrets.MAINERP_ED25519_PRIVATE_KEY }}
