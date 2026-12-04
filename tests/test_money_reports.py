@@ -29,7 +29,6 @@ from mainerp.reports import (
 @pytest.fixture
 def database(tmp_path, monkeypatch):
     database = DatabaseEsquema3(str(tmp_path / "money-reports.db"))
-    monkeypatch.setattr(print_condicional, "obter_database", lambda: database)
     monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
     monkeypatch.setattr(empresa_model, "obter_database", lambda: database)
@@ -118,9 +117,7 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
     dados_condicional = print_relat_condicional.buscar_dados_relatorio_condicionais(
         "01/03/2026", "01/03/2026"
     ).condicionais[0]
-    item_condicional = (
-        print_condicional.PrintCondicional.buscar_itens_condicional_detalhados(1)[0]
-    )
+    comprovante_condicional = print_condicional.buscar_dados_comprovante_condicional(1)
 
     assert comprovante_pedido is not None
     item_pedido = comprovante_pedido.itens[0]
@@ -130,7 +127,9 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
     assert pedido.desconto_centavos == 45
     assert dados_condicional.itens == 1
     assert dados_condicional.total_centavos == 630  # 3 x 2,14 - 0,12
-    assert item_condicional[6] == 2.14
+    assert comprovante_condicional is not None
+    assert comprovante_condicional.itens[0].preco_centavos == 214
+    assert comprovante_condicional.total_centavos == 630  # com o desconto
 
     recebimentos = print_relat_recebimento.buscar_dados_relatorio_recebimentos(
         None, None, "Todas", hoje=date(2026, 4, 1)

@@ -10,7 +10,6 @@ centavos; ``desenhar_comprovante_venda`` só monta o PDF no padrão de ``padrao_
 
 import logging
 import os
-import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -23,7 +22,12 @@ from mainerp.data.models.vale_troca import ValeTroca
 from mainerp.data.models.venda import Venda
 from mainerp.data.money import para_centavos
 from mainerp.domain.utils.venda_utils import VendaRepository
-from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda_centavos
+from mainerp.reports.padrao_pdf import (
+    ModeloPdf,
+    data_br,
+    moeda_centavos,
+    nome_para_arquivo,
+)
 from mainerp.reports.print_relat_venda import (
     ROTULOS_PAGAMENTO,
     ROTULOS_SITUACAO,
@@ -307,12 +311,6 @@ def desenhar_comprovante_venda(
     return modelo.gerar(destino, *secoes)
 
 
-def _limpar_nome_arquivo(nome: str) -> str:
-    """Nome sem caracteres inválidos em arquivo, com até 50 caracteres."""
-    nome_limpo = re.sub(r'[<>:"/\\|?*]', "", nome)
-    return re.sub(r"\s+", "_", nome_limpo.strip())[:50]
-
-
 class PrintVenda:
     @staticmethod
     def gerar_comprovante(venda_id, pasta_destino="relatorios"):
@@ -326,7 +324,7 @@ class PrintVenda:
             if dados is None:
                 logger.warning("Venda %s não encontrada para o comprovante", venda_id)
                 return None
-            nome = f"venda_{dados.numero}_{_limpar_nome_arquivo(dados.cliente)}.pdf"
+            nome = f"venda_{dados.numero}_{nome_para_arquivo(dados.cliente)}.pdf"
             caminho = desenhar_comprovante_venda(
                 dados, os.path.join(pasta_destino, nome), Empresa.buscar()
             )

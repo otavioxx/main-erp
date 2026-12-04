@@ -311,7 +311,8 @@ class Condicional:
                 cursor.execute(
                     """
                 SELECT ic.id, ic.condicional_id, ic.produto_id, ic.quantidade,
-                    ic.preco_unitario_centavos, p.nome as produto_nome, p.estoque
+                    ic.preco_unitario_centavos, p.nome as produto_nome, p.estoque,
+                    p.cor, p.tamanho
                 FROM itens_condicional ic
                 JOIN produtos p ON ic.produto_id = p.id
                 WHERE ic.condicional_id = ?
@@ -329,6 +330,8 @@ class Condicional:
                         "quantidade": item[3],
                         "preco_unitario": float(de_centavos(item[4])),
                         "estoque_atual": item[6],
+                        "cor": item[7] or "",
+                        "tamanho": item[8] or "",
                     }
                 )
 

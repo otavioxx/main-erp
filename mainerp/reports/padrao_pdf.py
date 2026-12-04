@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import io
 import logging
+import re
 from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime
 from decimal import Decimal
@@ -101,6 +102,12 @@ def moeda_centavos(centavos: int) -> str:
 def moeda(valor: Decimal | float | int | str | None) -> str:
     """Formata um valor em reais (Decimal, float ou texto numérico)."""
     return moeda_centavos(para_centavos(valor))
+
+
+def nome_para_arquivo(nome: str) -> str:
+    """Trecho de nome de arquivo: sem caracteres inválidos, espaços como "_", até 50."""
+    nome_limpo = re.sub(r'[<>:"/\\|?*]', "", nome)
+    return re.sub(r"\s+", "_", nome_limpo.strip())[:50]
 
 
 def data_br(valor: object) -> str:
