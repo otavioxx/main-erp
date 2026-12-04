@@ -2,6 +2,15 @@
 
 ## 2026-12-03
 
+### Teste de atualização da 0.14.0 para a `main` (futura 0.15.0)
+
+- Instalação isolada da 0.14.0 (`git archive v0.14.0` + `instalar.py --destino ... --sem-atalhos`, `MAINERP_DATA` de teste, atualização online desativada) com cópia de um banco real (esquema 4, 173 clientes, 362 vendas). Pacote local 0.15.0 gerado da `main` (`APP_VERSION` alterada só na cópia) e aplicado pelo launcher instalado (`--somente-atualizar`): 20 s, runtime novo com `PyQt6-Pdf` 6.140.1, fontes e ícones novos, 0.14.0 mantida. A 0.15.0 abriu pelo launcher (`.ok` criado) e migrou o banco de 4 para 7, com `pre_migracao_v4_para_v7` idêntico ao banco anterior.
+- Mesmo roteiro de alterações nas duas versões, pelas funções que as telas usam (cliente novo e editado, produto novo, venda à vista com desconto, crediário 3x com entrada, recebimento de parcela nova e antiga, cancelamento). "Original + alterações na 0.14 + migração" e "original + migração + alterações na 0.15" ficaram idênticos, exceto `created_at` dos recebimentos.
+- Migração 4 → 7: nenhuma linha perdida, integridade e chaves estrangeiras OK. A migração 7 deixou 0 de 301 vendas no crediário com diferença entre total e entrada + recebido + parcelas (antes 29): 28 últimas parcelas ajustadas em 1 a 4 centavos e um recebimento acima do total reduzido (venda 47, de 159,92 para 70,00), conforme a decisão de 2026-12-02.
+- Restauração (preparar + aplicar + abrir, na ordem da inicialização): backup da própria versão na 0.14 e na 0.15 voltou idêntico; backups `.zip` e `.db` da 0.14 restaurados na 0.15 foram aceitos e migrados, iguais à atualização; backups da 0.15 na 0.14 foram recusados sem alterar o banco em uso. O launcher não escolhe a 0.14.0 com o banco no esquema 7, nem com a 0.15.0 marcada como ruim.
+- Observações: a 0.14 recusa o backup mais novo com a mensagem "Arquivo de backup corrompido ou inválido", que não indica a causa. O Python 3.12 do PC de desenvolvimento é `3.12.0rc3`; com ele o pip não instala o `cffi` exigido pelo `cryptography` e o instalador falha. O teste usou Python 3.13.
+- Não testado: alterações clicando na interface (a interface só foi aberta na migração), devoluções e vale-troca na 0.15, atualização online assinada, instalação em Windows novo e impressão. A pasta do teste, com cópias dos dados, foi apagada.
+
 ### Comprovante de recebimento no padrão novo (Fase C3)
 
 - `print_comprovante_recebimento.py` no formato dos demais: `buscar_dados_comprovante_recebimento(pagamento_id, recebido_centavos=None)` (`DadosComprovanteRecebimento`), `desenhar_comprovante_recebimento` e a fachada `PrintComprovanteRecebimento.gerar_comprovante(pagamento_id, recebido_centavos, pasta_destino)`, que continua lançando `ErroERP` (a tela mostra a mensagem). Nome do arquivo mantido (`comprovante_recebimento_<número>_<hora>.pdf`).
