@@ -210,7 +210,7 @@ def test_repository_itens_venda_grava_centavos_e_retorna_reais(tmp_path, monkeyp
             )
             cursor.execute("PRAGMA table_info(produtos)")
             colunas_produto = {coluna[1] for coluna in cursor.fetchall()}
-            for coluna in ("codigo_barras", "referencia", "cor", "tamanho"):
+            for coluna in ("referencia", "cor", "tamanho"):
                 if coluna not in colunas_produto:
                     cursor.execute(f"ALTER TABLE produtos ADD COLUMN {coluna} TEXT")
             cursor.execute("INSERT INTO vendas (id, total_centavos) VALUES (1, 1001)")
