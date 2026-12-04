@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Comprovante de condicional no padrão novo (Fase C3)
+
+- `print_condicional.py` no formato dos demais: `buscar_dados_comprovante_condicional` (`DadosComprovanteCondicional`, em centavos, `None` se não existe), `desenhar_comprovante_condicional` e a fachada `PrintCondicional.gerar_comprovante`, com a assinatura usada por `CondicionalView`. O SQL saiu do módulo: usa `Condicional.buscar_por_id` (os itens ganharam `cor` e `tamanho` no dicionário, sem mudar a ordem usada pela tela; o comprovante ordena por nome, como antes) e `Condicional.buscar_nome_cliente`; reaproveita `ROTULOS_SITUACAO` e `SEM_CLIENTE` do relatório. Removidos `buscar_itens_condicional_detalhados`, `_get_nome_cliente`, `_formatar_data`, `_limitar_texto` e as constantes de cor.
+- Decisões do usuário (2026-12-03): aplicar o desconto (o total passa a ser o de `Condicional.calcular_total`, do relatório e da confirmação de conversão; antes ignorava `desconto_centavos`) e nome do arquivo com o número (`condicional_<id>_<cliente>.pdf`; antes `CONDICIONAL_<cliente>_<data>.pdf`, que colidia).
+- `nome_para_arquivo` foi para `padrao_pdf.py`, usado pelos comprovantes de venda e de condicional (era `_limpar_nome_arquivo` repetido nos dois).
+- Mudanças visíveis: coluna Total por item e linha de total, nomes sem corte (antes 45 caracteres), observação em quadro, totais com quantidade de peças, subtotal, desconto e total, valores em formato brasileiro.
+- Validação: comparação com o código anterior (Git) nas 42 condicionais do banco fictício: mesmos itens, subtotal e cliente; o total novo é igual ao do relatório de condicionais e ao de `calcular_total` em todas, inclusive nas 12 com desconto. `test_comprovante_condicional.py` (4 testes); `test_money_reports` lê o comprovante pelos dados novos.
+
 ### Comprovante de pedido no padrão novo (Fase C3)
 
 - `print_pedido.py` no formato dos demais: `buscar_dados_comprovante_pedido` (`DadosComprovantePedido`, em centavos, `None` se o pedido não existe), `desenhar_comprovante_pedido` e a fachada `PrintPedido.gerar_comprovante`, com a assinatura usada por `PedidoView`. O SQL saiu do módulo: itens por `DatabaseUtils.buscar_itens_pedido` (estava sem uso; ganhou cor, tamanho e referência no fim da linha e a anotação de retorno), fornecedor por `Fornecedor.buscar_por_id`; reaproveita `ROTULOS_SITUACAO` e `SEM_FORNECEDOR` do relatório de pedidos. Removidos `PrintPedido.buscar_itens_pedido` e `_get_nome_fornecedor`.

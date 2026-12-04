@@ -36,6 +36,7 @@ As alterações são organizadas nas categorias:
 - Relatório de produtos no mesmo padrão, em página paisagem para caber as dez colunas sem cortar nomes: quadro de filtros, valores no formato brasileiro, linha de total com peças e valor em estoque e totais com quantidade de produtos. A coluna "Lucro %" saiu do relatório. Ao ordenar por nome, nomes acentuados ficam no lugar certo, como na tela. Quando nenhum produto passa nos filtros, o relatório é gerado com o aviso, em vez de mostrar falha.
 - Comprovante de venda no mesmo padrão, mostrando a venda como foi registrada: itens com o total de cada linha, desconto, valor pago com vale-troca, entrada, valor financiado e as parcelas criadas na venda (número, vencimento e valor), sem a situação atual das parcelas. As devoluções da venda aparecem em um quadro, com os valores registrados na devolução. O arquivo leva o número da venda (`venda_12_Cliente.pdf`): duas vendas do mesmo cliente no mesmo dia não se sobrescrevem mais.
 - Comprovante de pedido no mesmo padrão: dados do pedido com situação e data de recebimento, itens com nome, cor e referência completos (antes cortados), linha de total com a quantidade de peças, observações em um quadro e totais com valor dos produtos, desconto, frete e total do pedido, em formato brasileiro.
+- Comprovante de condicional no mesmo padrão: dados com devolução prevista e situação, itens com o total de cada linha e nome completo, observações em quadro e totais com quantidade de peças, subtotal, desconto e total. O arquivo leva o número da condicional (`condicional_15_Cliente.pdf`): duas condicionais do mesmo cliente no mesmo dia não se sobrescrevem mais.
 - Vendas com devolução não podem ser excluídas.
 - Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
 - Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
@@ -74,6 +75,7 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- O comprovante de condicional ignorava o desconto e mostrava o valor cheio dos itens; agora o total é o mesmo da tela e do relatório.
 - Pedidos recebidos depois das 21h ficavam com a data de recebimento do dia seguinte. Os pedidos já recebidos mantêm a data registrada.
 - O relatório de pedidos não era gerado quando algum pedido do período tinha observação.
 - O relatório de recebimentos ignorava o cliente digitado no filtro da tela e saía com todos os clientes.
