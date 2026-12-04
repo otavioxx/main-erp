@@ -53,6 +53,22 @@ python -m pytest
 
 Testes sempre com dados e instalações isolados, nunca com dados de produção.
 
+### Falhas conhecidas na suíte local
+
+- **Não defina `QT_QPA_PLATFORM=offscreen` para rodar a suíte no Windows.** Sem as fontes
+  do sistema, a plataforma offscreen mede o texto errado, e
+  `test_config_view.py::test_botoes_mostram_o_texto_inteiro` falha (largura 180 < 244),
+  inclusive na `main`. Sem a variável, a suíte passa. O workflow **Qualidade** usa offscreen
+  no Linux, onde esse teste não falha. Para scripts que só renderizam PDFs em imagem,
+  offscreen pode ser usado.
+- **`test_about_updates_dialog.py::test_inicializacao_mostra_novidades_uma_vez` é instável
+  na suíte completa.** O teste abre o aplicativo em um subprocesso, e às vezes esse processo
+  termina com o código `3221225477` (`0xC0000005`, violação de acesso no Windows), sem
+  saída. A falha não depende da alteração em teste: repetido isoladamente, o teste passa
+  (`python -m pytest tests/test_about_updates_dialog.py::test_inicializacao_mostra_novidades_uma_vez`).
+  Ao reportar um resultado, informe a falha e a repetição isolada; não a trate como aprovada
+  sem repetir.
+
 O workflow **Qualidade** roda os checks **Ruff** e **pytest** em pull requests para
 `main`, e o workflow **Interface Windows** roda o check **Interface Windows (125% e 150%)**.
 O ruleset **Qualidade da main** exige um pull request e a aprovação dos três checks pelo

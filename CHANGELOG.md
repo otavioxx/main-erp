@@ -29,6 +29,16 @@ As alterações são organizadas nas categorias:
 ### Alterado
 
 - Ao gerar um relatório ou comprovante, o documento abre direto, sem a mensagem com o caminho do arquivo.
+- Relatório de vendas com novo visual, em página retrato e pensado para impressão: cabeçalho da empresa e paginação ("Página 1 de 2") em todas as páginas, quadro com os filtros usados, valores no formato brasileiro (R$ 1.234,56) e totais com quantidade de vendas, descontos, ticket médio e valor total. As vendas aparecem da mais recente para a mais antiga, como na tela.
+- Relatório de pedidos no mesmo padrão: página retrato, quadro de filtros, valores no formato brasileiro, nomes de fornecedor completos e totais por situação (pendentes, recebidos e cancelados) com valor dos produtos, descontos, frete e valor total. As observações dos pedidos aparecem em um quadro ao final.
+- Relatório de condicionais no mesmo padrão: página retrato, quadro de filtros, valores no formato brasileiro e totais com quantidade de condicionais, itens, contagem de ativas, convertidas e devolvidas e valor total. As condicionais aparecem da mais recente para a mais antiga.
+- Relatório de recebimentos no mesmo padrão, agora em página retrato: quadro de filtros, parcela no formato "2/3", como na tela, no lugar do código interno, data e forma do pagamento só nas parcelas pagas, situação Aberta, Vencida ou Paga, linha de total e totais em aberto, vencido e recebido, com a quantidade de parcelas.
+- Relatório de produtos no mesmo padrão, em página paisagem para caber as dez colunas sem cortar nomes: quadro de filtros, valores no formato brasileiro, linha de total com peças e valor em estoque e totais com quantidade de produtos. A coluna "Lucro %" saiu do relatório. Ao ordenar por nome, nomes acentuados ficam no lugar certo, como na tela. Quando nenhum produto passa nos filtros, o relatório é gerado com o aviso, em vez de mostrar falha.
+- Comprovante de venda no mesmo padrão, mostrando a venda como foi registrada: itens com o total de cada linha, desconto, valor pago com vale-troca, entrada, valor financiado e as parcelas criadas na venda (número, vencimento e valor), sem a situação atual das parcelas. As devoluções da venda aparecem em um quadro, com os valores registrados na devolução. O arquivo leva o número da venda (`venda_12_Cliente.pdf`): duas vendas do mesmo cliente no mesmo dia não se sobrescrevem mais.
+- Comprovante de pedido no mesmo padrão: dados do pedido com situação e data de recebimento, itens com nome, cor e referência completos (antes cortados), linha de total com a quantidade de peças, observações em um quadro e totais com valor dos produtos, desconto, frete e total do pedido, em formato brasileiro.
+- Comprovante de condicional no mesmo padrão: dados com devolução prevista e situação, itens com o total de cada linha e nome completo, observações em quadro e totais com quantidade de peças, subtotal, desconto e total. O arquivo leva o número da condicional (`condicional_15_Cliente.pdf`): duas condicionais do mesmo cliente no mesmo dia não se sobrescrevem mais.
+- Comprovante de devolução no mesmo padrão: dados da devolução e da venda, itens devolvidos com linha de total, parcelas ajustadas, quadro de ressarcimento (com as partes em vale-troca e na outra forma, quando houver), aviso do vale-troca e linha de assinatura do cliente.
+- Comprovante de recebimento no mesmo padrão: dados do cliente, da venda e da parcela, e valores com o valor da parcela, o valor recebido e o saldo em aberto da venda após o pagamento. O número do comprovante passa a ser o do pagamento registrado, o mesmo para cada recebimento, em vez do código da parcela em aberto.
 - Vendas com devolução não podem ser excluídas.
 - Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
 - Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
@@ -67,6 +77,11 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- O comprovante de condicional ignorava o desconto e mostrava o valor cheio dos itens; agora o total é o mesmo da tela e do relatório.
+- Pedidos recebidos depois das 21h ficavam com a data de recebimento do dia seguinte. Os pedidos já recebidos mantêm a data registrada.
+- O relatório de pedidos não era gerado quando algum pedido do período tinha observação.
+- O relatório de recebimentos ignorava o cliente digitado no filtro da tela e saía com todos os clientes.
+- No relatório de recebimentos, uma parcela paga com valor diferente do original aparecia com o valor recebido na coluna Valor; agora mostra o valor da parcela, e o recebido entra no total recebido.
 - Quando um relatório ou comprovante não pode ser gerado, o aviso explica a falha; antes, mostrava "Arquivo salvo em: None".
 - Em Condicionais, "Limpar filtros" voltava o status para "Todos" em vez de "Ativas"; em Clientes, Produtos e Fornecedores, não desmarcava "Mostrar inativos".
 - Data inválida nos filtros (inclusive em Devoluções) e no recebimento agora fica destacada em vermelho, com a dica do formato correto. Antes, o filtro deixava de ser aplicado sem nenhum aviso.

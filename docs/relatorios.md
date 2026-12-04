@@ -10,16 +10,16 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 
 | # | Documento | Módulo | Onde é aberto | Página | Logo | Totais |
 |---|---|---|---|---|---|---|
-| 1 | Comprovante de venda | `print_venda` | Vendas › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Subtotal, desconto, total da venda e total a pagar; parcelas do crediário |
-| 2 | Comprovante de pedido | `print_pedido` | Pedidos › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Subtotal, desconto (vermelho), frete (azul) e total geral |
-| 3 | Comprovante de condicional | `print_condicional` | Condicionais › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Total |
-| 4 | Comprovante de devolução | `print_devolucao` | Devoluções › Imprimir (Ctrl+P) e Vendas, logo após registrar a devolução | A4 retrato | 60×60 | Devolvido, abatido, ressarcido e vale; linha de assinatura |
-| 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato | 60×60 | Valor recebido |
-| 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 paisagem | 40×40 | Linha TOTAL e resumo |
-| 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 paisagem | 40×40 | Linha TOTAIS e resumo em duas linhas |
-| 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 paisagem | 35×35 | Linha TOTAL e resumo |
-| 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 paisagem | 40×40 | Só o resumo (em aberto, recebido e geral) |
-| 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem | 30×30 | Linha TOTAL do valor em estoque e resumo |
+| 1 | Comprovante de venda | `print_venda` | Vendas › Imprimir (Ctrl+P) | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; parcelas criadas na venda; Totais (subtotal, desconto, total, vale, entrada e financiado); Devoluções |
+| 2 | Comprovante de pedido | `print_pedido` | Pedidos › Imprimir (Ctrl+P) | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; Observações; Totais (produtos, desconto, frete e total) |
+| 3 | Comprovante de condicional | `print_condicional` | Condicionais › Imprimir (Ctrl+P) | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; Observações; Totais (peças, subtotal, desconto e total) |
+| 4 | Comprovante de devolução | `print_devolucao` | Devoluções › Imprimir (Ctrl+P) e Vendas, logo após registrar a devolução | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; parcelas ajustadas; Ressarcimento (devolvido, abatido, forma, vale e ressarcido); linha de assinatura |
+| 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato, no padrão (C3) | Proporcional | Valores (parcela, recebido e saldo em aberto da venda) |
+| 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
+| 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 retrato, no padrão (C3) | Proporcional | Linha de total, seção Totais e Observações |
+| 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
+| 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
+| 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 
 Ctrl+P é Imprimir em Vendas, Pedidos, Condicionais e Devoluções e Relatório em Produtos e
 Recebimentos; os relatórios de Vendas, Pedidos e Condicionais não têm atalho.
@@ -53,6 +53,32 @@ passam a usá-lo um a um na migração da Fase C3; até lá, valem as caracterí
   "PLUMA" à direita.
 - **Moeda:** formato brasileiro em todos os PDFs, com separador de milhar
   ("R$ 1.234,56"; negativos "-R$ 25,00"): `moeda` e `moeda_centavos`.
+
+## Estrutura dos relatórios migrados (Fase C3)
+
+Cada módulo migrado separa dados e desenho:
+
+- uma função `buscar_dados_...` consulta pelos repositórios e modelos existentes (sem SQL
+  no módulo do relatório), calcula em centavos e devolve uma `dataclass` imutável com os
+  textos já prontos para exibir (datas dd/mm/aaaa, rótulos como "Crediário");
+- uma função `desenhar_...` recebe esses dados e só monta o PDF com `ModeloPdf`;
+- a classe `Print...` mantém a assinatura usada pela tela e devolve o caminho do arquivo ou
+  `None` em caso de erro, registrado no log.
+
+Migrados: relatórios de vendas (`print_relat_venda`), de pedidos (`print_relat_pedido`), de
+condicionais (`print_relat_condicional`), de recebimentos (`print_relat_recebimento`) e de
+produtos (`print_produto`, em paisagem: dez colunas com nome e fornecedor longos) e o
+comprovante de venda (`print_venda`), o de pedido (`print_pedido`), o de condicional
+(`print_condicional`), o de devolução (`print_devolucao`, que continua lançando `ErroERP`
+em caso de falha, como as telas esperam) e o de recebimento
+(`print_comprovante_recebimento`, também com `ErroERP`; o número é o do registro em
+`duplicatas_pagas` e o valor recebido é o informado, mesmo quando o excedente quita outras
+parcelas). O de venda mostra a venda como foi registrada: as
+parcelas são refeitas pela regra de `Duplicata.criar_parcelas` a partir do valor financiado
+(recebimentos parciais e devoluções mudam os valores guardados depois), com os vencimentos
+guardados, e as devoluções aparecem com os valores da própria devolução.
+A comparação de cada migração usa o banco fictício: o mesmo PDF antes e depois e a mesma
+seleção de registros em todas as combinações de filtros.
 
 ## Características atuais
 
@@ -124,20 +150,34 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
    devolução formata corretamente ("R$ 297,59").
 2. **Logo distorcido:** largura e altura fixas e iguais; um logo retangular fica esticado.
 3. **Desconto da condicional:** o comprovante ignora `desconto_centavos`; o relatório o
-   aplica. A mesma condicional aparece com totais diferentes.
+   aplica. A mesma condicional aparece com totais diferentes. (Corrigido na migração, com
+   aprovação: o comprovante aplica o desconto.)
 4. **Nome de arquivo repetido:** duas vendas (ou condicionais) do mesmo cliente no mesmo
    dia geram o mesmo nome; a segunda sobrescreve a primeira ou falha se o PDF estiver aberto.
+   (Venda e condicional corrigidas na migração, com aprovação: o nome leva o número.)
 5. **Comprovante de recebimento:** não há reimpressão; só é gerado no momento do recebimento.
+   (Migrado sem reimpressão. O comprovante já é montado a partir do pagamento registrado,
+   mas o saldo em aberto é o do momento da emissão: uma reimpressão futura precisa decidir
+   como mostrá-lo.)
 6. **Falha de geração** (corrigido com o visualizador): vários módulos devolvem `None`,
    e a tela mostrava "Arquivo salvo em: None"; `mostrar_pdf` passou a explicar a falha.
 7. **Textos e colunas:** a venda repete "TOTAL DA VENDA" e "TOTAL A PAGAR" e mostra
    "CONCLUIDA" sem acento; a coluna ID do relatório de recebimentos mistura ids de
-   `duplicatas` e `duplicatas_pagas`; o relatório de recebimentos não tem linha de total.
+   `duplicatas` e `duplicatas_pagas`; o relatório de recebimentos não tem linha de total
+   (relatório de recebimentos corrigido na migração: sem a coluna ID e com linha de total;
+   comprovante de venda corrigido: um só total e situação acentuada).
 8. **Código sem uso:** `PrintVenda.gerar_relatorio_vendas_periodo` e o padrão
-   `pasta_destino="imprecoes"`. `RecebimentoView.imprimir_comprovante` e a cópia
+   `pasta_destino="imprecoes"` (removidos de `print_venda` na migração). `RecebimentoView.imprimir_comprovante` e a cópia
    `ProdutoView._abrir_arquivo` foram removidos com o visualizador.
 9. **Devoluções:** o relatório de vendas mostra o total original da venda, sem considerar
    devoluções. Decisão pendente, ligada à etapa 5 do módulo de devoluções.
+10. **Pedidos com observação** (corrigido na migração): o relatório de pedidos falhava
+    quando algum pedido do período tinha observação, porque o estilo pedia a fonte
+    `Helvetica-Italic`, que não existe no ReportLab (o nome é `Helvetica-Oblique`).
+11. **Recebimentos diferente da tela** (corrigido na migração, com aprovação): o relatório
+    ignorava o cliente digitado no filtro, mostrava na coluna Valor o recebido das parcelas
+    pagas (a tela mostra o valor original) e, nas parcelas em aberto, a forma de pagamento
+    da venda ("Crediario").
 
 Os itens 1 e 2 estão resolvidos no padrão visual (moeda brasileira aprovada em 2026-12-03;
 logo proporcional) e deixam de ocorrer em cada documento quando ele for migrado na C3. Os

@@ -1,18 +1,8 @@
-import unicodedata
-
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QTableWidgetItem
 
-
-def chave_alfabetica(texto: str | None) -> str:
-    """Chave de ordem alfabética que ignora acentos e maiúsculas/minúsculas.
-
-    A comparação padrão (Qt e SQLite) usa o código do caractere: "ÁGUA" ficaria
-    depois de "ZEBRA". Aqui "Á" é comparado como "A".
-    """
-    decomposto = unicodedata.normalize("NFKD", texto or "")
-    sem_acentos = "".join(c for c in decomposto if not unicodedata.combining(c))
-    return sem_acentos.casefold()
+# Definida em helpers para ser usada também fora da interface (relatórios).
+from mainerp.domain.utils.helpers import chave_alfabetica as chave_alfabetica
 
 
 class NumericTableWidgetItem(QTableWidgetItem):

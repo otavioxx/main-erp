@@ -214,7 +214,8 @@ class PedidoUtils:
                 cursor.execute(
                     """
                     UPDATE pedidos
-                    SET status = 'recebido', data_recebimento = date('now')
+                    SET status = 'recebido',
+                        data_recebimento = date('now', 'localtime')
                     WHERE id = ? AND status = 'pendente'
                     """,
                     (pedido_id,),

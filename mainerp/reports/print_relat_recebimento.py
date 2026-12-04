@@ -1,543 +1,279 @@
-import io
+"""Relatório de recebimentos (parcelas do crediário).
+
+Dados e desenho ficam separados: ``buscar_dados_relatorio_recebimentos`` usa a mesma
+consulta e os mesmos filtros da tela de recebimentos e calcula em centavos;
+``desenhar_relatorio_recebimentos`` só monta o PDF no padrão de ``padrao_pdf``.
+"""
+
 import logging
 import os
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
 
-from PIL import Image as PILImage
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import mm
-from reportlab.platypus import (
-    Image,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
-
-from mainerp.core.exceptions import ErroERP
-from mainerp.data.database import obter_database
+from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.models.empresa import Empresa
-from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import formatar_moeda, validar_data
+from mainerp.data.money import para_centavos
+from mainerp.domain.utils.helpers import chave_alfabetica
+from mainerp.domain.utils.recebimento_utils import filtrar_recebimentos
+from mainerp.reports.padrao_pdf import (
+    ModeloPdf,
+    data_br,
+    descrever_periodo,
+    moeda_centavos,
+)
 
 logger = logging.getLogger(__name__)
 
+ABERTA = "Aberta"
+VENCIDA = "Vencida"
+PAGA = "Paga"
+SEM_CLIENTE = "Cliente não informado"
+
+
+@dataclass(frozen=True)
+class LinhaRecebimento:
+    venda: int
+    parcela: str
+    cliente: str
+    vencimento: str
+    valor_centavos: int
+    situacao: str
+    pagamento: str
+    recebido_centavos: int | None
+    forma: str
+
+
+@dataclass(frozen=True)
+class DadosRelatorioRecebimentos:
+    periodo: str
+    situacao: str
+    cliente: str
+    parcelas: tuple[LinhaRecebimento, ...]
+
+    def _de(self, *situacoes: str) -> list[LinhaRecebimento]:
+        return [p for p in self.parcelas if p.situacao in situacoes]
+
+    def contar(self, *situacoes: str) -> int:
+        return len(self._de(*situacoes))
+
+    @property
+    def valor_centavos(self) -> int:
+        return sum(parcela.valor_centavos for parcela in self.parcelas)
+
+    @property
+    def aberto_centavos(self) -> int:
+        """Em aberto, vencidas incluídas."""
+        return sum(p.valor_centavos for p in self._de(ABERTA, VENCIDA))
+
+    @property
+    def vencido_centavos(self) -> int:
+        return sum(p.valor_centavos for p in self._de(VENCIDA))
+
+    @property
+    def recebido_centavos(self) -> int:
+        return sum(p.recebido_centavos or 0 for p in self.parcelas)
+
+    @property
+    def total_geral_centavos(self) -> int:
+        return self.aberto_centavos + self.recebido_centavos
+
+
+def _data(texto: str | None) -> date | None:
+    if not texto:
+        return None
+    try:
+        return datetime.strptime(str(texto)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _data_filtro(texto: str | None) -> date | None:
+    """Data do filtro em dd/mm/aaaa; vazia deixa o período aberto."""
+    return datetime.strptime(texto, "%d/%m/%Y").date() if texto else None
+
+
+def buscar_dados_relatorio_recebimentos(
+    data_inicio: str | None,
+    data_fim: str | None,
+    status_filtro: str,
+    cliente_busca: str = "",
+    hoje: date | None = None,
+) -> DadosRelatorioRecebimentos:
+    """Parcelas com os filtros da tela, em ordem de data, cliente e parcela.
+
+    A data de referência é o vencimento nas parcelas em aberto e o pagamento nas
+    pagas. ``status_filtro``: "Abertas", "Vencidas", "Pagas" ou "Todas".
+    Levanta ``ValueError`` para datas inválidas.
+    """
+    hoje = hoje or date.today()
+    registros = filtrar_recebimentos(
+        Duplicata.buscar_para_recebimento(),
+        status_filtro,
+        _data_filtro(data_inicio),
+        _data_filtro(data_fim),
+        cliente_busca,
+        hoje,
+    )
+
+    total_parcelas: dict[int, int] = {}
+    ordenados: list[tuple[date, str, int, tuple]] = []
+    for registro in registros:
+        # id, cliente_id, venda_id, parcela, valor, vencimento, pagamento, status,
+        # nome do cliente, total da venda, data da venda, forma, paga, recebido.
+        paga = registro[7] == "pago"
+        referencia = _data(registro[6] if paga else registro[5]) or date.min
+        ordenados.append(
+            (referencia, chave_alfabetica(registro[8]), int(registro[3] or 0), registro)
+        )
+        venda_id = registro[2]
+        if venda_id and venda_id not in total_parcelas:
+            total_parcelas[venda_id] = Duplicata.contar_parcelas_por_venda(venda_id)
+    ordenados.sort(key=lambda item: item[:3])
+
+    parcelas = []
+    for _, _, numero, registro in ordenados:
+        paga = registro[7] == "pago"
+        vencimento = _data(registro[5])
+        if paga:
+            situacao = PAGA
+        elif vencimento and vencimento < hoje:
+            situacao = VENCIDA
+        else:
+            situacao = ABERTA
+        total = total_parcelas.get(registro[2]) or 1
+        parcelas.append(
+            LinhaRecebimento(
+                venda=int(registro[2] or 0),
+                parcela=f"{numero}/{total}",
+                cliente=str(registro[8] or SEM_CLIENTE),
+                vencimento=data_br(registro[5]) or "-",
+                valor_centavos=para_centavos(registro[4] or 0),
+                situacao=situacao,
+                pagamento=data_br(registro[6]) if paga else "",
+                recebido_centavos=para_centavos(registro[13] or 0) if paga else None,
+                forma=str(registro[11] or "") if paga else "",
+            )
+        )
+
+    return DadosRelatorioRecebimentos(
+        periodo=descrever_periodo(data_inicio, data_fim),
+        situacao=status_filtro,
+        cliente=cliente_busca.strip() or "Todos",
+        parcelas=tuple(parcelas),
+    )
+
+
+def desenhar_relatorio_recebimentos(
+    dados: DadosRelatorioRecebimentos,
+    destino: str | Path,
+    empresa: object = None,
+    emitido_em: datetime | None = None,
+) -> Path:
+    """Gera o PDF do relatório a partir dos dados já calculados."""
+    modelo = ModeloPdf(
+        "Relatório de recebimentos",
+        "Todo o período" if dados.periodo == "Todos" else dados.periodo,
+        empresa=empresa,
+        emitido_em=emitido_em,
+    )
+    linhas = [
+        [
+            str(parcela.venda),
+            parcela.parcela,
+            parcela.cliente,
+            parcela.vencimento,
+            moeda_centavos(parcela.valor_centavos),
+            parcela.situacao,
+            (parcela.pagamento or "-") if parcela.situacao == PAGA else "",
+            parcela.forma,
+        ]
+        for parcela in dados.parcelas
+    ]
+    total = (
+        [
+            "",
+            "",
+            "Total",
+            "",
+            moeda_centavos(dados.valor_centavos),
+            "",
+            "",
+            "",
+        ]
+        if dados.parcelas
+        else None
+    )
+    return modelo.gerar(
+        destino,
+        modelo.campos(
+            "Filtros",
+            [
+                ("Período", dados.periodo),
+                ("Situação", dados.situacao),
+                ("Cliente", dados.cliente),
+            ],
+        ),
+        modelo.tabela(
+            "Parcelas",
+            [
+                "Venda",
+                "Parcela",
+                "Cliente",
+                "Vencimento",
+                "Valor",
+                "Situação",
+                "Pagamento",
+                "Forma",
+            ],
+            linhas,
+            [12, 13, 68, 18, 21, 16, 18, 24],
+            direita=(0, 4),
+            centro=(1, 3, 5, 6),
+            total=total,
+            vazio="Nenhuma parcela encontrada para os filtros aplicados.",
+        ),
+        modelo.totais(
+            "Totais",
+            [
+                ("Parcelas em aberto", str(dados.contar(ABERTA, VENCIDA))),
+                ("Em aberto", moeda_centavos(dados.aberto_centavos)),
+                ("Parcelas vencidas", str(dados.contar(VENCIDA))),
+                ("Vencido", moeda_centavos(dados.vencido_centavos)),
+                ("Parcelas pagas", str(dados.contar(PAGA))),
+                ("Recebido", moeda_centavos(dados.recebido_centavos)),
+                (
+                    "Total geral (em aberto + recebido)",
+                    moeda_centavos(dados.total_geral_centavos),
+                ),
+            ],
+        ),
+    )
+
 
 class PrintRelatRecebimento:
-    HEADER_BG_COLOR = colors.HexColor("#366092")
-    LIGHT_BG_COLOR = colors.HexColor("#F2F2F2")
-    ZEBRA_BG_COLOR = colors.HexColor("#F8F8F8")
-    TEXT_COLOR = colors.black
-    SECONDARY_TEXT_COLOR = colors.HexColor("#666666")
-
-    @staticmethod
-    def _formatar_data(data, formato_entrada="%Y-%m-%d"):
-        if not data:
-            return "N/A"
-
-        try:
-            if isinstance(data, str):
-                data_obj = datetime.strptime(data, formato_entrada)
-                return data_obj.strftime("%d/%m/%Y")
-            else:
-                return data.strftime("%d/%m/%Y")
-        except (ValueError, AttributeError):
-            return "Data inválida"
-
     @staticmethod
     def gerar_relatorio(
         data_inicio_str,
         data_fim_str,
         status_filtro,
-        cliente_id=None,
+        cliente_busca="",
         pasta_destino="relatorios",
     ):
+        """Gera o relatório e devolve o caminho do PDF, ou ``None`` em caso de erro.
+
+        ``cliente_busca`` é o trecho de nome digitado no filtro da tela.
+        """
         try:
-            empresa = Empresa.buscar()
-
-            if not os.path.exists(pasta_destino):
-                os.makedirs(pasta_destino)
-
-            # Buscar dados filtrados
-            conn = obter_database().get_connection()
-            cursor = conn.cursor()
-
-            duplicatas = []
-
-            # Query para duplicatas abertas
-            if status_filtro in ["Abertas", "Vencidas", "Todas"]:
-                query_abertas = """
-                    SELECT
-                        d.id, d.venda_id, d.cliente_id, d.numero_parcela,
-                        d.valor_parcela_centavos, d.data_vencimento, d.data_pagamento,
-                        d.status, c.nome as cliente_nome, v.data_venda,
-                        v.forma_pagamento, v.total_centavos as venda_total_centavos
-                    FROM duplicatas d
-                    LEFT JOIN clientes c ON d.cliente_id = c.id
-                    LEFT JOIN vendas v ON d.venda_id = v.id
-                    WHERE d.status = 'aberto'
-                """
-
-                # Construir condições para duplicatas abertas
-                conditions_abertas = []
-                params_abertas = []
-
-                # Aplicar filtros de data (para abertas, usar data_vencimento)
-                if data_inicio_str and validar_data(data_inicio_str):
-                    data_inicio = datetime.strptime(data_inicio_str, "%d/%m/%Y").date()
-                    conditions_abertas.append("d.data_vencimento >= ?")
-                    params_abertas.append(data_inicio.strftime("%Y-%m-%d"))
-
-                if data_fim_str and validar_data(data_fim_str):
-                    data_fim = datetime.strptime(data_fim_str, "%d/%m/%Y").date()
-                    conditions_abertas.append("d.data_vencimento <= ?")
-                    params_abertas.append(data_fim.strftime("%Y-%m-%d"))
-
-                # Aplicar filtro de cliente
-                if cliente_id:
-                    conditions_abertas.append("d.cliente_id = ?")
-                    params_abertas.append(cliente_id)
-
-                # Aplicar filtro específico para vencidas
-                if status_filtro == "Vencidas":
-                    conditions_abertas.append("d.data_vencimento < date('now')")
-
-                # Adicionar condições à query
-                if conditions_abertas:
-                    query_abertas += " AND " + " AND ".join(conditions_abertas)
-
-                query_abertas += " ORDER BY d.data_vencimento, c.nome, d.numero_parcela"
-
-                try:
-                    cursor.execute(query_abertas, params_abertas)
-                    duplicatas_abertas = cursor.fetchall()
-                    duplicatas.extend(
-                        (
-                            *duplicata[:4],
-                            float(de_centavos(duplicata[4])),
-                            *duplicata[5:11],
-                            float(de_centavos(duplicata[11]))
-                            if duplicata[11] is not None
-                            else None,
-                        )
-                        for duplicata in duplicatas_abertas
-                    )
-                except Exception as e:
-                    logger.error(f"Erro ao buscar duplicatas abertas: {e}")
-
-            # Query para duplicatas pagas
-            if status_filtro in ["Pagas", "Todas"]:
-                query_pagas = """
-                    SELECT
-                        dp.id, dp.venda_id, dp.cliente_id, dp.numero_parcela,
-                        dp.valor_original_centavos, dp.valor_recebido_centavos,
-                        dp.data_vencimento,
-                        dp.data_pagamento, dp.forma_pagamento,
-                        c.nome as cliente_nome, c.cpf_cnpj, c.endereco,
-                        v.total_centavos as venda_total_centavos, v.data_venda,
-                        'pago' as status
-                    FROM duplicatas_pagas dp
-                    LEFT JOIN clientes c ON dp.cliente_id = c.id
-                    LEFT JOIN vendas v ON dp.venda_id = v.id
-                    WHERE 1=1
-                """
-
-                # Construir condições para duplicatas pagas
-                conditions_pagas = []
-                params_pagas = []
-
-                # Aplicar filtros de data (para pagas, usar data_pagamento)
-                if data_inicio_str and validar_data(data_inicio_str):
-                    data_inicio = datetime.strptime(data_inicio_str, "%d/%m/%Y").date()
-                    conditions_pagas.append("dp.data_pagamento >= ?")
-                    params_pagas.append(data_inicio.strftime("%Y-%m-%d"))
-
-                if data_fim_str and validar_data(data_fim_str):
-                    data_fim = datetime.strptime(data_fim_str, "%d/%m/%Y").date()
-                    conditions_pagas.append("dp.data_pagamento <= ?")
-                    params_pagas.append(data_fim.strftime("%Y-%m-%d"))
-
-                # Aplicar filtro de cliente
-                if cliente_id:
-                    conditions_pagas.append("dp.cliente_id = ?")
-                    params_pagas.append(cliente_id)
-
-                # Adicionar condições à query
-                if conditions_pagas:
-                    query_pagas += " AND " + " AND ".join(conditions_pagas)
-
-                query_pagas += (
-                    " ORDER BY dp.data_pagamento DESC, c.nome, dp.numero_parcela"
-                )
-
-                try:
-                    cursor.execute(query_pagas, params_pagas)
-                    duplicatas_pagas = cursor.fetchall()
-                    duplicatas.extend(
-                        (
-                            *duplicata[:4],
-                            float(de_centavos(duplicata[4])),
-                            float(de_centavos(duplicata[5])),
-                            *duplicata[6:12],
-                            float(de_centavos(duplicata[12]))
-                            if duplicata[12] is not None
-                            else None,
-                            *duplicata[13:],
-                        )
-                        for duplicata in duplicatas_pagas
-                    )
-                except Exception as e:
-                    logger.error(f"Erro ao buscar duplicatas pagas: {e}")
-
-            # Ordenar resultados finais
-            if duplicatas:
-                duplicatas = list(duplicatas)
-                duplicatas.sort(
-                    key=lambda x: (
-                        # Usar data de vencimento para abertas e data de pagamento para pagas
-                        datetime.strptime(
-                            x[7] if len(x) > 14 and x[7] else x[5], "%Y-%m-%d"
-                        ).date()
-                        if (len(x) > 14 and x[7]) or (len(x) <= 14 and x[5])
-                        else datetime.min.date(),
-                        x[9] if len(x) > 9 else "",  # nome do cliente
-                        x[3] if len(x) > 3 else 0,  # número da parcela
-                    )
-                )
-
-            # Criar nome do arquivo
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = os.path.join(
-                pasta_destino, f"relatorio_recebimentos_{timestamp}.pdf"
+            dados = buscar_dados_relatorio_recebimentos(
+                data_inicio_str, data_fim_str, status_filtro, cliente_busca or ""
             )
-
-            # Criar documento em landscape
-            doc = SimpleDocTemplate(
-                filename,
-                pagesize=landscape(A4),
-                rightMargin=10 * mm,
-                leftMargin=10 * mm,
-                topMargin=10 * mm,
-                bottomMargin=10 * mm,
+            nome = f"relatorio_recebimentos_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+            caminho = desenhar_relatorio_recebimentos(
+                dados, os.path.join(pasta_destino, nome), Empresa.buscar()
             )
-
-            styles = getSampleStyleSheet()
-
-            # Definir estilos (mantidos os mesmos)
-            estilo_empresa = ParagraphStyle(
-                "Empresa",
-                parent=styles["Heading1"],
-                fontSize=16,
-                spaceAfter=4,
-                alignment=TA_CENTER,
-                textColor=colors.black,
-            )
-
-            estilo_titulo = ParagraphStyle(
-                "Titulo",
-                parent=styles["Heading2"],
-                fontSize=14,
-                spaceAfter=8,
-                alignment=TA_CENTER,
-                textColor=colors.HexColor("#366092"),
-            )
-
-            estilo_filtro = ParagraphStyle(
-                "Filtro",
-                parent=styles["Normal"],
-                fontSize=10,
-                spaceAfter=4,
-                alignment=TA_CENTER,
-                textColor=colors.black,
-                fontName="Helvetica-Bold",
-            )
-
-            estilo_normal = ParagraphStyle(
-                "Normal",
-                parent=styles["Normal"],
-                fontSize=8,
-                spaceAfter=2,
-                alignment=TA_LEFT,
-            )
-
-            estilo_rodape = ParagraphStyle(
-                "Rodape",
-                parent=styles["Normal"],
-                fontSize=7,
-                spaceAfter=0,
-                alignment=TA_CENTER,
-                textColor=colors.grey,
-            )
-
-            elements = []
-
-            # Logo e informações da empresa (mantido o mesmo)
-            if empresa and empresa.logo:
-                try:
-                    logo_data = io.BytesIO(empresa.logo)
-                    img = PILImage.open(logo_data)
-                    img.thumbnail((60, 60))
-
-                    temp_logo = io.BytesIO()
-                    img.save(temp_logo, format="PNG")
-                    temp_logo.seek(0)
-
-                    logo = Image(temp_logo, width=40, height=40)
-                    logo.hAlign = "CENTER"
-                    elements.append(logo)
-                    elements.append(Spacer(1, 2 * mm))
-                except Exception as e:
-                    logger.error(f"Erro ao processar logo: {e}")
-
-            nome_empresa = (
-                empresa.nome.upper() if empresa and empresa.nome else "NOME DA EMPRESA"
-            )
-            elements.append(Paragraph(nome_empresa, estilo_empresa))
-
-            if empresa and empresa.cnpj:
-                elements.append(Paragraph(f"CNPJ: {empresa.cnpj}", estilo_normal))
-
-            info_contato = []
-            if empresa:
-                if empresa.endereco:
-                    info_contato.append(empresa.endereco)
-                if empresa.telefone:
-                    info_contato.append(f"Tel: {empresa.telefone}")
-                if empresa.email:
-                    info_contato.append(empresa.email)
-
-            if info_contato:
-                elements.append(Paragraph(" | ".join(info_contato), estilo_normal))
-
-            elements.append(Spacer(1, 4 * mm))
-
-            # Linha decorativa
-            elements.append(
-                Table(
-                    [[""]],
-                    colWidths=[270 * mm],
-                    style=[
-                        ("LINEABOVE", (0, 0), (-1, -1), 1, colors.HexColor("#366092")),
-                        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#366092")),
-                    ],
-                )
-            )
-
-            elements.append(Spacer(1, 4 * mm))
-
-            # Título do relatório
-            titulo_texto = "RELATÓRIO DE RECEBIMENTOS"
-            if status_filtro != "Todas":
-                titulo_texto += f" - {status_filtro.upper()}"
-            elements.append(Paragraph(titulo_texto, estilo_titulo))
-            elements.append(Spacer(1, 4 * mm))
-
-            # Filtros aplicados
-            filtros_texto = []
-            if status_filtro:
-                filtros_texto.append(f"Status: {status_filtro}")
-
-            if data_inicio_str and data_fim_str:
-                filtros_texto.append(f"Período: {data_inicio_str} a {data_fim_str}")
-            elif data_inicio_str:
-                filtros_texto.append(f"A partir de: {data_inicio_str}")
-            elif data_fim_str:
-                filtros_texto.append(f"Até: {data_fim_str}")
-
-            if cliente_id:
-                # Buscar nome do cliente
-                try:
-                    conn = obter_database().get_connection()
-                    cursor = conn.cursor()
-                    cursor.execute(
-                        "SELECT nome FROM clientes WHERE id = ?", (cliente_id,)
-                    )
-                    cliente = cursor.fetchone()
-                    if cliente:
-                        filtros_texto.append(f"Cliente: {cliente[0]}")
-                except Exception as e:
-                    logger.error(f"Erro ao buscar nome do cliente: {e}")
-
-            if filtros_texto:
-                elements.append(Paragraph(" | ".join(filtros_texto), estilo_filtro))
-
-            elements.append(Spacer(1, 6 * mm))
-
-            if not duplicatas:
-                elements.append(
-                    Paragraph(
-                        "Nenhuma duplicata encontrada com os filtros aplicados.",
-                        estilo_normal,
-                    )
-                )
-            else:
-                # Preparar dados da tabela
-                table_data = [
-                    [
-                        "ID",
-                        "Venda",
-                        "Cliente",
-                        "Parcela",
-                        "Valor R$",
-                        "Vencimento",
-                        "Pagamento",
-                        "Status",
-                        "Forma Pagto",
-                    ]
-                ]
-
-                total_abertas_centavos = 0
-                total_pagas_centavos = 0
-
-                for dup in duplicatas:
-                    # Verificar se é duplicata paga (tem mais campos)
-                    is_paga = len(dup) > 14
-
-                    if is_paga:
-                        # Duplicata paga
-                        valor = float(dup[5]) if dup[5] else 0  # valor_recebido
-                        status = "Pago"
-                        total_pagas_centavos += para_centavos(valor)
-                        forma_pagamento = dup[8] if dup[8] else "N/A"
-                        data_pagamento = dup[7]
-                        data_vencimento = dup[6]
-                        cliente_nome = dup[9]
-                    else:
-                        # Duplicata aberta
-                        valor = float(dup[4]) if dup[4] else 0  # valor_parcela
-                        status = "Aberto"
-                        total_abertas_centavos += para_centavos(valor)
-                        forma_pagamento = (
-                            dup[10] if len(dup) > 10 and dup[10] else "N/A"
-                        )
-                        data_pagamento = dup[6]
-                        data_vencimento = dup[5]
-                        cliente_nome = dup[8]
-
-                    table_data.append(
-                        [
-                            str(dup[0]),  # ID
-                            str(dup[1]),  # Venda ID
-                            (cliente_nome[:50] + "...")
-                            if cliente_nome and len(cliente_nome) > 50
-                            else (cliente_nome or "N/A"),
-                            str(dup[3]) if len(dup) > 3 else "N/A",  # Parcela
-                            formatar_moeda(valor),
-                            PrintRelatRecebimento._formatar_data(data_vencimento)
-                            if data_vencimento
-                            else "N/A",
-                            PrintRelatRecebimento._formatar_data(data_pagamento)
-                            if data_pagamento
-                            else "N/A",
-                            status,
-                            forma_pagamento,
-                        ]
-                    )
-
-                # Definir larguras das colunas
-                col_widths = [
-                    10 * mm,
-                    10 * mm,
-                    70 * mm,
-                    12 * mm,
-                    20 * mm,
-                    20 * mm,
-                    20 * mm,
-                    15 * mm,
-                    25 * mm,
-                ]
-
-                # Criar tabela
-                table = Table(table_data, colWidths=col_widths, repeatRows=1)
-
-                # Estilo da tabela
-                estilo_tabela = TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#366092")),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                        ("ALIGN", (0, 0), (-1, 0), "CENTER"),
-                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                        ("FONTSIZE", (0, 0), (-1, 0), 8),
-                        ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
-                        ("ALIGN", (0, 1), (0, -1), "CENTER"),  # ID
-                        ("ALIGN", (1, 1), (1, -1), "CENTER"),  # Venda
-                        ("ALIGN", (2, 1), (2, -1), "LEFT"),  # Cliente
-                        ("ALIGN", (3, 1), (3, -1), "CENTER"),  # Parcela
-                        ("ALIGN", (4, 1), (4, -1), "RIGHT"),  # Valor
-                        ("ALIGN", (5, 1), (6, -1), "CENTER"),  # Datas
-                        ("ALIGN", (7, 1), (7, -1), "CENTER"),  # Status
-                        ("ALIGN", (8, 1), (8, -1), "LEFT"),  # Forma Pagto
-                        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-                        ("FONTSIZE", (0, 1), (-1, -1), 7),
-                        ("TOPPADDING", (0, 1), (-1, -1), 2),
-                        ("BOTTOMPADDING", (0, 1), (-1, -1), 2),
-                        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-                        (
-                            "ROWBACKGROUNDS",
-                            (0, 1),
-                            (-1, -1),
-                            [colors.white, colors.HexColor("#F8F8F8")],
-                        ),
-                    ]
-                )
-
-                table.setStyle(estilo_tabela)
-                elements.append(table)
-
-                elements.append(Spacer(1, 4 * mm))
-
-                # Totais
-                totais_style = ParagraphStyle(
-                    "Totais",
-                    parent=estilo_normal,
-                    fontSize=9,
-                    spaceAfter=2,
-                    fontName="Helvetica-Bold",
-                )
-
-                elements.append(
-                    Paragraph(
-                        f"Total em Aberto: {formatar_moeda(float(de_centavos(total_abertas_centavos)))}",
-                        totais_style,
-                    )
-                )
-                elements.append(
-                    Paragraph(
-                        f"Total Recebido: {formatar_moeda(float(de_centavos(total_pagas_centavos)))}",
-                        totais_style,
-                    )
-                )
-                elements.append(
-                    Paragraph(
-                        f"Total Geral: {formatar_moeda(float(de_centavos(total_abertas_centavos + total_pagas_centavos)))}",
-                        totais_style,
-                    )
-                )
-                elements.append(
-                    Paragraph(
-                        f"Quantidade de Registros: {len(duplicatas)}", totais_style
-                    )
-                )
-
-            elements.append(Spacer(1, 8 * mm))
-
-            # Rodapé
-            elements.append(
-                Paragraph(
-                    f"Relatório gerado em: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}",
-                    estilo_rodape,
-                )
-            )
-
-            # Gerar PDF
-            doc.build(elements)
-            logger.info(f"Relatório de recebimentos gerado: {filename}")
-            return filename
-
-        except Exception as e:
+            logger.info(f"Relatório de recebimentos gerado: {caminho}")
+            return str(caminho)
+        except Exception:
             logger.exception("Erro ao gerar relatório de recebimentos")
-            raise ErroERP(f"Erro ao gerar relatório: {e!s}") from e
+            return None

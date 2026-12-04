@@ -6,7 +6,14 @@ import pytest
 from test_database_migrations import DatabaseEsquema3, remover_colunas_reais_em_memoria
 
 from mainerp.data import database_utils
+from mainerp.data.models import base_model
+from mainerp.data.models import cliente as cliente_model
+from mainerp.data.models import condicional as condicional_model
+from mainerp.data.models import devolucao as devolucao_model
+from mainerp.data.models import duplicata as duplicata_model
 from mainerp.data.models import empresa as empresa_model
+from mainerp.data.models import pedido as pedido_model
+from mainerp.data.models import vale_troca as vale_troca_model
 from mainerp.domain.utils.venda_utils import VendaUtils
 from mainerp.reports import (
     print_condicional,
@@ -22,17 +29,15 @@ from mainerp.reports import (
 @pytest.fixture
 def database(tmp_path, monkeypatch):
     database = DatabaseEsquema3(str(tmp_path / "money-reports.db"))
-    for module in (
-        print_condicional,
-        print_pedido,
-        print_relat_condicional,
-        print_relat_pedido,
-        print_relat_recebimento,
-        print_relat_venda,
-        print_venda,
-    ):
-        monkeypatch.setattr(module, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
+    monkeypatch.setattr(base_model, "obter_database", lambda: database)
     monkeypatch.setattr(empresa_model, "obter_database", lambda: database)
+    monkeypatch.setattr(cliente_model, "obter_database", lambda: database)
+    monkeypatch.setattr(pedido_model, "obter_database", lambda: database)
+    monkeypatch.setattr(condicional_model, "obter_database", lambda: database)
+    monkeypatch.setattr(duplicata_model, "obter_database", lambda: database)
+    monkeypatch.setattr(devolucao_model, "obter_database", lambda: database)
+    monkeypatch.setattr(vale_troca_model, "obter_database", lambda: database)
 
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
@@ -107,32 +112,36 @@ def database(tmp_path, monkeypatch):
 
 
 def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_path):
-    item_pedido = print_pedido.PrintPedido.buscar_itens_pedido(1)[0]
-    item_venda = print_venda.PrintVenda.buscar_itens_venda_detalhados(1)[0]
-    parcelas = print_venda.PrintVenda.buscar_parcelas_venda(1)
-    pedido = print_relat_pedido.PrintRelatPedido._buscar_pedidos_completos()[0]
-    venda = print_relat_venda.PrintRelatVenda._buscar_vendas_com_cliente()[0]
-    condicional = print_relat_condicional.PrintRelatCondicional
-    dados_condicional = condicional._buscar_condicionais_com_cliente()[0]
-    item_condicional = (
-        print_condicional.PrintCondicional.buscar_itens_condicional_detalhados(1)[0]
-    )
+    comprovante_pedido = print_pedido.buscar_dados_comprovante_pedido(1)
+    pedido = print_relat_pedido.buscar_dados_relatorio_pedidos(None, None).pedidos[0]
+    dados_condicional = print_relat_condicional.buscar_dados_relatorio_condicionais(
+        "01/03/2026", "01/03/2026"
+    ).condicionais[0]
+    comprovante_condicional = print_condicional.buscar_dados_comprovante_condicional(1)
 
-    assert item_pedido[7:9] == (3.21, 6.42)
-    assert item_venda[6] == 5.01
-    assert [parcela[1] for parcela in parcelas] == [5.01, 5.02]
-    assert pedido[4:6] == (8.64, 1.23)
-    assert pedido[8] == 0.45
-    assert venda[3] == 10.02
-    assert venda[7] == 0.34
-    assert dados_condicional[6] == 0.12
-    assert condicional._calcular_total_condicional(1) == 6.42
-    assert item_condicional[6] == 2.14
+    assert comprovante_pedido is not None
+    item_pedido = comprovante_pedido.itens[0]
+    assert (item_pedido.preco_centavos, item_pedido.subtotal_centavos) == (321, 642)
+    assert comprovante_pedido.total_centavos == 864
+    assert (pedido.total_centavos, pedido.frete_centavos) == (864, 123)
+    assert pedido.desconto_centavos == 45
+    assert dados_condicional.itens == 1
+    assert dados_condicional.total_centavos == 630  # 3 x 2,14 - 0,12
+    assert comprovante_condicional is not None
+    assert comprovante_condicional.itens[0].preco_centavos == 214
+    assert comprovante_condicional.total_centavos == 630  # com o desconto
+
+    recebimentos = print_relat_recebimento.buscar_dados_relatorio_recebimentos(
+        None, None, "Todas", hoje=date(2026, 4, 1)
+    )
+    assert [p.valor_centavos for p in recebimentos.parcelas] == [501, 501]
+    assert (recebimentos.aberto_centavos, recebimentos.recebido_centavos) == (501, 502)
+    assert [p.parcela for p in recebimentos.parcelas] == ["1/2", "2/2"]
 
     arquivo = print_relat_recebimento.PrintRelatRecebimento.gerar_relatorio(
         None, None, "Todas", pasta_destino=str(tmp_path)
     )
-    assert Path(arquivo).exists()
+    assert arquivo is not None and Path(arquivo).exists()
 
 
 @pytest.mark.parametrize("sem_real", [False, True], ids=["esquema-3", "esquema-4"])
@@ -152,6 +161,11 @@ def test_listagem_filtros_e_pdfs_de_venda(database, monkeypatch, tmp_path, sem_r
         )
 
     monkeypatch.setattr(database_utils, "obter_database", lambda: database)
+    # Esquema 3 não tem vale-troca nem devoluções; o comprovante só lê os centavos.
+    monkeypatch.setattr(
+        vale_troca_model.ValeTroca, "pago_ao_registrar_venda", lambda _: 0
+    )
+    monkeypatch.setattr(devolucao_model.Devolucao, "listar_da_venda", lambda _: [])
     conexao = (
         closing(remover_colunas_reais_em_memoria(database.get_connection()))
         if sem_real
@@ -182,14 +196,16 @@ def test_listagem_filtros_e_pdfs_de_venda(database, monkeypatch, tmp_path, sem_r
                 "Cliente",
             )
         ]
+        comprovante = print_venda.buscar_dados_comprovante_venda(1)
+        assert comprovante is not None
+        assert comprovante.itens[0].preco_centavos == 501
+        assert comprovante.total_centavos == 946  # 2 x 5,01 - 0,56
         relatorio = print_relat_venda.PrintRelatVenda
-        assert relatorio._buscar_vendas_com_cliente()[-1][3:8] == (
-            12.34,
-            "Pix",
-            "concluida",
-            1,
-            0.56,
+        dados = print_relat_venda.buscar_dados_relatorio_vendas(hoje_br, hoje_br, 1)
+        assert dados.vendas == (
+            print_relat_venda.LinhaVenda(1, hoje_br, "Cliente", "Pix", 1, 56, 1234),
         )
+        assert dados.cliente == "Cliente"
         pdfs = (
             relatorio.gerar_relatorio_por_periodo(
                 hoje_br, hoje_br, 1, "concluida", "Pix", str(tmp_path)

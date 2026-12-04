@@ -10,8 +10,9 @@ from __future__ import annotations
 import functools
 import io
 import logging
+import re
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -101,6 +102,39 @@ def moeda_centavos(centavos: int) -> str:
 def moeda(valor: Decimal | float | int | str | None) -> str:
     """Formata um valor em reais (Decimal, float ou texto numérico)."""
     return moeda_centavos(para_centavos(valor))
+
+
+def nome_para_arquivo(nome: str) -> str:
+    """Trecho de nome de arquivo: sem caracteres inválidos, espaços como "_", até 50."""
+    nome_limpo = re.sub(r'[<>:"/\\|?*]', "", nome)
+    return re.sub(r"\s+", "_", nome_limpo.strip())[:50]
+
+
+def data_br(valor: object) -> str:
+    """Data no formato dd/mm/aaaa a partir de date, datetime ou texto ISO.
+
+    Texto em outro formato volta como veio; ``None`` vira texto vazio.
+    """
+    if valor is None:
+        return ""
+    if isinstance(valor, date | datetime):
+        return valor.strftime("%d/%m/%Y")
+    texto = str(valor).strip()
+    try:
+        return datetime.strptime(texto[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+    except ValueError:
+        return texto
+
+
+def descrever_periodo(data_inicio: str | None, data_fim: str | None) -> str:
+    """Período de um filtro de datas (dd/mm/aaaa); datas vazias deixam o período aberto."""
+    if data_inicio and data_fim:
+        return f"{data_inicio} a {data_fim}"
+    if data_inicio:
+        return f"A partir de {data_inicio}"
+    if data_fim:
+        return f"Até {data_fim}"
+    return "Todos"
 
 
 def _texto(valor: object) -> str:
@@ -402,6 +436,21 @@ class ModeloPdf:
             )
         )
         return self._secao(titulo, caixa)
+
+    def assinatura(self, rotulo: str) -> list[Flowable]:
+        """Linha de assinatura centralizada, com o rótulo embaixo."""
+        largura = 80 * mm
+        linha = Table(
+            [[""], [Paragraph(_texto(rotulo), self._celula_centro)]],
+            colWidths=[largura],
+            rowHeights=[14 * mm, None],
+        )
+        linha.setStyle(
+            self._estilo(
+                [("LINEBELOW", (0, 0), (0, 0), ESPESSURA_CONTORNO, COR_CONTORNO)]
+            )
+        )
+        return [KeepTogether([Spacer(1, 4 * mm), linha])]
 
     # Página ---------------------------------------------------------------------------
 

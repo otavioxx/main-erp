@@ -106,14 +106,16 @@ class DatabaseUtils:
             return False
 
     @staticmethod
-    def buscar_itens_pedido(pedido_id):
-        """
-        Busca todos os itens de um pedido específico
+    def buscar_itens_pedido(pedido_id) -> list[tuple]:
+        """Itens do pedido, por nome do produto.
+
+        Cada linha: id, produto, nome, quantidade, valor de compra e subtotal (em
+        reais), cor, tamanho e referência.
         """
         query = """
             SELECT pi.id, pi.produto_id, p.nome as produto_nome, pi.quantidade,
                    pi.preco_custo_centavos as preco_unitario_centavos,
-                   pi.subtotal_centavos
+                   pi.subtotal_centavos, p.cor, p.tamanho, p.referencia
             FROM itens_pedido pi
             INNER JOIN produtos p ON pi.produto_id = p.id
             WHERE pi.pedido_id = ?
@@ -126,6 +128,7 @@ class DatabaseUtils:
                     *item[:4],
                     float(de_centavos(item[4])),
                     float(de_centavos(item[5])),
+                    *item[6:],
                 )
                 for item in cursor.fetchall()
             ]

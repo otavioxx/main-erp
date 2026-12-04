@@ -582,8 +582,10 @@ def test_pagamento_coberto_pelo_vale_usa_forma_vale_troca(monkeypatch):
     dialogo.deleteLater()
 
 
-def test_comprovante_com_ressarcimento_em_vale_e_pix(banco, tmp_path, monkeypatch):
+def test_comprovante_com_ressarcimento_em_vale_e_pix(banco, tmp_path, monkeypatch, app):
     from types import SimpleNamespace
+
+    from PyQt6.QtPdf import QPdfDocument
 
     from mainerp.reports import print_devolucao
 
@@ -595,25 +597,18 @@ def test_comprovante_com_ressarcimento_em_vale_e_pix(banco, tmp_path, monkeypatc
         "buscar",
         staticmethod(lambda: SimpleNamespace(nome="Loja", cnpj="", logo=None)),
     )
-    tabelas = []
-    criar_tabela = print_devolucao.Table
-
-    def registrar_tabela(dados, *args, **kwargs):
-        tabelas.append(dados)
-        return criar_tabela(dados, *args, **kwargs)
-
-    monkeypatch.setattr(print_devolucao, "Table", registrar_tabela)
 
     arquivo = print_devolucao.PrintDevolucao.gerar_comprovante(
         devolucao_id, str(tmp_path / "relatorios")
     )
 
-    with open(arquivo, "rb") as pdf:
-        assert pdf.read().startswith(b"%PDF")
-    linhas = [linha for dados in tabelas for linha in dados]
-    assert ["Forma de ressarcimento", "Vale-troca + Pix"] in linhas
-    assert ["Em vale-troca", "R$ 30,00"] in linhas
-    assert ["Em Pix", "R$ 70,00"] in linhas
+    documento = QPdfDocument(None)
+    assert documento.load(arquivo) == QPdfDocument.Error.None_
+    texto = documento.getAllText(0).text()
+    documento.close()
+    assert "Forma de ressarcimento Vale-troca + Pix" in texto
+    assert "Em vale-troca R$ 30,00" in texto
+    assert "Em Pix R$ 70,00" in texto
 
 
 def test_vales_em_aberto_lista_so_os_com_saldo_do_mais_antigo(banco):

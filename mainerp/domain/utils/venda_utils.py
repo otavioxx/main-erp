@@ -332,7 +332,7 @@ class VendaRepository:
             SELECT iv.id, iv.venda_id, iv.produto_id, iv.quantidade,
                    iv.preco_unitario_centavos, iv.desconto_centavos,
                    p.nome as produto_nome,
-                   p.codigo_barras, p.referencia, p.cor, p.tamanho
+                   p.referencia, p.cor, p.tamanho
             FROM itens_venda iv
             JOIN produtos p ON iv.produto_id = p.id
             WHERE iv.venda_id = ?
