@@ -14,7 +14,7 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 | 2 | Comprovante de pedido | `print_pedido` | Pedidos › Imprimir (Ctrl+P) | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; Observações; Totais (produtos, desconto, frete e total) |
 | 3 | Comprovante de condicional | `print_condicional` | Condicionais › Imprimir (Ctrl+P) | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; Observações; Totais (peças, subtotal, desconto e total) |
 | 4 | Comprovante de devolução | `print_devolucao` | Devoluções › Imprimir (Ctrl+P) e Vendas, logo após registrar a devolução | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; parcelas ajustadas; Ressarcimento (devolvido, abatido, forma, vale e ressarcido); linha de assinatura |
-| 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato | 60×60 | Valor recebido |
+| 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato, no padrão (C3) | Proporcional | Valores (parcela, recebido e saldo em aberto da venda) |
 | 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 retrato, no padrão (C3) | Proporcional | Linha de total, seção Totais e Observações |
 | 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
@@ -69,8 +69,11 @@ Migrados: relatórios de vendas (`print_relat_venda`), de pedidos (`print_relat_
 condicionais (`print_relat_condicional`), de recebimentos (`print_relat_recebimento`) e de
 produtos (`print_produto`, em paisagem: dez colunas com nome e fornecedor longos) e o
 comprovante de venda (`print_venda`), o de pedido (`print_pedido`), o de condicional
-(`print_condicional`) e o de devolução (`print_devolucao`, que continua lançando `ErroERP`
-em caso de falha, como as telas esperam). O de venda mostra a venda como foi registrada: as
+(`print_condicional`), o de devolução (`print_devolucao`, que continua lançando `ErroERP`
+em caso de falha, como as telas esperam) e o de recebimento
+(`print_comprovante_recebimento`, também com `ErroERP`; o número é o do registro em
+`duplicatas_pagas` e o valor recebido é o informado, mesmo quando o excedente quita outras
+parcelas). O de venda mostra a venda como foi registrada: as
 parcelas são refeitas pela regra de `Duplicata.criar_parcelas` a partir do valor financiado
 (recebimentos parciais e devoluções mudam os valores guardados depois), com os vencimentos
 guardados, e as devoluções aparecem com os valores da própria devolução.
@@ -153,6 +156,9 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
    dia geram o mesmo nome; a segunda sobrescreve a primeira ou falha se o PDF estiver aberto.
    (Venda e condicional corrigidas na migração, com aprovação: o nome leva o número.)
 5. **Comprovante de recebimento:** não há reimpressão; só é gerado no momento do recebimento.
+   (Migrado sem reimpressão. O comprovante já é montado a partir do pagamento registrado,
+   mas o saldo em aberto é o do momento da emissão: uma reimpressão futura precisa decidir
+   como mostrá-lo.)
 6. **Falha de geração** (corrigido com o visualizador): vários módulos devolvem `None`,
    e a tela mostrava "Arquivo salvo em: None"; `mostrar_pdf` passou a explicar a falha.
 7. **Textos e colunas:** a venda repete "TOTAL DA VENDA" e "TOTAL A PAGAR" e mostra

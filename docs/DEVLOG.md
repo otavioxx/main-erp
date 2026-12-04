@@ -2,6 +2,15 @@
 
 ## 2026-12-03
 
+### Comprovante de recebimento no padrão novo (Fase C3)
+
+- `print_comprovante_recebimento.py` no formato dos demais: `buscar_dados_comprovante_recebimento(pagamento_id, recebido_centavos=None)` (`DadosComprovanteRecebimento`), `desenhar_comprovante_recebimento` e a fachada `PrintComprovanteRecebimento.gerar_comprovante(pagamento_id, recebido_centavos, pasta_destino)`, que continua lançando `ErroERP` (a tela mostra a mensagem). Nome do arquivo mantido (`comprovante_recebimento_<número>_<hora>.pdf`).
+- Decisões aprovadas: o número do comprovante é o id do registro em `duplicatas_pagas` (antes era o id da parcela em aberto, apagada no recebimento); os valores mostram a parcela, o recebido e o saldo em aberto da venda após o pagamento; reimpressão fica para outra tarefa.
+- `Duplicata._registrar_pagamento` devolve o id do registro e `Duplicata.marcar_como_paga` devolve o id do pagamento desta parcela (antes `True`; a tela e os testes só testavam se era verdadeiro). `Duplicata.dados_pagamento(id)` reúne em centavos os dados do comprovante, com o saldo em aberto da venda; substitui `buscar_dados_cliente_venda`, removida por ficar sem uso.
+- O valor recebido vem da tela: quando o excedente quita outras parcelas, ele é registrado nelas e o registro desta parcela fica só com o restante; o comprovante mostra o valor informado, como antes. Sem esse valor, usa o registrado.
+- A tela (`recebimento_view_actions`) deixou de montar o dicionário de dados: `_processar_recebimento_com_retorno` devolve o número do pagamento e `_imprimir_comprovante_direto` recebe esse número e o valor em centavos.
+- Validação: no banco fictício (cópia), recebimentos normal, com excedente (quitando a parcela seguinte) e parcial geram PDFs com os mesmos dados do comprovante antigo (cliente, venda, parcela, valor recebido, datas e forma) e o saldo igual a `saldo_devedor_venda`. `test_comprovante_recebimento.py` (6 testes, inclusive o fluxo da tela); `test_view_data_models.py` passou a conferir `dados_pagamento`.
+
 ### Comprovante de devolução no padrão novo (Fase C3)
 
 - `print_devolucao.py` no formato dos demais: `buscar_dados_comprovante_devolucao` (`DadosComprovanteDevolucao`, a partir de `Devolucao.dados_comprovante`, que já reunia os dados registrados), `desenhar_comprovante_devolucao` e a fachada `PrintDevolucao.gerar_comprovante`. Mantido o contrato próprio da fachada: falhas sobem como `ErroERP` (as telas Devoluções e Vendas mostram a mensagem, como "Devolução não encontrada."), em vez de devolver `None`; mantido também o nome do arquivo (`comprovante_devolucao_<id>_<hora>.pdf`).
