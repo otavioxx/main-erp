@@ -153,6 +153,20 @@ class ValeTroca:
             return cursor.fetchall()
 
     @staticmethod
+    def pago_ao_registrar_venda(venda_id) -> int:
+        """Valor, em centavos, pago com vale-troca quando a venda foi registrada.
+
+        Diferente de ``valor_usado_na_venda``, não desconta o estorno do cancelamento.
+        """
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                "SELECT COALESCE(-SUM(valor_centavos), 0) FROM movimentos_vale "
+                "WHERE venda_id = ? AND tipo = 'uso'",
+                (venda_id,),
+            )
+            return cursor.fetchone()[0]
+
+    @staticmethod
     def saldo_cliente(cliente_id) -> int:
         """Soma, em centavos, o saldo de todos os vales-troca do cliente."""
         with obter_database().transacao() as cursor:

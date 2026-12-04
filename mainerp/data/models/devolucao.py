@@ -225,6 +225,32 @@ class Devolucao:
             return cursor.fetchall()
 
     @staticmethod
+    def listar_da_venda(venda_id) -> list[tuple]:
+        """Devoluções da venda, da mais antiga, como foram registradas.
+
+        Cada linha: id, data, valor devolvido, abatido nas parcelas e ressarcido
+        (centavos) e forma do ressarcimento (``None`` sem ressarcimento), como em
+        ``listar``.
+        """
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                f"""
+                SELECT d.id, d.data_devolucao, d.valor_total_centavos,
+                       d.valor_abatido_centavos, d.valor_ressarcido_centavos,
+                       CASE WHEN vt.id IS NOT NULL
+                                 AND d.forma_ressarcimento <> '{FORMA_VALE}'
+                            THEN '{FORMA_VALE} + ' || d.forma_ressarcimento
+                            ELSE d.forma_ressarcimento END
+                FROM devolucoes d
+                LEFT JOIN vales_troca vt ON vt.devolucao_id = d.id
+                WHERE d.venda_id = ?
+                ORDER BY d.data_devolucao, d.id
+                """,
+                (venda_id,),
+            )
+            return cursor.fetchall()
+
+    @staticmethod
     def dados_comprovante(devolucao_id) -> dict[str, Any]:
         """Reúne os dados do comprovante de uma devolução."""
         with obter_database().transacao() as cursor:

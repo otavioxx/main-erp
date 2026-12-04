@@ -8,9 +8,11 @@ from test_database_migrations import DatabaseEsquema3, remover_colunas_reais_em_
 from mainerp.data import database_utils
 from mainerp.data.models import cliente as cliente_model
 from mainerp.data.models import condicional as condicional_model
+from mainerp.data.models import devolucao as devolucao_model
 from mainerp.data.models import duplicata as duplicata_model
 from mainerp.data.models import empresa as empresa_model
 from mainerp.data.models import pedido as pedido_model
+from mainerp.data.models import vale_troca as vale_troca_model
 from mainerp.domain.utils.venda_utils import VendaUtils
 from mainerp.reports import (
     print_condicional,
@@ -29,7 +31,6 @@ def database(tmp_path, monkeypatch):
     for module in (
         print_condicional,
         print_pedido,
-        print_venda,
     ):
         monkeypatch.setattr(module, "obter_database", lambda: database)
     monkeypatch.setattr(empresa_model, "obter_database", lambda: database)
@@ -37,6 +38,8 @@ def database(tmp_path, monkeypatch):
     monkeypatch.setattr(pedido_model, "obter_database", lambda: database)
     monkeypatch.setattr(condicional_model, "obter_database", lambda: database)
     monkeypatch.setattr(duplicata_model, "obter_database", lambda: database)
+    monkeypatch.setattr(devolucao_model, "obter_database", lambda: database)
+    monkeypatch.setattr(vale_troca_model, "obter_database", lambda: database)
 
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
@@ -112,8 +115,6 @@ def database(tmp_path, monkeypatch):
 
 def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_path):
     item_pedido = print_pedido.PrintPedido.buscar_itens_pedido(1)[0]
-    item_venda = print_venda.PrintVenda.buscar_itens_venda_detalhados(1)[0]
-    parcelas = print_venda.PrintVenda.buscar_parcelas_venda(1)
     pedido = print_relat_pedido.buscar_dados_relatorio_pedidos(None, None).pedidos[0]
     dados_condicional = print_relat_condicional.buscar_dados_relatorio_condicionais(
         "01/03/2026", "01/03/2026"
@@ -123,8 +124,6 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
     )
 
     assert item_pedido[7:9] == (3.21, 6.42)
-    assert item_venda[6] == 5.01
-    assert [parcela[1] for parcela in parcelas] == [5.01, 5.02]
     assert (pedido.total_centavos, pedido.frete_centavos) == (864, 123)
     assert pedido.desconto_centavos == 45
     assert dados_condicional.itens == 1
@@ -161,6 +160,11 @@ def test_listagem_filtros_e_pdfs_de_venda(database, monkeypatch, tmp_path, sem_r
         )
 
     monkeypatch.setattr(database_utils, "obter_database", lambda: database)
+    # Esquema 3 não tem vale-troca nem devoluções; o comprovante só lê os centavos.
+    monkeypatch.setattr(
+        vale_troca_model.ValeTroca, "pago_ao_registrar_venda", lambda _: 0
+    )
+    monkeypatch.setattr(devolucao_model.Devolucao, "listar_da_venda", lambda _: [])
     conexao = (
         closing(remover_colunas_reais_em_memoria(database.get_connection()))
         if sem_real
@@ -191,6 +195,10 @@ def test_listagem_filtros_e_pdfs_de_venda(database, monkeypatch, tmp_path, sem_r
                 "Cliente",
             )
         ]
+        comprovante = print_venda.buscar_dados_comprovante_venda(1)
+        assert comprovante is not None
+        assert comprovante.itens[0].preco_centavos == 501
+        assert comprovante.total_centavos == 946  # 2 x 5,01 - 0,56
         relatorio = print_relat_venda.PrintRelatVenda
         dados = print_relat_venda.buscar_dados_relatorio_vendas(hoje_br, hoje_br, 1)
         assert dados.vendas == (

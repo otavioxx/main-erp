@@ -8,6 +8,9 @@ from mainerp.data.money import de_centavos, para_centavos
 
 logger = logging.getLogger(__name__)
 
+# Intervalo entre os vencimentos das parcelas criadas na venda.
+PRAZO_ENTRE_PARCELAS = timedelta(days=30)
+
 
 def _converter_valores_duplicatas(linhas, aberta):
     if aberta:
@@ -127,19 +130,15 @@ class Duplicata:
         venda_id, cliente_id, valor_financiado, parcelas, data_primeiro_vencimento
     ):
         """Cria parcelas em centavos baseadas no valor financiado."""
-        valor_financiado_centavos = para_centavos(valor_financiado)
-        valor_base_centavos = valor_financiado_centavos // parcelas
+        valores = Duplicata.dividir_em_parcelas(
+            para_centavos(valor_financiado), parcelas
+        )
         duplicatas = []
 
         with obter_database().transacao() as cursor:
-            for i in range(parcelas):
-                valor_parcela_centavos = (
-                    valor_financiado_centavos - valor_base_centavos * (parcelas - 1)
-                    if i == parcelas - 1
-                    else valor_base_centavos
-                )
+            for i, valor_parcela_centavos in enumerate(valores):
                 valor_parcela = float(de_centavos(valor_parcela_centavos))
-                data_vencimento = data_primeiro_vencimento + timedelta(days=30 * i)
+                data_vencimento = data_primeiro_vencimento + PRAZO_ENTRE_PARCELAS * i
 
                 cursor.execute(
                     """
@@ -187,6 +186,36 @@ class Duplicata:
                 (*row[:4], float(de_centavos(row[4])), *row[5:])
                 for row in cursor.fetchall()
             ]
+
+    @staticmethod
+    def dividir_em_parcelas(valor_centavos: int, parcelas: int) -> list[int]:
+        """Valores das parcelas criadas na venda: iguais, com o resto na última."""
+        base = valor_centavos // parcelas
+        return [base] * (parcelas - 1) + [valor_centavos - base * (parcelas - 1)]
+
+    @staticmethod
+    def vencimentos_por_parcela(venda_id) -> dict[int, str]:
+        """Vencimento (data ISO) de cada número de parcela da venda, aberta ou paga.
+
+        Recebimentos e devoluções não mudam os vencimentos; vale o primeiro
+        encontrado para cada número.
+        """
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                SELECT numero_parcela, MIN(data_vencimento) FROM (
+                    SELECT numero_parcela, data_vencimento
+                    FROM duplicatas WHERE venda_id = ?
+                    UNION ALL
+                    SELECT numero_parcela, data_vencimento
+                    FROM duplicatas_pagas WHERE venda_id = ?
+                )
+                WHERE data_vencimento IS NOT NULL
+                GROUP BY numero_parcela
+                """,
+                (venda_id, venda_id),
+            )
+            return {numero: str(data)[:10] for numero, data in cursor.fetchall()}
 
     @staticmethod
     def buscar_todas_com_cliente():
