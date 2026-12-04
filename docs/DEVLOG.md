@@ -1,5 +1,14 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-04
+
+### Zoom do visualizador com Ctrl + roda
+
+- Problema (Qt 6.12): o Ctrl + roda do `QPdfView` só muda `zoomFactor` em passos de 0,2, sem trocar o modo; em `FitToWidth`/`FitInView` o fator é ignorado, então nada acontecia até um botão passar para `Custom`. O seletor de zoom também não era avisado.
+- `VisualizadorPdf` instala um filtro de eventos no viewport e trata o Ctrl + roda com `passo_zoom` (os mesmos zooms fixos dos botões e de Ctrl++/Ctrl+-), consumindo o evento. Deltas de touchpad são somados até um "dente" (120). A roda sem Ctrl continua rolando o documento.
+- `_zoom_atual()`: nos modos de ajuste, calcula o zoom efetivo como o QPdfView (largura útil do viewport sem `documentMargins`, dividida pela largura da primeira página em pontos × `logicalDpiY/72`; em `FitInView`, o menor entre largura e altura). Antes, os botões partiam de `zoomFactor` = 1,0 nesses modos. Conferido: o fator calculado, em `Custom`, ocupa a mesma área do modo de ajuste (retrato e paisagem com duas páginas).
+- Testes em `test_visualizador_pdf.py`: Ctrl + roda a partir de "Página inteira" (falham no código anterior), roda sem Ctrl, acúmulo do touchpad e o zoom efetivo nos dois modos de ajuste.
+
 ## 2026-12-03
 
 ### Preparação da release 0.15.0

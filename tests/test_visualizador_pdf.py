@@ -4,8 +4,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QPoint, QPointF, Qt
+from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtPdf import QPdfDocument
+from PyQt6.QtPdfWidgets import QPdfView
 from PyQt6.QtPrintSupport import QPrinter
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
@@ -115,6 +117,90 @@ def test_passo_de_zoom_respeita_os_limites(visualizador: VisualizadorPdf) -> Non
     for _ in range(10):
         visualizador.passo_zoom(1)
     assert visualizador.view.zoomFactor() == pytest.approx(3.0)
+
+
+def _rodar(
+    visualizador: VisualizadorPdf,
+    delta: int,
+    teclas: Qt.KeyboardModifier = Qt.KeyboardModifier.ControlModifier,
+) -> None:
+    viewport = visualizador.view.viewport()
+    assert viewport is not None
+    posicao = QPointF(100, 100)
+    evento = QWheelEvent(
+        posicao,
+        QPointF(viewport.mapToGlobal(posicao.toPoint())),
+        QPoint(),
+        QPoint(0, delta),
+        Qt.MouseButton.NoButton,
+        teclas,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(viewport, evento)
+
+
+def _extensao(visualizador: VisualizadorPdf) -> tuple[int, int]:
+    view = visualizador.view
+    horizontal, vertical = view.horizontalScrollBar(), view.verticalScrollBar()
+    viewport = view.viewport()
+    assert horizontal is not None and vertical is not None and viewport is not None
+    return (
+        horizontal.maximum() + viewport.width(),
+        vertical.maximum() + viewport.height(),
+    )
+
+
+def test_ctrl_roda_aplica_zoom_e_atualiza_o_seletor(
+    visualizador: VisualizadorPdf,
+) -> None:
+    """Antes, no modo de ajuste, o Ctrl+roda não fazia efeito e o seletor não mudava."""
+    assert visualizador.combo_zoom.currentIndex() == INDICE_PAGINA
+    inicial = visualizador._zoom_atual()
+
+    _rodar(visualizador, 120)
+
+    esperado = min(z for z in visualizador_pdf.ZOOMS if z > inicial + 0.01)
+    assert visualizador.view.zoomMode() == QPdfView.ZoomMode.Custom
+    assert visualizador.view.zoomFactor() == pytest.approx(esperado)
+    assert visualizador.combo_zoom.currentText() == f"{int(esperado * 100)}%"
+
+    _rodar(visualizador, -120)
+    menor = max(z for z in visualizador_pdf.ZOOMS if z < esperado - 0.01)
+    assert visualizador.combo_zoom.currentText() == f"{int(menor * 100)}%"
+
+
+def test_roda_sem_ctrl_nao_muda_o_zoom_e_touchpad_acumula(
+    visualizador: VisualizadorPdf,
+) -> None:
+    _rodar(visualizador, -120, Qt.KeyboardModifier.NoModifier)
+    assert visualizador.combo_zoom.currentIndex() == INDICE_PAGINA
+
+    visualizador._escolher_zoom(4)  # 100%
+    _rodar(visualizador, 60)
+    assert visualizador.combo_zoom.currentText() == "100%"
+    _rodar(visualizador, 60)
+    assert visualizador.combo_zoom.currentText() == "125%"
+
+
+@pytest.mark.parametrize("indice", [INDICE_LARGURA, INDICE_PAGINA])
+def test_zoom_atual_nos_modos_de_ajuste(
+    visualizador: VisualizadorPdf, indice: int
+) -> None:
+    """O passo parte do zoom que aparece na tela: o mesmo fator, em modo
+    personalizado, ocupa o mesmo espaço que o modo de ajuste."""
+    visualizador._escolher_zoom(indice)
+    QApplication.processEvents()
+    ajuste = _extensao(visualizador)
+    fator = visualizador._zoom_atual()
+
+    visualizador.view.setZoomMode(QPdfView.ZoomMode.Custom)
+    visualizador.view.setZoomFactor(fator)
+    QApplication.processEvents()
+
+    largura, altura = _extensao(visualizador)
+    assert largura == pytest.approx(ajuste[0], abs=2)
+    assert altura == pytest.approx(ajuste[1], abs=2)
 
 
 def test_busca_conta_resultados_e_avanca(visualizador: VisualizadorPdf) -> None:
