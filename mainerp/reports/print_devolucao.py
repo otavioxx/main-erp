@@ -1,299 +1,219 @@
-"""Comprovante de devolução em PDF."""
+"""Comprovante de devolução.
 
-import io
+Dados e desenho ficam separados: ``buscar_dados_comprovante_devolucao`` reúne os dados
+registrados na devolução (em centavos); ``desenhar_comprovante_devolucao`` só monta o
+PDF no padrão de ``padrao_pdf``.
+"""
+
 import logging
 import os
+from dataclasses import dataclass
 from datetime import datetime
-from xml.sax.saxutils import escape
+from pathlib import Path
 
-from PIL import Image as PILImage
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import (
-    Image,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.models.empresa import Empresa
-from mainerp.data.money import de_centavos
-from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
+from mainerp.data.models.vale_troca import FORMA_VALE
+from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda_centavos
 
 logger = logging.getLogger(__name__)
 
-AZUL = colors.HexColor("#366092")
-CINZA_CLARO = colors.HexColor("#F8F8F8")
+NAO_INFORMADO = "Não informado"
+AVISO_VALE = (
+    "Vale-troca de uso exclusivo do titular, sem validade, para compras na loja. "
+    "Pode ser usado em partes e não é convertido em dinheiro."
+)
 
 
-def _moeda(centavos) -> str:
-    return formatar_moeda(float(de_centavos(centavos or 0)))
+@dataclass(frozen=True)
+class ItemDevolvido:
+    descricao: str
+    quantidade: int
+    valor_centavos: int
 
 
-def _data(valor) -> str:
-    return formatar_data(str(valor or "")[:10], "%Y-%m-%d", "%d/%m/%Y")
+@dataclass(frozen=True)
+class ParcelaAjustada:
+    numero: int
+    anterior_centavos: int
+    novo_centavos: int
+
+
+@dataclass(frozen=True)
+class DadosComprovanteDevolucao:
+    numero: int
+    data: str
+    venda: int
+    data_venda: str
+    cliente: str
+    cpf_cnpj: str
+    itens: tuple[ItemDevolvido, ...]
+    valor_centavos: int
+    abatido_centavos: int
+    ressarcido_centavos: int
+    forma: str
+    vale: int | None
+    vale_centavos: int
+    parcelas: tuple[ParcelaAjustada, ...]
+    observacao: str
+
+    @property
+    def quantidade(self) -> int:
+        return sum(item.quantidade for item in self.itens)
+
+
+def buscar_dados_comprovante_devolucao(devolucao_id: int) -> DadosComprovanteDevolucao:
+    """Dados da devolução como foi registrada; ``ErroERP`` se ela não existe."""
+    dados = Devolucao.dados_comprovante(devolucao_id)
+    return DadosComprovanteDevolucao(
+        numero=dados["id"],
+        data=data_br(dados["data_devolucao"]),
+        venda=dados["venda_id"],
+        data_venda=data_br(dados["data_venda"]) if dados["data_venda"] else "",
+        cliente=dados["cliente_nome"] or NAO_INFORMADO,
+        cpf_cnpj=dados["cpf_cnpj"] or NAO_INFORMADO,
+        itens=tuple(
+            ItemDevolvido(nome or "", int(quantidade or 0), valor or 0)
+            for nome, quantidade, valor in dados["itens"]
+        ),
+        valor_centavos=dados["valor_total_centavos"] or 0,
+        abatido_centavos=dados["valor_abatido_centavos"] or 0,
+        ressarcido_centavos=dados["valor_ressarcido_centavos"] or 0,
+        forma=dados["forma_ressarcimento"] or "",
+        vale=dados["vale_id"],
+        vale_centavos=dados["valor_vale_centavos"] or 0,
+        parcelas=tuple(
+            ParcelaAjustada(numero, anterior or 0, novo or 0)
+            for numero, anterior, novo in dados["parcelas"]
+        ),
+        observacao=(dados["observacao"] or "").strip(),
+    )
+
+
+def _ressarcimento(dados: DadosComprovanteDevolucao) -> list[tuple[str, str]]:
+    """Valores da devolução; com vale e outra forma, mostra as duas partes."""
+    forma = dados.forma or "-"
+    em_duas_formas = bool(dados.vale) and dados.forma not in ("", FORMA_VALE)
+    if em_duas_formas:
+        forma = f"{FORMA_VALE} + {dados.forma}"
+    pares = [
+        ("Valor devolvido", moeda_centavos(dados.valor_centavos)),
+        ("Abatido nas parcelas", moeda_centavos(dados.abatido_centavos)),
+        ("Forma de ressarcimento", forma),
+    ]
+    if dados.vale:
+        pares.append(("Vale-troca", f"Nº {dados.vale}"))
+    if em_duas_formas:
+        pares += [
+            ("Em vale-troca", moeda_centavos(dados.vale_centavos)),
+            (
+                f"Em {dados.forma}",
+                moeda_centavos(dados.ressarcido_centavos - dados.vale_centavos),
+            ),
+        ]
+    pares.append(("Valor ressarcido", moeda_centavos(dados.ressarcido_centavos)))
+    return pares
+
+
+def desenhar_comprovante_devolucao(
+    dados: DadosComprovanteDevolucao,
+    destino: str | Path,
+    empresa: object = None,
+    emitido_em: datetime | None = None,
+) -> Path:
+    """Gera o PDF do comprovante a partir dos dados já reunidos."""
+    modelo = ModeloPdf(
+        "Comprovante de devolução",
+        f"Nº {dados.numero}",
+        empresa=empresa,
+        emitido_em=emitido_em,
+    )
+    secoes = [
+        modelo.campos(
+            "Dados da devolução",
+            [
+                ("Cliente", dados.cliente),
+                ("CPF/CNPJ", dados.cpf_cnpj),
+                ("Data da devolução", dados.data),
+                ("Venda", f"Nº {dados.venda}"),
+                ("Data da venda", dados.data_venda or "-"),
+            ],
+            largura_rotulo=30 * mm,
+        ),
+        modelo.tabela(
+            "Itens devolvidos",
+            ["Descrição", "Qtde", "Valor"],
+            [
+                [
+                    item.descricao,
+                    str(item.quantidade),
+                    moeda_centavos(item.valor_centavos),
+                ]
+                for item in dados.itens
+            ],
+            [120, 20, 35],
+            direita=(1, 2),
+            total=(
+                ["Total", str(dados.quantidade), moeda_centavos(dados.valor_centavos)]
+                if dados.itens
+                else None
+            ),
+            vazio="Nenhum item registrado.",
+        ),
+    ]
+    if dados.parcelas:
+        secoes.append(
+            modelo.tabela(
+                "Parcelas ajustadas",
+                ["Parcela", "Valor anterior", "Novo valor"],
+                [
+                    [
+                        str(parcela.numero),
+                        moeda_centavos(parcela.anterior_centavos),
+                        moeda_centavos(parcela.novo_centavos)
+                        if parcela.novo_centavos
+                        else "Cancelada",
+                    ]
+                    for parcela in dados.parcelas
+                ],
+                [20, 30, 30],
+                direita=(1, 2),
+                centro=(0,),
+            )
+        )
+    secoes.append(modelo.totais("Ressarcimento", _ressarcimento(dados)))
+    if dados.vale:
+        secoes.append(modelo.texto("Vale-troca", AVISO_VALE))
+    if dados.observacao:
+        secoes.append(modelo.texto("Observações", dados.observacao))
+    secoes.append(modelo.assinatura("Assinatura do cliente"))
+    return modelo.gerar(destino, *secoes)
 
 
 class PrintDevolucao:
     @staticmethod
     def gerar_comprovante(devolucao_id, pasta_destino="relatorios"):
+        """Gera o comprovante e devolve o caminho do PDF.
+
+        Diferente dos demais comprovantes, as falhas sobem como ``ErroERP``, com a
+        mensagem que as telas mostram (por exemplo, "Devolução não encontrada.").
+        """
         try:
-            dados = Devolucao.dados_comprovante(devolucao_id)
-            empresa = Empresa.buscar()
-            os.makedirs(pasta_destino, exist_ok=True)
-            carimbo = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = os.path.join(
-                pasta_destino, f"comprovante_devolucao_{dados['id']}_{carimbo}.pdf"
+            dados = buscar_dados_comprovante_devolucao(devolucao_id)
+            nome = (
+                f"comprovante_devolucao_{dados.numero}_"
+                f"{datetime.now():%Y%m%d_%H%M%S}.pdf"
             )
-            doc = SimpleDocTemplate(
-                filename,
-                pagesize=A4,
-                rightMargin=15 * mm,
-                leftMargin=15 * mm,
-                topMargin=15 * mm,
-                bottomMargin=15 * mm,
+            caminho = desenhar_comprovante_devolucao(
+                dados, os.path.join(pasta_destino, nome), Empresa.buscar()
             )
-            styles = getSampleStyleSheet()
-            estilo_empresa = ParagraphStyle(
-                "Empresa",
-                parent=styles["Heading1"],
-                fontSize=16,
-                spaceAfter=6,
-                alignment=TA_CENTER,
-            )
-            estilo_titulo = ParagraphStyle(
-                "Titulo",
-                parent=styles["Heading2"],
-                fontSize=14,
-                spaceAfter=12,
-                alignment=TA_CENTER,
-                textColor=AZUL,
-            )
-            estilo_subtitulo = ParagraphStyle(
-                "Subtitulo",
-                parent=styles["Heading3"],
-                fontSize=12,
-                spaceAfter=6,
-                alignment=TA_LEFT,
-            )
-            estilo_normal = ParagraphStyle(
-                "Normal", parent=styles["Normal"], fontSize=10, spaceAfter=6
-            )
-            estilo_rodape = ParagraphStyle(
-                "Rodape",
-                parent=styles["Normal"],
-                fontSize=8,
-                alignment=TA_CENTER,
-                textColor=colors.grey,
-            )
-
-            elements = []
-            logo_bytes = getattr(empresa, "logo", None)
-            if logo_bytes:
-                try:
-                    imagem = PILImage.open(io.BytesIO(logo_bytes))
-                    imagem.thumbnail((80, 80))
-                    logo_png = io.BytesIO()
-                    imagem.save(logo_png, format="PNG")
-                    logo_png.seek(0)
-                    logo = Image(logo_png, width=60, height=60)
-                    logo.hAlign = "CENTER"
-                    elements.extend([logo, Spacer(1, 5 * mm)])
-                except Exception:
-                    logger.exception("Erro ao processar logo do comprovante")
-            if getattr(empresa, "nome", ""):
-                elements.append(Paragraph(escape(empresa.nome.upper()), estilo_empresa))
-            if getattr(empresa, "cnpj", ""):
-                elements.append(
-                    Paragraph(f"CNPJ: {escape(empresa.cnpj)}", estilo_normal)
-                )
-            contato = [
-                valor
-                for valor in (
-                    getattr(empresa, "endereco", ""),
-                    f"Tel: {empresa.telefone}"
-                    if getattr(empresa, "telefone", "")
-                    else "",
-                    getattr(empresa, "email", ""),
-                )
-                if valor
-            ]
-            if contato:
-                elements.append(Paragraph(escape(" | ".join(contato)), estilo_normal))
-            elements.append(Spacer(1, 8 * mm))
-            elements.append(
-                Paragraph(f"COMPROVANTE DE DEVOLUÇÃO - Nº {dados['id']}", estilo_titulo)
-            )
-
-            cabecalho = Table(
-                [
-                    ["Devolução Nº:", str(dados["id"])],
-                    ["Data da devolução:", _data(dados["data_devolucao"])],
-                    ["Venda Nº:", str(dados["venda_id"])],
-                    ["Data da venda:", _data(dados["data_venda"])],
-                    ["Cliente:", dados["cliente_nome"] or "Não informado"],
-                    ["CPF/CNPJ:", dados["cpf_cnpj"] or "Não informado"],
-                ],
-                colWidths=[50 * mm, 130 * mm],
-            )
-            cabecalho.setStyle(
-                TableStyle(
-                    [
-                        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-                        ("FONTSIZE", (0, 0), (-1, -1), 10),
-                        ("PADDING", (0, 0), (-1, -1), 4),
-                    ]
-                )
-            )
-            elements.extend([cabecalho, Spacer(1, 8 * mm)])
-
-            elements.append(Paragraph("ITENS DEVOLVIDOS", estilo_subtitulo))
-            linhas_itens = [["Produto", "Quantidade", "Valor"]] + [
-                [Paragraph(escape(nome), estilo_normal), str(quantidade), _moeda(valor)]
-                for nome, quantidade, valor in dados["itens"]
-            ]
-            tabela_itens = Table(linhas_itens, colWidths=[110 * mm, 30 * mm, 40 * mm])
-            tabela_itens.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), AZUL),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                        ("ALIGN", (1, 0), (-1, -1), "CENTER"),
-                        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                        ("FONTSIZE", (0, 0), (-1, -1), 10),
-                        ("PADDING", (0, 0), (-1, -1), 6),
-                        ("GRID", (0, 0), (-1, -1), 1, colors.grey),
-                        (
-                            "ROWBACKGROUNDS",
-                            (0, 1),
-                            (-1, -1),
-                            [colors.white, CINZA_CLARO],
-                        ),
-                    ]
-                )
-            )
-            elements.extend([tabela_itens, Spacer(1, 8 * mm)])
-
-            elements.append(Paragraph("RESSARCIMENTO", estilo_subtitulo))
-            resumo = [
-                ["Valor devolvido", _moeda(dados["valor_total_centavos"])],
-                ["Abatido de parcelas", _moeda(dados["valor_abatido_centavos"])],
-                ["Valor ressarcido", _moeda(dados["valor_ressarcido_centavos"])],
-                ["Forma de ressarcimento", dados["forma_ressarcimento"] or "-"],
-            ]
-            vale_id = dados.get("vale_id")
-            if vale_id:
-                resumo.append(["Vale-troca", f"Nº {vale_id}"])
-                valor_vale = dados.get("valor_vale_centavos") or 0
-                forma = dados["forma_ressarcimento"]
-                if forma and forma != "Vale-troca":
-                    resumo[3] = ["Forma de ressarcimento", f"Vale-troca + {forma}"]
-                    resumo.extend(
-                        [
-                            ["Em vale-troca", _moeda(valor_vale)],
-                            [
-                                f"Em {forma}",
-                                _moeda(dados["valor_ressarcido_centavos"] - valor_vale),
-                            ],
-                        ]
-                    )
-            tabela_resumo = Table(resumo, colWidths=[90 * mm, 90 * mm])
-            tabela_resumo.setStyle(
-                TableStyle(
-                    [
-                        ("FONTSIZE", (0, 0), (-1, -1), 10),
-                        ("PADDING", (0, 0), (-1, -1), 6),
-                        ("GRID", (0, 0), (-1, -1), 1, colors.grey),
-                        ("BACKGROUND", (0, 0), (0, -1), CINZA_CLARO),
-                    ]
-                )
-            )
-            elements.append(tabela_resumo)
-            if dados["parcelas"]:
-                elements.extend(
-                    [
-                        Spacer(1, 6 * mm),
-                        Paragraph("PARCELAS AJUSTADAS", estilo_subtitulo),
-                    ]
-                )
-                tabela_parcelas = Table(
-                    [["Parcela", "Valor anterior", "Novo valor"]]
-                    + [
-                        [
-                            str(numero),
-                            _moeda(anterior),
-                            _moeda(novo) if novo else "Cancelada",
-                        ]
-                        for numero, anterior, novo in dados["parcelas"]
-                    ],
-                    colWidths=[40 * mm, 70 * mm, 70 * mm],
-                )
-                tabela_parcelas.setStyle(
-                    TableStyle(
-                        [
-                            ("BACKGROUND", (0, 0), (-1, 0), AZUL),
-                            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                            ("FONTSIZE", (0, 0), (-1, -1), 10),
-                            ("PADDING", (0, 0), (-1, -1), 6),
-                            ("GRID", (0, 0), (-1, -1), 1, colors.grey),
-                        ]
-                    )
-                )
-                elements.append(tabela_parcelas)
-            if vale_id:
-                elements.extend(
-                    [
-                        Spacer(1, 6 * mm),
-                        Paragraph(
-                            "Vale-troca de uso exclusivo do titular, sem validade, "
-                            "para compras na loja. Pode ser usado em partes e não "
-                            "é convertido em dinheiro.",
-                            estilo_normal,
-                        ),
-                    ]
-                )
-            if dados["observacao"]:
-                elements.extend(
-                    [
-                        Spacer(1, 6 * mm),
-                        Paragraph(
-                            f"<b>Observação:</b> {escape(dados['observacao'])}",
-                            estilo_normal,
-                        ),
-                    ]
-                )
-
-            elements.extend(
-                [
-                    Spacer(1, 20 * mm),
-                    Paragraph(
-                        "_________________________________________", estilo_rodape
-                    ),
-                    Paragraph("Assinatura do cliente", estilo_rodape),
-                    Spacer(1, 10 * mm),
-                    Paragraph(
-                        "Comprovante gerado automaticamente pelo sistema",
-                        estilo_rodape,
-                    ),
-                    Paragraph(
-                        f"Emitido em: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}",
-                        estilo_rodape,
-                    ),
-                ]
-            )
-            doc.build(elements)
-            return filename
+            logger.info(f"Comprovante de devolução gerado: {caminho}")
+            return str(caminho)
         except ErroERP:
             raise
         except Exception as e:
+            logger.exception("Erro ao gerar comprovante de devolução")
             raise ErroERP(f"Erro ao gerar comprovante de devolução: {e!s}") from e

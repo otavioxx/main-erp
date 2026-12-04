@@ -437,6 +437,21 @@ class ModeloPdf:
         )
         return self._secao(titulo, caixa)
 
+    def assinatura(self, rotulo: str) -> list[Flowable]:
+        """Linha de assinatura centralizada, com o rótulo embaixo."""
+        largura = 80 * mm
+        linha = Table(
+            [[""], [Paragraph(_texto(rotulo), self._celula_centro)]],
+            colWidths=[largura],
+            rowHeights=[14 * mm, None],
+        )
+        linha.setStyle(
+            self._estilo(
+                [("LINEBELOW", (0, 0), (0, 0), ESPESSURA_CONTORNO, COR_CONTORNO)]
+            )
+        )
+        return [KeepTogether([Spacer(1, 4 * mm), linha])]
+
     # Página ---------------------------------------------------------------------------
 
     def _desenhar_pagina(self, c: Canvas, total: int) -> None:
