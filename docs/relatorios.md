@@ -24,7 +24,37 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 Ctrl+P é Imprimir em Vendas, Pedidos, Condicionais e Devoluções e Relatório em Produtos e
 Recebimentos; os relatórios de Vendas, Pedidos e Condicionais não têm atalho.
 
-## Características comuns
+## Padrão visual (Fase C2)
+
+Aprovado em 2026-12-03 e implementado em `mainerp/reports/padrao_pdf.py`. Os documentos
+passam a usá-lo um a um na migração da Fase C3; até lá, valem as características atuais
+(seção seguinte).
+
+- **Página:** A4 em retrato sempre que o conteúdo couber; paisagem (`paisagem=True`) só
+  quando a tabela não ficar legível em retrato. Margens de 10 mm.
+- **Fonte:** Source Sans 3, normal e negrito, embutida no PDF (`mainerp/reports/fontes/`,
+  licença SIL OFL 1.1 em `LICENSE-SOURCE-SANS.txt`). Algarismos de largura igual, o que
+  alinha valores nas colunas. Sem os arquivos, os PDFs saem em Helvetica e o log registra.
+- **Cabeçalho, em todas as páginas:** duas caixas. À esquerda, o logo com a proporção
+  mantida (até 24 × 14 mm), nome, CNPJ, endereço e contato da empresa; à direita, o título
+  do documento e, abaixo, o número ou o período. Textos longos diminuem ou são cortados.
+- **Seções:** barra de título em maiúsculas com fundo cinza-claro (`#E6E9ED`) e conteúdo
+  emoldurado logo abaixo:
+  - `campos`: grade de rótulo e valor (em negrito), com dois pares por linha;
+  - `tabela`: grade completa; o título da seção e o cabeçalho das colunas se repetem em
+    cada página; valores numéricos à direita; linha de total em negrito; "Nenhum
+    registro." quando vazia;
+  - `totais`: rótulo e valor em negrito, dois pares por linha, com o último maior;
+  - `texto`: texto livre, como observações.
+- **Cores:** texto preto, contornos `#1F2933`, linhas internas `#8795A3`. O único fundo é o
+  das barras de título e do cabeçalho das colunas; sem faixas coloridas nem linhas
+  zebradas, para economizar toner e manter a leitura em impressão monocromática.
+- **Rodapé:** "Emitido em dd/mm/aaaa, hh:mm" à esquerda, "Página X de Y" no centro e
+  "PLUMA" à direita.
+- **Moeda:** formato brasileiro em todos os PDFs, com separador de milhar
+  ("R$ 1.234,56"; negativos "-R$ 25,00"): `moeda` e `moeda_centavos`.
+
+## Características atuais
 
 - Fonte Helvetica (padrão do ReportLab).
 - Cabeçalho: logo, nome, CNPJ e endereço da empresa, seguidos de uma faixa azul sólida
@@ -109,4 +139,6 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
 9. **Devoluções:** o relatório de vendas mostra o total original da venda, sem considerar
    devoluções. Decisão pendente, ligada à etapa 5 do módulo de devoluções.
 
-Os itens 1, 3 e 4 mudam o comportamento visível e dependem de aprovação.
+Os itens 1 e 2 estão resolvidos no padrão visual (moeda brasileira aprovada em 2026-12-03;
+logo proporcional) e deixam de ocorrer em cada documento quando ele for migrado na C3. Os
+itens 3 e 4 mudam o comportamento visível e dependem de aprovação.

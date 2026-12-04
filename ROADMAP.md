@@ -139,9 +139,9 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 ### C2. Aparência
 
-- [ ] Definir o padrão visual dos relatórios, alinhado a `docs/identidade_visual.md`: cabeçalho, tipografia, cores de tabela e rodapé, otimizados para impressão em impressora toner.
-- [ ] Registrar uma fonte TTF livre, com licença verificada, no ReportLab no lugar da Helvetica padrão, e incluí-la no gerador de release.
-- [ ] Extrair componentes compartilhados (cabeçalho, estilos, tabelas, rodapé com paginação).
+- [x] Definir o padrão visual dos relatórios, alinhado a `docs/identidade_visual.md`: cabeçalho, tipografia, cores de tabela e rodapé, otimizados para impressão em impressora toner. Aprovado: seções emolduradas, poucos fundos, retrato sempre que possível e moeda no formato brasileiro. Descrito em `docs/relatorios.md`.
+- [x] Registrar uma fonte TTF livre, com licença verificada, no ReportLab no lugar da Helvetica padrão, e incluí-la no gerador de release. Source Sans 3 (SIL OFL 1.1).
+- [x] Extrair componentes compartilhados (cabeçalho, estilos, tabelas, rodapé com paginação): `mainerp/reports/padrao_pdf.py`. Os relatórios passam a usá-lo na migração da C3.
 
 ### C3. Estrutura
 

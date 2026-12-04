@@ -1,0 +1,191 @@
+import io
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image
+from PyQt6.QtPdf import QPdfDocument
+from PyQt6.QtWidgets import QApplication
+
+from mainerp.reports import padrao_pdf
+from mainerp.reports.padrao_pdf import ModeloPdf, moeda, moeda_centavos
+
+
+@pytest.fixture
+def app() -> QApplication:
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    return app
+
+
+@pytest.fixture
+def sem_fontes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Simula a pasta de fontes ausente; restaura o cache das fontes no fim."""
+    padrao_pdf.fontes.cache_clear()
+    monkeypatch.setattr(padrao_pdf, "PASTA_FONTES", tmp_path / "inexistente")
+    yield
+    padrao_pdf.fontes.cache_clear()
+
+
+def _logo(largura: int, altura: int) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (largura, altura), "navy").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _empresa(**extra: object) -> SimpleNamespace:
+    dados: dict[str, object] = {
+        "nome": "Loja Exemplo Ltda",
+        "cnpj": "12.345.678/0001-90",
+        "endereco": "Rua das Flores, 100 - Centro - Santos/SP - CEP 11010-000",
+        "telefone": "(13) 3333-4444",
+        "email": "contato@exemplo.com",
+        "logo": _logo(300, 100),
+    }
+    dados.update(extra)
+    return SimpleNamespace(**dados)
+
+
+def _ler(caminho: Path) -> tuple[int, list[str]]:
+    documento = QPdfDocument(None)
+    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
+    paginas = documento.pageCount()
+    textos = [documento.getAllText(p).text() for p in range(paginas)]
+    documento.close()
+    return paginas, textos
+
+
+@pytest.mark.parametrize(
+    ("centavos", "esperado"),
+    [
+        (0, "R$ 0,00"),
+        (5, "R$ 0,05"),
+        (99, "R$ 0,99"),
+        (123456, "R$ 1.234,56"),
+        (100000000, "R$ 1.000.000,00"),
+        (-2500, "-R$ 25,00"),
+    ],
+)
+def test_moeda_no_formato_brasileiro(centavos: int, esperado: str) -> None:
+    assert moeda_centavos(centavos) == esperado
+
+
+def test_moeda_aceita_decimal_float_texto_e_none() -> None:
+    assert moeda(Decimal("3411.8")) == "R$ 3.411,80"
+    assert moeda(4234.56) == "R$ 4.234,56"
+    assert moeda("10.005") == "R$ 10,01"
+    assert moeda(None) == "R$ 0,00"
+
+
+def test_registra_a_source_sans() -> None:
+    assert padrao_pdf.fontes() == ("SourceSans3", "SourceSans3-Bold")
+
+
+def test_sem_arquivos_de_fonte_usa_helvetica(
+    sem_fontes: None, tmp_path: Path, app: QApplication
+) -> None:
+    assert padrao_pdf.fontes() == padrao_pdf.FONTES_RESERVA
+    caminho = ModeloPdf("Comprovante de venda", "Nº 1").gerar(
+        tmp_path / "reserva.pdf", ModeloPdf("x").campos("Dados", [("Cliente", "Ana")])
+    )
+    assert _ler(caminho)[0] == 1
+
+
+def test_documento_completo_com_paginacao(tmp_path: Path, app: QApplication) -> None:
+    modelo = ModeloPdf(
+        "Relatório de vendas",
+        "01/11/2026 a 30/11/2026",
+        empresa=_empresa(),
+        emitido_em=datetime(2026, 12, 3, 12, 1),
+    )
+    linhas = [
+        [str(i), "Cliente <com> & símbolos", moeda_centavos(i * 1000)]
+        for i in range(120)
+    ]
+    caminho = modelo.gerar(
+        tmp_path / "sub" / "relatorio.pdf",
+        modelo.campos(
+            "Filtros", [("Período", "01/11/2026 a 30/11/2026"), ("Cliente", "Todos")]
+        ),
+        modelo.tabela(
+            "Vendas",
+            ["Nº", "Cliente", "Total"],
+            linhas,
+            [10, 60, 25],
+            direita=(0, 2),
+            total=["", "Total", moeda_centavos(7_140_000)],
+        ),
+        modelo.totais(
+            "Totais", [("Quantidade", "120"), ("Valor total", "R$ 71.400,00")]
+        ),
+        modelo.texto("Observações", "Linha 1\nLinha 2"),
+    )
+
+    paginas, textos = _ler(caminho)
+    assert paginas >= 3
+    for numero, texto in enumerate(textos, start=1):
+        assert "LOJA EXEMPLO LTDA" in texto
+        assert "Relatório de vendas" in texto
+        assert f"Página {numero} de {paginas}" in texto
+        assert "Emitido em 03/12/2026, 12:01" in texto
+        assert "Nº" in texto and "Cliente" in texto  # cabeçalho das colunas repetido
+        assert "VENDAS" in texto
+    tudo = "\n".join(textos)
+    assert "Cliente <com> & símbolos" in tudo
+    assert "R$ 71.400,00" in tudo
+    assert "Linha 2" in tudo
+    conteudo = caminho.read_bytes()
+    assert b"SourceSans3" in conteudo
+
+
+def test_retrato_por_padrao_e_paisagem_opcional(
+    tmp_path: Path, app: QApplication
+) -> None:
+    retrato = ModeloPdf("Comprovante")
+    paisagem = ModeloPdf("Relatório", paisagem=True)
+    assert retrato.tamanho_pagina[0] < retrato.tamanho_pagina[1]
+    assert paisagem.tamanho_pagina[0] > paisagem.tamanho_pagina[1]
+    assert paisagem.largura > retrato.largura
+    caminho = paisagem.gerar(tmp_path / "p.pdf", paisagem.campos("Dados", [("A", "B")]))
+    documento = QPdfDocument(None)
+    documento.load(str(caminho))
+    tamanho = documento.pagePointSize(0)
+    assert tamanho.width() > tamanho.height()
+    documento.close()
+
+
+def test_tabela_vazia_mostra_aviso(tmp_path: Path, app: QApplication) -> None:
+    modelo = ModeloPdf("Relatório de pedidos")
+    caminho = modelo.gerar(
+        tmp_path / "vazio.pdf",
+        modelo.tabela("Pedidos", ["Nº", "Fornecedor"], [], [10, 50]),
+    )
+    assert "Nenhum registro." in _ler(caminho)[1][0]
+
+
+@pytest.mark.parametrize(
+    "empresa",
+    [
+        None,
+        _empresa(logo=None, cnpj="", email=""),
+        _empresa(logo=b"isto nao e uma imagem"),
+        _empresa(
+            logo=_logo(40, 400), nome="Nome muito comprido " * 8, endereco="Rua " * 60
+        ),
+    ],
+    ids=["sem-empresa", "sem-logo", "logo-invalido", "textos-longos"],
+)
+def test_cabecalho_tolera_dados_ausentes_ou_extremos(
+    empresa: SimpleNamespace | None, tmp_path: Path, app: QApplication
+) -> None:
+    modelo = ModeloPdf(
+        "Comprovante de condicional com título bem longo", "Nº 9", empresa=empresa
+    )
+    caminho = modelo.gerar(
+        tmp_path / "c.pdf", modelo.campos("Dados", [("Cliente", "Ana")])
+    )
+    paginas, textos = _ler(caminho)
+    assert paginas == 1
+    assert "Página 1 de 1" in textos[0]

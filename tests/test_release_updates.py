@@ -802,6 +802,25 @@ def test_builds_current_project_with_consistent_version(criador, tmp_path, monke
         assert {f"mainerp/ui/icons/{nome}" for nome in criador.ICONES} <= set(
             archive.namelist()
         )
+        assert {f"mainerp/reports/fontes/{nome}" for nome in criador.FONTES} <= set(
+            archive.namelist()
+        )
+        fonte = "mainerp/reports/fontes/SourceSans3-Regular.ttf"
+        assert archive.read(fonte) == (PROJECT_ROOT / fonte).read_bytes()
+
+
+def test_release_recusa_fonte_ausente(criador, tmp_path, monkeypatch):
+    projeto = tmp_path / "projeto"
+    config = projeto / "mainerp" / "core" / "config.py"
+    config.parent.mkdir(parents=True)
+    config.write_text('APP_VERSION = "0.10.0"\n', encoding="utf-8")
+    (projeto / "main.py").touch()
+    reports = projeto / "mainerp" / "reports"
+    reports.mkdir()
+    (reports / "padrao_pdf.py").touch()
+    monkeypatch.setattr(criador, "PROJETO", projeto)
+    with pytest.raises(FileNotFoundError, match="Fonte ou licença ausente"):
+        criador.construir_zip(tmp_path / "saida")
 
 
 def test_release_recusa_icone_ausente(criador, tmp_path, monkeypatch):

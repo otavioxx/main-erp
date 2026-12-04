@@ -2,6 +2,16 @@
 
 ## 2026-12-03
 
+### Padrão visual dos PDFs e componentes compartilhados (Fase C2)
+
+- Decisões do usuário (2026-12-03): um primeiro protótipo (cabeçalho com filete azul, tabelas com linhas zebradas) foi recusado; o usuário enviou como referência um pedido de compra de outro ERP e pediu menos fundos, impressão econômica e retrato sempre que possível. Aprovados: o segundo protótipo (seções emolduradas com barra de título, grade de rótulo e valor, tabelas com grade completa, cabeçalho em caixas repetido em toda página, rodapé paginado), a fonte Source Sans 3 e a moeda no formato brasileiro em todos os PDFs.
+- Fonte: comparadas Noto Sans e Source Sans 3, ambas SIL OFL 1.1, com acentuação completa e algarismos de largura igual. A Source Sans 3 é cerca de 12% mais estreita, o que ajuda os relatórios de paisagem a caberem em retrato. Arquivos oficiais da Adobe (`adobe-fonts/source-sans`, branch `release`), normal e negrito, em `mainerp/reports/fontes/` com a licença; o ReportLab embute só os caracteres usados (comprovante de 1 página: ~37 KB).
+- `mainerp/reports/padrao_pdf.py`: `fontes()` (registro único, com Helvetica e log se os arquivos faltarem), `moeda`/`moeda_centavos` e `ModeloPdf` com as seções `campos`, `tabela`, `totais` e `texto` e o método `gerar`. O título da seção fica na primeira linha da própria tabela (com `repeatRows=2`), porque um `KeepTogether` com a tabela inteira jogava a seção para a página seguinte. Textos do usuário são escapados antes de virar `Paragraph`.
+- "Página X de Y" usa a receita usual do ReportLab: o canvas guarda o estado de cada página e só desenha cabeçalho e rodapé em `save()`. O método interno `Canvas._startPage` não está nos stubs; é chamado por `getattr` (com `noqa: B009`), sem `type: ignore`.
+- `instalador/criar_release.py`: tupla `FONTES`, incluída quando `padrao_pdf.py` existe, com a mesma recusa a links simbólicos e a arquivos ausentes dos ícones; vale também para o instalador `.pyz`, que reaproveita a lista. `.gitattributes`: `*.ttf binary`.
+- Nenhum relatório usa o módulo ainda; a migração, um por vez, é a Fase C3. Por isso não há entrada no CHANGELOG.
+- Validação: Ruff; Pyright basic (3.12 e 3.10) nos arquivos novos e no `criar_release.py`; 16 testes novos (`test_padrao_pdf.py`: moeda, fonte e reserva Helvetica, paginação e repetição do cabeçalho em 3 páginas, texto com `<` e `&`, retrato e paisagem, tabela vazia, empresa ausente, sem logo, logo inválido e textos longos); os testes de release passam a conferir que as fontes entram no pacote, byte a byte, e que a release é recusada sem elas. Suíte completa em dados isolados: 927 aprovados e 1 ignorado (antes do teste de release novo). PDFs de exemplo gerados com o módulo e conferidos renderizados, também em tons de cinza.
+
 ### Testes: queda intermitente no CI ao aplicar o tema
 
 - O pytest do CI (Linux, offscreen) caiu com falha de segmentação em `QApplication.setStyleSheet`, chamado por `aplicar_tema` na preparação de `test_config_view` (2 de 4 execuções seguidas; repetida, passou). Não reproduziu no Windows.
