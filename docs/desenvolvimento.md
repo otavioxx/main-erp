@@ -72,7 +72,14 @@ Testes sempre com dados e instalações isolados, nunca com dados de produção.
 O workflow **Qualidade** roda os checks **Ruff** e **pytest** em pull requests para
 `main`, e o workflow **Interface Windows** roda o check **Interface Windows (125% e 150%)**.
 O ruleset **Qualidade da main** exige um pull request e a aprovação dos três checks pelo
-GitHub Actions. Isso não aciona a publicação de releases.
+GitHub Actions. Isso não aciona a publicação de releases. O check **pytest** também gera o
+ZIP e o instalador e confere o conteúdo deles (`publicacao/conferir_pacote.py`).
+
+As actions dos workflows ficam fixadas pelo SHA do commit, com a versão em comentário
+(`actions/checkout@<sha> # v6.1.0`): uma tag movida no repositório da action não altera o
+que roda aqui. Para atualizar, consulte o SHA da nova tag
+(`gh api repos/actions/checkout/commits/v6.1.0 --jq .sha`) e troque o SHA e o comentário em
+todos os workflows.
 
 ## Fluxo no GitHub
 
