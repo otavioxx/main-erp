@@ -74,6 +74,7 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- Pedidos recebidos depois das 21h ficavam com a data de recebimento do dia seguinte. Os pedidos já recebidos mantêm a data registrada.
 - O relatório de pedidos não era gerado quando algum pedido do período tinha observação.
 - O relatório de recebimentos ignorava o cliente digitado no filtro da tela e saía com todos os clientes.
 - No relatório de recebimentos, uma parcela paga com valor diferente do original aparecia com o valor recebido na coluna Valor; agora mostra o valor da parcela, e o recebido entra no total recebido.

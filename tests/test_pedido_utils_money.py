@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import date
 
 import pytest
 
@@ -203,6 +204,19 @@ def _estado(database):
     status = conexao.execute("SELECT status FROM pedidos WHERE id = 1").fetchone()[0]
     estoque = conexao.execute("SELECT estoque FROM produtos WHERE id = 1").fetchone()[0]
     return status, estoque
+
+
+def test_recebimento_grava_a_data_local(database):
+    """Antes a data era a de UTC: depois das 21h (UTC-3), saía o dia seguinte."""
+    _inserir_item(database)
+    assert PedidoUtils.receber_pedido(1)
+
+    assert (
+        database.get_connection()
+        .execute("SELECT data_recebimento FROM pedidos WHERE id = 1")
+        .fetchone()[0]
+        == date.today().isoformat()
+    )
 
 
 def test_recebimento_duplicado_nao_soma_estoque_novamente(database):
