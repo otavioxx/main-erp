@@ -246,7 +246,8 @@ class Duplicata:
         data_vencimento,
         data_pagamento,
         forma_pagamento,
-    ):
+    ) -> int:
+        """Grava o pagamento em ``duplicatas_pagas`` e devolve o id do registro."""
         cursor.execute(
             """
             INSERT INTO duplicatas_pagas
@@ -266,6 +267,7 @@ class Duplicata:
                 forma_pagamento,
             ),
         )
+        return cursor.lastrowid or 0
 
     @staticmethod
     def buscar_para_recebimento():
@@ -345,23 +347,6 @@ class Duplicata:
             )
             pagas = cursor.fetchone()[0] or 0
         return abertas + pagas
-
-    @staticmethod
-    def buscar_dados_cliente_venda(cliente_id, venda_id):
-        with obter_database().transacao() as cursor:
-            cursor.execute(
-                """
-                SELECT c.nome, c.cpf_cnpj, c.endereco, v.total_centavos, v.data_venda
-                FROM clientes c
-                LEFT JOIN vendas v ON v.cliente_id = c.id
-                WHERE c.id = ? AND v.id = ?
-                """,
-                (cliente_id, venda_id),
-            )
-            dados = cursor.fetchone()
-            if not dados:
-                return None
-            return (*dados[:3], float(de_centavos(dados[3])), *dados[4:])
 
     @staticmethod
     def buscar_por_status(status):
@@ -584,7 +569,43 @@ class Duplicata:
             return float(de_centavos(cursor.fetchone()[0]))
 
     @staticmethod
+    def dados_pagamento(pagamento_id) -> dict | None:
+        """Dados do comprovante de um pagamento de ``duplicatas_pagas``, em centavos.
+
+        ``saldo_aberto_centavos`` é a soma das parcelas da venda em aberto no momento
+        da consulta. Retorna ``None`` se o pagamento não existe.
+        """
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                """
+                SELECT dp.id, dp.venda_id, v.data_venda, c.nome, c.cpf_cnpj,
+                       c.endereco, dp.numero_parcela, dp.data_vencimento,
+                       dp.data_pagamento, dp.forma_pagamento,
+                       dp.valor_original_centavos, dp.valor_recebido_centavos,
+                       (SELECT COALESCE(SUM(d.valor_parcela_centavos), 0)
+                        FROM duplicatas d
+                        WHERE d.venda_id = dp.venda_id AND d.status = 'aberto')
+                FROM duplicatas_pagas dp
+                LEFT JOIN vendas v ON v.id = dp.venda_id
+                LEFT JOIN clientes c ON c.id = dp.cliente_id
+                WHERE dp.id = ?
+                """,
+                (pagamento_id,),
+            )
+            linha = cursor.fetchone()
+        if not linha:
+            return None
+        chaves = (
+            "id", "venda_id", "data_venda", "cliente_nome", "cpf_cnpj", "endereco",
+            "numero_parcela", "data_vencimento", "data_pagamento", "forma_pagamento",
+            "valor_original_centavos", "valor_recebido_centavos",
+            "saldo_aberto_centavos",
+        )  # fmt: skip
+        return dict(zip(chaves, linha, strict=True))
+
+    @staticmethod
     def marcar_como_paga(duplicata_id, valor_recebido, data_pagamento, forma_pagamento):
+        """Recebe a parcela e devolve o id do registro do pagamento dela."""
         with obter_database().transacao() as cursor:
             cursor.execute(
                 """
@@ -631,7 +652,7 @@ class Duplicata:
                 forma_pagamento,
             )
 
-            Duplicata._registrar_pagamento(
+            pagamento_id = Duplicata._registrar_pagamento(
                 cursor,
                 venda_id,
                 cliente_id,
@@ -644,7 +665,7 @@ class Duplicata:
             )
             cursor.execute("DELETE FROM duplicatas WHERE id = ?", (duplicata_id,))
 
-            return True
+            return pagamento_id
 
     @staticmethod
     def ajustar_parcelas_restantes(

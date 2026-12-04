@@ -67,13 +67,22 @@ def test_duplicata_fornece_dados_para_listagem_e_recebimento(database):
     assert duplicatas[0][7:9] == ("aberto", "Cliente")
     assert duplicatas[1][7:9] == ("pago", "Cliente")
     assert duplicata_model.Duplicata.contar_parcelas_por_venda(1) == 2
-    assert duplicata_model.Duplicata.buscar_dados_cliente_venda(1, 1) == (
-        "Cliente",
-        "123",
-        "Rua A",
-        150.0,
-        "2026-03-01",
-    )
+    assert duplicata_model.Duplicata.dados_pagamento(1) == {
+        "id": 1,
+        "venda_id": 1,
+        "data_venda": "2026-03-01",
+        "cliente_nome": "Cliente",
+        "cpf_cnpj": "123",
+        "endereco": "Rua A",
+        "numero_parcela": 2,
+        "data_vencimento": "2026-05-01",
+        "data_pagamento": "2026-05-01",
+        "forma_pagamento": "Dinheiro",
+        "valor_original_centavos": 5000,
+        "valor_recebido_centavos": 5000,
+        "saldo_aberto_centavos": 5000,
+    }
+    assert duplicata_model.Duplicata.dados_pagamento(99) is None
 
 
 def test_condicional_model_fornece_nome_e_exclui_cabecalho_com_itens(database):

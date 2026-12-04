@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.duplicata import Duplicata
+from mainerp.data.money import para_centavos
 from mainerp.domain.utils.helpers import (
     validar_data,
 )
@@ -47,7 +48,7 @@ class _RecebimentoViewActions(ComponentMixin):
             valor_recebido, data_recebimento, forma_pagamento = dialog.get_dados()
             try:
                 # Processar recebimento
-                dados_duplicata_paga = self._processar_recebimento_com_retorno(
+                pagamento_id = self._processar_recebimento_com_retorno(
                     duplicata, valor_recebido, data_recebimento, forma_pagamento
                 )
 
@@ -59,7 +60,9 @@ class _RecebimentoViewActions(ComponentMixin):
 
                 # Perguntar sobre impressão
                 if self._confirmar_impressao():
-                    self._imprimir_comprovante_direto(dados_duplicata_paga)
+                    self._imprimir_comprovante_direto(
+                        pagamento_id, para_centavos(valor_recebido)
+                    )
 
                 # Recarregar dados
                 self._recarregar_dados_apos_recebimento()
@@ -72,47 +75,13 @@ class _RecebimentoViewActions(ComponentMixin):
     def _processar_recebimento_com_retorno(
         self, duplicata, valor_recebido, data_recebimento, forma_pagamento
     ):
-        """Processa recebimento e retorna dados da duplicata paga"""
-        duplicata_id = duplicata[0]
-        venda_id = duplicata[2]
-        cliente_id = duplicata[1]
-        numero_parcela = duplicata[3]
-        valor_original = duplicata[4]
-        data_vencimento = duplicata[5]
-
-        # Processar o recebimento
-        success = Duplicata.marcar_como_paga(
-            duplicata_id, valor_recebido, data_recebimento, forma_pagamento
+        """Processa o recebimento e retorna o número do pagamento registrado."""
+        pagamento_id = Duplicata.marcar_como_paga(
+            duplicata[0], valor_recebido, data_recebimento, forma_pagamento
         )
-
-        if not success:
+        if not pagamento_id:
             raise ErroERP("Falha ao processar recebimento")
-
-        # Buscar dados para comprovante
-        cliente_venda = Duplicata.buscar_dados_cliente_venda(cliente_id, venda_id)
-
-        if not cliente_venda:
-            raise ErroERP("Dados do cliente/venda não encontrados")
-
-        # Montar dados para comprovante
-        dados_comprovante = {
-            "id": duplicata_id,
-            "venda_id": venda_id,
-            "cliente_id": cliente_id,
-            "numero_parcela": numero_parcela,
-            "valor_original": float(valor_original),
-            "valor_recebido": float(valor_recebido),
-            "data_vencimento": data_vencimento,
-            "data_pagamento": data_recebimento,
-            "forma_pagamento": forma_pagamento,
-            "cliente_nome": cliente_venda[0],
-            "cpf_cnpj": cliente_venda[1],
-            "endereco": cliente_venda[2],
-            "venda_total": float(cliente_venda[3]) if cliente_venda[3] else 0,
-            "data_venda": cliente_venda[4],
-        }
-
-        return dados_comprovante
+        return pagamento_id
 
     def _recarregar_dados_apos_recebimento(self):
         """Recarrega dados após recebimento - otimizado"""
@@ -129,11 +98,11 @@ class _RecebimentoViewActions(ComponentMixin):
         # Recarregar apenas se necessário
         self._carregar_duplicatas()
 
-    def _imprimir_comprovante_direto(self, dados_duplicata):
-        """Imprime comprovante usando dados diretos"""
+    def _imprimir_comprovante_direto(self, pagamento_id, recebido_centavos):
+        """Gera e mostra o comprovante do pagamento registrado."""
         try:
             filename = PrintComprovanteRecebimento.gerar_comprovante(
-                dados_duplicata, "relatorios"
+                pagamento_id, recebido_centavos, "relatorios"
             )
             mostrar_pdf(cast(QWidget, self), filename, "Comprovante de recebimento")
 
