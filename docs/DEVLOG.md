@@ -1,5 +1,19 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-04
+
+### Proteção de tags e publicações externas (ROADMAP, Distribuição e compatibilidade)
+
+- Análise: o GitHub executa o `release.yml` do commit da tag. Dos 11 workflows do histórico, os 9 anteriores a 20/11 não consultam a `latest` nem conferem a tag com `APP_VERSION`, e o primeiro (`2267189`) publica sem assinar; uma tag nova sobre um desses commits publicaria código antigo como `latest`. Releases criadas pela página do GitHub ou por `gh release` não passam por nenhuma verificação. O secret de assinatura estava no nível do repositório, disponível para qualquer workflow. Para os clientes não há perda de dados nem volta de versão (o launcher só instala versão superior e assinada); o efeito de uma `latest` errada é bloquear as atualizações.
+- Decisões do usuário: camadas 1 a 4 aprovadas, sem aprovação manual por release; releases imutáveis ficam para depois.
+- Ruleset "Tags de release" (id 28784361): tags `refs/tags/v*` sem exclusão, atualização ou force push, sem exceções. A recuperação de falha antes da publicação (recriar a mesma tag) passa a exigir desativar o ruleset temporariamente; documentado em `docs/publicar_release.md`.
+- Environment `release` liberado só para tags `v*`; `release.yml` declara `environment: release`. Enquanto o environment não tiver o secret, o job usa o do repositório; os workflows antigos só perdem a chave quando o secret do repositório for removido.
+- `release.yml`: `fetch-depth: 0` e passo que recusa tag cujo commit não esteja na `main` (`git merge-base --is-ancestor`). Só é exercitado na próxima tag.
+- Workflow "Conferir release" (diário às 10h17 UTC, eventos de release e manual) com `publicacao/conferir_release.py`: `latest` igual à maior release estável (aceita as tags históricas `v0.08`/`v0.10`), tag na `main` (API `compare`), exatamente os seis artefatos, `version.json`, `instalador.sha256`, versão do `release.json` no ZIP e assinaturas Ed25519 com a chave pública lida do launcher. Usa o checkout da `main`, não o da tag. Publicações do próprio workflow (com `GITHUB_TOKEN`) não disparam o evento de release; a execução diária as cobre.
+- `verificar_release._consultar_api` ganhou o parâmetro `recurso` (padrão `releases`), reaproveitado pela conferência para o endpoint `compare`.
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados; 131 testes de release aprovados e 2 ignorados, incluindo 19 novos (`test_conferir_release.py`). Conferência real contra o GitHub aprovou a v0.15.0; a primeira execução real recusou `v0.09` (zero à esquerda), corrigido. O teste prático do ruleset com tag descartável foi bloqueado pelo modo automático e não foi feito; a configuração foi conferida pela API.
+- Pendente: a chave privada não está em `%LOCALAPPDATA%\MainERP\signing\ed25519-private.pem`, local documentado. Sem ela não é possível criar o secret no environment (secrets não podem ser lidos de volta) nem remover o do repositório. Até lá, a camada do environment não protege contra workflows antigos.
+
 ## 2026-12-03
 
 ### Preparação da release 0.15.0

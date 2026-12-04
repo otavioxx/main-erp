@@ -141,15 +141,16 @@ git push origin v0.10.11
 
 O envio da tag inicia a publicação.
 
-Crie a tag somente a partir de um commit integrado à `main` que contenha a verificação de
-`latest`. O GitHub executa o workflow existente no commit da tag: uma tag apontada para um
-commit anterior à proteção pode executar o workflow antigo sem essa verificação.
+Crie a tag somente sobre um commit integrado à `main`: o workflow recusa tags fora dela. O
+GitHub executa o workflow existente no commit da tag; uma tag apontada para um commit antigo
+executaria o workflow antigo, sem as verificações atuais. Veja
+[Proteções da publicação](#proteções-da-publicação).
 
 ## 7. Acompanhar o GitHub Actions
 
 O workflow **Release** executa automaticamente:
 
-1. Validação da tag, da versão e da release `latest` no GitHub.
+1. Validação da tag (commit integrado à `main`), da versão e da release `latest` no GitHub.
 2. Verificação com Ruff.
 3. Execução dos testes com pytest.
 4. Geração do pacote ZIP de atualização.
@@ -159,17 +160,44 @@ O workflow **Release** executa automaticamente:
 8. Nova consulta à `latest` e publicação da GitHub Release como a mais recente.
 
 O workflow precisa da permissão `contents: write` habilitada nas configurações de Actions do
-repositório. A chave privada de assinatura é fornecida pelo secret
-`MAINERP_ED25519_PRIVATE_KEY`.
+repositório. O job usa o environment `release`, que fornece o secret
+`MAINERP_ED25519_PRIVATE_KEY` com a chave privada de assinatura.
 
 As execuções desse workflow são serializadas. Se a consulta à API falhar, a resposta for
 inválida ou a tag da `latest` não for reconhecida, a publicação é interrompida. A ausência
 de `latest` só permite a primeira release após a API confirmar que não há releases estáveis
 publicadas.
 
-Essa proteção não alcança workflows antigos nem publicações feitas fora dela. A consulta e a
-publicação não são atômicas em relação a operações externas: não publique manualmente ou por
-outro workflow enquanto uma release estiver em andamento.
+A consulta e a publicação não são atômicas em relação a operações externas: não publique
+manualmente ou por outro workflow enquanto uma release estiver em andamento.
+
+## Proteções da publicação
+
+O workflow só protege as publicações que passam por ele. As camadas abaixo cobrem tags sobre
+commits antigos e publicações feitas por fora (pela página do GitHub ou por `gh release`):
+
+- **Ruleset "Tags de release"** (Settings > Rules > Rulesets): impede apagar ou mover tags
+  `v*`. Uma versão já criada não pode ser reaproveitada nem apontada para outro commit. Não há
+  exceções, nem para administradores; veja abaixo como recuperar uma falha.
+- **Environment `release`** (Settings > Environments): guarda a chave de assinatura e só é
+  liberado para tags `v*`. Os workflows de commits antigos não declaram o environment e,
+  depois que o secret do repositório for removido, ficam sem a chave e falham antes de
+  publicar.
+- **Commit da tag na `main`**: o workflow atual recusa tags fora da `main`.
+- **Workflow "Conferir release"** (`.github/workflows/conferir-release.yml`): roda todo dia e
+  quando uma release é publicada ou alterada fora do workflow de release. Confere se a
+  `latest` é a maior versão estável, se a tag está na `main` e se os seis artefatos têm
+  SHA-256, versão e assinatura Ed25519 válidos (`publicacao/conferir_release.py`). Uma falha
+  gera e-mail do GitHub. Pode ser executado manualmente em Actions > Conferir release.
+
+Limites: o evento de release usa o workflow do commit da tag; em tags antigas, sem esse
+workflow, só a execução diária detecta o problema. O GitHub desativa workflows agendados de
+repositórios públicos após 60 dias sem atividade; reative em Actions se isso acontecer. As
+camadas detectam ou bloqueiam publicações erradas, mas não as desfazem.
+
+Para os clientes, uma `latest` errada não causa perda de dados nem volta de versão: o launcher
+só instala versões superiores à instalada e com assinatura válida. O efeito é deixar de
+receber atualizações até que uma release válida com versão maior seja publicada.
 
 ## 8. Conferir a publicação
 
@@ -195,12 +223,16 @@ Antes de qualquer recuperação, verifique o estado real da publicação na pág
 Não presuma que a versão não foi distribuída apenas porque o workflow apresentou uma falha.
 
 **Falhou antes da publicação da GitHub Release e nenhum pacote foi distribuído.** É possível
-corrigir o problema e reutilizar a mesma versão:
+corrigir o problema e reutilizar a mesma versão. O ruleset "Tags de release" impede apagar a
+tag: em Settings > Rules > Rulesets, mude-o para **Disabled**, apague a tag e reative-o
+(**Active**) logo em seguida:
 
 ```powershell
 git tag -d v0.10.11
 git push origin :refs/tags/v0.10.11
 ```
+
+Não deixe o ruleset desativado além do necessário.
 
 Depois de corrigir e enviar os commits, crie e envie a tag novamente:
 
@@ -219,14 +251,16 @@ manualmente com artefatos de commits diferentes.
 - As releases são assinadas com Ed25519. O launcher verifica a assinatura, o SHA-256 e a
   versão antes de instalar atualizações online; atualizações online sem assinatura válida são
   recusadas.
-- Antes da primeira publicação automatizada, configure em **Settings > Secrets and variables >
-  Actions** o secret `MAINERP_ED25519_PRIVATE_KEY` com o conteúdo do PEM da chave privada.
+- O secret `MAINERP_ED25519_PRIVATE_KEY`, com o conteúdo do PEM da chave privada, fica no
+  environment `release` (**Settings > Environments > release > Environment secrets**). Não o
+  mantenha também em **Settings > Secrets and variables > Actions**: no nível do
+  repositório, ele fica disponível para qualquer workflow, inclusive os antigos.
 - Gere a chave uma única vez com `python publicacao\gerar_chave_assinatura.py`. O PEM
   privado fica fora do repositório, em `%LOCALAPPDATA%\MainERP\signing\ed25519-private.pem`.
   Nunca o inclua em commits, logs, mensagens ou chats, e mantenha uma cópia segura. O
   launcher contém somente a chave pública.
-- Para rotacionar a chave, atualize a chave pública embutida no launcher e o secret do Actions
-  antes de publicar a próxima release. Instalações existentes só recebem um launcher novo
+- Para rotacionar a chave, atualize a chave pública embutida no launcher e o secret do
+  environment `release` antes de publicar a próxima release. Instalações existentes só recebem um launcher novo
   pelo instalador.
 - A chave de assinatura de releases é independente da chave de licenciamento: nunca
   reutilize uma para a outra.

@@ -16,9 +16,11 @@ class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _consultar_api(repositorio: str, token: str, endpoint: str):
+def _consultar_api(
+    repositorio: str, token: str, endpoint: str, recurso: str = "releases"
+):
     requisicao = urllib.request.Request(
-        f"https://api.github.com/repos/{repositorio}/releases{endpoint}",
+        f"https://api.github.com/repos/{repositorio}/{recurso}{endpoint}",
         headers={
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {token}",
@@ -33,7 +35,7 @@ def _consultar_api(repositorio: str, token: str, endpoint: str):
         ) as resposta:
             dados = json.load(resposta)
     except urllib.error.HTTPError as erro:
-        if erro.code == 404 and endpoint == "/latest":
+        if erro.code == 404 and recurso == "releases" and endpoint == "/latest":
             return None
         raise RuntimeError(f"Consulta ao GitHub falhou: HTTP {erro.code}.") from erro
     except (urllib.error.URLError, TimeoutError, OSError) as erro:
