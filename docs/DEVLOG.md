@@ -2,6 +2,15 @@
 
 ## 2026-12-04
 
+### Conferência do conteúdo dos pacotes e actions fixadas por SHA (ROADMAP, Fase E)
+
+- Itens da Fase E adiantados com autorização do usuário; os demais (launcher, instalador, VM) ficam para depois da Fase I.
+- `publicacao/conferir_pacote.py`: confere o ZIP, o `.pyz` e o `version.json` gerados em `dist/`. No ZIP: arquivos obrigatórios da raiz, nomes sem caminho absoluto, `..` ou barra invertida, nada de bancos, chaves, `tests/`, `__pycache__`, `publicacao/`, `signing/`, `.env` ou logs, sem repetidos, `release.json` com versão e contagem corretas, `APP_VERSION`, seção do CHANGELOG com itens, todos os `.py` compiláveis, toda importação `mainerp` (inclusive relativa, resolvida pelo `ast`) presente no pacote, e os ícones citados no código, `ICONES` e `FONTES` presentes. No `.pyz`: `__main__.py` e arquivos de instalação, o mesmo conjunto de arquivos do aplicativo do ZIP com bytes idênticos, e, antes de publicar, `__main__.py` e instalador iguais aos do checkout.
+- Executado no workflow de release (depois de gerar, antes de assinar) e no check **pytest** de cada PR, que agora gera os dois pacotes. `conferir_release.py` passou a reaproveitar `conferir_manifesto`, `conferir_zip` e `conferir_pyz`, então a conferência diária da release publicada também confere o conteúdo.
+- Testes: fixture de sessão `pacotes_release` (`tests/conftest.py`) gera os pacotes reais uma vez; `test_conferir_release.py` passou a usá-la em vez de pacotes sintéticos; `test_conferir_pacote.py` cobre os pacotes aprovados e cada recusa (pacote ausente de `PACOTES`, ícone, fonte, banco, testes, cache, chave, `../`, sintaxe, CHANGELOG, versão, contagem, instalador divergente, launcher diferente do projeto, manifesto).
+- Actions fixadas por SHA nos quatro workflows: `actions/checkout@d23441a… # v6.1.0` e `actions/setup-python@ece7cb0… # v6.3.0`, conferidos pela API do GitHub. A v7 já existe, mas a atualização de versão maior fica separada. Como atualizar está em `docs/desenvolvimento.md`; Dependabot para essas actions não foi configurado.
+- Validação local: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados sem erros; pytest completo com `MAINERP_DATA` isolado, 1066 aprovados e 1 ignorado. Conferência real de um pacote 0.15.0 gerado localmente (154 arquivos do aplicativo) e, por `conferir_release`, da v0.15.0 publicada, ambas aprovadas. O passo novo do `release.yml` só é exercitado na próxima tag.
+
 ### Proteção de tags e publicações externas (ROADMAP, Distribuição e compatibilidade)
 
 - Análise: o GitHub executa o `release.yml` do commit da tag. Dos 11 workflows do histórico, os 9 anteriores a 20/11 não consultam a `latest` nem conferem a tag com `APP_VERSION`, e o primeiro (`2267189`) publica sem assinar; uma tag nova sobre um desses commits publicaria código antigo como `latest`. Releases criadas pela página do GitHub ou por `gh release` não passam por nenhuma verificação. O secret de assinatura estava no nível do repositório, disponível para qualquer workflow. Para os clientes não há perda de dados nem volta de versão (o launcher só instala versão superior e assinada); o efeito de uma `latest` errada é bloquear as atualizações.

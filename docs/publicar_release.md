@@ -156,8 +156,10 @@ O workflow **Release** executa automaticamente:
 4. Geração do pacote ZIP de atualização.
 5. Geração do instalador `.pyz`.
 6. Geração do manifesto e dos hashes SHA-256.
-7. Assinatura Ed25519 dos pacotes.
-8. Nova consulta à `latest` e publicação da GitHub Release como a mais recente.
+7. Conferência do conteúdo do ZIP, do instalador e do manifesto
+   (`publicacao/conferir_pacote.py`).
+8. Assinatura Ed25519 dos pacotes.
+9. Nova consulta à `latest` e publicação da GitHub Release como a mais recente.
 
 O workflow precisa da permissão `contents: write` habilitada nas configurações de Actions do
 repositório. O job usa o environment `release`, que fornece o secret
@@ -187,7 +189,8 @@ commits antigos e publicações feitas por fora (pela página do GitHub ou por `
 - **Workflow "Conferir release"** (`.github/workflows/conferir-release.yml`): roda todo dia e
   quando uma release é publicada ou alterada fora do workflow de release. Confere se a
   `latest` é a maior versão estável, se a tag está na `main` e se os seis artefatos têm
-  SHA-256, versão e assinatura Ed25519 válidos (`publicacao/conferir_release.py`). Uma falha
+  SHA-256, versão, conteúdo e assinatura Ed25519 válidos (`publicacao/conferir_release.py`,
+  que reaproveita as conferências de `publicacao/conferir_pacote.py`). Uma falha
   gera e-mail do GitHub. Pode ser executado manualmente em Actions > Conferir release.
 
 Limites: o evento de release usa o workflow do commit da tag; em tags antigas, sem esse
@@ -293,6 +296,21 @@ O gerador inclui os arquivos de runtime da raiz e os arquivos Python dos pacotes
 `PACOTES`, em `instalador/criar_release.py`. Ao criar um pacote novo, atualize essa lista e
 execute os testes. Não inclua arquivos locais ou dados pessoais entre os arquivos Python
 desses pacotes.
+
+`publicacao/conferir_pacote.py` confere os pacotes gerados em `dist/` em cada pull request
+(check **pytest**) e no workflow de release, antes de assinar. Ele recusa o pacote quando:
+
+- falta um arquivo obrigatório, um módulo `mainerp` importado (pacote ausente de `PACOTES`),
+  um ícone referenciado no código ou uma fonte;
+- há arquivos que não devem ser distribuídos (bancos, chaves, `tests/`, `__pycache__`,
+  `publicacao/`, `.env`, logs) ou caminhos inválidos;
+- algum `.py` tem erro de sintaxe;
+- `release.json`, `APP_VERSION`, a seção do `CHANGELOG.md` ou o `version.json` não
+  conferem com a versão;
+- o instalador `.pyz` não leva o mesmo código do ZIP ou os arquivos de instalação deste
+  checkout.
+
+Para conferir localmente, gere os pacotes e execute `python -m publicacao.conferir_pacote`.
 
 ## Pacote local, sem GitHub
 
