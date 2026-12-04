@@ -13,6 +13,8 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-03
+
 ### Adicionado
 
 - Devolução de itens de vendas, total ou parcial, pelo botão Devolver em Vendas. O valor considera o desconto da venda, os itens voltam ao estoque e o ressarcimento é registrado em dinheiro, Pix ou cartão.
@@ -28,6 +30,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- O banco de dados é atualizado na primeira abertura desta versão, com um backup automático antes. Depois disso, as versões anteriores do aplicativo não abrem o banco atualizado nem os backups feitos nesta versão.
 - Ao gerar um relatório ou comprovante, o documento abre direto, sem a mensagem com o caminho do arquivo.
 - Relatório de vendas com novo visual, em página retrato e pensado para impressão: cabeçalho da empresa e paginação ("Página 1 de 2") em todas as páginas, quadro com os filtros usados, valores no formato brasileiro (R$ 1.234,56) e totais com quantidade de vendas, descontos, ticket médio e valor total. As vendas aparecem da mais recente para a mais antiga, como na tela.
 - Relatório de pedidos no mesmo padrão: página retrato, quadro de filtros, valores no formato brasileiro, nomes de fornecedor completos e totais por situação (pendentes, recebidos e cancelados) com valor dos produtos, descontos, frete e valor total. As observações dos pedidos aparecem em um quadro ao final.
@@ -41,7 +44,7 @@ As alterações são organizadas nas categorias:
 - Comprovante de recebimento no mesmo padrão: dados do cliente, da venda e da parcela, e valores com o valor da parcela, o valor recebido e o saldo em aberto da venda após o pagamento. O número do comprovante passa a ser o do pagamento registrado, o mesmo para cada recebimento, em vez do código da parcela em aberto.
 - Vendas com devolução não podem ser excluídas.
 - Os títulos das listagens e o total de Vendas, Pedidos e Condicionais ficaram em destaque.
-- Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Pesquisar, Imprimir e Relatório à direita, com nomes curtos.
+- Barra de ações padronizada em todas as listagens: a ação principal em azul, a de excluir, cancelar ou inativar separada e em vermelho leve, e Imprimir e Relatório à direita, com nomes curtos.
 - Os botões comuns ganharam fundo azul claro e ficaram fáceis de distinguir dos desabilitados.
 - As listagens abrem com a primeira linha do topo selecionada, também ao voltar para a tela.
 - Clientes, Fornecedores e Produtos, e as janelas de seleção correspondentes, aparecem em ordem alfabética pelo nome, com nomes acentuados no lugar certo.

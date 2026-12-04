@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Preparação da release 0.15.0
+
+- Versão definida como 0.15.0 (MINOR: devoluções, vale-troca, visualizador de PDF e relatórios novos, compatíveis com a API em desenvolvimento). Migrações 5 a 7: o banco passa ao esquema 7, que a 0.14 não abre; a nota foi incluída em "Alterado" do CHANGELOG, como na 0.13.0.
+- CHANGELOG: `[Unreleased]` virou `[0.15.0] - 2026-12-03`. Corrigida a contradição da barra de ações, que citava um botão Pesquisar removido (só restou a dica "Pesquisar (Ctrl+F)" no campo de busca). A extração das notas no formato do workflow retornou 66 itens.
+- `release.yml` passou a usar `actions/checkout@v6` e `actions/setup-python@v6`, como `quality.yml` e `windows-ui.yml`, pendência registrada em 2026-12-02. Só é exercitado pelo envio da tag.
+- `docs/publicar_release.md`: o passo 4 mandava `git push origin main`, que a proteção da `main` recusa; agora descreve a branch `release/` com pull request e a tag sobre a `main` atualizada.
+- Validação: `criar_release.py --verificar-tag v0.15.0` válida e tag inexistente. `verificar.bat` com `MAINERP_DATA` isolado: Ruff OK; pytest 1013 aprovados, 1 ignorado e 1 falha conhecida (`test_inicializacao_mostra_novidades_uma_vez`, subprocesso 0xC0000005), que passou 5 de 5 vezes isolada. Pacote local gerado e conferido: 155 arquivos, fontes e licença, visualizador, ícones usados, `PyQt6-Pdf` nos requisitos, sem bancos, chaves, testes ou cache. A atualização 0.14.0 → 0.15.0 com banco real está na entrada abaixo; depois dela a `main` só recebeu documentação.
+
 ### Teste de atualização da 0.14.0 para a `main` (futura 0.15.0)
 
 - Instalação isolada da 0.14.0 (`git archive v0.14.0` + `instalar.py --destino ... --sem-atalhos`, `MAINERP_DATA` de teste, atualização online desativada) com cópia de um banco real (esquema 4, 173 clientes, 362 vendas). Pacote local 0.15.0 gerado da `main` (`APP_VERSION` alterada só na cópia) e aplicado pelo launcher instalado (`--somente-atualizar`): 20 s, runtime novo com `PyQt6-Pdf` 6.140.1, fontes e ícones novos, 0.14.0 mantida. A 0.15.0 abriu pelo launcher (`.ok` criado) e migrou o banco de 4 para 7, com `pre_migracao_v4_para_v7` idêntico ao banco anterior.
