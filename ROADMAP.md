@@ -146,7 +146,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 ### C3. Estrutura
 
 - [ ] Separar dados de layout: cada relatório passa a ter uma função que busca e calcula (em centavos) e outra que só desenha. Tirar o SQL de dentro dos `print_*.py`.
-- [ ] Migrar um relatório por vez, começando por vendas, com comparação visual antes e depois. Os demais seguem em sequência. Migrados: vendas, pedidos, condicionais, recebimentos e produtos (relatórios) e o comprovante de venda; faltam os comprovantes de pedido, condicional, devolução e recebimento.
+- [ ] Migrar um relatório por vez, começando por vendas, com comparação visual antes e depois. Os demais seguem em sequência. Migrados: vendas, pedidos, condicionais, recebimentos e produtos (relatórios) e os comprovantes de venda e de pedido; faltam os comprovantes de condicional, devolução e recebimento.
 
 **Pronto quando:** todos os relatórios abrem no visualizador do sistema, com o mesmo padrão visual, e a abertura externa continua disponível.
 

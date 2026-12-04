@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Comprovante de pedido no padrão novo (Fase C3)
+
+- `print_pedido.py` no formato dos demais: `buscar_dados_comprovante_pedido` (`DadosComprovantePedido`, em centavos, `None` se o pedido não existe), `desenhar_comprovante_pedido` e a fachada `PrintPedido.gerar_comprovante`, com a assinatura usada por `PedidoView`. O SQL saiu do módulo: itens por `DatabaseUtils.buscar_itens_pedido` (estava sem uso; ganhou cor, tamanho e referência no fim da linha e a anotação de retorno), fornecedor por `Fornecedor.buscar_por_id`; reaproveita `ROTULOS_SITUACAO` e `SEM_FORNECEDOR` do relatório de pedidos. Removidos `PrintPedido.buscar_itens_pedido` e `_get_nome_fornecedor`.
+- Sem decisões pendentes: os itens só mudam com o pedido pendente e o total gravado é sempre produtos − desconto + frete (`criar_pedido`/`atualizar_pedido`); o nome do arquivo já tinha número e hora. Mantidos situação, data de recebimento e observação; o total vem do pedido e o valor dos produtos, dos itens, como antes.
+- Mudanças visíveis: nome, cor, tamanho e referência sem corte (quebram linha), linha de total com peças, observação em quadro próprio, totais sem cores e em formato brasileiro, situação acentuada.
+- Encontrado, não corrigido (depende de aprovação): `PedidoUtils.receber_pedido` grava `data_recebimento = date('now')`, em UTC, enquanto `criar_pedido` usa `date('now', 'localtime')`; depois das 21h (UTC−3) o recebimento fica com a data do dia seguinte.
+- Validação: banco fictício com 4 pedidos criados pelas funções do aplicativo (pendente com desconto, frete e observação; recebido; cancelado com nome de produto e fornecedor longos; 48 itens, 2 páginas). Comparação com o código anterior (Git) nos 40 pedidos: mesmos itens, valor dos produtos, desconto, frete, total, fornecedor e situação. `test_comprovante_pedido.py` (5 testes); `test_money_reports` lê o comprovante pelos dados novos.
+
 ### Comprovante de venda no padrão novo (Fase C3)
 
 - `print_venda.py` no formato dos relatórios: `buscar_dados_comprovante_venda` (`DadosComprovanteVenda`, em centavos, `None` se a venda não existe), `desenhar_comprovante_venda` e a fachada `PrintVenda.gerar_comprovante`, com a assinatura usada por `VendaView`. O SQL saiu do módulo: itens por `VendaRepository.buscar_itens_venda_detalhados`, cliente por `Cliente.buscar_por_id`, e consultas novas nos modelos: `Duplicata.vencimentos_por_parcela`, `ValeTroca.pago_ao_registrar_venda` (só os usos, sem o estorno do cancelamento) e `Devolucao.listar_da_venda` (mesma descrição do ressarcimento de `listar`). Removidos `gerar_relatorio_vendas_periodo` (sem uso), `buscar_itens_venda_detalhados`, `buscar_parcelas_venda`, `_get_nome_cliente` e `_limitar_texto`.
