@@ -1,505 +1,194 @@
-import io
+"""Comprovante de pedido de compra.
+
+Dados e desenho ficam separados: ``buscar_dados_comprovante_pedido`` reúne e calcula em
+centavos; ``desenhar_comprovante_pedido`` só monta o PDF no padrão de ``padrao_pdf``.
+"""
+
 import logging
 import os
+from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 
-from PIL import Image as PILImage
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import mm
-from reportlab.platypus import (
-    Image,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
-
-from mainerp.core.app_logging import registrar_excecao
-from mainerp.data.database import obter_database
+from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.empresa import Empresa
+from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.data.models.pedido import Pedido
-from mainerp.data.money import de_centavos, para_centavos
+from mainerp.data.money import para_centavos
+from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda_centavos
+from mainerp.reports.print_relat_pedido import ROTULOS_SITUACAO, SEM_FORNECEDOR
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class ItemComprovantePedido:
+    codigo: int
+    descricao: str
+    cor: str
+    tamanho: str
+    referencia: str
+    quantidade: int
+    preco_centavos: int
+    subtotal_centavos: int
+
+
+@dataclass(frozen=True)
+class DadosComprovantePedido:
+    numero: int
+    data: str
+    fornecedor: str
+    situacao: str
+    recebimento: str
+    observacao: str
+    itens: tuple[ItemComprovantePedido, ...]
+    desconto_centavos: int
+    frete_centavos: int
+    total_centavos: int
+
+    @property
+    def quantidade(self) -> int:
+        return sum(item.quantidade for item in self.itens)
+
+    @property
+    def subtotal_centavos(self) -> int:
+        return sum(item.subtotal_centavos for item in self.itens)
+
+
+def buscar_dados_comprovante_pedido(pedido_id: int) -> DadosComprovantePedido | None:
+    """Dados do comprovante do pedido, ou ``None`` se o pedido não existe."""
+    pedido = Pedido.buscar_por_id(pedido_id)
+    if not pedido or pedido.id is None:
+        return None
+    fornecedor = (
+        Fornecedor.buscar_por_id(pedido.fornecedor_id) if pedido.fornecedor_id else None
+    )
+    itens = tuple(
+        ItemComprovantePedido(
+            codigo=item[1],
+            descricao=item[2] or "",
+            cor=item[6] or "",
+            tamanho=item[7] or "",
+            referencia=item[8] or "",
+            quantidade=int(item[3] or 0),
+            preco_centavos=para_centavos(item[4]),
+            subtotal_centavos=para_centavos(item[5]),
+        )
+        for item in DatabaseUtils.buscar_itens_pedido(pedido.id)
+    )
+    situacao = str(pedido.status or "pendente")
+    return DadosComprovantePedido(
+        numero=pedido.id,
+        data=data_br(pedido.data_pedido),
+        fornecedor=fornecedor.nome if fornecedor else SEM_FORNECEDOR,
+        situacao=ROTULOS_SITUACAO.get(situacao, situacao),
+        recebimento=data_br(pedido.data_recebimento) if pedido.data_recebimento else "",
+        observacao=(pedido.observacao or "").strip(),
+        itens=itens,
+        desconto_centavos=para_centavos(pedido.desconto),
+        frete_centavos=para_centavos(pedido.valor_frete),
+        total_centavos=para_centavos(pedido.valor_total),
+    )
+
+
+def _totais(dados: DadosComprovantePedido) -> list[tuple[str, str]]:
+    pares = [("Valor dos produtos", moeda_centavos(dados.subtotal_centavos))]
+    if dados.desconto_centavos > 0:
+        pares.append(("Desconto", moeda_centavos(-dados.desconto_centavos)))
+    if dados.frete_centavos > 0:
+        pares.append(("Frete", moeda_centavos(dados.frete_centavos)))
+    pares.append(("Total do pedido", moeda_centavos(dados.total_centavos)))
+    return pares
+
+
+def desenhar_comprovante_pedido(
+    dados: DadosComprovantePedido,
+    destino: str | Path,
+    empresa: object = None,
+    emitido_em: datetime | None = None,
+) -> Path:
+    """Gera o PDF do comprovante a partir dos dados já reunidos."""
+    modelo = ModeloPdf(
+        "Comprovante de pedido",
+        f"Nº {dados.numero}",
+        empresa=empresa,
+        emitido_em=emitido_em,
+    )
+    campos = [
+        ("Fornecedor", dados.fornecedor),
+        ("Data do pedido", dados.data),
+        ("Situação", dados.situacao),
+    ]
+    if dados.recebimento:
+        campos.append(("Recebimento", dados.recebimento))
+    secoes = [
+        modelo.campos("Dados do pedido", campos),
+        modelo.tabela(
+            "Itens",
+            [
+                "Cód.",
+                "Descrição",
+                "Cor",
+                "Tam.",
+                "Ref.",
+                "Qtde",
+                "Valor de compra",
+                "Subtotal",
+            ],
+            [
+                [
+                    str(item.codigo),
+                    item.descricao,
+                    item.cor,
+                    item.tamanho,
+                    item.referencia,
+                    str(item.quantidade),
+                    moeda_centavos(item.preco_centavos),
+                    moeda_centavos(item.subtotal_centavos),
+                ]
+                for item in dados.itens
+            ],
+            [12, 62, 24, 12, 18, 12, 24, 24],
+            direita=(0, 5, 6, 7),
+            centro=(3,),
+            total=(
+                [
+                    "",
+                    "Total",
+                    "",
+                    "",
+                    "",
+                    str(dados.quantidade),
+                    "",
+                    moeda_centavos(dados.subtotal_centavos),
+                ]
+                if dados.itens
+                else None
+            ),
+            vazio="Nenhum item registrado.",
+        ),  # fmt: skip
+    ]
+    if dados.observacao:
+        secoes.append(modelo.texto("Observações", dados.observacao))
+    secoes.append(modelo.totais("Totais", _totais(dados)))
+    return modelo.gerar(destino, *secoes)
+
+
 class PrintPedido:
     @staticmethod
-    def buscar_itens_pedido(pedido_id):
-        """
-        Busca todos os itens de um pedido específico - MODIFICADO para incluir campos do produto
-        """
-        try:
-            db = obter_database()
-            conn = db.get_connection()
-            cursor = conn.cursor()
-
-            # Query explícita para evitar problemas com mudanças na estrutura da tabela
-            query = """
-                SELECT
-                    pi.id,
-                    pi.produto_id,
-                    p.nome as produto_nome,
-                    p.cor,
-                    p.tamanho,
-                    p.referencia,
-                    pi.quantidade,
-                    pi.preco_custo_centavos,
-                    pi.subtotal_centavos
-                FROM itens_pedido pi
-                INNER JOIN produtos p ON pi.produto_id = p.id
-                WHERE pi.pedido_id = ?
-                ORDER BY p.nome
-            """
-
-            cursor.execute(query, (pedido_id,))
-            result = cursor.fetchall()
-            return [
-                (
-                    *item[:7],
-                    float(de_centavos(item[7])),
-                    float(de_centavos(item[8])),
-                )
-                for item in result
-            ]
-
-        except Exception:
-            logger.exception("Erro ao buscar itens do pedido %s", pedido_id)
-            return []
-
-    @staticmethod
     def gerar_comprovante(pedido_id, pasta_destino="relatorios"):
-        """Gera um comprovante de pedido em formato PDF com cabeçalho da empresa - CORRIGIDO"""
+        """Gera o comprovante e devolve o caminho do PDF, ou ``None`` em caso de erro."""
         try:
-            pedido = Pedido.buscar_por_id(pedido_id)
-            if not pedido:
+            dados = buscar_dados_comprovante_pedido(pedido_id)
+            if dados is None:
+                logger.warning("Pedido %s não encontrado para o comprovante", pedido_id)
                 return None
-
-            empresa = Empresa.buscar()
-
-            # Usar o método local para buscar itens
-            itens = PrintPedido.buscar_itens_pedido(pedido_id)
-
-            fornecedor_nome = PrintPedido._get_nome_fornecedor(pedido.fornecedor_id)
-
-            if not os.path.exists(pasta_destino):
-                os.makedirs(pasta_destino)
-
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = os.path.join(
-                pasta_destino, f"pedido_{pedido_id}_{timestamp}.pdf"
+            nome = f"pedido_{dados.numero}_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+            caminho = desenhar_comprovante_pedido(
+                dados, os.path.join(pasta_destino, nome), Empresa.buscar()
             )
-
-            doc = SimpleDocTemplate(
-                filename,
-                pagesize=A4,
-                rightMargin=10 * mm,  # Margens menores para aproveitar espaço
-                leftMargin=10 * mm,
-                topMargin=15 * mm,
-                bottomMargin=15 * mm,
-            )
-
-            styles = getSampleStyleSheet()
-
-            estilo_empresa = ParagraphStyle(
-                "Empresa",
-                parent=styles["Heading1"],
-                fontSize=16,
-                spaceAfter=6,
-                alignment=TA_CENTER,
-                textColor=colors.HexColor("#000000"),
-            )
-
-            estilo_titulo = ParagraphStyle(
-                "Titulo",
-                parent=styles["Heading2"],
-                fontSize=14,
-                spaceAfter=12,
-                alignment=TA_CENTER,
-                textColor=colors.HexColor("#366092"),
-            )
-
-            estilo_subtitulo = ParagraphStyle(
-                "Subtitulo",
-                parent=styles["Heading3"],
-                fontSize=12,
-                spaceAfter=6,
-                alignment=TA_LEFT,
-                textColor=colors.HexColor("#000000"),
-            )
-
-            estilo_normal = ParagraphStyle(
-                "Normal",
-                parent=styles["Normal"],
-                fontSize=10,
-                spaceAfter=6,
-                alignment=TA_LEFT,
-            )
-
-            estilo_rodape = ParagraphStyle(
-                "Rodape",
-                parent=styles["Normal"],
-                fontSize=8,
-                spaceAfter=0,
-                alignment=TA_CENTER,
-                textColor=colors.grey,
-            )
-
-            elements = []
-
-            if empresa and hasattr(empresa, "logo") and empresa.logo:
-                try:
-                    logo_data = io.BytesIO(empresa.logo)
-                    img = PILImage.open(logo_data)
-                    img.thumbnail((80, 80))
-
-                    temp_logo = io.BytesIO()
-                    img.save(temp_logo, format="PNG")
-                    temp_logo.seek(0)
-
-                    logo = Image(temp_logo, width=60, height=60)
-                    logo.hAlign = "CENTER"
-                    elements.append(logo)
-                    elements.append(Spacer(1, 5 * mm))
-                except Exception:
-                    logger.exception("Erro ao processar logo do pedido")
-
-            if empresa and hasattr(empresa, "nome") and empresa.nome:
-                elements.append(Paragraph(empresa.nome.upper(), estilo_empresa))
-
-            if empresa and hasattr(empresa, "cnpj") and empresa.cnpj:
-                elements.append(Paragraph(f"CNPJ: {empresa.cnpj}", estilo_normal))
-
-            info_contato = []
-            if empresa and hasattr(empresa, "endereco") and empresa.endereco:
-                info_contato.append(empresa.endereco)
-            if empresa and hasattr(empresa, "telefone") and empresa.telefone:
-                info_contato.append(f"Tel: {empresa.telefone}")
-            if empresa and hasattr(empresa, "email") and empresa.email:
-                info_contato.append(empresa.email)
-
-            if info_contato:
-                elements.append(Paragraph(" | ".join(info_contato), estilo_normal))
-
-            elements.append(Spacer(1, 8 * mm))
-
-            elements.append(
-                Table(
-                    [[""]],
-                    colWidths=[190 * mm],
-                    style=[
-                        ("LINEABOVE", (0, 0), (-1, -1), 1, colors.HexColor("#366092")),
-                        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#366092")),
-                    ],
-                )
-            )
-
-            elements.append(Spacer(1, 8 * mm))
-
-            elements.append(
-                Paragraph(f"COMPROVANTE DE PEDIDO - Nº {pedido_id}", estilo_titulo)
-            )
-            elements.append(Spacer(1, 6 * mm))
-
-            data_pedido_formatada = (
-                datetime.strptime(str(pedido.data_pedido), "%Y-%m-%d").strftime(
-                    "%d/%m/%Y"
-                )
-                if pedido.data_pedido
-                else "N/A"
-            )
-            elements.append(
-                Paragraph(
-                    f"<b>Data do Pedido:</b> {data_pedido_formatada}", estilo_normal
-                )
-            )
-
-            elements.append(
-                Paragraph(f"<b>Fornecedor:</b> {fornecedor_nome}", estilo_normal)
-            )
-
-            # CORREÇÃO PRINCIPAL: Garantir que o status seja string antes de aplicar upper()
-            status_str = str(pedido.status) if pedido.status is not None else "PENDENTE"
-            elements.append(
-                Paragraph(f"<b>Status:</b> {status_str.upper()}", estilo_normal)
-            )
-
-            if pedido.data_recebimento:
-                data_recebimento_formatada = datetime.strptime(
-                    str(pedido.data_recebimento), "%Y-%m-%d"
-                ).strftime("%d/%m/%Y")
-                elements.append(
-                    Paragraph(
-                        f"<b>Data de Recebimento:</b> {data_recebimento_formatada}",
-                        estilo_normal,
-                    )
-                )
-
-            if pedido.observacao:
-                elements.append(
-                    Paragraph(f"<b>Observação:</b> {pedido.observacao}", estilo_normal)
-                )
-
-            elements.append(Spacer(1, 8 * mm))
-
-            elements.append(Paragraph("ITENS DO PEDIDO", estilo_subtitulo))
-            elements.append(Spacer(1, 4 * mm))
-
-            # Código, Nome, Cor, Tamanho, Referência, Qtd, Valor de compra, Subtotal
-            tabela_dados = [
-                [
-                    "Cód.",
-                    "Nome",
-                    "Cor",
-                    "Tamanho",
-                    "Ref.",
-                    "Qtd",
-                    "Compra R$",
-                    "Subtotal R$",
-                ]
-            ]
-
-            subtotal_centavos = 0
-            for item in itens:
-                # 0=id, 1=produto_id, 2=nome, 3=cor, 4=tamanho, 5=referencia,
-                # 6=quantidade, 7=valor_unitario_compra, 8=subtotal
-                produto_id = str(item[1]) if len(item) > 1 else "N/A"
-                produto_nome = str(item[2]) if len(item) > 2 else "Produto desconhecido"
-                cor = str(item[3]) if len(item) > 3 and item[3] else ""
-                tamanho = str(item[4]) if len(item) > 4 and item[4] else ""
-                referencia = str(item[5]) if len(item) > 5 and item[5] else ""
-                quantidade = int(item[6]) if len(item) > 6 and item[6] else 0
-                valor_compra = float(item[7]) if len(item) > 7 and item[7] else 0.0
-                subtotal_item = float(item[8]) if len(item) > 8 and item[8] else 0.0
-
-                # Truncar nome do produto se muito longo (max ~40 chars para o PDF)
-                if len(produto_nome) > 40:
-                    produto_nome = produto_nome[:37] + "..."
-
-                subtotal_centavos += para_centavos(subtotal_item)
-
-                tabela_dados.append(
-                    [
-                        str(produto_id),  # Código
-                        produto_nome,  # Nome
-                        cor[:15] if cor else "",  # Cor (max 15 chars)
-                        tamanho[:5] if tamanho else "",  # Tamanho (max 5 chars)
-                        referencia[:10] if referencia else "",  # Ref (max 10 chars)
-                        str(quantidade),  # Qtd
-                        f"R$ {valor_compra:.2f}",  # Valor unitário de compra
-                        f"R$ {subtotal_item:.2f}",  # Subtotal
-                    ]
-                )
-
-            # Código(10) + Nome(60) + Cor(24) + Tamanho(15) + Ref(15) + Qtd(12) + Compra(18) + Subtotal(18)
-            tabela = Table(
-                tabela_dados,
-                colWidths=[
-                    10 * mm,  # Código
-                    60 * mm,  # Nome (para nomes de até 50 chars)
-                    24 * mm,  # Cor
-                    15 * mm,  # Tamanho
-                    15 * mm,  # Referência
-                    12 * mm,  # Qtd
-                    18 * mm,  # Compra R$
-                    18 * mm,
-                ],  # Subtotal R$
-                rowHeights=[6 * mm] + [4.5 * mm] * (len(tabela_dados) - 1),
-            )
-
-            estilo_tabela = TableStyle(
-                [
-                    # Cabeçalho
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#366092")),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("ALIGN", (0, 0), (-1, 0), "CENTER"),
-                    ("VALIGN", (0, 0), (-1, 0), "MIDDLE"),
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, 0), 7),
-                    ("TOPPADDING", (0, 0), (-1, 0), 0.5),  # Reduzido
-                    ("BOTTOMPADDING", (0, 0), (-1, 0), 0.5),  # Reduzido
-                    # Dados
-                    ("BACKGROUND", (0, 1), (-1, -1), colors.beige),
-                    ("TEXTCOLOR", (0, 1), (-1, -1), colors.black),
-                    ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-                    ("FONTSIZE", (0, 1), (-1, -1), 6),
-                    ("VALIGN", (0, 1), (-1, -1), "MIDDLE"),
-                    ("TOPPADDING", (0, 1), (-1, -1), 0.3),  # Reduzido
-                    ("BOTTOMPADDING", (0, 1), (-1, -1), 0.3),  # Reduzido
-                    # Alinhamentos específicos por coluna
-                    ("ALIGN", (0, 1), (0, -1), "CENTER"),
-                    ("ALIGN", (1, 1), (1, -1), "LEFT"),
-                    ("ALIGN", (2, 1), (2, -1), "LEFT"),
-                    ("ALIGN", (3, 1), (3, -1), "CENTER"),
-                    ("ALIGN", (4, 1), (4, -1), "LEFT"),
-                    ("ALIGN", (5, 1), (5, -1), "CENTER"),
-                    ("ALIGN", (6, 1), (6, -1), "RIGHT"),
-                    ("ALIGN", (7, 1), (7, -1), "RIGHT"),
-                    ("ALIGN", (8, 1), (8, -1), "RIGHT"),
-                    # Grade
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-                    (
-                        "ROWBACKGROUNDS",
-                        (0, 1),
-                        (-1, -1),
-                        [colors.white, colors.HexColor("#F8F8F8")],
-                    ),
-                ]
-            )
-
-            # Desabilitar quebra de linha: definir estilo de célula sem wrap
-            for row in range(len(tabela_dados)):
-                for col in range(len(tabela_dados[row])):
-                    tabela.setStyle(
-                        [("WORDWRAP", (col, row), (col, row), "CJK")]
-                    )  # impede quebra
-
-            tabela.setStyle(estilo_tabela)
-            elements.append(tabela)
-            elements.append(Spacer(1, 6 * mm))
-
-            # Totais - ATUALIZADO PARA INCLUIR DESCONTO
-            totais_dados = []
-
-            # Sempre mostrar subtotal
-            subtotal = float(de_centavos(subtotal_centavos))
-            totais_dados.append(["Subtotal dos Produtos:", f"R$ {subtotal:.2f}"])
-
-            # Mostrar desconto se houver (valor > 0) - CORRIGIDO
-            desconto_valor = getattr(pedido, "desconto", 0) or 0
-            if desconto_valor > 0:
-                totais_dados.append(["(-) Desconto:", f"R$ {desconto_valor:.2f}"])
-
-            # Mostrar frete se houver (valor > 0) - CORRIGIDO
-            frete_valor = getattr(pedido, "valor_frete", 0) or 0
-            if frete_valor > 0:
-                totais_dados.append(["(+) Frete:", f"R$ {frete_valor:.2f}"])
-
-            # Total final - CORRIGIDO
-            total_valor = getattr(pedido, "valor_total", 0) or 0
-            totais_dados.append(["TOTAL GERAL:", f"R$ {total_valor:.2f}"])
-
-            tabela_totais = Table(totais_dados, colWidths=[140 * mm, 50 * mm])
-
-            # Estilo da tabela de totais
-            estilo_totais = TableStyle(
-                [
-                    ("ALIGN", (0, 0), (0, -1), "RIGHT"),
-                    ("ALIGN", (1, 0), (1, -1), "RIGHT"),
-                    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-                    ("FONTNAME", (1, 0), (1, -1), "Helvetica"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 10),
-                ]
-            )
-
-            # Destacar linha do desconto em vermelho se houver
-            if desconto_valor > 0:
-                # Encontrar qual linha é o desconto
-                for i, linha in enumerate(totais_dados):
-                    if "(-) Desconto:" in linha[0]:
-                        estilo_totais.add("TEXTCOLOR", (0, i), (1, i), colors.red)
-                        break
-
-            # Destacar linha do frete em azul se houver
-            if frete_valor > 0:
-                for i, linha in enumerate(totais_dados):
-                    if "(+) Frete:" in linha[0]:
-                        estilo_totais.add("TEXTCOLOR", (0, i), (1, i), colors.blue)
-                        break
-
-            # Destacar linha do total final
-            estilo_totais.add("LINEABOVE", (0, -1), (-1, -1), 1, colors.black)
-            estilo_totais.add("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold")
-            estilo_totais.add("FONTSIZE", (0, -1), (-1, -1), 12)
-            estilo_totais.add("BOTTOMPADDING", (0, -1), (-1, -1), 10)
-
-            tabela_totais.setStyle(estilo_totais)
-            elements.append(tabela_totais)
-            elements.append(Spacer(1, 12 * mm))
-
-            # Status do pedido - CORRIGIDO para usar status_str
-            if status_str.lower() == "pendente":
-                status_msg = "PEDIDO PENDENTE - Aguardando recebimento"
-                elements.append(
-                    Paragraph(
-                        status_msg,
-                        ParagraphStyle(
-                            "StatusPendente",
-                            parent=styles["Normal"],
-                            fontSize=11,
-                            textColor=colors.orange,
-                            alignment=TA_CENTER,
-                            fontName="Helvetica-Bold",
-                        ),
-                    )
-                )
-            elif status_str.lower() == "recebido":
-                status_msg = "PEDIDO RECEBIDO"
-                elements.append(
-                    Paragraph(
-                        status_msg,
-                        ParagraphStyle(
-                            "StatusRecebido",
-                            parent=styles["Normal"],
-                            fontSize=11,
-                            textColor=colors.green,
-                            alignment=TA_CENTER,
-                            fontName="Helvetica-Bold",
-                        ),
-                    )
-                )
-            elif status_str.lower() == "cancelado":
-                status_msg = "PEDIDO CANCELADO"
-                elements.append(
-                    Paragraph(
-                        status_msg,
-                        ParagraphStyle(
-                            "StatusCancelado",
-                            parent=styles["Normal"],
-                            fontSize=11,
-                            textColor=colors.red,
-                            alignment=TA_CENTER,
-                            fontName="Helvetica-Bold",
-                        ),
-                    )
-                )
-
-            elements.append(Spacer(1, 8 * mm))
-
-            data_emissao = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-            elements.append(Paragraph(f"Emitido em: {data_emissao}", estilo_rodape))
-
-            doc.build(elements)
-            return filename
-
+            logger.info(f"Comprovante de pedido gerado: {caminho}")
+            return str(caminho)
         except Exception:
             logger.exception("Erro ao gerar comprovante PDF do pedido")
             return None
-
-    @staticmethod
-    def _get_nome_fornecedor(fornecedor_id):
-        """Obtém o nome do fornecedor pelo ID - CORRIGIDO"""
-        if not fornecedor_id:
-            return "Fornecedor não informado"
-
-        try:
-            db = obter_database()
-            conn = db.get_connection()
-            cursor = conn.cursor()
-
-            query = "SELECT nome FROM fornecedores WHERE id = ?"
-            cursor.execute(query, (fornecedor_id,))
-            result = cursor.fetchone()
-
-            return result[0] if result else "Fornecedor não encontrado"
-
-        except Exception as e:
-            registrar_excecao(
-                __name__,
-                "Exception handled in PrintPedido._get_nome_fornecedor in imprecoes/print_pedido.py",
-            )
-            return f"Erro: {e!s}"

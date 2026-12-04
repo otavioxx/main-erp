@@ -6,6 +6,7 @@ import pytest
 from test_database_migrations import DatabaseEsquema3, remover_colunas_reais_em_memoria
 
 from mainerp.data import database_utils
+from mainerp.data.models import base_model
 from mainerp.data.models import cliente as cliente_model
 from mainerp.data.models import condicional as condicional_model
 from mainerp.data.models import devolucao as devolucao_model
@@ -28,11 +29,9 @@ from mainerp.reports import (
 @pytest.fixture
 def database(tmp_path, monkeypatch):
     database = DatabaseEsquema3(str(tmp_path / "money-reports.db"))
-    for module in (
-        print_condicional,
-        print_pedido,
-    ):
-        monkeypatch.setattr(module, "obter_database", lambda: database)
+    monkeypatch.setattr(print_condicional, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
+    monkeypatch.setattr(base_model, "obter_database", lambda: database)
     monkeypatch.setattr(empresa_model, "obter_database", lambda: database)
     monkeypatch.setattr(cliente_model, "obter_database", lambda: database)
     monkeypatch.setattr(pedido_model, "obter_database", lambda: database)
@@ -114,7 +113,7 @@ def database(tmp_path, monkeypatch):
 
 
 def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_path):
-    item_pedido = print_pedido.PrintPedido.buscar_itens_pedido(1)[0]
+    comprovante_pedido = print_pedido.buscar_dados_comprovante_pedido(1)
     pedido = print_relat_pedido.buscar_dados_relatorio_pedidos(None, None).pedidos[0]
     dados_condicional = print_relat_condicional.buscar_dados_relatorio_condicionais(
         "01/03/2026", "01/03/2026"
@@ -123,7 +122,10 @@ def test_relatorios_leem_centavos_e_preservam_valores_em_reais(database, tmp_pat
         print_condicional.PrintCondicional.buscar_itens_condicional_detalhados(1)[0]
     )
 
-    assert item_pedido[7:9] == (3.21, 6.42)
+    assert comprovante_pedido is not None
+    item_pedido = comprovante_pedido.itens[0]
+    assert (item_pedido.preco_centavos, item_pedido.subtotal_centavos) == (321, 642)
+    assert comprovante_pedido.total_centavos == 864
     assert (pedido.total_centavos, pedido.frete_centavos) == (864, 123)
     assert pedido.desconto_centavos == 45
     assert dados_condicional.itens == 1
