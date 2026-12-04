@@ -10,7 +10,7 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 
 | # | Documento | Módulo | Onde é aberto | Página | Logo | Totais |
 |---|---|---|---|---|---|---|
-| 1 | Comprovante de venda | `print_venda` | Vendas › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Subtotal, desconto, total da venda e total a pagar; parcelas do crediário |
+| 1 | Comprovante de venda | `print_venda` | Vendas › Imprimir (Ctrl+P) | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; parcelas criadas na venda; Totais (subtotal, desconto, total, vale, entrada e financiado); Devoluções |
 | 2 | Comprovante de pedido | `print_pedido` | Pedidos › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Subtotal, desconto (vermelho), frete (azul) e total geral |
 | 3 | Comprovante de condicional | `print_condicional` | Condicionais › Imprimir (Ctrl+P) | A4 retrato | 60×60 | Total |
 | 4 | Comprovante de devolução | `print_devolucao` | Devoluções › Imprimir (Ctrl+P) e Vendas, logo após registrar a devolução | A4 retrato | 60×60 | Devolvido, abatido, ressarcido e vale; linha de assinatura |
@@ -67,7 +67,11 @@ Cada módulo migrado separa dados e desenho:
 
 Migrados: relatórios de vendas (`print_relat_venda`), de pedidos (`print_relat_pedido`), de
 condicionais (`print_relat_condicional`), de recebimentos (`print_relat_recebimento`) e de
-produtos (`print_produto`, em paisagem: dez colunas com nome e fornecedor longos).
+produtos (`print_produto`, em paisagem: dez colunas com nome e fornecedor longos) e o
+comprovante de venda (`print_venda`). O comprovante mostra a venda como foi registrada: as
+parcelas são refeitas pela regra de `Duplicata.criar_parcelas` a partir do valor financiado
+(recebimentos parciais e devoluções mudam os valores guardados depois), com os vencimentos
+guardados, e as devoluções aparecem com os valores da própria devolução.
 A comparação de cada migração usa o banco fictício: o mesmo PDF antes e depois e a mesma
 seleção de registros em todas as combinações de filtros.
 
@@ -144,15 +148,17 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
    aplica. A mesma condicional aparece com totais diferentes.
 4. **Nome de arquivo repetido:** duas vendas (ou condicionais) do mesmo cliente no mesmo
    dia geram o mesmo nome; a segunda sobrescreve a primeira ou falha se o PDF estiver aberto.
+   (Venda corrigida na migração, com aprovação: o nome leva o número da venda.)
 5. **Comprovante de recebimento:** não há reimpressão; só é gerado no momento do recebimento.
 6. **Falha de geração** (corrigido com o visualizador): vários módulos devolvem `None`,
    e a tela mostrava "Arquivo salvo em: None"; `mostrar_pdf` passou a explicar a falha.
 7. **Textos e colunas:** a venda repete "TOTAL DA VENDA" e "TOTAL A PAGAR" e mostra
    "CONCLUIDA" sem acento; a coluna ID do relatório de recebimentos mistura ids de
    `duplicatas` e `duplicatas_pagas`; o relatório de recebimentos não tem linha de total
-   (relatório de recebimentos corrigido na migração: sem a coluna ID e com linha de total).
+   (relatório de recebimentos corrigido na migração: sem a coluna ID e com linha de total;
+   comprovante de venda corrigido: um só total e situação acentuada).
 8. **Código sem uso:** `PrintVenda.gerar_relatorio_vendas_periodo` e o padrão
-   `pasta_destino="imprecoes"`. `RecebimentoView.imprimir_comprovante` e a cópia
+   `pasta_destino="imprecoes"` (removidos de `print_venda` na migração). `RecebimentoView.imprimir_comprovante` e a cópia
    `ProdutoView._abrir_arquivo` foram removidos com o visualizador.
 9. **Devoluções:** o relatório de vendas mostra o total original da venda, sem considerar
    devoluções. Decisão pendente, ligada à etapa 5 do módulo de devoluções.
