@@ -16,11 +16,17 @@
 
 ## 2026-12-03
 
+### Publicação da release 0.15.0
+
+- PR #48 integrado (`df86105`); tag anotada `v0.15.0` criada sobre esse commit. O workflow Release passou em 2m13s, já com `actions/checkout@v6` e `actions/setup-python@v6`, e publicou a 0.15.0 como `latest` (sem rascunho nem pré-release) com os seis artefatos.
+- Conferência: download anônimo dos seis artefatos (HTTP 200); SHA-256 do ZIP igual ao `version.json` e do `.pyz` igual ao `instalador.sha256`; assinaturas Ed25519 do ZIP e do `.pyz` válidas com a chave pública do launcher.
+- Atualização online: instalação isolada da 0.14.0 (`git archive v0.14.0`, Python 3.15, `MAINERP_DATA` de teste, URL padrão do manifesto) com cópia de um banco real no esquema 4. Ao fim do instalador, o launcher baixou a 0.15.0 do GitHub, verificou e instalou (runtime com PyQt6 6.12.1 e `PyQt6-Pdf` 6.140.1). Aberta pelo launcher, criou `.ok` e `pre_migracao_v4_para_v7`, migrou para o esquema 7 com integridade e chaves estrangeiras OK, mesmo número de linhas em todas as tabelas e nenhum erro no log. A pasta do teste, com as cópias dos dados, foi apagada.
+
 ### Preparação da release 0.15.0
 
 - Versão definida como 0.15.0 (MINOR: devoluções, vale-troca, visualizador de PDF e relatórios novos, compatíveis com a API em desenvolvimento). Migrações 5 a 7: o banco passa ao esquema 7, que a 0.14 não abre; a nota foi incluída em "Alterado" do CHANGELOG, como na 0.13.0.
 - CHANGELOG: `[Unreleased]` virou `[0.15.0] - 2026-12-03`. Corrigida a contradição da barra de ações, que citava um botão Pesquisar removido (só restou a dica "Pesquisar (Ctrl+F)" no campo de busca). A extração das notas no formato do workflow retornou 66 itens.
-- `release.yml` passou a usar `actions/checkout@v6` e `actions/setup-python@v6`, como `quality.yml` e `windows-ui.yml`, pendência registrada em 2026-12-02. Só é exercitado pelo envio da tag.
+- `release.yml` passou a usar `actions/checkout@v6` e `actions/setup-python@v6`, como `quality.yml` e `windows-ui.yml`, pendência registrada em 2026-12-02. Só é exercitado pelo envio da tag (confirmado na publicação acima).
 - `docs/publicar_release.md`: o passo 4 mandava `git push origin main`, que a proteção da `main` recusa; agora descreve a branch `release/` com pull request e a tag sobre a `main` atualizada.
 - Validação: `criar_release.py --verificar-tag v0.15.0` válida e tag inexistente. `verificar.bat` com `MAINERP_DATA` isolado: Ruff OK; pytest 1013 aprovados, 1 ignorado e 1 falha conhecida (`test_inicializacao_mostra_novidades_uma_vez`, subprocesso 0xC0000005), que passou 5 de 5 vezes isolada. Pacote local gerado e conferido: 155 arquivos, fontes e licença, visualizador, ícones usados, `PyQt6-Pdf` nos requisitos, sem bancos, chaves, testes ou cache. A atualização 0.14.0 → 0.15.0 com banco real está na entrada abaixo; depois dela a `main` só recebeu documentação.
 
