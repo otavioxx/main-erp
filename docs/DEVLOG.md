@@ -11,8 +11,16 @@
 - `release.yml`: `fetch-depth: 0` e passo que recusa tag cujo commit não esteja na `main` (`git merge-base --is-ancestor`). Só é exercitado na próxima tag.
 - Workflow "Conferir release" (diário às 10h17 UTC, eventos de release e manual) com `publicacao/conferir_release.py`: `latest` igual à maior release estável (aceita as tags históricas `v0.08`/`v0.10`), tag na `main` (API `compare`), exatamente os seis artefatos, `version.json`, `instalador.sha256`, versão do `release.json` no ZIP e assinaturas Ed25519 com a chave pública lida do launcher. Usa o checkout da `main`, não o da tag. Publicações do próprio workflow (com `GITHUB_TOKEN`) não disparam o evento de release; a execução diária as cobre.
 - `verificar_release._consultar_api` ganhou o parâmetro `recurso` (padrão `releases`), reaproveitado pela conferência para o endpoint `compare`.
-- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados; 131 testes de release aprovados e 2 ignorados, incluindo 19 novos (`test_conferir_release.py`). Conferência real contra o GitHub aprovou a v0.15.0; a primeira execução real recusou `v0.09` (zero à esquerda), corrigido. O teste prático do ruleset com tag descartável foi bloqueado pelo modo automático e não foi feito; a configuração foi conferida pela API.
-- Pendente: a chave privada não está em `%LOCALAPPDATA%\MainERP\signing\ed25519-private.pem`, local documentado. Sem ela não é possível criar o secret no environment (secrets não podem ser lidos de volta) nem remover o do repositório. Até lá, a camada do environment não protege contra workflows antigos.
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados; 131 testes de release aprovados e 2 ignorados, incluindo 19 novos (`test_conferir_release.py`). Conferência real contra o GitHub aprovou a v0.15.0; a primeira execução real recusou `v0.09` (zero à esquerda), corrigido. O teste com tag descartável foi bloqueado pelo modo automático; o usuário testou o ruleset com `git push origin :refs/tags/v0.08`, recusado pelo GitHub (GH013, "Cannot delete this tag"), e a tag permaneceu intacta.
+- A chave privada não estava em `%LOCALAPPDATA%\MainERP\signing\ed25519-private.pem` (busca por nome no perfil do usuário sem resultado). Secrets não podem ser lidos pela API, mas são entregues aos workflows.
+
+### Recuperação da chave de assinatura e secret no environment
+
+- Decisão do usuário: recuperar a chave atual em vez de rotacioná-la (a rotação exigiria rodar o instalador em cada cliente para trocar o launcher).
+- Par RSA-4096 temporário gerado no PC, fora do repositório. Workflow de uso único numa branch temporária (`chore/recuperar-chave-assinatura`, sem PR) leu o secret do repositório, criptografou com `openssl pkeyutl` (OAEP/SHA-256) e publicou só o texto cifrado (512 bytes) como artefato de 1 dia; o log não contém a chave. O mesmo comando e a decifração foram testados antes com uma chave descartável.
+- Decifrada localmente: a chave confere com `CHAVE_PUBLICA_ED25519_B64` do launcher e foi gravada no local documentado (acesso só do usuário, sistema e administradores). Secret `MAINERP_ED25519_PRIVATE_KEY` criado no environment `release` a partir do arquivo, sem exibição.
+- Limpeza: artefato, execução do workflow, branch remota e local, worktree, par RSA e arquivo cifrado apagados.
+- Pendente: o usuário guardar a chave no gerenciador de senhas e em mídia offline; remover o secret do nível do repositório depois da próxima release publicada pelo environment. Só então os workflows antigos e outras branches ficam sem a chave e o item do ROADMAP pode ser marcado.
 
 ## 2026-12-03
 
