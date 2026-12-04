@@ -2,6 +2,13 @@
 
 ## 2026-12-03
 
+### Comprovante de devolução no padrão novo (Fase C3)
+
+- `print_devolucao.py` no formato dos demais: `buscar_dados_comprovante_devolucao` (`DadosComprovanteDevolucao`, a partir de `Devolucao.dados_comprovante`, que já reunia os dados registrados), `desenhar_comprovante_devolucao` e a fachada `PrintDevolucao.gerar_comprovante`. Mantido o contrato próprio da fachada: falhas sobem como `ErroERP` (as telas Devoluções e Vendas mostram a mensagem, como "Devolução não encontrada."), em vez de devolver `None`; mantido também o nome do arquivo (`comprovante_devolucao_<id>_<hora>.pdf`).
+- `ModeloPdf.assinatura(rotulo)` em `padrao_pdf.py`: linha centralizada com o rótulo embaixo, mantida junto com o espaço acima.
+- Sem decisões pendentes: o comprovante já mostrava os dados como registrados na devolução e a moeda em formato brasileiro. Mudanças visíveis: cabeçalho e quadros do padrão, linha de total nos itens, ressarcimento em grade de totais (com "Abatido nas parcelas" no lugar de "Abatido de parcelas"), aviso do vale e observação em quadros próprios; sem o número da devolução repetido no corpo.
+- Validação: nas 3 devoluções do banco fictício (Pix com observação, abatida nas parcelas, vale + Pix), os valores em reais e os textos principais (forma, vale, "Cancelada", aviso, assinatura) dos PDFs antigos e novos são iguais. `test_comprovante_devolucao.py` (4 testes); o teste do ressarcimento em vale e Pix (`test_vale_troca.py`) passou a conferir o texto do PDF em vez de espiar a `Table` do ReportLab.
+
 ### Comprovante de condicional no padrão novo (Fase C3)
 
 - `print_condicional.py` no formato dos demais: `buscar_dados_comprovante_condicional` (`DadosComprovanteCondicional`, em centavos, `None` se não existe), `desenhar_comprovante_condicional` e a fachada `PrintCondicional.gerar_comprovante`, com a assinatura usada por `CondicionalView`. O SQL saiu do módulo: usa `Condicional.buscar_por_id` (os itens ganharam `cor` e `tamanho` no dicionário, sem mudar a ordem usada pela tela; o comprovante ordena por nome, como antes) e `Condicional.buscar_nome_cliente`; reaproveita `ROTULOS_SITUACAO` e `SEM_CLIENTE` do relatório. Removidos `buscar_itens_condicional_detalhados`, `_get_nome_cliente`, `_formatar_data`, `_limitar_texto` e as constantes de cor.
