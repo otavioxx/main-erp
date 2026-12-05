@@ -2,6 +2,13 @@
 
 ## 2026-12-05
 
+### Datas dos testes na virada do dia
+
+- Diagnóstico: a suíte foi executada com o relógio do Python adiantado em 30, 365 e 1100 dias (plugin temporário, fora do repositório, que troca `date.today()` e `datetime.now()`; com 0 dias, a suíte passou inteira). Nenhum teste depende de uma data fixa que vá ficar no passado. As falhas observadas vieram do próprio diagnóstico: o backup automático compara a hora do Python com a data real dos arquivos, e o recebimento de pedido grava `date('now', 'localtime')` pelo SQLite.
+- Risco encontrado: datas calculadas na coleta, antes da execução dos testes. `test_comprovante_venda.py` guardava `HOJE` no topo do módulo, e o caso "futura" de `test_recebimento_recusa_data_ou_forma_invalida` (`test_duplicata.py`) calculava amanhã nos parâmetros. Se a suíte atravessasse a meia-noite, esses testes falhariam.
+- Correção: `date.today()` em cada uso no comprovante de venda; no recebimento, o parâmetro passou a ser o marcador `AMANHA`, convertido dentro do teste.
+- Validação: com o dia mudando entre a coleta e a execução (simulado pelo mesmo plugin), o código anterior falha em 3 testes e o novo passa; na suíte inteira com essa simulação, só restaram as 3 falhas do próprio diagnóstico. Ruff; Pyright (3.10 e 3.12) nos arquivos alterados sem erros; suíte completa, 1098 aprovados e 1 ignorado.
+
 ### Auxiliares compartilhados nos testes
 
 - Fixture `app` única em `tests/conftest.py`, com escopo de sessão: devolve a `QApplication` existente ou cria uma. Substitui 26 cópias nos módulos de teste (23 removidas), incluindo as de escopo de módulo de `test_listagem_tables` e `test_outras_listagens`. `test_barra_acoes`, `test_dialogos_selecao` e `test_visualizador_pdf` sobrescrevem a fixture pedindo a do `conftest` (`def app(app: QApplication)`) para aplicar o tema claro, como antes.
