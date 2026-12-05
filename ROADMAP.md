@@ -81,7 +81,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Avaliar a persistência do desconto rateado por item: dispensada em 2026-12-05, porque o rateio é calculado na devolução e a venda com devolução não pode ser alterada.
 - [ ] Definir uma regra única para preço de venda zero, alinhando cadastro de produtos e validação da venda.
 - [x] Rejeitar estoque negativo no modelo de produto, inclusive em atualizações diretas: em 2026-12-05, virou a opção "Permitir estoque negativo" em Configurações (desmarcada por padrão), que vale para o cadastro, as vendas e as condicionais.
-- [ ] Impedir a inativação de produto quando não for possível verificar pedidos e condicionais vinculados.
+- [x] Impedir a inativação de produto quando não for possível verificar pedidos e condicionais vinculados: em 2026-12-05, a falha na consulta vira um motivo de recusa.
 - [ ] Definir a regra de inativação de clientes com vendas ou parcelas em aberto, preservando o recebimento de valores existentes.
 - [ ] Exigir nome não vazio e validar CPF/CNPJ quando informado; normalizar o documento para impedir duplicidade por formatação.
 - [ ] Diferenciar erros de integridade no cadastro de clientes, sem reportar toda falha como CPF/CNPJ duplicado.
@@ -92,10 +92,10 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [ ] Diferenciar erros de integridade no cadastro de fornecedores, sem reportar toda falha como CNPJ duplicado.
 - [ ] Validar email e telefone somente quando informados.
 - [ ] Adicionar testes para validações de fornecedores, CNPJ duplicado com formatações diferentes e inativação.
-- [ ] Exibir nas configurações avançadas somente valores reais, removendo informações fixas ou desatualizadas.
+- [x] Exibir nas configurações avançadas somente valores reais, removendo informações fixas ou desatualizadas: em 2026-12-05, conferido que não há tela de configurações avançadas; os valores fixos sem uso saíram dos padrões de `config.py`.
 - [ ] Validar dados da empresa no modelo, não apenas na tela, incluindo CNPJ e contatos quando informados.
 - [x] Recusar logos inválidos antes de persistir os dados da empresa: em 2026-12-05, o arquivo é conferido de novo ao salvar, e imagens grandes são reduzidas.
-- [ ] Remover opções de configuração sem efeito ou implementar seu comportamento correspondente.
+- [x] Remover opções de configuração sem efeito ou implementar seu comportamento correspondente: em 2026-12-05, removidas as seções de vendas, estoque, segurança, empresa e aparência (fonte e cor) que nada lia, e as funções sem uso.
 - [ ] Adicionar testes para validação dos dados da empresa, logo inválido e valores exibidos nas configurações.
 
 ### Persistência e tratamento de falhas

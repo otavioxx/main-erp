@@ -34,6 +34,7 @@ As alterações são organizadas nas categorias:
 - Relatórios e comprovantes não terminam mais com uma página em branco quando o conteúdo chega ao pé da página.
 - Se o arquivo do logo for apagado ou trocado depois de escolhido, Configurações avisa e não salva, em vez de mostrar um erro genérico.
 - Quando um backup manual não passa na verificação e não pode ser apagado, a mensagem informa onde está o arquivo e pede para apagá-lo e não usá-lo para restaurar. Antes, ela dizia que a cópia tinha sido descartada.
+- Um produto não é mais inativado quando o PLUMA não consegue conferir se ele está em pedidos ou condicionais ativos: a inativação é recusada e o motivo é informado. Antes, a falha era tratada como se não houvesse nenhum vínculo.
 
 ## [0.15.1] - 2026-12-05
 
