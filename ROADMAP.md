@@ -94,7 +94,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [ ] Adicionar testes para validações de fornecedores, CNPJ duplicado com formatações diferentes e inativação.
 - [ ] Exibir nas configurações avançadas somente valores reais, removendo informações fixas ou desatualizadas.
 - [ ] Validar dados da empresa no modelo, não apenas na tela, incluindo CNPJ e contatos quando informados.
-- [ ] Recusar logos inválidos antes de persistir os dados da empresa.
+- [x] Recusar logos inválidos antes de persistir os dados da empresa: em 2026-12-05, o arquivo é conferido de novo ao salvar, e imagens grandes são reduzidas.
 - [ ] Remover opções de configuração sem efeito ou implementar seu comportamento correspondente.
 - [ ] Adicionar testes para validação dos dados da empresa, logo inválido e valores exibidos nas configurações.
 
@@ -105,7 +105,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Remover ou alinhar o método legado de criação de tabelas de condicionais ao esquema versionado.
 - [ ] Validar identificadores dinâmicos (tabelas, campos e ordenação) nos utilitários SQL; valores já devem continuar parametrizados.
 - [x] Substituir ou remover o helper legado de backup que copia o arquivo SQLite diretamente, sem snapshot consistente.
-- [ ] Avisar quando não for possível remover um backup manual que falhou na verificação.
+- [x] Avisar quando não for possível remover um backup manual que falhou na verificação.
 - [x] Proteger a atualização do texto “Registros exibidos” em `listagem_modelo.py` quando a tabela já tiver sido destruída durante o encerramento após uma falha.
 
 **Pronto quando:** as verificações automatizadas estiverem funcionando no CI e as pendências técnicas prioritárias estiverem corrigidas, sem regressões.
@@ -225,7 +225,7 @@ Estas tarefas são transversais: devem avançar aos poucos, junto com as demais 
 
 - [ ] Revisar os 131 `except Exception` ao tocar em cada módulo, restringindo ou registrando.
 - [ ] Evitar que falhas em consultas de persistência sejam retornadas como listas vazias ou ausência de registro.
-- [ ] Diferenciar nos rótulos os percentuais de lucro sobre venda e markup sobre custo.
+- [x] Diferenciar nos rótulos os percentuais de lucro sobre venda e markup sobre custo: em 2026-12-05, o usuário decidiu remover as duas colunas da tela Produtos.
 - [ ] Dividir arquivos grandes quando forem alterados (`produto_view`, `print_venda`, `styles`, `backup_dialog`, `duplicata`).
 
 ---

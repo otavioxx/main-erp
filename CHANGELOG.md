@@ -23,10 +23,17 @@ As alterações são organizadas nas categorias:
 - As listas de produtos seguem a mesma ordem e os mesmos nomes de coluna: Código, Descrição, Cor e Tamanho. Vale para a tela Produtos, a seleção de produto, os itens de venda, condicional e pedido, a escolha dos itens da devolução, os comprovantes de venda, condicional e pedido e o relatório de produtos. Nos comprovantes de venda e de condicional, a cor passa a vir antes do tamanho, e a devolução ganhou a coluna Código.
 - O comprovante de devolução mostra o código, a cor e o tamanho de cada item devolvido.
 - O relatório de vendas ganhou a coluna "Devolvido", com o valor já devolvido de cada venda, e, nos totais, "Devoluções" e "Total líquido". O total de cada venda e o valor total continuam sendo os originais.
+- Logos de empresa com mais de 600 pixels no lado maior são reduzidos ao salvar, sem mudar a proporção. Deixam o banco e os PDFs mais leves, sem perda visível na impressão.
+
+### Removido
+
+- Colunas "Lucro %" e "Markup %" da tela Produtos.
 
 ### Corrigido
 
 - Relatórios e comprovantes não terminam mais com uma página em branco quando o conteúdo chega ao pé da página.
+- Se o arquivo do logo for apagado ou trocado depois de escolhido, Configurações avisa e não salva, em vez de mostrar um erro genérico.
+- Quando um backup manual não passa na verificação e não pode ser apagado, a mensagem informa onde está o arquivo e pede para apagá-lo e não usá-lo para restaurar. Antes, ela dizia que a cópia tinha sido descartada.
 
 ## [0.15.1] - 2026-12-05
 
