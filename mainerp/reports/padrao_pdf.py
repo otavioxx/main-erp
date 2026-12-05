@@ -570,5 +570,9 @@ class ModeloPdf:
         )
         doc.addPageTemplates([PageTemplate("pagina", [quadro])])
         elementos: list[Flowable] = [item for secao in secoes for item in secao]
+        # O espaço depois da última seção não pode abrir uma página em branco
+        # quando o conteúdo termina no pé da página.
+        while elementos and isinstance(elementos[-1], Spacer):
+            elementos.pop()
         doc.build(elementos, canvasmaker=_canvas_numerado(self._desenhar_pagina))
         return caminho
