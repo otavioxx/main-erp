@@ -2,6 +2,38 @@
 
 ## 2026-12-05
 
+### Opção "Permitir estoque negativo"
+
+- Decisões do usuário:
+  - a opção fica em Configurações e vale para vendas e condicionais;
+  - marcada, passar do estoque disponível avisa e pede confirmação;
+  - desmarcada (padrão), o bloqueio continua como antes;
+  - o campo Estoque do cadastro aceita negativos só com a opção marcada;
+  - desmarcar é impedido enquanto houver produtos com estoque negativo.
+- `Config.obter_permitir_estoque_negativo`/`salvar_permitir_estoque_negativo` (`stock.allow_negative`): um valor que não seja booleano é tratado como desmarcado e registrado no log.
+- `Produto`:
+  - `estoque_negativo_permitido()` lê a configuração;
+  - `contar_com_estoque_negativo()` conta os produtos com estoque negativo;
+  - `salvar()` recusa estoque negativo com a opção desmarcada;
+  - `calcular_estoque_livre()` devolve físico − reservas, que pode ser negativo; `calcular_estoque_disponivel()` continua sem passar de zero para baixo.
+- Com a opção marcada, a conferência final da venda (`verificar_disponibilidade_produtos`) e a validação de reservas da condicional (`_validar_estoque_disponivel`) deixam a quantidade passar do estoque. A confirmação acontece ao incluir cada item.
+- Telas (`quantidade_dialog`):
+  - `confirmar_estoque` soma a quantidade ao que já foi selecionado do mesmo produto. Com a opção desmarcada, repete os avisos anteriores ("Quantidade solicitada maior..." e "Quantidade total ... excede...") e recusa. Com ela marcada, mostra o disponível, as unidades reservadas em condicionais e o saldo depois da inclusão, e pergunta, com "Não" como padrão;
+  - `maximo_quantidade` libera o campo de quantidade até `MAXIMO_QUANTIDADE` (99999);
+  - `_adicionar_produto` da venda e da condicional passou a ser o ponto único dessa conferência;
+  - na digitação rápida, as checagens antigas só valem com a opção desmarcada.
+- Cadastro do produto: o mínimo do campo Estoque é −999999 com a opção marcada; desmarcada, o mínimo é zero ou o próprio estoque, se já for negativo. Assim, o campo mostra o valor real em vez de zerá-lo ao salvar.
+- Configurações:
+  - novo quadro "Estoque" com a caixa "Permitir estoque negativo", que acende a barra de salvar;
+  - ao desmarcar com produtos negativos, avisa quantos são e não salva nada;
+  - a mensagem de falha junta três itens com vírgula e "e".
+- Validação:
+  - Ruff;
+  - Pyright (3.10 e 3.12) nos arquivos alterados, sem erros novos. O erro de `Produto.buscar_por_id` (`reportIncompatibleMethodOverride`) já existia e não aparece no nível basic;
+  - testes novos em `tests/test_estoque_negativo.py` e `tests/test_config_view.py`: configuração, modelo, venda e condicional no banco, confirmação nas telas, cadastro e bloqueio ao desmarcar;
+  - suíte completa com `MAINERP_DATA` isolado: 1094 aprovados e 3 ignorados.
+- Observado, sem relação com a alteração: `tests/test_config_view.py` rodado sozinho, sem `QT_QPA_PLATFORM=offscreen`, às vezes cai com *access violation* na fixture `ambiente`. Isso também acontece com o código da `main`. Na suíte completa, aconteceu uma vez em três execuções.
+
 ### Limpeza do ROADMAP e pendências simples
 
 - `FornecedorDialog` chamava `setWindowIcon(QIcon("icon.ico"))`: com a pasta de dados como diretório atual, o arquivo não existe e o diálogo ficava sem ícone (`QIcon` nulo substitui o da aplicação). A linha saiu; o diálogo herda o ícone definido em `app.py`, como os demais. Teste novo em `tests/test_fornecedor_dialog.py`, que falha com a linha antiga.

@@ -1,6 +1,7 @@
 import sqlite3
 
 from mainerp.core.app_logging import registrar_excecao
+from mainerp.core.config import obter_config
 from mainerp.data.models.base_model import BaseModel
 
 # \erp\model\produto.py
@@ -38,12 +39,32 @@ class Produto(BaseModel):
         self.referencia = referencia
         self.fornecedor_nome = fornecedor_nome
 
+    @staticmethod
+    def estoque_negativo_permitido() -> bool:
+        """Opção "Permitir estoque negativo" de Configurações."""
+        return obter_config().obter_permitir_estoque_negativo()
+
+    @staticmethod
+    def contar_com_estoque_negativo() -> int:
+        """Quantos produtos, ativos ou não, estão com estoque abaixo de zero."""
+        resultado = Produto.executar_query(
+            "SELECT COUNT(*) FROM produtos WHERE estoque < 0"
+        )
+        if not isinstance(resultado, list) or not resultado:
+            raise TypeError("A contagem de estoque negativo não retornou uma lista.")
+        return int(resultado[0][0])
+
     def salvar(self):
         from mainerp.domain.utils.produto_utils import ProdutoUtils
 
         erros = ProdutoUtils.validar_produto(
             self.nome, self.preco_custo, self.preco_venda
         )
+        if int(self.estoque or 0) < 0 and not Produto.estoque_negativo_permitido():
+            erros.append(
+                "O estoque não pode ser negativo. Para permitir, marque "
+                '"Permitir estoque negativo" em Configurações.'
+            )
         if erros:
             raise ValueError("\n".join(erros))
 
@@ -155,15 +176,19 @@ class Produto(BaseModel):
             for id_, cliente, data, quantidade in resultado
         ]
 
-    def calcular_estoque_disponivel(self, ignorar_condicional_id=None) -> int:
-        """Estoque que pode ser vendido ou entregue: físico menos condicionais ativas."""
+    def calcular_estoque_livre(self, ignorar_condicional_id=None) -> int:
+        """Físico menos condicionais ativas; negativo quando faltam unidades."""
         estoque = int(self.estoque or 0)
         if self.id is None:
-            return max(0, estoque)
+            return estoque
         reservado = self.buscar_quantidade_em_condicionais(
             self.id, ignorar_condicional_id
         )
-        return max(0, estoque - reservado)
+        return estoque - reservado
+
+    def calcular_estoque_disponivel(self, ignorar_condicional_id=None) -> int:
+        """Estoque que pode ser vendido ou entregue: físico menos condicionais ativas."""
+        return max(0, self.calcular_estoque_livre(ignorar_condicional_id))
 
     def pode_ser_inativado(self):
         """

@@ -3,7 +3,13 @@
 from datetime import date
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QAbstractSpinBox, QDialog, QInputDialog, QLineEdit
+from PyQt6.QtWidgets import (
+    QAbstractSpinBox,
+    QDialog,
+    QInputDialog,
+    QLineEdit,
+    QMessageBox,
+)
 
 from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.helpers import configurar_digitacao_numerica, formatar_data
@@ -24,6 +30,64 @@ def nome_com_variacao(nome: str, cor: str | None = None, tamanho: str | None = N
 
 
 MAXIMO_RESERVAS_LISTADAS = 5
+
+# Limite do campo de quantidade quando o estoque negativo é permitido.
+MAXIMO_QUANTIDADE = 99999
+
+
+def maximo_quantidade(disponivel: int) -> int:
+    """Maior quantidade aceita no campo: o disponível, ou o limite com negativo."""
+    return MAXIMO_QUANTIDADE if Produto.estoque_negativo_permitido() else disponivel
+
+
+def confirmar_estoque(
+    parent,
+    produto: Produto,
+    quantidade: int,
+    *,
+    ja_selecionada: int = 0,
+    ignorar_condicional_id: int | None = None,
+) -> bool:
+    """Confere se há estoque para ``quantidade`` além do que já foi selecionado.
+
+    Sem "Permitir estoque negativo", avisa e recusa como antes. Com a opção
+    marcada, mostra quanto o estoque disponível ficará negativo e pergunta se
+    o usuário quer continuar.
+    """
+    total = ja_selecionada + quantidade
+    livre = produto.calcular_estoque_livre(ignorar_condicional_id)
+    if total <= livre:
+        return True
+
+    if not Produto.estoque_negativo_permitido():
+        disponivel = max(0, livre)
+        if quantidade > disponivel:
+            mensagem = (
+                f"Quantidade solicitada maior que o estoque disponível ({disponivel})."
+            )
+        else:
+            mensagem = f"Quantidade total ({total}) excede o estoque disponível ({disponivel})."
+        QMessageBox.warning(parent, "Estoque insuficiente", mensagem)
+        return False
+
+    reservado = int(produto.estoque or 0) - livre
+    linhas = [f"O produto '{produto.nome}' tem {livre} unidade(s) disponível(is)."]
+    if reservado > 0:
+        linhas.append(f"{reservado} unidade(s) estão reservadas em condicionais.")
+    if ja_selecionada:
+        linhas.append(f"Quantidade total: {total}.")
+    linhas.append(
+        f"\nAo continuar, o estoque disponível ficará em {livre - total}."
+        "\n\nDeseja continuar?"
+    )
+    resposta = QMessageBox.question(
+        parent,
+        "Estoque insuficiente",
+        "\n".join(linhas),
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    )
+    return resposta == QMessageBox.StandardButton.Yes
 
 
 def mensagem_sem_estoque(

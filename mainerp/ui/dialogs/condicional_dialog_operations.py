@@ -26,7 +26,9 @@ from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
 from mainerp.ui.dialogs.quantidade_dialog import (
+    confirmar_estoque,
     digitar_valor_no_dialogo,
+    maximo_quantidade,
     mensagem_sem_estoque,
     nome_com_variacao,
     solicitar_quantidade,
@@ -125,23 +127,23 @@ class _CondicionalDialogOperations(ComponentMixin):
             )
             return
 
-        estoque_disponivel = self._calcular_estoque_disponivel(produto)
-        if estoque_disponivel <= 0:
+        maximo = maximo_quantidade(self._calcular_estoque_disponivel(produto))
+        if maximo <= 0:
             self._avisar_sem_estoque(produto)
             return
 
         quantidade = solicitar_quantidade(
             self,
             nome_com_variacao(produto.nome, produto.cor, produto.tamanho),
-            estoque_disponivel,
+            maximo,
         )
         if quantidade is None:
             return
-        if quantidade <= 0 or quantidade > estoque_disponivel:
+        if quantidade <= 0 or quantidade > maximo:
             QMessageBox.warning(
                 self,
                 "Quantidade inválida",
-                f"Quantidade deve estar entre 1 e {estoque_disponivel}.",
+                f"Quantidade deve estar entre 1 e {maximo}.",
             )
             return
 
@@ -172,13 +174,20 @@ class _CondicionalDialogOperations(ComponentMixin):
         if produto.preco_venda <= 0:
             return
 
-        estoque_disponivel = self._calcular_estoque_disponivel(produto)
-        if quantidade > estoque_disponivel:
-            QMessageBox.warning(
-                self,
-                "Estoque insuficiente",
-                f"Quantidade solicitada maior que o estoque disponível ({estoque_disponivel}).",
-            )
+        ja_selecionada = sum(
+            prod["quantidade"]
+            for prod in self.produtos_selecionados
+            if prod["id"] == produto.id
+        )
+        if not confirmar_estoque(
+            self,
+            produto,
+            quantidade,
+            ja_selecionada=ja_selecionada,
+            ignorar_condicional_id=getattr(
+                self.condicional_id, "id", self.condicional_id
+            ),
+        ):
             return
 
         subtotal = calcular_subtotal(produto.preco_venda, quantidade)
@@ -187,13 +196,6 @@ class _CondicionalDialogOperations(ComponentMixin):
         for i, prod in enumerate(self.produtos_selecionados):
             if prod["id"] == produto.id:
                 nova_quantidade = prod["quantidade"] + quantidade
-                if nova_quantidade > estoque_disponivel:
-                    QMessageBox.warning(
-                        self,
-                        "Estoque insuficiente",
-                        f"Quantidade total ({nova_quantidade}) excede o estoque disponível ({estoque_disponivel}).",
-                    )
-                    return
                 self.produtos_selecionados[i]["quantidade"] = nova_quantidade
                 self.produtos_selecionados[i]["subtotal"] = calcular_subtotal(
                     produto.preco_venda, nova_quantidade

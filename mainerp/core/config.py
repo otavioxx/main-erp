@@ -164,6 +164,24 @@ class Config:
             "returns", "deadline_days", dias, "prazo de devolução"
         )
 
+    def obter_permitir_estoque_negativo(self) -> bool:
+        """Se vendas e condicionais podem deixar o estoque negativo (padrão: não)."""
+        valor = self.get("stock.allow_negative", False)
+        if not isinstance(valor, bool):
+            logger.warning(
+                "Opção de estoque negativo inválida %r; estoque negativo bloqueado.",
+                valor,
+            )
+            return False
+        return valor
+
+    def salvar_permitir_estoque_negativo(self, permitir: bool) -> bool:
+        if not isinstance(permitir, bool):
+            raise ValueError(f"Opção de estoque negativo inválida: {permitir!r}")
+        return self._salvar_preferencia(
+            "stock", "allow_negative", permitir, "opção de estoque negativo"
+        )
+
     def _salvar_preferencia(
         self, secao: str, chave: str, valor: Any, nome: str
     ) -> bool:

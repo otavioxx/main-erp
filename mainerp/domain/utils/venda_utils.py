@@ -458,8 +458,15 @@ class VendaEstoqueManager:
     def verificar_disponibilidade_produtos(
         produtos: list[dict[str, Any]], condicional_origem_id: int | None = None
     ) -> tuple[bool, str]:
-        """Verifica estoque disponível, descontando reservas de condicionais."""
+        """Verifica estoque disponível, descontando reservas de condicionais.
+
+        Com "Permitir estoque negativo" marcado, a venda pode passar do estoque
+        (o usuário já confirmou ao incluir cada item).
+        """
         from mainerp.data.models.produto import Produto
+
+        if Produto.estoque_negativo_permitido():
+            return True, ""
 
         quantidades: dict[int, int] = {}
         for produto in produtos:
