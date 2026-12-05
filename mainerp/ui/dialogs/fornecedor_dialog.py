@@ -13,7 +13,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.models.fornecedor import Fornecedor
+from mainerp.domain.utils.contatos import formatar_telefone
+from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.domain.utils.helpers import SelectAllLineEdit, aplicar_maiuscula_formulario
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
 from mainerp.ui.formulario import configurar_botoes_formulario
@@ -72,8 +75,11 @@ class FornecedorDialog(QDialog):
         dados_layout.addWidget(self.nome_edit)
 
         dados_layout.addWidget(QLabel("CNPJ:"))
-        self.cnpj_edit = SelectAllLineEdit(self.fornecedor.cnpj)
+        self.cnpj_edit = SelectAllLineEdit(formatar_documento(self.fornecedor.cnpj))
         self.cnpj_edit.setPlaceholderText("Ex: 12.345.678/0001-90")
+        self.cnpj_edit.editingFinished.connect(
+            lambda: self.cnpj_edit.setText(formatar_documento(self.cnpj_edit.text()))
+        )
         dados_layout.addWidget(self.cnpj_edit)
 
         grupo_dados.setLayout(dados_layout)
@@ -92,7 +98,14 @@ class FornecedorDialog(QDialog):
         contato_layout.addWidget(self.endereco_edit)
 
         contato_layout.addWidget(QLabel("Telefone para contato:"))
-        self.telefone_edit = SelectAllLineEdit(self.fornecedor.telefone)
+        self.telefone_edit = SelectAllLineEdit(
+            formatar_telefone(self.fornecedor.telefone)
+        )
+        self.telefone_edit.editingFinished.connect(
+            lambda: self.telefone_edit.setText(
+                formatar_telefone(self.telefone_edit.text())
+            )
+        )
         self.telefone_edit.setPlaceholderText("Ex: (11) 3333-3333")
         contato_layout.addWidget(self.telefone_edit)
 
@@ -197,6 +210,8 @@ class FornecedorDialog(QDialog):
             from PyQt6.QtWidgets import QMessageBox
 
             QMessageBox.warning(self, "Erro de Validação", str(e))
+            if isinstance(e, DadoInvalido) and e.campo == "ativo":
+                self.ativo_checkbox.setChecked(True)
 
         except Exception as e:
             # Mostra erro de salvamento

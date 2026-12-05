@@ -2,7 +2,10 @@
 import re
 from typing import Any
 
+from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.database import COLUNAS_ENDERECO_EMPRESA, obter_database
+from mainerp.domain.utils.contatos import validar_email, validar_telefone
+from mainerp.domain.utils.documentos import validar_cpf_cnpj
 
 COLUNAS = (
     "id",
@@ -108,7 +111,27 @@ class Empresa:
         partes = [rua, limpo(self.bairro), cidade, f"CEP {cep}" if cep else ""]
         return " - ".join(parte for parte in partes if parte)
 
+    def conferir_contatos(self) -> tuple[str, str, str]:
+        """CNPJ e telefone sem pontuação e e-mail, conferidos quando informados.
+
+        Lança ``DadoInvalido`` com o campo recusado; vazio é aceito.
+        """
+        conferidos = []
+        for campo, validar in (
+            ("cnpj", lambda valor: validar_cpf_cnpj(valor, aceita_cpf=False)),
+            ("telefone", validar_telefone),
+            ("email", validar_email),
+        ):
+            try:
+                conferidos.append(validar(getattr(self, campo)))
+            except ValueError as erro:
+                raise DadoInvalido(campo, str(erro)) from erro
+        cnpj, telefone, email = conferidos
+        return cnpj, telefone, email
+
     def salvar(self):
+        # Inválido não é salvo; um cadastro antigo só é conferido ao ser salvo.
+        self.cnpj, self.telefone, self.email = self.conferir_contatos()
         db = obter_database()
         colunas = COLUNAS[1:]
         valores = tuple(getattr(self, coluna) for coluna in colunas)

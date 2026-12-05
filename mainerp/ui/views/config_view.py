@@ -29,9 +29,16 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.config import Config, obter_config
+from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.automatic_backup import BACKUP_RETENTION, listar_backups_automaticos
 from mainerp.data.models.empresa import Empresa, formatar_cep
-from mainerp.domain.utils.helpers import SelectAllLineEdit, SelectAllSpinBox
+from mainerp.domain.utils.contatos import formatar_telefone
+from mainerp.domain.utils.documentos import formatar_documento, normalizar_documento
+from mainerp.domain.utils.helpers import (
+    SelectAllDoubleSpinBox,
+    SelectAllLineEdit,
+    SelectAllSpinBox,
+)
 from mainerp.ui.dialogs.backup_dialog import (
     BackupConfig,
     BackupDialog,
@@ -203,6 +210,8 @@ class ConfigView(QWidget):
         direita.addWidget(self._criar_cartao_aparencia())
         direita.addWidget(self._criar_cartao_devolucoes())
         direita.addWidget(self._criar_cartao_estoque())
+        direita.addWidget(self._criar_cartao_precos())
+        direita.addWidget(self._criar_cartao_clientes())
         direita.addStretch()
 
         colunas.addLayout(esquerda, 1)
@@ -314,11 +323,11 @@ class ConfigView(QWidget):
         layout.addWidget(self.ajuda_endereco)
 
         self.cnpj_edit.editingFinished.connect(
-            lambda: self.cnpj_edit.setText(self._formatar_cnpj(self.cnpj_edit.text()))
+            lambda: self.cnpj_edit.setText(formatar_documento(self.cnpj_edit.text()))
         )
         self.telefone_edit.editingFinished.connect(
             lambda: self.telefone_edit.setText(
-                self._formatar_telefone(self.telefone_edit.text())
+                formatar_telefone(self.telefone_edit.text())
             )
         )
         self.cep_edit.editingFinished.connect(
@@ -477,6 +486,77 @@ class ConfigView(QWidget):
         )
         return cartao
 
+    def _criar_cartao_precos(self):
+        cartao, layout = self._criar_cartao("Preços", "wallet")
+        linha = QHBoxLayout()
+        linha.setSpacing(8)
+        self.markup_minimo_check = QCheckBox("Exigir markup mínimo de")
+        linha.addWidget(self.markup_minimo_check)
+        self.markup_minimo_spin = SelectAllDoubleSpinBox()
+        self.markup_minimo_spin.setRange(0, Config.MARKUP_MINIMO_MAXIMO)
+        self.markup_minimo_spin.setDecimals(2)
+        ajustar_recuo_campo_numerico(self.markup_minimo_spin)
+        self.markup_minimo_spin.ensurePolished()
+        self.markup_minimo_spin.setFixedWidth(
+            self.markup_minimo_spin.fontMetrics().horizontalAdvance("0000,00")
+            + 4 * DIMENSOES.espacamento
+            + 6
+        )
+        linha.addWidget(self.markup_minimo_spin)
+        linha.addWidget(self._criar_rotulo("% sobre o custo"))
+        linha.addStretch()
+        layout.addLayout(linha)
+        self.markup_minimo_check.toggled.connect(self.markup_minimo_spin.setEnabled)
+        self.markup_minimo_check.toggled.connect(self._atualizar_barra)
+        self.markup_minimo_spin.valueChanged.connect(self._atualizar_barra)
+        layout.addWidget(
+            self._criar_ajuda(
+                "Marcada, o preço de venda de um produto não pode ficar abaixo do "
+                "custo mais esse percentual. É conferido ao cadastrar um produto ou "
+                "ao mudar o custo ou o preço; produtos já cadastrados abaixo do "
+                "mínimo continuam sendo vendidos."
+            )
+        )
+        return cartao
+
+    def _markup_minimo_escolhido(self) -> float | None:
+        if not self.markup_minimo_check.isChecked():
+            return None
+        return round(self.markup_minimo_spin.value(), 2)
+
+    def _criar_cartao_clientes(self):
+        cartao, layout = self._criar_cartao("Clientes", "users")
+        layout.addWidget(self._criar_rotulo("Campos obrigatórios no cadastro"))
+        linha = QHBoxLayout()
+        linha.setSpacing(16)
+        self.obrigatorio_checks: dict[str, QCheckBox] = {}
+        for campo, texto in (
+            ("cpf_cnpj", "CPF/CNPJ"),
+            ("email", "E-mail"),
+            ("telefone", "Telefone"),
+        ):
+            check = QCheckBox(texto)
+            check.toggled.connect(self._atualizar_barra)
+            self.obrigatorio_checks[campo] = check
+            linha.addWidget(check)
+        linha.addStretch()
+        layout.addLayout(linha)
+        layout.addWidget(
+            self._criar_ajuda(
+                "O nome é sempre obrigatório. Os campos marcados passam a ser "
+                "exigidos ao cadastrar ou editar um cliente; quem já está "
+                "cadastrado sem eles só precisa completá-los ao ser editado."
+            )
+        )
+        return cartao
+
+    def _campos_obrigatorios_escolhidos(self) -> tuple[str, ...]:
+        return tuple(
+            campo
+            for campo, check in self.obrigatorio_checks.items()
+            if check.isChecked()
+        )
+
     def _criar_barra_salvar(self):
         self.barra_salvar = QFrame()
         self.barra_salvar.setProperty("class", "config-barra-salvar")
@@ -532,7 +612,7 @@ class ConfigView(QWidget):
     def _estado_empresa(self) -> dict[str, object]:
         estado: dict[str, object] = {
             "nome": self.nome_edit.text().strip(),
-            "cnpj": self._somente_digitos(self.cnpj_edit.text()),
+            "cnpj": normalizar_documento(self.cnpj_edit.text()),
             "telefone": self._somente_digitos(self.telefone_edit.text()),
             "email": self.email_edit.text().strip(),
             "uf": self.uf_combo.currentData() or "",
@@ -549,6 +629,8 @@ class ConfigView(QWidget):
             "tema": self._tema_escolhido(),
             "prazo": self.prazo_devolucao_spin.value(),
             "estoque_negativo": self.estoque_negativo_check.isChecked(),
+            "obrigatorios": self._campos_obrigatorios_escolhidos(),
+            "markup_minimo": self._markup_minimo_escolhido(),
         }
 
     def ha_alteracoes_pendentes(self) -> bool:
@@ -561,11 +643,9 @@ class ConfigView(QWidget):
     def carregar_configuracoes(self):
         """Mostra os valores salvos e descarta o que não foi salvo."""
         self._estado_salvo = {}  # evita atualizar a barra campo a campo
-        self._cnpj_armazenado = self.empresa.cnpj or ""
-        self._telefone_armazenado = self.empresa.telefone or ""
         self.nome_edit.setText(self.empresa.nome or "")
-        self.cnpj_edit.setText(self._formatar_cnpj(self._cnpj_armazenado))
-        self.telefone_edit.setText(self._formatar_telefone(self._telefone_armazenado))
+        self.cnpj_edit.setText(formatar_documento(self.empresa.cnpj))
+        self.telefone_edit.setText(formatar_telefone(self.empresa.telefone))
         self.email_edit.setText(self.empresa.email or "")
         for chave, campo in self._campos_endereco().items():
             campo.setText(getattr(self.empresa, chave) or "")
@@ -586,6 +666,13 @@ class ConfigView(QWidget):
         self.tema_escuro.setChecked(tema != "light")
         self.prazo_devolucao_spin.setValue(config.obter_prazo_devolucao())
         self.estoque_negativo_check.setChecked(config.obter_permitir_estoque_negativo())
+        markup_minimo = config.obter_markup_minimo()
+        self.markup_minimo_check.setChecked(markup_minimo is not None)
+        self.markup_minimo_spin.setEnabled(markup_minimo is not None)
+        self.markup_minimo_spin.setValue(markup_minimo or 0)
+        exigidos = config.obter_campos_obrigatorios_cliente()
+        for campo, check in self.obrigatorio_checks.items():
+            check.setChecked(campo in exigidos)
 
         self.logo_path = None
         self._logo_removido = False
@@ -671,42 +758,12 @@ class ConfigView(QWidget):
     def _somente_digitos(valor):
         return re.sub(r"\D", "", valor or "")
 
-    @classmethod
-    def _formatar_cnpj(cls, valor):
-        digitos = cls._somente_digitos(valor)
-        if len(digitos) != 14:
-            return valor or ""
-        return (
-            f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/"
-            f"{digitos[8:12]}-{digitos[12:]}"
-        )
-
-    @classmethod
-    def _formatar_telefone(cls, valor):
-        digitos = cls._somente_digitos(valor)
-        if len(digitos) == 11:
-            return f"({digitos[:2]}) {digitos[2:7]}-{digitos[7:]}"
-        if len(digitos) == 10:
-            return f"({digitos[:2]}) {digitos[2:6]}-{digitos[6:]}"
-        return valor or ""
-
-    @classmethod
-    def _valor_para_persistir(cls, texto, original):
-        digitos = cls._somente_digitos(texto)
-        if digitos == cls._somente_digitos(original):
-            return original
-        return digitos
-
     def _salvar_empresa(self, logo: bytes | None):
         """Grava a empresa; ``logo`` são os bytes de um logo novo, se houver."""
         empresa = self.empresa
         empresa.nome = self.nome_edit.text().strip()
-        empresa.cnpj = self._valor_para_persistir(
-            self.cnpj_edit.text(), self._cnpj_armazenado
-        )
-        empresa.telefone = self._valor_para_persistir(
-            self.telefone_edit.text(), self._telefone_armazenado
-        )
+        empresa.cnpj = normalizar_documento(self.cnpj_edit.text())
+        empresa.telefone = self.telefone_edit.text()
         empresa.email = self.email_edit.text().strip()
         for chave, campo in self._campos_endereco().items():
             setattr(empresa, chave, campo.text().strip())
@@ -744,6 +801,17 @@ class ConfigView(QWidget):
             original = dict(vars(self.empresa))
             try:
                 self._salvar_empresa(logo)
+            except DadoInvalido as erro:
+                vars(self.empresa).update(original)
+                QMessageBox.warning(self, "Dados da empresa", str(erro))
+                campo = {
+                    "cnpj": self.cnpj_edit,
+                    "telefone": self.telefone_edit,
+                    "email": self.email_edit,
+                }[erro.campo]
+                campo.setFocus()
+                campo.selectAll()
+                return False
             except Exception as e:
                 vars(self.empresa).update(original)
                 QMessageBox.critical(
@@ -767,6 +835,18 @@ class ConfigView(QWidget):
         )
         if estoque_negativo_falhou:
             falhas.append("a opção de estoque negativo")
+        obrigatorios = self._campos_obrigatorios_escolhidos()
+        obrigatorios_falhou = atual["obrigatorios"] != salvo.get(
+            "obrigatorios"
+        ) and not config.salvar_campos_obrigatorios_cliente(obrigatorios)
+        if obrigatorios_falhou:
+            falhas.append("os campos obrigatórios de clientes")
+        markup_minimo = self._markup_minimo_escolhido()
+        markup_falhou = atual["markup_minimo"] != salvo.get(
+            "markup_minimo"
+        ) and not config.salvar_markup_minimo(markup_minimo)
+        if markup_falhou:
+            falhas.append("o markup mínimo")
         tema_mudou = atual["tema"] != salvo.get("tema")
         tema_falhou = tema_mudou and not config.salvar_tema(tema)
         if tema_falhou:
@@ -779,6 +859,12 @@ class ConfigView(QWidget):
                 self.prazo_devolucao_spin.setValue(prazo)
             if estoque_negativo_falhou:
                 self.estoque_negativo_check.setChecked(estoque_negativo)
+            if obrigatorios_falhou:
+                for campo, check in self.obrigatorio_checks.items():
+                    check.setChecked(campo in obrigatorios)
+            if markup_falhou:
+                self.markup_minimo_check.setChecked(markup_minimo is not None)
+                self.markup_minimo_spin.setValue(markup_minimo or 0)
             if tema_falhou:
                 self.tema_escuro.setChecked(tema == "dark")
                 self.tema_claro.setChecked(tema != "dark")

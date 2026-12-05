@@ -79,24 +79,24 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Definir como devoluções de vendas a prazo reduzem parcelas em aberto antes de gerar crédito sobre valores já pagos.
 - [x] Definir regras do vale-troca: titularidade, uso parcial, saldo remanescente, validade e estorno em cancelamentos.
 - [x] Avaliar a persistência do desconto rateado por item: dispensada em 2026-12-05, porque o rateio é calculado na devolução e a venda com devolução não pode ser alterada.
-- [ ] Definir uma regra única para preço de venda zero, alinhando cadastro de produtos e validação da venda.
+- [x] Definir uma regra única para preço de venda zero, alinhando cadastro de produtos e validação da venda: em 2026-12-05, o usuário decidiu pelo markup mínimo opcional em Configurações (preço de venda mínimo = custo + markup mínimo) e pelo campo Markup no cadastro. Com o mínimo ativo, produto com custo não pode ter venda zero; venda e condicional continuam recusando item com preço zero.
 - [x] Rejeitar estoque negativo no modelo de produto, inclusive em atualizações diretas: em 2026-12-05, virou a opção "Permitir estoque negativo" em Configurações (desmarcada por padrão), que vale para o cadastro, as vendas e as condicionais.
 - [x] Impedir a inativação de produto quando não for possível verificar pedidos e condicionais vinculados: em 2026-12-05, a falha na consulta vira um motivo de recusa.
-- [ ] Definir a regra de inativação de clientes com vendas ou parcelas em aberto, preservando o recebimento de valores existentes.
-- [ ] Exigir nome não vazio e validar CPF/CNPJ quando informado; normalizar o documento para impedir duplicidade por formatação.
-- [ ] Diferenciar erros de integridade no cadastro de clientes, sem reportar toda falha como CPF/CNPJ duplicado.
-- [ ] Validar email e telefone somente quando informados.
-- [ ] Adicionar testes para validações de clientes, documentos duplicados com formatações diferentes e inativação.
-- [ ] Definir a regra de inativação de fornecedores com pedidos pendentes, preservando o tratamento dos pedidos existentes.
-- [ ] Exigir nome não vazio e validar CNPJ quando informado; normalizar o documento para impedir duplicidade por formatação.
-- [ ] Diferenciar erros de integridade no cadastro de fornecedores, sem reportar toda falha como CNPJ duplicado.
-- [ ] Validar email e telefone somente quando informados.
-- [ ] Adicionar testes para validações de fornecedores, CNPJ duplicado com formatações diferentes e inativação.
+- [x] Definir a regra de inativação de clientes com vendas ou parcelas em aberto, preservando o recebimento de valores existentes: em 2026-12-05, o usuário decidiu impedir a inativação com parcelas em aberto, condicionais em aberto ou vale-troca com saldo; clientes já inativos não mudam.
+- [x] Exigir nome não vazio e validar CPF/CNPJ quando informado; normalizar o documento para impedir duplicidade por formatação: em 2026-12-05, CPF/CNPJ gravado sem pontuação, com dígitos verificadores (inclusive CNPJ alfanumérico) e sem repetidos; nome obrigatório no modelo; CPF/CNPJ, e-mail e telefone podem ser exigidos em Configurações.
+- [x] Diferenciar erros de integridade no cadastro de clientes, sem reportar toda falha como CPF/CNPJ duplicado: em 2026-12-05, a repetição é conferida antes de gravar e nomeia o cliente; outros erros têm mensagem própria.
+- [x] Validar email e telefone somente quando informados: em 2026-12-05, e-mail no formato nome@dominio.com e telefone com DDD (10 ou 11 dígitos, gravado só com os dígitos); opcionais, com a opção de exigi-los em Configurações.
+- [x] Adicionar testes para validações de clientes, documentos duplicados com formatações diferentes e inativação: em 2026-12-05, `test_documentos.py`, `test_contatos.py`, `test_campos_obrigatorios.py` e `test_inativacao_cadastros.py`.
+- [x] Definir a regra de inativação de fornecedores com pedidos pendentes, preservando o tratamento dos pedidos existentes: em 2026-12-05, o usuário decidiu impedir a inativação com produtos ativos cadastrados ou pedidos pendentes.
+- [x] Exigir nome não vazio e validar CNPJ quando informado; normalizar o documento para impedir duplicidade por formatação: em 2026-12-05, como nos clientes, com o nome exigido também no modelo.
+- [x] Diferenciar erros de integridade no cadastro de fornecedores, sem reportar toda falha como CNPJ duplicado: em 2026-12-05, como nos clientes.
+- [x] Validar email e telefone somente quando informados: em 2026-12-05, como nos clientes.
+- [x] Adicionar testes para validações de fornecedores, CNPJ duplicado com formatações diferentes e inativação: em 2026-12-05, nos mesmos arquivos dos clientes.
 - [x] Exibir nas configurações avançadas somente valores reais, removendo informações fixas ou desatualizadas: em 2026-12-05, conferido que não há tela de configurações avançadas; os valores fixos sem uso saíram dos padrões de `config.py`.
-- [ ] Validar dados da empresa no modelo, não apenas na tela, incluindo CNPJ e contatos quando informados.
+- [x] Validar dados da empresa no modelo, não apenas na tela, incluindo CNPJ e contatos quando informados: em 2026-12-05, `Empresa.salvar` confere CNPJ, telefone e e-mail.
 - [x] Recusar logos inválidos antes de persistir os dados da empresa: em 2026-12-05, o arquivo é conferido de novo ao salvar, e imagens grandes são reduzidas.
 - [x] Remover opções de configuração sem efeito ou implementar seu comportamento correspondente: em 2026-12-05, removidas as seções de vendas, estoque, segurança, empresa e aparência (fonte e cor) que nada lia, e as funções sem uso.
-- [ ] Adicionar testes para validação dos dados da empresa, logo inválido e valores exibidos nas configurações.
+- [x] Adicionar testes para validação dos dados da empresa, logo inválido e valores exibidos nas configurações: em 2026-12-05, em `test_config_view.py` e `test_documentos.py`.
 
 ### Persistência e tratamento de falhas
 

@@ -44,6 +44,53 @@ class Produto(BaseModel):
         """Opção "Permitir estoque negativo" de Configurações."""
         return obter_config().obter_permitir_estoque_negativo()
 
+    @staticmethod
+    def markup_minimo() -> float | None:
+        """Markup mínimo de Configurações, em % sobre o custo (``None``: nenhum)."""
+        return obter_config().obter_markup_minimo()
+
+    def _precos_gravados(self) -> tuple[int, int] | None:
+        """Custo e venda gravados, em centavos, ou ``None`` para produto novo."""
+        if not self.id:
+            return None
+        resultado = Produto.executar_query(
+            "SELECT preco_custo_centavos, preco_venda_centavos FROM produtos "
+            "WHERE id = ?",
+            (self.id,),
+        )
+        if not isinstance(resultado, list):
+            raise TypeError("A consulta dos preços não retornou uma lista.")
+        return (int(resultado[0][0]), int(resultado[0][1])) if resultado else None
+
+    def _preco_abaixo_do_minimo(
+        self, custo_centavos: int, venda_centavos: int
+    ) -> str | None:
+        """Mensagem de recusa se o preço de venda ficar abaixo do markup mínimo.
+
+        Só é conferido em produto novo ou quando o custo ou a venda mudam: um
+        produto antigo abaixo do mínimo continua sendo vendido, inativado e
+        reativado normalmente (essas operações também gravam o produto).
+        """
+        from mainerp.domain.utils.produto_utils import (
+            centavos_por_markup,
+            formatar_percentual,
+        )
+
+        markup = Produto.markup_minimo()
+        if markup is None:
+            return None
+        minimo = centavos_por_markup(custo_centavos, markup)
+        if venda_centavos >= minimo:
+            return None
+        if self._precos_gravados() == (custo_centavos, venda_centavos):
+            return None
+        preco = f"R$ {de_centavos(minimo):.2f}".replace(".", ",")
+        return (
+            f"O preço de venda está abaixo do mínimo de {preco}, que corresponde "
+            f"ao markup mínimo de {formatar_percentual(markup)} sobre o custo "
+            "definido em Configurações."
+        )
+
     def _estoque_gravado(self) -> int | None:
         """Estoque atual no banco, ou ``None`` para produto ainda não gravado."""
         if not self.id:
@@ -83,6 +130,9 @@ class Produto(BaseModel):
 
         custo_centavos = para_centavos(self.preco_custo)
         venda_centavos = para_centavos(self.preco_venda)
+        abaixo_do_minimo = self._preco_abaixo_do_minimo(custo_centavos, venda_centavos)
+        if abaixo_do_minimo:
+            raise ValueError(abaixo_do_minimo)
         self.preco_custo = float(de_centavos(custo_centavos))
         self.preco_venda = float(de_centavos(venda_centavos))
 

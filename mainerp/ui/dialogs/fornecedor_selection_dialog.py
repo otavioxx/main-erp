@@ -20,6 +20,8 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.fornecedor import Fornecedor
+from mainerp.domain.utils.contatos import formatar_telefone
+from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
 from mainerp.ui.listagem_modelo import (
@@ -239,12 +241,12 @@ class FornecedorSelectionDialog(
 
             # CNPJ
             self.tabela_fornecedores.setItem(
-                row, 2, QTableWidgetItem(fornecedor.cnpj or "")
+                row, 2, QTableWidgetItem(formatar_documento(fornecedor.cnpj))
             )
 
             # Telefone
             self.tabela_fornecedores.setItem(
-                row, 3, QTableWidgetItem(fornecedor.telefone or "")
+                row, 3, QTableWidgetItem(formatar_telefone(fornecedor.telefone))
             )
 
     def _filtrar_fornecedores(self):

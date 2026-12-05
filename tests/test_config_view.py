@@ -1,5 +1,6 @@
 """Tela Configurações: edição direta, barra de salvar, endereço, logo e backup."""
 
+import gc
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -7,7 +8,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
-from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
+from PyQt6.QtCore import QBuffer, QByteArray, QEvent, QIODevice
 from PyQt6.QtGui import QColor, QImage, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
@@ -52,6 +53,7 @@ def ambiente(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Ambien
     """Tela isolada: configuração, backups e banco ficam em tmp_path."""
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)
+    janelas_anteriores = set(app.topLevelWidgets())
     aplicar_tema(app, "light")
     config = Config(str(tmp_path / "config.json"))
     assert config.salvar_tema("light")
@@ -92,6 +94,17 @@ def ambiente(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Ambien
 
     monkeypatch.setattr(QMessageBox, "question", pergunta)
     yield amb
+
+    # Fecha e destrói já as janelas que o teste abriu. Deixadas para o coletor
+    # de lixo, elas podiam ser destruídas no meio de uma chamada do Qt no teste
+    # seguinte (aplicar_tema, criação da tela), derrubando a execução com
+    # "access violation" de forma intermitente.
+    for janela in app.topLevelWidgets():
+        if janela not in janelas_anteriores:
+            janela.close()
+            janela.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    gc.collect()
 
 
 def _tela(amb: Ambiente) -> ConfigView:
@@ -482,6 +495,103 @@ def test_estoque_negativo_marca_e_desmarca_sem_aviso(ambiente: Ambiente) -> None
         "Configurações salvas",
         "Configurações salvas",
     ]
+
+
+def test_campos_obrigatorios_de_clientes(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    checks = tela.obrigatorio_checks
+    assert list(checks) == ["cpf_cnpj", "email", "telefone"]
+    assert not any(check.isChecked() for check in checks.values())
+
+    checks["telefone"].setChecked(True)
+    checks["cpf_cnpj"].setChecked(True)
+    assert tela.barra_salvar.isVisible()
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_campos_obrigatorios_cliente() == {
+        "cpf_cnpj",
+        "telefone",
+    }
+    assert tela.barra_salvar.isHidden()
+
+    outra = _tela(ambiente)
+    assert [c.isChecked() for c in outra.obrigatorio_checks.values()] == [
+        True,
+        False,
+        True,
+    ]
+
+
+def test_markup_minimo(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    assert not tela.markup_minimo_check.isChecked()
+    assert not tela.markup_minimo_spin.isEnabled()
+
+    tela.markup_minimo_check.setChecked(True)
+    assert tela.markup_minimo_spin.isEnabled()
+    tela.markup_minimo_spin.setValue(82.5)
+    assert tela.barra_salvar.isVisible()
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_markup_minimo() == 82.5
+    assert tela.markup_minimo_check.isChecked()
+    assert tela.markup_minimo_spin.value() == 82.5
+
+    # Desmarcar desativa a exigência; o valor do campo sozinho não muda nada.
+    tela.markup_minimo_check.setChecked(False)
+    tela.markup_minimo_spin.setValue(10)
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_markup_minimo() is None
+    assert tela.barra_salvar.isHidden()
+
+
+def test_dados_invalidos_impedem_salvar_a_empresa(
+    ambiente: Ambiente, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    banco = Database(str(tmp_path / "empresa.db"))
+    monkeypatch.setattr(empresa_model, "obter_database", lambda: banco)
+    empresa = ambiente.empresa
+    empresa.salvar = lambda: Empresa.salvar(empresa)
+    tela = _tela(ambiente)
+    try:
+        # O CNPJ gravado (12.345.678/0001-99) é inválido: editar exige corrigir.
+        tela.email_edit.setText("novo@empresa.com")
+        assert not tela.salvar_configuracoes()
+        assert ambiente.mensagens[-1] == (
+            "Dados da empresa",
+            "CNPJ inválido. Confira os caracteres digitados.",
+        )
+        assert tela.focusWidget() is tela.cnpj_edit
+        assert (empresa.cnpj, empresa.email) == (
+            "12345678000199",
+            "contato@empresa.com",
+        )
+        assert tela.barra_salvar.isVisible()
+
+        tela.cnpj_edit.setText("12.abc.345/01de-35")
+        for campo, valor, mensagem in (
+            (tela.telefone_edit, "1234", "Telefone inválido"),
+            (tela.email_edit, "novo@empresa", "E-mail inválido"),
+        ):
+            anterior = campo.text()
+            campo.setText(valor)
+            assert not tela.salvar_configuracoes()
+            assert ambiente.mensagens[-1][1].startswith(mensagem)
+            assert tela.focusWidget() is campo
+            campo.setText(anterior)
+
+        tela.telefone_edit.setText("(11) 3333-4444")
+        assert tela.salvar_configuracoes()
+        with banco.transacao() as cursor:
+            cursor.execute("SELECT cnpj, telefone, email FROM empresa")
+            assert cursor.fetchone() == (
+                "12ABC34501DE35",
+                "1133334444",
+                "novo@empresa.com",
+            )
+        assert tela.telefone_edit.text() == "(11) 3333-4444"
+        assert tela.cnpj_edit.text() == "12.ABC.345/01DE-35"
+        assert tela.barra_salvar.isHidden()
+    finally:
+        banco.close_connection()
 
 
 def _imagem(caminho: Path, largura: int, altura: int, transparente: bool) -> None:

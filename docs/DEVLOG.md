@@ -2,6 +2,75 @@
 
 ## 2026-12-05
 
+### Markup no cadastro do produto e markup mínimo
+
+Decisão do usuário para a regra de preço de venda zero: markup mínimo opcional em Configurações (preço mínimo = custo + markup mínimo) e campo Markup no cadastro, editável, com venda e markup recalculando um ao outro.
+
+- Markup sobre o custo, a mesma fórmula da antiga coluna "Markup %" (removida no PR #70): `(venda − custo) / custo × 100`. Não é gravado no banco; é derivado de custo e venda, sem migração.
+- `produto_utils`: `calcular_markup` (`None` sem custo), `centavos_por_markup` (arredondamento comercial ao centavo), `preco_por_markup` e `formatar_percentual`. O preço mínimo usa o mesmo arredondamento do campo, então informar exatamente o markup mínimo sempre passa.
+- `Config.obter_/salvar_markup_minimo` (`pricing.minimum_markup`, número de 0 a 9999,99 ou `null`; ausente ou inválido = sem mínimo, com aviso no log). 0% é uma escolha válida: venda não abaixo do custo.
+- `Produto._preco_abaixo_do_minimo` em `salvar`: só confere produto novo ou quando custo ou venda mudam em relação ao gravado. Necessário porque a baixa de estoque da venda (`venda_dialog_operations`), inativar e reativar também chamam `Produto.salvar`; conferir sempre impediria vender um produto antigo abaixo do mínimo. Nos dados reais (backup, somente leitura), 82 dos 646 produtos ativos estariam abaixo de 80%, por exemplo; nenhum tem custo zero.
+- `ProdutoDialog`: campo "Markup (% sobre o custo)" entre custo e venda (de −100 a 99999,99, na navegação por Enter). Markup alterado → venda calculada; custo ou venda alterados → markup recalculado, mantendo a venda (o preço não muda sozinho quando o custo muda). Sem custo, o markup fica desabilitado. Com markup mínimo, mostra "Preço mínimo: R$ X (markup mínimo de Y%)". Erros de regra do `salvar` (`ValueError`) passam a aparecer como aviso "Dados do produto", não como erro crítico.
+- Configurações: quadro Preços (ícone `wallet`) com "Exigir markup mínimo de [  ] % sobre o custo", na barra de salvar e na lista de falhas como as demais preferências.
+- Preço zero: com o mínimo ativo, produto com custo não pode ter venda zero; produto sem custo pode, e venda e condicional continuam recusando item com preço zero (comportamento anterior).
+- Testes: `tests/test_markup.py` (novo, 12) e `test_markup_minimo` em `tests/test_config_view.py`. Conferido também por captura das telas, com dados isolados.
+- Validação: Ruff; Pyright (3.10 e 3.12, nível `basic`) sem erros nos arquivos alterados; suíte completa, 1192 aprovados e 3 ignorados, sem queda.
+
+### Inativação de clientes e fornecedores com pendências e contatos da empresa
+
+Decisões do usuário (itens 3.4 e 3.5): aplicar à empresa a conferência de contatos; impedir inativar cliente com parcelas pendentes, condicionais em aberto ou vale-troca disponível, e fornecedor com produtos ativos cadastrados ou pedidos pendentes.
+
+- `DadoInvalido(ValueError)` passou de `cliente.py` para `mainerp/core/exceptions.py`, para servir também a fornecedor e empresa.
+- Cliente: `motivos_para_nao_inativar` conta duplicatas `aberto` (o mesmo critério do grupo "Em aberto" do cadastro; parcelas de venda cancelada viram `cancelado` e as pagas saem da tabela), condicionais `ativa` e vales com saldo (`ValeTroca.vales_em_aberto`). Falha na consulta também impede, como na inativação de produto. `conferir_inativacao` lança `DadoInvalido("ativo", ...)` com a lista; `inativar` e `conferir` (quando "Cliente ativo" é desmarcado num cliente gravado como ativo) a usam. Cliente já inativo pode ser editado e reativado.
+- Fornecedor: mesma estrutura, com produtos `ativo = 1` do fornecedor e pedidos `pendente` (os status reais são pendente, recebido e cancelado).
+- Telas: `ClienteView` e `FornecedorView` conferem antes de pedir a confirmação e mostram o aviso com as pendências; os diálogos de cadastro avisam e remarcam a caixa "ativo".
+- Empresa: `Empresa.conferir_contatos` valida CNPJ, telefone e e-mail com `DadoInvalido` por campo; `salvar` grava CNPJ e telefone só com dígitos. Em Configurações, o aviso "Dados da empresa" foca o campo recusado; `_valor_para_persistir` e `_telefone_armazenado` saíram (o modelo normaliza).
+- Dados reais (backup, esquema 4, somente leitura): 104 dos 172 clientes ativos têm parcelas em aberto e 12 têm condicional ativa; os 5 fornecedores têm produtos ativos; nenhum pedido pendente. Hoje, inativar esses cadastros exige antes resolver as pendências.
+- Testes: `tests/test_inativacao_cadastros.py` (novo, 9) e o teste da empresa em `tests/test_config_view.py` (agora também telefone e e-mail).
+- Validação: Ruff; Pyright (3.10 e 3.12, nível `basic`) sem erros nos arquivos alterados; suíte completa, 1179 aprovados e 3 ignorados, sem queda.
+
+### Formato de e-mail e telefone
+
+Decisão do usuário: conferir o formato de e-mail e telefone quando informados (sugestão aceita: nome@dominio.com; DDD e número com 10 ou 11 dígitos), em clientes e fornecedores.
+
+- `mainerp/domain/utils/contatos.py` (novo): `validar_email` (devolve sem espaços nas pontas; não muda maiúsculas, que o formulário aplica), `validar_telefone` (devolve só os dígitos; aceita pontuação, espaços e +55; recusa letras, DDD começando com 0 e celular de 11 dígitos sem o 9) e `formatar_telefone`, que substitui `ConfigView._formatar_telefone`.
+- `Cliente.conferir` confere telefone e e-mail depois dos obrigatórios (`DadoInvalido` com o campo, para o diálogo focá-lo); `Cliente.salvar` e `Fornecedor.salvar` gravam o telefone só com dígitos. Mesma regra dos documentos: cadastro antigo fora do formato fica como está e só é corrigido ao ser editado; inativar e reativar não conferem.
+- Telefone formatado nas listas e seleções de clientes e fornecedores, nos campos dos cadastros (ao sair do campo) e no cabeçalho dos PDFs.
+- Dados reais (backup, somente leitura): 5 telefones de clientes, 2 de fornecedores e o da empresa com 10 ou 11 dígitos; os 2 e-mails (fornecedor e empresa) válidos. Nenhuma edição fica bloqueada.
+- Testes: `tests/test_contatos.py` (novo, 27).
+
+### Travamento intermitente de `tests/test_config_view.py`
+
+- A execução caía às vezes com "access violation" no início do fixture `ambiente` (`QApplication.instance()`/`aplicar_tema`), sempre depois de testes que deixavam uma `ConfigView` aberta. As telas só eram liberadas pelo coletor de lixo (o `gc.collect()` do conftest ajudava, mas não destruía as janelas na hora certa), e a destruição podia ocorrer no meio de uma chamada do Qt no teste seguinte. Um teste que deixava o foco no campo do CNPJ tornava a queda constante.
+- O fixture agora guarda as janelas de nível superior que já existiam e, ao fim de cada teste, fecha e destrói (`deleteLater` + `sendPostedEvents(None, DeferredDelete)`) as que o teste abriu, antes do `gc.collect()`. Os dois testes que fechavam a própria tela deixaram de precisar disso.
+- Conferido: o arquivo isolado passou 10 de 10 vezes, inclusive o teste que antes derrubava a execução toda vez; a suíte completa passou duas vezes seguidas, 1170 aprovados e 3 ignorados, sem queda. Ruff e Pyright (3.10 e 3.12, nível `basic`) sem erros.
+
+### Campos obrigatórios do cliente
+
+Decisão do usuário (resto do item 3.3): só o nome é obrigatório por padrão; CPF/CNPJ, e-mail e telefone ficam opcionais e podem ser exigidos em Configurações. Exigidos, valem ao cadastrar e ao editar; um cadastro antigo sem o dado só precisa completá-lo quando editado.
+
+- `Config.CAMPOS_OBRIGATORIOS_CLIENTE` e `obter_/salvar_campos_obrigatorios_cliente` (`customers.required_fields`, lista; padrão vazio; valor inválido vira "nenhum" com aviso no log, sem alterar o arquivo).
+- `Cliente.conferir()` exige o nome sempre e os campos de `Cliente.campos_obrigatorios()`, e depois confere o CPF/CNPJ; `salvar` a usa. Os erros são `DadoInvalido(ValueError)` com o atributo `campo`, que o `ClienteDialog` usa para focar o campo; o diálogo também marca no rótulo os campos "(obrigatório)". Inativar e reativar gravam só a situação e não exigem nada.
+- `Fornecedor.salvar` exige o nome também no modelo (a tela já exigia).
+- Configurações: quadro Clientes (ícone `users`) com três caixas, na barra de salvar e na lista de falhas como as outras preferências.
+- Testes: `tests/test_campos_obrigatorios.py` (novo, 12) e `test_campos_obrigatorios_de_clientes` em `tests/test_config_view.py`. `test_cliente_erro_de_integridade_que_nao_e_documento` passou a contornar `conferir` para chegar ao NOT NULL do banco.
+- Validação: Ruff; Pyright (3.10 e 3.12, nível `basic`) sem erros nos arquivos alterados; suíte completa, 1143 aprovados e 3 ignorados.
+
+### Validação de CPF e CNPJ
+
+Decisões do usuário (item 3.3 da análise do nível 3): gravar sem pontuação; validar e recusar inválidos e repetidos; campo opcional; cadastros antigos inválidos ficam como estão, mas a edição só salva com documento válido; mesma regra para o CNPJ de fornecedores e da empresa; duplicidades antigas bloqueiam a edição até serem resolvidas.
+
+- `mainerp/domain/utils/documentos.py` (novo): `normalizar_documento` (tira tudo que não é letra ou número, letras em maiúsculas), `cpf_valido`, `cnpj_valido`, `validar_cpf_cnpj(texto, *, aceita_cpf=True)` (devolve o documento normalizado, "" se vazio, ou `ValueError` com a mensagem para o usuário) e `formatar_documento` (formata 11 dígitos como CPF e 14 caracteres como CNPJ; outro conteúdo volta como está).
+- CNPJ alfanumérico (IN RFB 2.229/2024, emitido desde julho de 2026): 12 posições com letras ou números e 2 dígitos verificadores numéricos; cada caractere vale o código ASCII menos 48, com os mesmos pesos do módulo 11. Conferido com o exemplo oficial `12.ABC.345/01DE-35`. Uma validação só numérica recusaria CNPJs legítimos.
+- `Cliente.conferir_cpf_cnpj` e `Fornecedor.conferir_cnpj` validam e procuram repetição comparando o documento normalizado com o de todos os outros registros, porque o índice UNIQUE compara o texto bruto e cadastros antigos podem ter pontuação. Sem migração: nada é convertido; o documento perde a pontuação quando o cadastro é salvo de novo. `salvar` chama a conferência; o `IntegrityError` restante só vira "documento repetido" quando cita a coluna, e os demais têm mensagem própria.
+- `inativar`/`reativar` de cliente e fornecedor passam a gravar só a coluna `ativo` (antes regravavam tudo por `salvar`), para não exigir a correção de um documento antigo inválido; as telas usam esses métodos.
+- `ClienteDialog.accept` confere antes de fechar, e o diálogo continua aberto com o aviso (antes, o erro aparecia depois de fechar e o que foi digitado se perdia). O `FornecedorDialog` já salvava dentro do `accept`.
+- Empresa: `Empresa.salvar` valida o CNPJ (só CNPJ). Em Configurações, `normalizar_documento`/`formatar_documento` substituem `_somente_digitos`/`_formatar_cnpj`, que descartavam as letras do CNPJ alfanumérico; o CNPJ inválido mostra "CNPJ inválido" e não salva os dados da empresa.
+- Exibição formatada: listas e confirmações de clientes e fornecedores, diálogos de seleção, campos dos cadastros (ao sair do campo), cabeçalho dos PDFs e CPF/CNPJ dos comprovantes de devolução e de recebimento. A busca por CPF/CNPJ (F4) não muda.
+- Dados reais (backup, somente leitura): 0 clientes com CPF/CNPJ; 2 fornecedores e a empresa com CNPJ, todos válidos; nenhum repetido. Nenhuma edição fica bloqueada.
+- Testes: `tests/test_documentos.py` (novo, 21 testes) e `test_cnpj_invalido_impede_salvar_a_empresa` em `tests/test_config_view.py`. Esse teste fecha a tela no fim: sem isso, o foco deixado no campo do CNPJ fazia o arquivo cair com "access violation" no teste seguinte.
+- Validação: Ruff; Pyright (3.10 e 3.12, nível `basic`) sem erros nos arquivos alterados; suíte completa, 1130 aprovados e 3 ignorados.
+
 ### Configurações sem efeito e inativação de produto sem verificação
 
 Itens 3.1 e 3.2 da análise do nível 3 do ROADMAP, aprovados pelo usuário.

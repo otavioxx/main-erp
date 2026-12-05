@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import tempfile
+from collections.abc import Iterable
 from copy import deepcopy
 from typing import Any
 
@@ -21,6 +22,9 @@ class Config:
     PRAZO_DEVOLUCAO_PADRAO = 30
     PRAZO_DEVOLUCAO_MINIMO = 1
     PRAZO_DEVOLUCAO_MAXIMO = 365
+    # Campos do cliente que podem ser exigidos em Configurações (o nome sempre é).
+    CAMPOS_OBRIGATORIOS_CLIENTE = ("cpf_cnpj", "email", "telefone")
+    MARKUP_MINIMO_MAXIMO = 9999.99
 
     def __init__(self, config_file: str | None = None):
         # config.json fica na pasta de dados, fora do código das releases
@@ -136,6 +140,54 @@ class Config:
             raise ValueError(f"Opção de estoque negativo inválida: {permitir!r}")
         return self._salvar_preferencia(
             "stock", "allow_negative", permitir, "opção de estoque negativo"
+        )
+
+    @classmethod
+    def _markup_valido(cls, valor: object) -> bool:
+        return (
+            isinstance(valor, (int, float))
+            and not isinstance(valor, bool)
+            and 0 <= valor <= cls.MARKUP_MINIMO_MAXIMO
+        )
+
+    def obter_markup_minimo(self) -> float | None:
+        """Markup mínimo, em % sobre o custo, do preço de venda (padrão: nenhum)."""
+        valor = self.get("pricing.minimum_markup", None)
+        if valor is None:
+            return None
+        if not self._markup_valido(valor):
+            logger.warning("Markup mínimo inválido %r; nenhum mínimo exigido.", valor)
+            return None
+        return float(valor)
+
+    def salvar_markup_minimo(self, markup: float | None) -> bool:
+        """Grava o markup mínimo; ``None`` desativa a exigência."""
+        if markup is not None and not self._markup_valido(markup):
+            raise ValueError(f"Markup mínimo inválido: {markup!r}")
+        valor = None if markup is None else round(float(markup), 2)
+        return self._salvar_preferencia(
+            "pricing", "minimum_markup", valor, "markup mínimo"
+        )
+
+    def obter_campos_obrigatorios_cliente(self) -> frozenset[str]:
+        """Campos opcionais do cliente marcados como obrigatórios (padrão: nenhum)."""
+        valor = self.get("customers.required_fields", [])
+        if not isinstance(valor, list) or not all(
+            campo in self.CAMPOS_OBRIGATORIOS_CLIENTE for campo in valor
+        ):
+            logger.warning(
+                "Campos obrigatórios de cliente inválidos %r; nenhum exigido.", valor
+            )
+            return frozenset()
+        return frozenset(valor)
+
+    def salvar_campos_obrigatorios_cliente(self, campos: Iterable[str]) -> bool:
+        escolhidos = set(campos)
+        if not escolhidos <= set(self.CAMPOS_OBRIGATORIOS_CLIENTE):
+            raise ValueError(f"Campos obrigatórios inválidos: {sorted(escolhidos)!r}")
+        lista = [c for c in self.CAMPOS_OBRIGATORIOS_CLIENTE if c in escolhidos]
+        return self._salvar_preferencia(
+            "customers", "required_fields", lista, "campos obrigatórios de cliente"
         )
 
     def _salvar_preferencia(

@@ -40,6 +40,8 @@ from reportlab.platypus import (
 )
 
 from mainerp.data.money import para_centavos
+from mainerp.domain.utils.contatos import formatar_telefone
+from mainerp.domain.utils.documentos import formatar_documento
 
 logger = logging.getLogger(__name__)
 
@@ -525,7 +527,7 @@ class ModeloPdf:
             )
 
         linhas: list[str] = []
-        cnpj = (getattr(empresa, "cnpj", "") or "").strip()
+        cnpj = formatar_documento(getattr(empresa, "cnpj", "") or "")
         if cnpj:
             linhas.append(f"CNPJ {cnpj}")
         endereco = (getattr(empresa, "endereco", "") or "").strip()
@@ -534,7 +536,7 @@ class ModeloPdf:
         contato = " · ".join(
             parte
             for parte in (
-                (getattr(empresa, "telefone", "") or "").strip(),
+                formatar_telefone(getattr(empresa, "telefone", "") or ""),
                 (getattr(empresa, "email", "") or "").strip(),
             )
             if parte
