@@ -30,9 +30,10 @@ AVISO_VALE = (
 
 @dataclass(frozen=True)
 class ItemDevolvido:
+    codigo: int
     descricao: str
-    tamanho: str
     cor: str
+    tamanho: str
     quantidade: int
     valor_centavos: int
 
@@ -79,9 +80,14 @@ def buscar_dados_comprovante_devolucao(devolucao_id: int) -> DadosComprovanteDev
         cpf_cnpj=dados["cpf_cnpj"] or NAO_INFORMADO,
         itens=tuple(
             ItemDevolvido(
-                nome or "", tamanho or "", cor or "", int(quantidade or 0), valor or 0
+                codigo,
+                nome or "",
+                cor or "",
+                tamanho or "",
+                int(quantidade or 0),
+                valor or 0,
             )
-            for nome, tamanho, cor, quantidade, valor in dados["itens"]
+            for codigo, nome, cor, tamanho, quantidade, valor in dados["itens"]
         ),
         valor_centavos=dados["valor_total_centavos"] or 0,
         abatido_centavos=dados["valor_abatido_centavos"] or 0,
@@ -149,22 +155,24 @@ def desenhar_comprovante_devolucao(
         ),
         modelo.tabela(
             "Itens devolvidos",
-            ["Descrição", "Tam.", "Cor", "Qtde", "Valor"],
+            ["Código", "Descrição", "Cor", "Tamanho", "Qtde", "Valor"],
             [
                 [
+                    str(item.codigo),
                     item.descricao,
-                    item.tamanho,
                     item.cor,
+                    item.tamanho,
                     str(item.quantidade),
                     moeda_centavos(item.valor_centavos),
                 ]
                 for item in dados.itens
             ],
-            [96, 14, 30, 16, 30],
-            direita=(3, 4),
-            centro=(1,),
+            [16, 84, 28, 18, 14, 26],
+            direita=(0, 4, 5),
+            centro=(3,),
             total=(
                 [
+                    "",
                     "Total",
                     "",
                     "",

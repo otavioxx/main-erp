@@ -22,7 +22,7 @@ REGISTRO = {
     "valor_total_centavos": 47000, "valor_abatido_centavos": 31333,
     "valor_ressarcido_centavos": 15667, "forma_ressarcimento": "Pix",
     "observacao": " Tamanho errado ", "vale_id": None, "valor_vale_centavos": 0,
-    "itens": [("Camisa", "M", "Azul", 1, 18800), ("Calça", "42", "", 2, 28200)],
+    "itens": [(11, "Camisa", "Azul", "M", 1, 18800), (12, "Calça", "", "42", 2, 28200)],
     "parcelas": [(2, 15667, 0), (3, 15666, 0)],
 }  # fmt: skip
 
@@ -58,8 +58,8 @@ def test_dados_como_registrados(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert (dados.cliente, dados.cpf_cnpj) == ("Maria Souza", "Não informado")
     assert dados.itens == (
-        ItemDevolvido("Camisa", "M", "Azul", 1, 18800),
-        ItemDevolvido("Calça", "42", "", 2, 28200),
+        ItemDevolvido(11, "Camisa", "Azul", "M", 1, 18800),
+        ItemDevolvido(12, "Calça", "", "42", 2, 28200),
     )
     assert dados.parcelas == (
         ParcelaAjustada(2, 15667, 0),
@@ -96,8 +96,9 @@ def test_desenho_com_parcelas_canceladas_e_assinatura(
 
     for trecho in (
         "Comprovante de devolução",
-        "Camisa M Azul 1 R$ 188,00",
-        "Calça 42 2 R$ 282,00",
+        "Código Descrição Cor Tamanho Qtde Valor",
+        "11 Camisa Azul M 1 R$ 188,00",
+        "12 Calça 42 2 R$ 282,00",
         "Total 3 R$ 470,00",
         "Cancelada",
         "Abatido nas parcelas R$ 313,33",
@@ -112,7 +113,7 @@ def test_desenho_com_parcelas_canceladas_e_assinatura(
 def test_desenho_com_vale_mostra_o_aviso(tmp_path: Path, app: QApplication) -> None:
     dados = DadosComprovanteDevolucao(
         numero=6, data="03/12/2026", venda=43, data_venda="", cliente="Maria Souza",
-        cpf_cnpj="Não informado", itens=(ItemDevolvido("Camisa", "", "", 1, 10000),),
+        cpf_cnpj="Não informado", itens=(ItemDevolvido(1, "Camisa", "", "", 1, 10000),),
         valor_centavos=10000, abatido_centavos=0, ressarcido_centavos=10000,
         forma="Vale-troca", vale=8, vale_centavos=10000, parcelas=(), observacao="",
     )  # fmt: skip

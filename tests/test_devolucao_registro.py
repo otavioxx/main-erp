@@ -139,9 +139,7 @@ def test_falha_no_estoque_desfaz_toda_a_devolucao(banco):
 def test_listar_filtra_periodo_e_traz_dados_do_comprovante(banco):
     camisa, _calca = _venda(banco)
     with banco.transacao() as cursor:
-        cursor.execute(
-            "UPDATE produtos SET cor = 'Azul', tamanho = 'M' WHERE nome = 'Camisa'"
-        )
+        cursor.execute("UPDATE produtos SET cor = 'Azul', tamanho = 'M' WHERE id = 1")
     devolucao_id = Devolucao.registrar(42, {camisa: 1}, "Dinheiro")
     hoje = date.today()
 
@@ -151,7 +149,7 @@ def test_listar_filtra_periodo_e_traz_dados_do_comprovante(banco):
     assert Devolucao.listar(hoje + timedelta(days=1), None) == []
     dados = Devolucao.dados_comprovante(devolucao_id)
     assert dados["cliente_nome"] == "Maria"
-    assert dados["itens"] == [("Camisa", "M", "Azul", 1, 9400)]
+    assert dados["itens"] == [(1, "Camisa", "Azul", "M", 1, 9400)]
     with pytest.raises(ErroERP, match="não encontrada"):
         Devolucao.dados_comprovante(999)
 
