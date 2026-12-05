@@ -2,6 +2,13 @@
 
 ## 2026-12-05
 
+### Preparação da release 0.16.0
+
+- Versão 0.16.0 (MINOR): PRs #56 a #76 desde a 0.15.1 — relatório de devoluções, vendas com devoluções, estoque negativo opcional, markup e markup mínimo, validação de CPF/CNPJ, e-mail e telefone, inativação com pendências, listas de cores e tamanhos, padrão das listas de produtos e correções. Migração 8 (cores e tamanhos): o banco passa ao esquema 8. O launcher não escolhe a 0.15.x para um banco no esquema 8 (`suporta_esquema` conta as migrações da versão), então não há volta depois da migração; a nota foi incluída em "Alterado" do CHANGELOG, como na 0.13.0 e na 0.15.0.
+- CHANGELOG: `[Unreleased]` virou `[0.16.0] - 2026-12-05`; a extração das notas no formato do workflow retornou 24 itens.
+- Migração em cópia do banco real (esquema 4): com o código da 0.16.0 chegou ao esquema 8 com integridade e chaves estrangeiras OK, backup `pre_migracao_v4_para_v8`, mesmo número de linhas e listas com 117 cores e 11 tamanhos. Comparada com a mesma cópia migrada pelo código da 0.15.1 (esquema 7), as 17 tabelas comuns ficaram idênticas: a migração 8 só acrescenta `cores` e `tamanhos`. As cópias foram apagadas.
+- Validação: Ruff; `criar_release.py --verificar-tag v0.16.0` válida; `verificar_release`: v0.16.0 superior à `latest` v0.15.1; pytest completo com `MAINERP_DATA` isolado, 1231 aprovados e 1 ignorado; pacote local conferido por `conferir_pacote` (159 arquivos do aplicativo).
+
 ### Cores e tamanhos em listas no cadastro de produtos
 
 - Pedido do usuário: remover a caixa "Produto Ativo" do cadastro de produtos e transformar Cor e Tamanho em listas suspensas, com um botão "+" à direita que abre uma janela pequena com a lista, o botão "Nova cor"/"Novo tamanho" e o botão Excluir no topo. Decisões do usuário: listas guardadas no banco; ordem alfabética também para os tamanhos (o `chave_tamanho` das listagens não é usado aqui); nome pedido numa caixa de texto; exclusão recusada quando a cor ou o tamanho está em uso em produto **ativo**.

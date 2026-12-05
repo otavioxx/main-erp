@@ -13,6 +13,8 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-05
+
 ### Adicionado
 
 - Listas de cores e tamanhos no cadastro de produtos. Cor e Tamanho passaram a ser listas suspensas, que funcionam como a do fornecedor (o clique abre a lista, digitar o começo do nome vai direto ao item, Backspace ou Delete deixam em branco). O botão "+" ao lado de cada lista abre uma janela com as cores (ou os tamanhos) cadastrados, o botão "Nova cor" ("Novo tamanho") para incluir e o botão Excluir, no topo, para excluir o item selecionado. Uma cor ou um tamanho em uso em algum produto ativo não pode ser excluído. As listas começam com as cores e os tamanhos dos produtos já cadastrados, e o produto que usa um valor fora da lista continua com ele.
@@ -24,6 +26,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- O banco de dados é atualizado na primeira abertura desta versão, com um backup automático antes. Depois disso, as versões anteriores do aplicativo não abrem o banco atualizado nem os backups feitos nesta versão.
 - No cadastro de produtos, o fornecedor passou para o quadro "Informações do Produto", abaixo da referência, como uma lista suspensa no lugar do botão Selecionar. O clique abre a lista; digitar o começo do nome vai direto ao fornecedor; Backspace ou Delete deixam o campo em branco (produto sem fornecedor). A lista mostra os fornecedores ativos e, se for o caso, o fornecedor inativo já ligado ao produto.
 - Nos cadastros de clientes e fornecedores, o Enter passa para o campo seguinte, como no cadastro de produtos, até a observação e depois o botão Salvar; antes, o Enter em qualquer campo salvava o cadastro.
 - Clientes com parcelas em aberto, condicionais em aberto ou vale-troca com saldo não podem mais ser inativados, nem pelo botão de inativar nem desmarcando "Cliente ativo" no cadastro; o aviso lista as pendências. Da mesma forma, fornecedores com produtos ativos cadastrados ou pedidos pendentes não podem ser inativados. Quem já está inativo continua como está e pode ser reativado.
