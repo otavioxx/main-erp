@@ -17,6 +17,11 @@ As alterações são organizadas nas categorias:
 
 - Nova aparência da tela de abertura e da janela de atualização: fundo azul-escuro em gradiente, o símbolo e o nome Pluma lado a lado, uma barra de progresso fina e o percentual concluído. As duas telas são iguais nos temas claro e escuro. A tela de abertura mostra apenas a etapa em andamento e a versão. Em instalações já existentes, a nova janela de atualização só aparece depois de executar o instalador novamente; a tela de abertura muda com a atualização normal.
 
+### Corrigido
+
+- Uma falha ao finalizar uma venda (por exemplo, o banco ocupado por um backup ou o estoque alterado durante o pagamento) podia deixar a venda gravada pela metade: sem itens, sem a baixa de estoque ou, no crediário, sem as parcelas. Agora a venda, os itens, a baixa de estoque, as parcelas e o uso do vale-troca são gravados juntos: se algo falhar, nada fica gravado e a venda pode ser refeita.
+- Ao converter uma condicional em venda, a condicional passa a ser marcada como convertida junto com a venda. Antes, uma falha nessa etapa deixava a venda gravada e a condicional ainda ativa, com os produtos reservados.
+
 ## [0.16.0] - 2026-12-05
 
 ### Adicionado
