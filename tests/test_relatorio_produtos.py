@@ -2,7 +2,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import textos_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.data.models.produto import Produto
@@ -40,21 +40,6 @@ def modelo(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         print_produto.Produto, "buscar_todos", lambda apenas_ativos=True: PRODUTOS
     )
-
-
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
-def _textos(caminho: Path) -> list[str]:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    textos = [documento.getAllText(p).text() for p in range(documento.pageCount())]
-    documento.close()
-    return textos
 
 
 def _filtros(estoque: str, status: str, ordem: str, direcao: str) -> dict[str, str]:
@@ -137,7 +122,7 @@ def test_sem_produtos_gera_pdf_vazio(
     arquivo = PrintProduto.gerar_relatorio_com_filtros(filtros, str(tmp_path))
 
     assert arquivo is not None
-    texto = _textos(Path(arquivo))[0]
+    texto = textos_pdf(Path(arquivo))[0]
     assert "Nenhum produto encontrado para os filtros aplicados." in texto
 
 
@@ -155,7 +140,7 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
         dados, tmp_path / "produtos.pdf", None, datetime(2026, 12, 3, 9, 30)
     )
 
-    textos = _textos(caminho)
+    textos = textos_pdf(caminho)
     assert len(textos) >= 2
     assert all("Relatório de produtos" in texto for texto in textos)
     assert all(f"Página {i} de {len(textos)}" in t for i, t in enumerate(textos, 1))
@@ -170,6 +155,6 @@ def test_desenho_sem_produtos(tmp_path: Path, app: QApplication) -> None:
     dados = DadosRelatorioProdutos(
         "Com estoque", "Inativos", "Código (decrescente)", ()
     )
-    texto = _textos(desenhar_relatorio_produtos(dados, tmp_path / "v.pdf"))[0]
+    texto = textos_pdf(desenhar_relatorio_produtos(dados, tmp_path / "v.pdf"))[0]
     assert "Nenhum produto encontrado para os filtros aplicados." in texto
     assert "Inativos · com estoque" in texto

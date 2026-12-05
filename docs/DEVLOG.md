@@ -2,6 +2,13 @@
 
 ## 2026-12-05
 
+### Auxiliares compartilhados nos testes
+
+- Fixture `app` única em `tests/conftest.py`, com escopo de sessão: devolve a `QApplication` existente ou cria uma. Substitui 26 cópias nos módulos de teste (23 removidas), incluindo as de escopo de módulo de `test_listagem_tables` e `test_outras_listagens`. `test_barra_acoes`, `test_dialogos_selecao` e `test_visualizador_pdf` sobrescrevem a fixture pedindo a do `conftest` (`def app(app: QApplication)`) para aplicar o tema claro, como antes.
+- `tests/auxiliares.py`: `textos_pdf` (texto por página), `texto_pdf` (páginas emendadas) e `texto_celula` (célula de `QTableWidget` que precisa existir). Substituem 11 cópias de `_texto`/`_textos` de PDF, o `_ler` de `test_padrao_pdf`, 2 leituras avulsas de PDF (`test_comprovante_pedido`, `test_vale_troca`, que continua lendo só a primeira página) e 4 cópias de `_texto(tabela, linha, coluna)`.
+- Fora do escopo: os `QApplication.instance() or QApplication([])` dentro do código dos subprocessos (`test_restore_validation`, `test_themes_ui`, `test_manual_backup` etc.) e as fixtures com preparação própria (`test_config_view`).
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados sem erros; Pylance resolve `from auxiliares import`; suíte completa, 1098 aprovados e 1 ignorado, o mesmo total de antes.
+
 ### Formatação dos testes pelo Ruff
 
 - `ruff format` em `tests/test_automatic_backup.py`, `tests/test_instalador_pacote.py`, `tests/test_restore_pending.py` e `tests/test_theme_tokens.py`, os únicos arquivos de `tests/` fora do padrão. Só formatação: a AST dos quatro arquivos é idêntica antes e depois.

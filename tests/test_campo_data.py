@@ -19,13 +19,6 @@ from mainerp.ui.formulario import (
 )
 
 
-@pytest.fixture
-def app() -> Iterator[QApplication]:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    yield app
-
-
 def _mostrar_em_janela(campo: QLineEdit) -> QWidget:
     """Põe o campo, depois de outro campo, em uma janela ativa."""
     janela = QWidget()

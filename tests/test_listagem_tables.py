@@ -25,11 +25,6 @@ CASES = [
 ]
 
 
-@pytest.fixture(scope="module")
-def app():
-    return QApplication.instance() or QApplication([])
-
-
 @pytest.fixture(params=CASES, ids=["clientes", "fornecedores"])
 def listagem(request, monkeypatch, app):
     view_class, load_method, table_name, headers, widths = request.param

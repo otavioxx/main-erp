@@ -5,19 +5,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from auxiliares import textos_pdf
 from PIL import Image
 from PyQt6.QtPdf import QPdfDocument
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.reports import padrao_pdf
 from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda, moeda_centavos
-
-
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
 
 
 @pytest.fixture
@@ -46,15 +40,6 @@ def _empresa(**extra: object) -> SimpleNamespace:
     }
     dados.update(extra)
     return SimpleNamespace(**dados)
-
-
-def _ler(caminho: Path) -> tuple[int, list[str]]:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    paginas = documento.pageCount()
-    textos = [documento.getAllText(p).text() for p in range(paginas)]
-    documento.close()
-    return paginas, textos
 
 
 @pytest.mark.parametrize(
@@ -106,7 +91,7 @@ def test_sem_arquivos_de_fonte_usa_helvetica(
     caminho = ModeloPdf("Comprovante de venda", "Nº 1").gerar(
         tmp_path / "reserva.pdf", ModeloPdf("x").campos("Dados", [("Cliente", "Ana")])
     )
-    assert _ler(caminho)[0] == 1
+    assert len(textos_pdf(caminho)) == 1
 
 
 def test_documento_completo_com_paginacao(tmp_path: Path, app: QApplication) -> None:
@@ -139,7 +124,8 @@ def test_documento_completo_com_paginacao(tmp_path: Path, app: QApplication) -> 
         modelo.texto("Observações", "Linha 1\nLinha 2"),
     )
 
-    paginas, textos = _ler(caminho)
+    textos = textos_pdf(caminho)
+    paginas = len(textos)
     assert paginas >= 3
     for numero, texto in enumerate(textos, start=1):
         assert "LOJA EXEMPLO LTDA" in texto
@@ -189,7 +175,7 @@ def test_conteudo_no_pe_da_pagina_nao_gera_pagina_em_branco(
             ),
             modelo.totais("Totais", [("Quantidade", str(quantidade))]),
         )
-        assert "TOTAIS" in _ler(caminho)[1][-1], quantidade
+        assert "TOTAIS" in textos_pdf(caminho)[-1], quantidade
 
 
 def test_tabela_vazia_mostra_aviso(tmp_path: Path, app: QApplication) -> None:
@@ -198,7 +184,7 @@ def test_tabela_vazia_mostra_aviso(tmp_path: Path, app: QApplication) -> None:
         tmp_path / "vazio.pdf",
         modelo.tabela("Pedidos", ["Nº", "Fornecedor"], [], [10, 50]),
     )
-    assert "Nenhum registro." in _ler(caminho)[1][0]
+    assert "Nenhum registro." in textos_pdf(caminho)[0]
 
 
 @pytest.mark.parametrize(
@@ -222,6 +208,7 @@ def test_cabecalho_tolera_dados_ausentes_ou_extremos(
     caminho = modelo.gerar(
         tmp_path / "c.pdf", modelo.campos("Dados", [("Cliente", "Ana")])
     )
-    paginas, textos = _ler(caminho)
+    textos = textos_pdf(caminho)
+    paginas = len(textos)
     assert paginas == 1
     assert "Página 1 de 1" in textos[0]

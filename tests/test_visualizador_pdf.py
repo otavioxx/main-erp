@@ -34,9 +34,7 @@ from mainerp.ui.styles import aplicar_tema, cores_ativas
 
 
 @pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
+def app(app: QApplication) -> QApplication:
     aplicar_tema(app, "light")
     return app
 

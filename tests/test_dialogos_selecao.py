@@ -1,8 +1,7 @@
 """Diálogos de seleção com os mesmos filtros das telas (sem inativos)."""
 
-from collections.abc import Iterator
-
 import pytest
+from auxiliares import texto_celula
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -26,11 +25,9 @@ from mainerp.ui.theme_tokens import DIMENSOES
 
 
 @pytest.fixture
-def app() -> Iterator[QApplication]:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
+def app(app: QApplication) -> QApplication:
     aplicar_tema(app, "light")
-    yield app
+    return app
 
 
 @pytest.fixture
@@ -45,14 +42,8 @@ def avisos(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return mensagens
 
 
-def _texto(tabela: QTableWidget, linha: int, coluna: int) -> str:
-    item = tabela.item(linha, coluna)
-    assert item is not None
-    return item.text()
-
-
 def _coluna(tabela: QTableWidget, coluna: int) -> list[str]:
-    return [_texto(tabela, linha, coluna) for linha in range(tabela.rowCount())]
+    return [texto_celula(tabela, linha, coluna) for linha in range(tabela.rowCount())]
 
 
 def _alturas(tabela: QTableWidget) -> set[int]:

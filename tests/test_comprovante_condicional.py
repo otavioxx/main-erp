@@ -2,7 +2,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import texto_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.data.database import Database
@@ -36,13 +36,6 @@ def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     banco.close_connection()
 
 
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
 def _criar_condicional(desconto: float = 5.0, observacao: str = "") -> int:
     condicional = Condicional(
         cliente_id=7,
@@ -58,16 +51,6 @@ def _criar_condicional(desconto: float = 5.0, observacao: str = "") -> int:
     condicional_id = condicional.salvar()
     assert isinstance(condicional_id, int)
     return condicional_id
-
-
-def _texto(caminho: Path) -> str:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    texto = "".join(
-        documento.getAllText(p).text() for p in range(documento.pageCount())
-    )
-    documento.close()
-    return texto
 
 
 def test_total_aplica_o_desconto(banco: Database) -> None:
@@ -108,7 +91,7 @@ def test_pdf_tem_o_numero_no_nome(
 
     assert arquivo is not None
     assert Path(arquivo).name == f"condicional_{condicional_id}_Maria_Souza.pdf"
-    texto = _texto(Path(arquivo))
+    texto = texto_pdf(Path(arquivo))
     for trecho in (
         "Comprovante de condicional",
         "R$ 291,70",
@@ -125,7 +108,7 @@ def test_desenho_sem_desconto_e_sem_itens(tmp_path: Path, app: QApplication) -> 
         situacao="Devolvida", observacao="", itens=(), desconto_centavos=0,
     )  # fmt: skip
 
-    texto = _texto(
+    texto = texto_pdf(
         desenhar_comprovante_condicional(
             dados, tmp_path / "c.pdf", None, datetime(2026, 12, 3, 9, 30)
         )

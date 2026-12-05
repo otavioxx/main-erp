@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import textos_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.reports import print_relat_condicional
@@ -65,21 +65,6 @@ def modelo(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         condicional, "buscar_nome_cliente", lambda i: "Ana" if i == 1 else None
     )
-
-
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
-def _textos(caminho: Path) -> list[str]:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    textos = [documento.getAllText(p).text() for p in range(documento.pageCount())]
-    documento.close()
-    return textos
 
 
 def test_busca_filtra_periodo_ordena_e_calcula(modelo: None) -> None:
@@ -155,7 +140,7 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
         dados, tmp_path / "condicionais.pdf", None, datetime(2026, 12, 3, 9, 30)
     )
 
-    textos = _textos(caminho)
+    textos = textos_pdf(caminho)
     assert len(textos) >= 2
     assert all("Relatório de condicionais" in texto for texto in textos)
     assert all(f"Página {i} de {len(textos)}" in t for i, t in enumerate(textos, 1))
@@ -168,5 +153,5 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
 
 def test_desenho_sem_condicionais(tmp_path: Path, app: QApplication) -> None:
     dados = DadosRelatorioCondicionais("01/01/2020", "31/01/2020", "Todos", "Todas", ())
-    texto = _textos(desenhar_relatorio_condicionais(dados, tmp_path / "v.pdf"))[0]
+    texto = textos_pdf(desenhar_relatorio_condicionais(dados, tmp_path / "v.pdf"))[0]
     assert "Nenhuma condicional encontrada para os filtros aplicados." in texto

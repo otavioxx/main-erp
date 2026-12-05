@@ -1,6 +1,6 @@
 import pytest
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QTableWidget, QTableWidgetItem
+from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem
 
 from mainerp.ui.dialogs import produto_selection_dialog
 from mainerp.ui.table_items import NumericTableWidgetItem
@@ -25,11 +25,6 @@ ITEM_CLASSES = [
     condicional_view_filters.NumericTableWidgetItem,
     recebimento_view_filters.NumericTableWidgetItem,
 ]
-
-
-@pytest.fixture(scope="module")
-def app():
-    return QApplication.instance() or QApplication([])
 
 
 def table_texts(table):

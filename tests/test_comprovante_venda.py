@@ -2,7 +2,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import texto_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.data.database import Database
@@ -49,13 +49,6 @@ def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     banco.close_connection()
 
 
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
 ITENS = [
     {"id": 1, "preco": 150.00, "quantidade": 2},
     {"id": 2, "preco": 99.90, "quantidade": 3},
@@ -95,16 +88,6 @@ def _venda_crediario(banco: Database) -> int:
     calca = next(i for i in Devolucao.itens_devolviveis(venda_id) if i.produto_id == 2)
     Devolucao.registrar(venda_id, {calca.item_venda_id: 1}, "Pix")
     return venda_id
-
-
-def _textos(caminho: Path) -> str:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    texto = "".join(
-        documento.getAllText(p).text() for p in range(documento.pageCount())
-    )
-    documento.close()
-    return texto
 
 
 def test_divide_parcelas_com_o_resto_na_ultima() -> None:
@@ -179,7 +162,7 @@ def test_pdf_tem_o_numero_da_venda_no_nome(
 
     assert arquivo is not None
     assert Path(arquivo).name == f"venda_{venda_id}_Maria_Souza.pdf"
-    texto = _textos(Path(arquivo))
+    texto = texto_pdf(Path(arquivo))
     for trecho in (
         "Comprovante de venda",
         "Crediário em 3×",
@@ -205,7 +188,7 @@ def test_desenho_a_vista_com_vale(tmp_path: Path, app: QApplication) -> None:
         ),
     )  # fmt: skip
 
-    texto = _textos(
+    texto = texto_pdf(
         desenhar_comprovante_venda(
             dados, tmp_path / "v.pdf", None, datetime(2026, 12, 3, 9, 30)
         )

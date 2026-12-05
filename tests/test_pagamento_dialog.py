@@ -25,11 +25,6 @@ from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
 
 
-@pytest.fixture
-def app():
-    return QApplication.instance() or QApplication([])
-
-
 @pytest.fixture(autouse=True)
 def _sem_vale_troca(monkeypatch):
     """A tela de pagamento consulta o saldo de vale; aqui o cliente não tem vale."""
