@@ -19,6 +19,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- O comprovante de devolução mostra o código, a cor e o tamanho de cada item devolvido.
 - O relatório de vendas ganhou a coluna "Devolvido", com o valor já devolvido de cada venda, e, nos totais, "Devoluções" e "Total líquido". O total de cada venda e o valor total continuam sendo os originais.
 
 ### Corrigido
