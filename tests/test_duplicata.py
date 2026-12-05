@@ -392,12 +392,17 @@ def test_recebimento_aceita_datas_no_padrao_brasileiro(database, data):
     ).fetchone() == ("2026-01-15", "Pix")
 
 
+# Resolvida dentro do teste: calculada na coleta, a data de amanhã deixaria de ser
+# futura se a suíte atravessasse a meia-noite.
+AMANHA = "amanhã"
+
+
 @pytest.mark.parametrize(
     ("data", "forma", "mensagem"),
     [
         ("31/02/2026", "Pix", "Data de recebimento inválida"),
         ("", "Pix", "Data de recebimento inválida"),
-        (date.today() + timedelta(days=1), "Pix", "futura"),
+        (AMANHA, "Pix", "futura"),
         (date(2026, 1, 9), "Pix", "anterior à venda \\(10/01/2026\\)"),
         (date(2026, 1, 15), "Crediario", "Forma de pagamento inválida"),
         (date(2026, 1, 15), None, "Forma de pagamento inválida"),
@@ -408,6 +413,8 @@ def test_recebimento_recusa_data_ou_forma_invalida(database, data, forma, mensag
     with database.transacao() as cursor:
         cursor.execute("UPDATE vendas SET data_venda = '2026-01-10' WHERE id = 42")
     antes = _situacao(database)
+    if data == AMANHA:
+        data = date.today() + timedelta(days=1)
 
     with pytest.raises(ErroERP, match=mensagem):
         duplicata_model.Duplicata.marcar_como_paga(1, 100, data, forma)

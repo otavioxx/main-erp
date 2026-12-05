@@ -21,8 +21,6 @@ from mainerp.reports.print_venda import (
     desenhar_comprovante_venda,
 )
 
-HOJE = date.today()
-
 
 @pytest.fixture
 def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -66,7 +64,7 @@ def _vale(banco: Database, valor: int) -> None:
         cursor.execute(
             "INSERT INTO devolucoes (venda_id, cliente_id, data_devolucao) "
             "VALUES (?, 7, ?)",
-            (cursor.lastrowid, HOJE),
+            (cursor.lastrowid, date.today()),
         )
         devolucao_id = cursor.lastrowid
         assert isinstance(devolucao_id, int)
@@ -84,7 +82,7 @@ def _venda_crediario(banco: Database) -> int:
     VendaUtils.salvar_itens_venda(venda_id, ITENS)
     Duplicata.criar_parcelas(venda_id, 7, 440.0, 3, date(2026, 12, 10))
     primeira = next(d for d in Duplicata.buscar_por_venda(venda_id) if d[3] == 1)
-    Duplicata.marcar_como_paga(primeira[0], 100.0, HOJE.isoformat(), "Pix")
+    Duplicata.marcar_como_paga(primeira[0], 100.0, date.today().isoformat(), "Pix")
     calca = next(i for i in Devolucao.itens_devolviveis(venda_id) if i.produto_id == 2)
     Devolucao.registrar(venda_id, {calca.item_venda_id: 1}, "Pix")
     return venda_id
@@ -125,7 +123,7 @@ def test_crediario_mostra_as_parcelas_como_foram_criadas(banco: Database) -> Non
         devolucao.abatido_centavos,
         0,
     )
-    assert devolucao.data == HOJE.strftime("%d/%m/%Y")
+    assert devolucao.data == date.today().strftime("%d/%m/%Y")
 
 
 def test_vale_aparece_mesmo_com_a_venda_cancelada(banco: Database) -> None:
