@@ -1,4 +1,4 @@
-PyQt6>=6.6,<7
+PyQt6>=6.6,<6.13
 PyQt6-Pdf>=6.140,<6.141
 reportlab>=4.0,<5
 pytz
