@@ -2,6 +2,8 @@
 
 Dados e desenho ficam separados: ``buscar_dados_relatorio_vendas`` consulta e calcula
 em centavos; ``desenhar_relatorio_vendas`` só monta o PDF no padrão de ``padrao_pdf``.
+O total de cada venda é o original; o valor já devolvido aparece à parte e é
+descontado só no total líquido.
 """
 
 import logging
@@ -11,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from mainerp.data.models.cliente import Cliente
+from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.models.empresa import Empresa
 from mainerp.domain.utils.venda_utils import VendaRepository
 from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda_centavos
@@ -37,6 +40,7 @@ class LinhaVenda:
     parcelas: int
     desconto_centavos: int
     total_centavos: int
+    devolvido_centavos: int = 0
 
 
 @dataclass(frozen=True)
@@ -61,6 +65,15 @@ class DadosRelatorioVendas:
         return sum(venda.desconto_centavos for venda in self.vendas)
 
     @property
+    def devolvido_centavos(self) -> int:
+        """Valor já devolvido das vendas listadas, em qualquer data."""
+        return sum(venda.devolvido_centavos for venda in self.vendas)
+
+    @property
+    def liquido_centavos(self) -> int:
+        return self.total_centavos - self.devolvido_centavos
+
+    @property
     def ticket_medio_centavos(self) -> int:
         if not self.vendas:
             return 0
@@ -83,6 +96,7 @@ def buscar_dados_relatorio_vendas(
     for data in (data_inicio, data_fim):
         datetime.strptime(data, "%d/%m/%Y")
 
+    devolvidos = Devolucao.total_devolvido_por_venda()
     vendas = []
     for registro in VendaRepository.buscar_vendas_com_filtros(
         data_inicio, data_fim, cliente_id
@@ -102,6 +116,7 @@ def buscar_dados_relatorio_vendas(
                 parcelas=parcelas or 1,
                 desconto_centavos=desconto_centavos or 0,
                 total_centavos=total_centavos or 0,
+                devolvido_centavos=devolvidos.get(numero, 0),
             )
         )
 
@@ -142,6 +157,7 @@ def desenhar_relatorio_vendas(
             str(venda.parcelas),
             moeda_centavos(venda.desconto_centavos),
             moeda_centavos(venda.total_centavos),
+            moeda_centavos(venda.devolvido_centavos),
         ]
         for venda in dados.vendas
     ]
@@ -154,6 +170,7 @@ def desenhar_relatorio_vendas(
             "",
             moeda_centavos(dados.desconto_centavos),
             moeda_centavos(dados.total_centavos),
+            moeda_centavos(dados.devolvido_centavos),
         ]
         if dados.vendas
         else None
@@ -171,10 +188,19 @@ def desenhar_relatorio_vendas(
         ),
         modelo.tabela(
             "Vendas",
-            ["Nº", "Data", "Cliente", "Pagamento", "Parc.", "Desconto", "Total"],
+            [
+                "Nº",
+                "Data",
+                "Cliente",
+                "Pagamento",
+                "Parc.",
+                "Desconto",
+                "Total",
+                "Devolvido",
+            ],
             linhas,
-            [10, 19, 62, 30, 10, 22, 24],
-            direita=(0, 4, 5, 6),
+            [10, 19, 52, 26, 10, 21, 24, 23],
+            direita=(0, 4, 5, 6, 7),
             centro=(1,),
             total=total,
             vazio="Nenhuma venda encontrada para os filtros aplicados.",
@@ -186,6 +212,8 @@ def desenhar_relatorio_vendas(
                 ("Descontos", moeda_centavos(dados.desconto_centavos)),
                 ("Ticket médio", moeda_centavos(dados.ticket_medio_centavos)),
                 ("Valor total", moeda_centavos(dados.total_centavos)),
+                ("Devoluções", moeda_centavos(dados.devolvido_centavos)),
+                ("Total líquido", moeda_centavos(dados.liquido_centavos)),
             ],
         ),
     )

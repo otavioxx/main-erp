@@ -49,6 +49,12 @@ def repositorio(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
     monkeypatch.setattr(
         print_relat_venda.VendaRepository, "buscar_vendas_com_filtros", buscar
     )
+    # Venda 5 com R$ 500,00 devolvidos; a 9 não está no período.
+    monkeypatch.setattr(
+        print_relat_venda.Devolucao,
+        "total_devolvido_por_venda",
+        lambda: {5: 50000, 9: 1000},
+    )
     monkeypatch.setattr(
         print_relat_venda.Cliente,
         "buscar_por_id",
@@ -77,7 +83,7 @@ def test_busca_calcula_em_centavos_e_usa_rotulos(repositorio: list[tuple]) -> No
 
     assert repositorio == [("01/11/2026", "30/11/2026", None)]
     assert dados.vendas == (
-        LinhaVenda(5, "30/11/2026", "Ana", "Crediário", 3, 0, 300000),
+        LinhaVenda(5, "30/11/2026", "Ana", "Crediário", 3, 0, 300000, 50000),
         LinhaVenda(4, "20/11/2026", "Cliente não informado", "Pix", 1, 1000, 123456),
         LinhaVenda(3, "10/11/2026", "Ana", "Cartão", 1, 0, 5000),
     )
@@ -89,7 +95,9 @@ def test_busca_calcula_em_centavos_e_usa_rotulos(repositorio: list[tuple]) -> No
     assert dados.quantidade == 3
     assert dados.total_centavos == 428456
     assert dados.desconto_centavos == 1000
-    assert dados.ticket_medio_centavos == 142819  # 142818,67 arredondado
+    assert dados.ticket_medio_centavos == 142819  # 142818,67 arredondado, bruto
+    assert dados.devolvido_centavos == 50000
+    assert dados.liquido_centavos == 378456
 
 
 def test_filtros_de_situacao_pagamento_e_cliente(repositorio: list[tuple]) -> None:
@@ -139,7 +147,9 @@ def test_ticket_medio_sem_vendas_e_zero() -> None:
 
 def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
     vendas = tuple(
-        LinhaVenda(n, "20/11/2026", f"Cliente {n}", "Pix", 1, 50, 123456)
+        LinhaVenda(
+            n, "20/11/2026", f"Cliente {n}", "Pix", 1, 50, 123456, 2000 if n % 2 else 0
+        )
         for n in range(80, 0, -1)
     )
     dados = DadosRelatorioVendas(
@@ -160,7 +170,10 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
     assert "FILTROS" in primeira and "Concluída" in primeira
     assert "01/11/2026 a 30/11/2026" in primeira
     assert "R$ 1.234,56" in primeira
+    assert "Devolvido" in primeira
     assert "R$ 98.764,80" in ultima  # total da tabela e dos totais
+    assert "R$ 800,00" in ultima  # devolvido: 40 x R$ 20,00
+    assert "Total líquido" in ultima and "R$ 97.964,80" in ultima
     assert "R$ 40,00" in ultima  # descontos
     assert "Quantidade de vendas" in ultima and "80" in ultima
 

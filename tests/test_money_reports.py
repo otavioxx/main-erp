@@ -166,6 +166,9 @@ def test_listagem_filtros_e_pdfs_de_venda(database, monkeypatch, tmp_path, sem_r
         vale_troca_model.ValeTroca, "pago_ao_registrar_venda", lambda _: 0
     )
     monkeypatch.setattr(devolucao_model.Devolucao, "listar_da_venda", lambda _: [])
+    monkeypatch.setattr(
+        devolucao_model.Devolucao, "total_devolvido_por_venda", lambda: {}
+    )
     conexao = (
         closing(remover_colunas_reais_em_memoria(database.get_connection()))
         if sem_real

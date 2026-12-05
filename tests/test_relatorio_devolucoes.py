@@ -221,6 +221,22 @@ def test_listar_para_relatorio_traz_valores_e_vale(banco: Database) -> None:
     ]
 
 
+def test_total_devolvido_por_venda_soma_as_devolucoes(banco: Database) -> None:
+    item_a, item_b = _venda(banco, "Pix")
+    venda_id = _venda_id(banco, item_a)
+    assert Devolucao.total_devolvido_por_venda() == {}
+
+    Devolucao.registrar(venda_id, {item_a: 1}, "Pix")
+    Devolucao.registrar(venda_id, {item_b: 1}, "Dinheiro")
+    outro, _ = _venda(banco, "Dinheiro")
+    Devolucao.registrar(_venda_id(banco, outro), {outro: 1}, "Vale-troca")
+
+    assert Devolucao.total_devolvido_por_venda() == {
+        venda_id: 10000,
+        _venda_id(banco, outro): 4000,
+    }
+
+
 def _venda_id(banco: Database, item_venda_id: int) -> int:
     return (
         banco.get_connection()

@@ -259,6 +259,16 @@ class Devolucao:
             return cursor.fetchall()
 
     @staticmethod
+    def total_devolvido_por_venda() -> dict[int, int]:
+        """Valor já devolvido de cada venda com devolução, em centavos."""
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                "SELECT venda_id, SUM(valor_total_centavos) FROM devolucoes "
+                "GROUP BY venda_id"
+            )
+            return {venda_id: total or 0 for venda_id, total in cursor.fetchall()}
+
+    @staticmethod
     def listar_da_venda(venda_id) -> list[tuple]:
         """Devoluções da venda, da mais antiga, como foram registradas.
 

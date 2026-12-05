@@ -17,6 +17,14 @@ As alterações são organizadas nas categorias:
 
 - Relatório de devoluções, pelo botão Relatório na tela Devoluções, com o período e o cliente filtrados na tela (ou só a devolução buscada pelo número). Lista cada devolução com o valor devolvido, o abatido das parcelas, o ressarcido e a forma, e traz nos totais o ressarcido em dinheiro, Pix, cartão e vale-troca; num ressarcimento misto, cada parte entra na sua forma.
 
+### Alterado
+
+- O relatório de vendas ganhou a coluna "Devolvido", com o valor já devolvido de cada venda, e, nos totais, "Devoluções" e "Total líquido". O total de cada venda e o valor total continuam sendo os originais.
+
+### Corrigido
+
+- Relatórios e comprovantes não terminam mais com uma página em branco quando o conteúdo chega ao pé da página.
+
 ## [0.15.1] - 2026-12-05
 
 ### Corrigido
