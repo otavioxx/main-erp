@@ -138,6 +138,28 @@ def test_configuracao_corrompida_nao_e_sobrescrita(tmp_path):
     assert caminho.read_text(encoding="utf-8") == "{"
 
 
+def test_configuracao_nova_grava_so_opcoes_usadas_e_antiga_e_preservada(
+    tmp_path: Path,
+) -> None:
+    caminho = tmp_path / "config.json"
+    assert Config(str(caminho)).salvar_tema("dark")
+    assert json.loads(caminho.read_text(encoding="utf-8")) == {
+        "database": {"name": "erp.db"},
+        "appearance": {"theme": "dark"},
+        "reports": {"default_report_path": "relatorios"},
+    }
+
+    antiga = {
+        "database": {"name": "erp.db"},
+        "appearance": {"theme": "light", "font_size": 9},
+        "sales": {"max_installments": 12},
+    }
+    caminho.write_text(json.dumps(antiga), encoding="utf-8")
+    assert Config(str(caminho)).salvar_tema("dark")
+    antiga["appearance"]["theme"] = "dark"
+    assert json.loads(caminho.read_text(encoding="utf-8")) == antiga
+
+
 @pytest.mark.parametrize("tema,cores", [("light", CLARO), ("dark", ESCURO)])
 def test_tema_aplica_paleta_raio_e_estado_desabilitado(tema, cores):
     app = QApplication.instance() or QApplication([])

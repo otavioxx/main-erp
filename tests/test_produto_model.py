@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 from PyQt6.QtWidgets import QApplication, QGroupBox
 
@@ -182,6 +184,30 @@ def test_inativar_salva_produto_quando_regras_permitem(monkeypatch):
 
     assert produto.ativo is False
     assert salvamentos == [False]
+
+
+def test_inativacao_e_recusada_quando_a_verificacao_falha(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def falhar(*_args: object) -> list[tuple[int]]:
+        raise sqlite3.OperationalError("no such table: itens_pedido")
+
+    produto = Produto(id=1, estoque=0)
+    monkeypatch.setattr(Produto, "executar_query", staticmethod(falhar))
+    monkeypatch.setattr(produto, "salvar", lambda: pytest.fail("não deve salvar"))
+
+    assert produto._contar_pedidos_ativos() is None
+    assert produto._contar_condicionais_ativas() is None
+    assert produto.pode_ser_inativado() == {
+        "pode": False,
+        "motivos": [
+            "Não foi possível verificar os pedidos que contêm o produto",
+            "Não foi possível verificar as condicionais que contêm o produto",
+        ],
+    }
+    with pytest.raises(ValueError, match="Não foi possível verificar os pedidos"):
+        produto.inativar()
+    assert produto.ativo is True
 
 
 def test_inativar_rejeita_produto_com_estoque(monkeypatch):

@@ -2,6 +2,16 @@
 
 ## 2026-12-05
 
+### Configurações sem efeito e inativação de produto sem verificação
+
+Itens 3.1 e 3.2 da análise do nível 3 do ROADMAP, aprovados pelo usuário.
+
+- **Configurações sem efeito:** não existe tela de "configurações avançadas"; o que havia eram valores padrão em `Config.default_config` que nada no PLUMA lia (`sales`, `inventory`, `security`, `company`, `appearance.font_family`/`font_size`/`accent_color`, `reports.auto_generate_sales_report`/`report_format`). Eles eram gravados no `config.json` na primeira preferência salva sem arquivo. Ficam só `database.name` (lido também pelo launcher), `appearance.theme` e `reports.default_report_path`. Um `config.json` antigo com as chaves removidas continua válido: `_salvar_preferencia` preserva o conteúdo e as chaves são ignoradas.
+- Removidos, sem uso no código nem nos testes (conferido por busca): `Config.set`, `save_config`, `reset_to_defaults`, `get_database_path`, `get_report_path`, `get_company_info`, `set_company_info` e as funções de módulo `get_config`, `set_config` e `save_config`. `load_config` passa a devolver `deepcopy` dos padrões, sem compartilhar os dicionários internos.
+- **Inativação de produto:** `_contar_pedidos_ativos` e `_contar_condicionais_ativas` devolviam 0 em `sqlite3.Error`, o que liberava a inativação sem verificar. Passam a devolver `None`, e `pode_ser_inativado` inclui "Não foi possível verificar os pedidos/as condicionais que contêm o produto" entre os motivos; `inativar` e a tela Produtos recusam como nos demais motivos.
+- Testes novos: `test_inativacao_e_recusada_quando_a_verificacao_falha` (`tests/test_produto_model.py`) e `test_configuracao_nova_grava_so_opcoes_usadas_e_antiga_e_preservada` (`tests/test_themes_ui.py`).
+- Validação: Ruff; Pyright (3.10 e 3.12, nível `basic`) sem erros nos arquivos alterados; suíte completa, 1108 aprovados e 3 ignorados.
+
 ### Nomes possivelmente indefinidos no `app.py` e no visualizador de PDF
 
 - O Pyright no nível `standard` acusava `reportPossiblyUnbound` em dois lugares com import dentro de `try`.
