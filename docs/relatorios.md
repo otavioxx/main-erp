@@ -6,7 +6,8 @@ C1 a C3; atualize a tabela quando um relatório for migrado.
 
 ## Inventário
 
-Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemplate`.
+Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab pelo `ModeloPdf` de
+`padrao_pdf.py` (`BaseDocTemplate`).
 
 | # | Documento | Módulo | Onde é aberto | Página | Logo | Totais |
 |---|---|---|---|---|---|---|
@@ -84,7 +85,9 @@ guardados, e as devoluções aparecem com os valores da própria devolução.
 A comparação de cada migração usa o banco fictício: o mesmo PDF antes e depois e a mesma
 seleção de registros em todas as combinações de filtros.
 
-## Características atuais
+## Características anteriores à C2 e à C3
+
+Formato antigo, registrado para comparação; nenhum documento o usa mais.
 
 - Fonte Helvetica (padrão do ReportLab).
 - Cabeçalho: logo, nome, CNPJ e endereço da empresa, seguidos de uma faixa azul sólida
@@ -102,8 +105,10 @@ seleção de registros em todas as combinações de filtros.
   de dados o diretório de trabalho.
 - `limpar_pasta_relatorios` (`mainerp/app.py`) apaga os arquivos dessa pasta a cada
   inicialização: os PDFs são temporários.
-- Nomes: `VENDA_<cliente>_<dd-mm-aaaa>.pdf` e `CONDICIONAL_<cliente>_<dd-mm-aaaa>.pdf`; os
-  demais usam número e/ou data e hora (`relatorio_vendas_<aaaammdd_hhmmss>.pdf`).
+- Nomes: `venda_<número>_<cliente>.pdf` e `condicional_<número>_<cliente>.pdf`;
+  `pedido_<número>_<data e hora>.pdf`, `comprovante_devolucao_<número>_<data e hora>.pdf` e
+  `comprovante_recebimento_<número do pagamento>_<data e hora>.pdf`; os relatórios usam a
+  data e hora (`relatorio_vendas_<aaaammdd_hhmmss>.pdf`, `produtos_filtrados_<...>.pdf`).
 - Abertura por `mostrar_pdf` (`mainerp/ui/dialogs/visualizador_pdf.py`), usada por todas
   as telas: mostra o PDF no visualizador do sistema; se o `QtPdf` não estiver disponível
   ou o arquivo não carregar, abre no leitor padrão do Windows (`ExportUtils.abrir_arquivo`).
@@ -117,12 +122,14 @@ ser minimizado: como, no Windows, uma janela com dona minimizada vira uma faixa 
 tela, minimizar o visualizador minimiza o sistema inteiro, e restaurar o sistema traz o
 visualizador de volta, maximizado e à frente. Oferece navegação entre páginas, zoom (largura da
 página, página inteira e 50% a 300%), busca sem diferenciar maiúsculas com destaque dos
-resultados, salvar cópia, abrir no leitor externo e impressão. Comprovantes (retrato)
-abrem com a página inteira; relatórios (paisagem), pela largura.
+resultados, salvar cópia, abrir no leitor externo e impressão. Documentos em retrato
+abrem com a página inteira; em paisagem (relatório de produtos), pela largura. Os botões de
+zoom, Ctrl++/Ctrl+- e Ctrl + roda do mouse avançam pelos mesmos passos, a partir do zoom que
+aparece na tela, e o seletor mostra a porcentagem.
 
 Atalhos: Ctrl+F (busca), Enter e Shift+Enter (próximo e anterior resultado), Ctrl+P
-(imprimir), Ctrl+S (salvar cópia), Ctrl++ e Ctrl+- (zoom), Ctrl+0 (largura da página),
-Esc (fechar).
+(imprimir), Ctrl+S (salvar cópia), Ctrl++, Ctrl+- e Ctrl + roda (zoom), Ctrl+0 (largura da
+página), Esc (fechar).
 
 Dependência: `QtPdf` e `QtPdfWidgets` não vêm no PyQt6. Estão em `PyQt6-Pdf` (bindings,
 cerca de 120 KB) e `PyQt6-Pdf-Qt6` (`Qt6Pdf.dll`, `Qt6PdfWidgets.dll` e
@@ -133,6 +140,9 @@ do Qt. A instalação e cada atualização instalam o pacote no runtime pelo `pi
 
 Particularidades do Qt 6.12:
 
+- O Ctrl + roda do `QPdfView` só muda o fator de zoom, sem efeito em "Largura da página" e
+  "Página inteira", e não avisa o seletor. O visualizador trata o Ctrl + roda
+  (`_zoom_pela_roda`) e calcula o zoom efetivo dos modos de ajuste (`_zoom_atual`).
 - `QPdfPageNavigator.jump` não rola até um ponto da página atual. A rolagem até o
   resultado da busca é calculada pela altura do conteúdo (`_rolar_para`).
 - `QSpinBox` com o QSS do aplicativo deixa a área de texto com 1 px; o número da página
@@ -151,8 +161,11 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
    decimal ("R$ 3000.00"); os resumos de vendas e produtos usam formato americano
    ("R$ 4,234.56"); o relatório de vendas mistura "R$ 0,00" e "R$ 10.00" na mesma coluna.
    `formatar_moeda` (`mainerp/domain/utils/helpers.py`) não usa separador de milhar. Só a
-   devolução formata corretamente ("R$ 297,59").
+   devolução formata corretamente ("R$ 297,59"). (Corrigido na C2 e na C3: todos os
+   documentos usam `moeda_centavos` de `padrao_pdf`, no formato "R$ 1.234,56".)
 2. **Logo distorcido:** largura e altura fixas e iguais; um logo retangular fica esticado.
+   (Corrigido na C2 e na C3: o cabeçalho de `padrao_pdf` reduz o logo na proporção
+   original, em até 24 × 14 mm.)
 3. **Desconto da condicional:** o comprovante ignora `desconto_centavos`; o relatório o
    aplica. A mesma condicional aparece com totais diferentes. (Corrigido na migração, com
    aprovação: o comprovante aplica o desconto.)

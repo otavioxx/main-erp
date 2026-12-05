@@ -2,6 +2,12 @@
 
 ## 2026-12-05
 
+### Revisão de `docs/relatorios.md`
+
+- Problemas 1 (moeda) e 2 (logo distorcido) marcados como corrigidos na C2 e na C3: os 11 documentos usam `moeda_centavos` e o logo proporcional do cabeçalho de `padrao_pdf`.
+- "Características atuais" passou a "Características anteriores à C2 e à C3", com aviso de que nenhum documento usa mais esse formato; o inventário cita o `ModeloPdf` (`BaseDocTemplate`) no lugar de `SimpleDocTemplate`.
+- Atualizados os nomes dos arquivos gerados (com o número da venda, da condicional e do pagamento) e o zoom do visualizador: abertura em página inteira para retrato e pela largura para paisagem, Ctrl + roda nos atalhos e a particularidade do Qt 6.12 corrigida no PR #50.
+
 ### Relatório de vendas com devoluções (problema 9 de `docs/relatorios.md`)
 
 - Decisão do usuário: coluna "Devolvido" com o total já devolvido de cada venda, em qualquer data, e, nos totais, "Devoluções" e "Total líquido", mantendo o total original de cada venda e o "Valor total".
