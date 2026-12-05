@@ -122,12 +122,43 @@ def test_cadastro_so_grava_estoque_negativo_com_a_opcao(
     with pytest.raises(ValueError, match="Permitir estoque negativo"):
         produto.salvar()
     assert _produto().estoque == 2
-    assert Produto.contar_com_estoque_negativo() == 0
+    with pytest.raises(ValueError, match="Permitir estoque negativo"):
+        Produto(nome="Nova", preco_custo=1, preco_venda=2, estoque=-1).salvar()
 
     _permitir(monkeypatch, True)
     produto.salvar()
     assert _produto().estoque == -3
-    assert Produto.contar_com_estoque_negativo() == 1
+
+
+@pytest.mark.usefixtures("database")
+def test_sem_a_opcao_o_estoque_ja_negativo_permanece(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _permitir(monkeypatch, True)
+    produto = _produto()
+    produto.estoque = -3
+    produto.salvar()
+
+    _permitir(monkeypatch, False)
+    produto.nome = "Camisa Azul"
+    produto.salvar()  # mantém o -3 ao editar outros dados
+    produto.estoque = -1
+    produto.salvar()  # aumentar é permitido
+    assert _produto().estoque == -1
+    produto.estoque = -2
+    with pytest.raises(ValueError, match="Permitir estoque negativo"):
+        produto.salvar()
+    assert _produto().estoque == -1
+
+    # Venda e condicional não usam mais o que falta.
+    ok, _ = VendaEstoqueManager.verificar_disponibilidade_produtos(
+        [{"id": 1, "quantidade": 1}]
+    )
+    assert not ok
+    condicional = condicional_model.Condicional(cliente_id=1, status="ativa")
+    condicional.itens = [{"produto_id": 1, "quantidade": 1, "preco_unitario": 20}]
+    with pytest.raises(ValueError, match="Estoque disponível insuficiente"):
+        condicional.salvar()
 
 
 @pytest.mark.usefixtures("database")

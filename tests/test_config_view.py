@@ -464,13 +464,7 @@ def test_prazo_tem_recuo_e_largura_de_tres_digitos(ambiente: Ambiente) -> None:
     assert campo.width() < 3 * largura_texto + 40
 
 
-def test_estoque_negativo_salva_e_so_desmarca_sem_negativos(
-    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    negativos = [0]
-    monkeypatch.setattr(
-        config_view.Produto, "contar_com_estoque_negativo", lambda: negativos[0]
-    )
+def test_estoque_negativo_marca_e_desmarca_sem_aviso(ambiente: Ambiente) -> None:
     tela = _tela(ambiente)
     assert not tela.estoque_negativo_check.isChecked()
 
@@ -480,17 +474,11 @@ def test_estoque_negativo_salva_e_so_desmarca_sem_negativos(
     assert ambiente.config.obter_permitir_estoque_negativo() is True
     assert tela.barra_salvar.isHidden()
 
-    negativos[0] = 2
+    # Desmarcar não depende dos produtos que já estão negativos.
     tela.estoque_negativo_check.setChecked(False)
-    assert not tela.salvar_configuracoes()
-    assert ambiente.mensagens[-1] == (
-        "Estoque negativo",
-        "Há 2 produto(s) com estoque negativo. Ajuste o estoque deles antes de "
-        'desmarcar "Permitir estoque negativo".',
-    )
-    assert ambiente.config.obter_permitir_estoque_negativo() is True
-    assert tela.barra_salvar.isVisible()
-
-    negativos[0] = 0
     assert tela.salvar_configuracoes()
     assert ambiente.config.obter_permitir_estoque_negativo() is False
+    assert [titulo for titulo, _ in ambiente.mensagens] == [
+        "Configurações salvas",
+        "Configurações salvas",
+    ]

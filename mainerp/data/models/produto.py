@@ -44,15 +44,27 @@ class Produto(BaseModel):
         """Opção "Permitir estoque negativo" de Configurações."""
         return obter_config().obter_permitir_estoque_negativo()
 
-    @staticmethod
-    def contar_com_estoque_negativo() -> int:
-        """Quantos produtos, ativos ou não, estão com estoque abaixo de zero."""
+    def _estoque_gravado(self) -> int | None:
+        """Estoque atual no banco, ou ``None`` para produto ainda não gravado."""
+        if not self.id:
+            return None
         resultado = Produto.executar_query(
-            "SELECT COUNT(*) FROM produtos WHERE estoque < 0"
+            "SELECT estoque FROM produtos WHERE id = ?", (self.id,)
         )
-        if not isinstance(resultado, list) or not resultado:
-            raise TypeError("A contagem de estoque negativo não retornou uma lista.")
-        return int(resultado[0][0])
+        if not isinstance(resultado, list):
+            raise TypeError("A consulta do estoque não retornou uma lista.")
+        return int(resultado[0][0] or 0) if resultado else None
+
+    def _estoque_negativo_recusado(self) -> bool:
+        """Sem a opção, recusa deixar o estoque negativo ou mais negativo.
+
+        Um estoque que já estava negativo pode ser mantido ou aumentado.
+        """
+        estoque = int(self.estoque or 0)
+        if estoque >= 0 or Produto.estoque_negativo_permitido():
+            return False
+        gravado = self._estoque_gravado()
+        return gravado is None or estoque < gravado
 
     def salvar(self):
         from mainerp.domain.utils.produto_utils import ProdutoUtils
@@ -60,9 +72,10 @@ class Produto(BaseModel):
         erros = ProdutoUtils.validar_produto(
             self.nome, self.preco_custo, self.preco_venda
         )
-        if int(self.estoque or 0) < 0 and not Produto.estoque_negativo_permitido():
+        if self._estoque_negativo_recusado():
             erros.append(
-                "O estoque não pode ser negativo. Para permitir, marque "
+                "O estoque não pode ficar negativo (um estoque que já está "
+                "negativo pode ser mantido ou aumentado). Para permitir, marque "
                 '"Permitir estoque negativo" em Configurações.'
             )
         if erros:

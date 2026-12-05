@@ -16,7 +16,7 @@ As alterações são organizadas nas categorias:
 ### Adicionado
 
 - Relatório de devoluções, pelo botão Relatório na tela Devoluções, com o período e o cliente filtrados na tela (ou só a devolução buscada pelo número). Lista cada devolução com o valor devolvido, o abatido das parcelas, o ressarcido e a forma, e traz nos totais o ressarcido em dinheiro, Pix, cartão e vale-troca; num ressarcimento misto, cada parte entra na sua forma.
-- Opção "Permitir estoque negativo", no novo quadro Estoque de Configurações, desmarcada por padrão. Marcada, vendas e condicionais podem passar do estoque disponível: o PLUMA mostra o disponível, as unidades reservadas em condicionais e quanto o estoque ficará negativo, e pede confirmação. O cadastro do produto também passa a aceitar estoque negativo. Desmarcada, nada muda: o estoque continua sendo exigido. Para desmarcar a opção, não pode haver produto com estoque negativo.
+- Opção "Permitir estoque negativo", no novo quadro Estoque de Configurações, desmarcada por padrão. Marcada, vendas e condicionais podem passar do estoque disponível: o PLUMA mostra o disponível, as unidades reservadas em condicionais e quanto o estoque ficará negativo, e pede confirmação. O cadastro do produto também passa a aceitar estoque negativo. Desmarcada, nada muda: vendas, condicionais e cadastro não deixam o estoque ficar negativo. A opção pode ser desmarcada a qualquer momento, e o estoque que já estiver negativo permanece como está.
 
 ### Alterado
 

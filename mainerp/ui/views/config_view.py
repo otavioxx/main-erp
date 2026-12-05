@@ -31,7 +31,6 @@ from PyQt6.QtWidgets import (
 from mainerp.core.config import Config, obter_config
 from mainerp.data.automatic_backup import BACKUP_RETENTION, listar_backups_automaticos
 from mainerp.data.models.empresa import Empresa, formatar_cep
-from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.helpers import SelectAllLineEdit, SelectAllSpinBox
 from mainerp.ui.dialogs.backup_dialog import (
     BackupConfig,
@@ -425,7 +424,9 @@ class ConfigView(QWidget):
         layout.addWidget(
             self._criar_ajuda(
                 "Marcada, vendas e condicionais podem passar do estoque disponível "
-                "depois de uma confirmação, e o cadastro aceita estoque negativo."
+                "depois de uma confirmação, e o cadastro aceita estoque negativo. "
+                "Desmarcada, o estoque não fica mais negativo; o que já está "
+                "negativo permanece."
             )
         )
         return cartao
@@ -685,16 +686,6 @@ class ConfigView(QWidget):
         estoque_negativo_mudou = atual["estoque_negativo"] != salvo.get(
             "estoque_negativo"
         )
-        if estoque_negativo_mudou and not estoque_negativo:
-            negativos = Produto.contar_com_estoque_negativo()
-            if negativos:
-                QMessageBox.warning(
-                    self,
-                    "Estoque negativo",
-                    f"Há {negativos} produto(s) com estoque negativo. Ajuste o "
-                    'estoque deles antes de desmarcar "Permitir estoque negativo".',
-                )
-                return False
 
         if atual["empresa"] != salvo.get("empresa"):
             original = dict(vars(self.empresa))
