@@ -1,6 +1,5 @@
 # \erp\views\fornecedor_view.py
 from PyQt6.QtWidgets import (
-    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFrame,
@@ -13,7 +12,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
@@ -54,7 +52,6 @@ class FornecedorDialog(QDialog):
         self.criar_grupo_dados(conteudo_layout)
         self.criar_grupo_contato(conteudo_layout)
         self.criar_grupo_observacoes(conteudo_layout)
-        self.criar_status(conteudo_layout)
         area.setWidget(conteudo)
         layout.addWidget(area)
         self.criar_botoes(layout)
@@ -139,32 +136,12 @@ class FornecedorDialog(QDialog):
         self.observacao_edit.setPlaceholderText(
             "Ex: Prazo de entrega 15 dias, pagamento 30/60/90, \ncontato: Sr. Carlos - (11) 99999-9999"
         )
-        self.observacao_edit.setMaximumHeight(100)
+        # Sem altura máxima: o campo ocupa o quadro, sem deixar espaço vazio acima.
+        self.observacao_edit.setMinimumHeight(80)
         obs_layout.addWidget(self.observacao_edit)
 
         grupo_obs.setLayout(obs_layout)
         layout.addWidget(grupo_obs)
-
-    def criar_status(self, layout):
-        status_frame = QFrame()
-        status_layout = QHBoxLayout()
-        status_layout.setContentsMargins(0, 0, 0, 0)
-
-        status_info = QLabel("Status do fornecedor:")
-        status_info.setProperty("estiloVisual", "destaque")
-
-        self.ativo_checkbox = QCheckBox("Fornecedor ativo no sistema")
-        self.ativo_checkbox.setChecked(self.fornecedor.ativo)
-        self.ativo_checkbox.setToolTip(
-            "Desmarque para inativar o fornecedor (não aparecerá nas listas normais)"
-        )
-
-        status_layout.addWidget(status_info)
-        status_layout.addWidget(self.ativo_checkbox)
-        status_layout.addStretch()
-
-        status_frame.setLayout(status_layout)
-        layout.addWidget(status_frame)
 
     def criar_botoes(self, layout):
         buttons_frame = QFrame()
@@ -201,7 +178,8 @@ class FornecedorDialog(QDialog):
         self.fornecedor.telefone = self.telefone_edit.text().strip()
         self.fornecedor.email = self.email_edit.text().strip()
         self.fornecedor.observacao = self.observacao_edit.toPlainText().strip()
-        self.fornecedor.ativo = self.ativo_checkbox.isChecked()
+        # A situação (ativo/inativo) não é editada aqui: muda pelo botão
+        # Inativar/Reativar da listagem e é preservada ao salvar.
         return self.fornecedor
 
     def accept(self):
@@ -221,8 +199,6 @@ class FornecedorDialog(QDialog):
             from PyQt6.QtWidgets import QMessageBox
 
             QMessageBox.warning(self, "Erro de Validação", str(e))
-            if isinstance(e, DadoInvalido) and e.campo == "ativo":
-                self.ativo_checkbox.setChecked(True)
 
         except Exception as e:
             # Mostra erro de salvamento

@@ -20,8 +20,9 @@ from mainerp.data.money import de_centavos, para_centavos
 
 
 def formatar_moeda(valor):
-    """Formata valor para formato monetário brasileiro"""
-    return f"R$ {float(valor):.2f}".replace(".", ",")
+    """Formata valor para formato monetário brasileiro ("R$ 1.234,56")."""
+    texto = f"{float(valor):,.2f}"  # 1,234.56
+    return "R$ " + texto.replace(",", "_").replace(".", ",").replace("_", ".")
 
 
 def formatar_data(data, formato_origem="%Y-%m-%d", formato_destino="%d/%m/%Y"):

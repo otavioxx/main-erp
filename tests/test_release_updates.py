@@ -1314,7 +1314,7 @@ runpy.run_path("main.py", run_name="__main__")
         check=False,
     )
     assert resultado.returncode == 4, resultado.stdout + resultado.stderr
-    assert "AVISO: Atualize o launcher do PLUMA" in resultado.stdout
+    assert "AVISO: Atualize o launcher do Pluma" in resultado.stdout
     assert "O banco e a restauração pendente não foram alterados." in resultado.stdout
     assert banco.read_bytes() == b"banco de teste"
 

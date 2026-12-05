@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QEvent, QObject, Qt
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -55,6 +55,7 @@ from mainerp.ui.listagem_modelo import (
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import (
+    ajustar_coluna_principal,
     configurar_interacao_listagem,
     configurar_listagem_padrao,
     fixar_altura_linhas,
@@ -540,34 +541,12 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
 
         configurar_listagem_padrao(self.tabela_clientes)
 
-        viewport = self.tabela_clientes.viewport()
-        assert viewport is not None
-        viewport.installEventFilter(self)
-        self._ajustar_coluna_nome()
+        ajustar_coluna_principal(self.tabela_clientes, 1, minimo=200)
 
         self.setup_scroll_navigation(
             tabela=self.tabela_clientes,
             scroll_sensibilidade=1,  # 1 linha por scroll (padrão)
             auto_select_first=True,  # Seleciona primeira linha automaticamente
-        )
-
-    def eventFilter(self, obj: QObject | None, event: QEvent | None) -> bool:
-        if (
-            obj is self.tabela_clientes.viewport()
-            and event is not None
-            and event.type() == QEvent.Type.Resize
-        ):
-            self._ajustar_coluna_nome()
-        return super().eventFilter(obj, event)
-
-    def _ajustar_coluna_nome(self) -> None:
-        viewport = self.tabela_clientes.viewport()
-        assert viewport is not None
-        largura_fixa = sum(
-            self.tabela_clientes.columnWidth(i) for i in (0, 2, 3, 4, 5, 6)
-        )
-        self.tabela_clientes.setColumnWidth(
-            1, max(200, viewport.width() - largura_fixa)
         )
 
     # ========== MÉTODOS DE CARREGAMENTO E FILTROS ==========

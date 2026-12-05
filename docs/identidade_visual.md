@@ -16,8 +16,9 @@ Princípios:
 
 - **Estrutura plana:** cantos com raio zero e bordas visíveis de 1 px; sem sombras
   nem gradientes decorativos. Um componente pode não ter borda quando sua separação
-  permanecer clara. Exceção: as telas de abertura (splash e janela de atualização)
-  usam fundo em gradiente (seção 4).
+  permanecer clara. Exceções: as telas de abertura (splash e janela de atualização)
+  usam fundo em gradiente, e o indicador da opção única (`QRadioButton`) é redondo,
+  para não ser confundido com a caixa de marcação (seção 4).
 - **Hierarquia:** azul-marinho na navegação, cinzas neutros nas superfícies e um azul
   de acento para ação primária, foco e links; não usar cor apenas como decoração.
 - **Significado:** sucesso, atenção, perigo e informação representam estados ou ações
@@ -96,8 +97,9 @@ Ctrl+P para impressão do documento ou relatório principal e Delete para a aç�
 destrutiva, quando disponíveis. Delete só age com a grade em foco e enquanto o botão
 está no modo destrutivo, para não reativar nem agir ao apagar texto nos filtros.
 Os atalhos atuam somente na listagem ativa; F11 e os atalhos de busca específicos de
-Produtos permanecem disponíveis. A barra de status mostra empresa, versão e situação do backup;
-o nome da empresa é atualizado ao salvar as configurações.
+Produtos permanecem disponíveis. A barra de status mostra empresa, a assinatura
+"© OTC Technology - Pluma" e a situação do backup; a versão fica na barra lateral, abaixo
+de Sobre. O nome da empresa é atualizado ao salvar as configurações.
 
 Nos formulários de Cliente, Fornecedor, Produto, Recebimento, Venda, Pedido e
 Condicional, confirmar ou salvar é primário e cancelar é secundário. Ações destrutivas
@@ -244,6 +246,36 @@ tokens do tema e variantes para seleção e desativação. O conjunto usa licen�
 alguns ícones derivam do Feather, sob licença MIT. Os textos integrais das licenças
 acompanham os SVGs em `mainerp/ui/icons/` e são incluídos nas releases e no instalador.
 Mensagens de estado usam texto explícito e os avisos nativos, sem depender de emoji.
+
+### Padrões confirmados na validação visual
+
+A validação das telas nos dois temas, em Windows a 100% (2026-12-05), fixou:
+
+- **Nome:** nos textos da interface, o aplicativo é "Pluma" (título da janela, Sobre,
+  mensagens). `APP_NAME`, pastas, os PDFs e o launcher mantêm os nomes atuais.
+- **Valores em reais:** `formatar_moeda` mostra separador de milhar (R$ 1.234,56), como
+  nos PDFs. Colunas de valor nas grades ficam alinhadas à direita.
+- **Listas suspensas:** a seta é um SVG próprio (`seta-lista-claro.svg` e
+  `seta-lista-escuro.svg`), com o traço em `text_secondary` de cada tema, no lugar do
+  relevo do Fusion. O QSS não recolore imagens: ao mudar o token, atualizar o SVG
+  (um teste confere a cor).
+- **Opção única:** indicador redondo (raio de 8 px, a única exceção ao raio zero no QSS),
+  com ponto central em `button_semantic_text` sobre o acento quando marcado.
+- **Títulos:** o título grande à esquerda só aparece em janelas grandes (listagens,
+  Configurações, Venda, Condicional, Pedido, Restaurar backup), na cor `text_primary`.
+  Diálogos pequenos, como os filtros dos relatórios, usam só o título da janela.
+- **Resumo financeiro** (Venda, Condicional, Pedido): fica à direita, sob as colunas de
+  valor da tabela.
+- **Margens:** Configurações usa a mesma margem de 12 px das listagens.
+- **Coluna principal das grades:** ocupa o espaço livre com largura mínima
+  (`ajustar_coluna_principal` em `tabela.py`); nas listas de produtos, Cor e Fornecedor
+  encolhem até 120 px antes de a Descrição ficar abaixo de 240 px. Em 150% no Windows
+  a área útil cai para 1280 × 672 lógicos: telas novas devem caber nessa área.
+- **Visualizador de PDF:** o fundo em volta das páginas usa o token `border` do tema,
+  cinza no claro e escuro no escuro. Os botões só com ícone (classe `icone`) são
+  quadrados com a altura dos campos e botões da barra.
+- **Situação do cadastro:** o fornecedor é inativado ou reativado só pelo botão da
+  listagem; o formulário não tem caixa de situação.
 
 As telas de abertura (splash e janela de atualização) são a exceção à estrutura plana,
 aprovada em 2026-12-05: fundo em gradiente diagonal, do quase preto (canto inferior

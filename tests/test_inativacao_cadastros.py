@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication, QCheckBox, QMessageBox
 
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.database import Database
@@ -217,28 +217,19 @@ def test_fornecedor_com_produto_ativo_ou_pedido_pendente_nao_e_inativado(
     assert not _ativo(banco, "fornecedores")
 
 
-def test_dialogo_do_fornecedor_remarca_ativo(
-    banco: Database, app: QApplication, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("ativo", [True, False])
+def test_dialogo_do_fornecedor_preserva_a_situacao(
+    banco: Database, app: QApplication, ativo: bool
 ) -> None:
-    avisos: list[str] = []
-
-    def aviso(*args: object) -> QMessageBox.StandardButton:
-        avisos.append(str(args[2]))
-        return QMessageBox.StandardButton.Ok
-
-    monkeypatch.setattr(QMessageBox, "warning", aviso)
-    _executar(
-        banco,
-        "INSERT INTO pedidos (fornecedor_id, data_pedido, status) "
-        "VALUES (1, '2026-12-01', 'pendente')",
-    )
+    """Sem a caixa de situação, salvar o cadastro mantém ativo ou inativo."""
+    _executar(banco, f"UPDATE fornecedores SET ativo = {int(ativo)} WHERE id = 1")
     dialogo = FornecedorDialog(fornecedor=_fornecedor())
+    assert not dialogo.findChildren(QCheckBox)
     dialogo.show()
-    dialogo.ativo_checkbox.setChecked(False)
+    dialogo.observacao_edit.setPlainText("Alterado")
     dialogo.accept()
-    assert "1 pedido(s) pendente(s)" in avisos[-1]
-    assert dialogo.ativo_checkbox.isChecked()
-    assert _ativo(banco, "fornecedores")
+    assert dialogo.result() == FornecedorDialog.DialogCode.Accepted
+    assert _ativo(banco, "fornecedores") is ativo
     dialogo.close()
     dialogo.deleteLater()
     app.processEvents()

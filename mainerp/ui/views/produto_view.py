@@ -55,6 +55,9 @@ from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
+    LARGURA_MINIMA_DESCRICAO,
+    LARGURA_MINIMA_ENCOLHIVEL,
+    ajustar_coluna_principal,
     configurar_interacao_listagem,
 )
 from mainerp.ui.table_items import (
@@ -160,7 +163,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         # Campo de busca
         self.busca_edit = QLineEdit()
         self.busca_edit.setPlaceholderText("Buscar por nome...")
-        self.busca_edit.setMinimumWidth(170)
+        # Mínimo menor que o padrão: em 150% a linha de filtros fica no limite.
+        self.busca_edit.setMinimumWidth(140)
         self.busca_edit.setMaximumWidth(300)
         self.busca_edit.textChanged.connect(self._filtrar_produtos)
         filtro_layout.addWidget(self.busca_edit)
@@ -281,7 +285,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
 
         # Configurações específicas por coluna
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # Código
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Descrição
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)  # Descrição
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)  # Cor
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Tamanho
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Referência
@@ -305,6 +309,13 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         for i, largura in enumerate(larguras_fixas):
             if largura > 0:  # Aplica apenas larguras positivas
                 self.tabela_produtos.setColumnWidth(i, largura)
+        # Descrição ocupa o espaço livre; sem espaço (150%), Cor e Fornecedor encolhem.
+        ajustar_coluna_principal(
+            self.tabela_produtos,
+            1,
+            minimo=LARGURA_MINIMA_DESCRICAO,
+            minimos={2: LARGURA_MINIMA_ENCOLHIVEL, 8: LARGURA_MINIMA_ENCOLHIVEL},
+        )
 
         # ========== CONFIGURAÇÃO DE ALTURA ==========
         self.tabela_produtos.setProperty("linhaCompacta", True)
@@ -527,7 +538,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 Qt.ItemDataRole.UserRole, produto.preco_custo
             )  # Valor numérico
             item_custo.setTextAlignment(
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             if not produto.ativo:
                 item_custo.setForeground(cor_texto_inativo)
@@ -539,7 +550,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 Qt.ItemDataRole.UserRole, produto.preco_venda
             )  # Valor numérico
             item_venda.setTextAlignment(
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             if not produto.ativo:
                 item_venda.setForeground(cor_texto_inativo)

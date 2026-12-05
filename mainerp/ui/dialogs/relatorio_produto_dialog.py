@@ -1,10 +1,8 @@
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QComboBox,
     QDialog,
-    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -25,19 +23,6 @@ class RelatorioProdutoDialog(QDialog):
         layout = QVBoxLayout()
         layout.setSpacing(15)
         layout.setContentsMargins(20, 20, 20, 20)
-
-        # Título
-        titulo = QLabel("Relatório de Produtos")
-        titulo.setProperty("class", "title")
-        titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(titulo)
-
-        # Separador
-        separator = QFrame()
-        separator.setFrameShape(QFrame.Shape.HLine)
-        separator.setFrameShadow(QFrame.Shadow.Sunken)
-        separator.setProperty("estiloVisual", "separador")
-        layout.addWidget(separator)
 
         # Grupo de filtro por estoque
         grupo_estoque = QGroupBox("Filtro por Estoque")

@@ -180,6 +180,15 @@ def test_endereco_antigo_vai_para_o_logradouro(ambiente: Ambiente) -> None:
     assert not tela.ha_alteracoes_pendentes()
 
 
+def test_campos_longos_mostram_o_comeco_do_texto(ambiente: Ambiente) -> None:
+    """Num campo estreito (150% no Windows) aparece o começo, não o fim."""
+    ambiente.empresa.endereco = "RUA DAS FLORES, 123 - CENTRO - SANTO ANTÔNIO DE PÁDUA"
+    tela = _tela(ambiente)
+
+    for campo in (tela.nome_edit, tela.email_edit, tela.logradouro_edit):
+        assert campo.cursorPosition() == 0
+
+
 def test_salvar_monta_o_endereco_e_guarda_os_digitos(ambiente: Ambiente) -> None:
     ambiente.empresa.endereco = "RUA DAS FLORES, 123 - CENTRO"
     tela = _tela(ambiente)

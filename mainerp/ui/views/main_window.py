@@ -66,10 +66,8 @@ class StatusBarWidget(QWidget):
         self.label_empresa = QLabel()
         layout.addWidget(self.label_empresa)
 
-        # Versão da aplicação
-        self.label_version = QLabel(
-            f"© OTC Tecnology - PLUMA v{obter_config().APP_VERSION}"
-        )
+        # Assinatura do rodapé; a versão fica em "Sobre e atualizações"
+        self.label_version = QLabel("© OTC Technology - Pluma")
         self.label_version.setProperty("class", "version-label")
         layout.addWidget(self.label_version)
         self.label_backup = QLabel("Backup automático: ainda não verificado")
@@ -82,7 +80,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self, progress_callback: Callable[[str], None] | None = None):
         super().__init__()
-        self.setWindowTitle("PLUMA")
+        self.setWindowTitle("Pluma")
         self.setGeometry(100, 100, 1200, 800)
 
         self.central_widget = QWidget()

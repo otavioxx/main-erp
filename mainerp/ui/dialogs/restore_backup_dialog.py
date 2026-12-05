@@ -399,7 +399,7 @@ class RestoreBackupDialog(DialogBase):
         coluna.addWidget(self.backups_lista, 1)
 
         self.lista_vazia_label = QLabel(
-            "Nenhum backup na pasta do PLUMA. Use “Abrir outro arquivo…”."
+            "Nenhum backup na pasta do Pluma. Use “Abrir outro arquivo…”."
         )
         self.lista_vazia_label.setProperty("class", "muted")
         self.lista_vazia_label.setWordWrap(True)
@@ -645,7 +645,7 @@ class RestoreBackupDialog(DialogBase):
             self._mostrar_detalhes(False)
             self._mostrar_status(
                 "Este arquivo não pode ser restaurado: "
-                f"{info.get('error') or 'não é um backup válido do PLUMA'}.",
+                f"{info.get('error') or 'não é um backup válido do Pluma'}.",
                 "erro",
             )
             self._atualizar_botao_restaurar()
@@ -664,7 +664,7 @@ class RestoreBackupDialog(DialogBase):
         )
         self.aviso_label.setText(
             f"Tudo o que foi lançado depois de {quando} será perdido. Antes de "
-            "restaurar, o PLUMA guarda uma cópia dos dados atuais; depois fecha "
+            "restaurar, o Pluma guarda uma cópia dos dados atuais; depois fecha "
             "e reabre sozinho para aplicar o backup."
         )
         self._mostrar_detalhes(True)
@@ -768,7 +768,7 @@ class RestoreBackupDialog(DialogBase):
         self.progress_bar.setValue(100)
         self.progress_percent.setText("100%")
         self._mostrar_status(
-            f"{mensagem}. O PLUMA será fechado e a restauração aplicada na "
+            f"{mensagem}. O Pluma será fechado e a restauração aplicada na "
             "próxima abertura.",
             "sucesso",
         )

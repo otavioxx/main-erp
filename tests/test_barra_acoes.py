@@ -396,6 +396,15 @@ def test_visto_da_caixa_usa_a_cor_do_token():
         assert f'stroke="{cores.button_semantic_text}"' in svg
 
 
+def test_seta_da_lista_usa_o_texto_secundario_de_cada_tema():
+    from mainerp.ui.styles import ICONES_SETA_LISTA
+    from mainerp.ui.theme_tokens import CLARO, ESCURO
+
+    for tema, cores in (("light", CLARO), ("dark", ESCURO)):
+        svg = ICONES_SETA_LISTA[tema].read_text(encoding="utf-8")
+        assert f'stroke="{cores.text_secondary}"' in svg
+
+
 def test_limpar_filtros_ativo_so_com_filtro_aplicado(app, monkeypatch):
     from mainerp.ui.listagem_modelo import NOME_BARRA_FILTROS
 

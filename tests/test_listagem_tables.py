@@ -3,6 +3,7 @@ from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtWidgets import QApplication, QHeaderView, QTableWidget
 
+from mainerp.ui.tabela import ajustar_coluna_principal
 from mainerp.ui.table_items import NumericTableWidgetItem
 from mainerp.ui.views.cliente_view import ClienteView
 from mainerp.ui.views.fornecedor_view import FornecedorView
@@ -145,3 +146,43 @@ def test_coluna_nome_clientes_ocupa_espaco_disponivel_com_largura_minima(
     view.close()
     view.deleteLater()
     app.processEvents()
+
+
+def test_coluna_principal_encolhe_as_flexiveis_antes_de_rolar(app) -> None:
+    """Como em Produtos: Cor (2) e Fornecedor (4) encolhem até 120 px antes de a
+    Descrição (1) ficar abaixo de 240 px; com espaço, voltam às larguras normais."""
+    tabela = QTableWidget(0, 5)
+    larguras = {0: 70, 2: 180, 3: 100, 4: 180}
+    for coluna, largura in larguras.items():
+        tabela.setColumnWidth(coluna, largura)
+    ajustar_coluna_principal(tabela, 1, minimo=240, minimos={2: 120, 4: 120})
+    tabela.show()
+    viewport = tabela.viewport()
+    assert viewport is not None
+
+    def larguras_atuais() -> list[int]:
+        return [tabela.columnWidth(i) for i in range(5)]
+
+    tabela.resize(1200, 300)
+    app.processEvents()
+    assert larguras_atuais()[2:] == [180, 100, 180]
+    assert tabela.columnWidth(1) == viewport.width() - 530
+
+    # Faltam 60 px para a Descrição: Cor e Fornecedor cedem 30 px cada.
+    borda = tabela.width() - viewport.width()
+    tabela.resize(530 + 240 - 60 + borda, 300)
+    app.processEvents()
+    assert tabela.columnWidth(1) == 240
+    assert (tabela.columnWidth(2), tabela.columnWidth(4)) == (150, 150)
+
+    # Sem espaço nem para os mínimos: tudo no mínimo e rolagem horizontal.
+    tabela.resize(500, 300)
+    app.processEvents()
+    assert larguras_atuais() == [70, 240, 120, 100, 120]
+    barra = tabela.horizontalScrollBar()
+    assert barra is not None and barra.maximum() > 0
+
+    tabela.resize(1200, 300)
+    app.processEvents()
+    assert larguras_atuais()[2:] == [180, 100, 180]
+    tabela.close()

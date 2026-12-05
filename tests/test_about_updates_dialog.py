@@ -241,7 +241,7 @@ dialog = NovidadesDialog("0.12.0", notas)
 QTimer.singleShot(0, dialog.close)
 dialog.exec()
 assert "Nova tela" in dialog.novidades.toPlainText()
-assert dialog.titulo.text() == "Tudo pronto! O PLUMA está atualizado."
+assert dialog.titulo.text() == "Tudo pronto! O Pluma está atualizado."
 assert dialog.selo_versao.text() == "Versão 0.12.0"
 assert [e.text() for e in dialog.etiquetas] == ["1 novidade", "2 correções"]
 assert not dialog.isVisible()
@@ -395,7 +395,7 @@ assert abas == ["Visão geral", "Novidades", "Informações técnicas"], abas
 versao = obter_config().APP_VERSION
 assert dialog.selo_versao.text() == f"Versão {versao}"
 textos = " ".join(rotulo.text() for rotulo in dialog.findChildren(QLabel))
-assert "Otávio" not in textos and "PLUMA · Todos os direitos reservados" in textos
+assert "Otávio" not in textos and "Pluma · Todos os direitos reservados" in textos
 assert dict(dialog.informacoes)["Banco de dados"].startswith("Esquema ")
 
 assert f"versão {versao}" in dialog.novidades.toPlainText()
@@ -408,7 +408,7 @@ assert dialog.btn_historico.text() == "Ver histórico de versões"
 copiar = next(b for b in dialog.findChildren(QPushButton) if b.text() == "Copiar informações")
 copiar.click()
 copiado = QApplication.clipboard().text()
-assert copiado.startswith("PLUMA - informações para o suporte"), copiado
+assert copiado.startswith("Pluma - informações para o suporte"), copiado
 assert str(obter_config().obter_caminho_banco()) not in copiado
 assert "Copiado. Cole no e-mail de suporte." in " ".join(r.text() for r in dialog.findChildren(QLabel))
 """
