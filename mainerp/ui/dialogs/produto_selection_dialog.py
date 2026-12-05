@@ -238,9 +238,9 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
-    def keyPressEvent(self, event: QKeyEvent):
+    def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura F1 para novo produto"""
-        if event.key() == Qt.Key.Key_F1:
+        if event is not None and event.key() == Qt.Key.Key_F1:
             self._cadastrar_novo_produto()
         else:
             super().keyPressEvent(event)

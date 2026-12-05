@@ -2,6 +2,14 @@
 
 ## 2026-12-05
 
+### Tipagem do `keyPressEvent` nos diálogos de seleção
+
+- O Pyright no nível `standard` (mais rígido que o `basic` do projeto) acusava `reportIncompatibleMethodOverride` em `ClienteSelectionDialog`, `FornecedorSelectionDialog` e `ProdutoSelectionDialog`: os stubs do PyQt6 declaram `keyPressEvent(self, a0: QKeyEvent | None)`, e os diálogos aceitavam só `QKeyEvent`.
+- Os três passam a `event: QKeyEvent | None` e só tratam o F1 quando há evento, no padrão de `helpers.py` e `pagamento_dialog.py`. Comportamento igual: F1 abre o cadastro; as demais teclas seguem para o `QDialog`.
+- Teste novo em `tests/test_dialogos_selecao.py` para os três diálogos: F1 chama o cadastro e Esc chega ao `reject` do diálogo.
+- Ainda acusados no nível `standard`, sem alteração: imports dentro de `try` em `visualizador_pdf.py` e `app.py` (`reportPossiblyUnbound`) e as assinaturas de `buscar_por_id`/`excluir` dos modelos em relação a `BaseModel`, que exigem análise própria.
+- Validação: Ruff; Pyright (3.10 e 3.12, nível `standard`) sem erros nos arquivos alterados; suíte completa, 1108 aprovados e 1 ignorado.
+
 ### Lucro e markup removidos, aviso do backup manual e logo da empresa
 
 Decisões do usuário a partir da análise do nível 2 do ROADMAP.
