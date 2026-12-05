@@ -53,7 +53,8 @@ def test_pacote_instalador_contem_codigo_e_componentes(tmp_path, monkeypatch):
             for caminho in criar_release.arquivos_do_release()
         } <= nomes
         assert not any(
-            nome.startswith(("tests/", ".git/", "dados/", "publicacao/")) for nome in nomes
+            nome.startswith(("tests/", ".git/", "dados/", "publicacao/"))
+            for nome in nomes
         )
 
 
@@ -112,7 +113,11 @@ for nome in ("plus", "pencil", "trash-2", "search", "printer", "rotate-ccw", "ci
     }
     resultado = subprocess.run(
         [sys.executable, "-I", "-c", script, str(destino)],
-        env=env, capture_output=True, text=True, timeout=30, check=False,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
 

@@ -13,18 +13,25 @@ def _problemas_de_estilo(texto: str, arquivo: str) -> list[str]:
     arvore = ast.parse(texto, filename=arquivo)
     for node in ast.walk(arvore):
         if isinstance(node, ast.Call):
-            if isinstance(node.func, ast.Attribute) and node.func.attr == "setStyleSheet":
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "setStyleSheet"
+            ):
                 problemas.append(f"{arquivo}:{node.lineno}: stylesheet local")
             if (
-                isinstance(node.func, ast.Name) and node.func.id == "QColor"
-                and node.args and isinstance(node.args[0], ast.Constant)
+                isinstance(node.func, ast.Name)
+                and node.func.id == "QColor"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
                 and isinstance(node.args[0].value, (str, int))
             ):
                 problemas.append(f"{arquivo}:{node.lineno}: cor QColor fixa")
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             if re.search(r"#[0-9a-fA-F]{3,8}\b", node.value):
                 problemas.append(f"{arquivo}:{node.lineno}: cor hexadecimal fixa")
-            if re.search(r"border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:", node.value):
+            if re.search(
+                r"border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:", node.value
+            ):
                 problemas.append(f"{arquivo}:{node.lineno}: raio fora do tema")
     return problemas
 
@@ -47,18 +54,19 @@ def test_interface_nao_define_estilos_locais_ou_cores_fixas():
     for arquivo in pasta.rglob("*.py"):
         if arquivo.name in {"styles.py", "theme_tokens.py"}:
             continue
-        problemas.extend(_problemas_de_estilo(
-            arquivo.read_text(encoding="utf-8"), str(arquivo.relative_to(pasta))
-        ))
+        problemas.extend(
+            _problemas_de_estilo(
+                arquivo.read_text(encoding="utf-8"), str(arquivo.relative_to(pasta))
+            )
+        )
     assert not problemas, "\n".join(problemas)
 
 
 def contraste(cor_a: str, cor_b: str) -> float:
     def luminancia(cor: str) -> float:
-        canais = [int(cor[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        canais = [int(cor[i : i + 2], 16) / 255 for i in (1, 3, 5)]
         canais = [
-            c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-            for c in canais
+            c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in canais
         ]
         return sum(
             c * peso for c, peso in zip(canais, (0.2126, 0.7152, 0.0722), strict=True)
@@ -72,8 +80,11 @@ def contraste(cor_a: str, cor_b: str) -> float:
 def test_contraste_dos_pares_de_texto_previstos(cores):
     for texto in (cores.text_primary, cores.text_secondary, cores.text_muted):
         for fundo in (
-            cores.background_window, cores.surface, cores.surface_alt,
-            cores.table_header, cores.hover_bg,
+            cores.background_window,
+            cores.surface,
+            cores.surface_alt,
+            cores.table_header,
+            cores.hover_bg,
         ):
             assert contraste(texto, fundo) >= 4.5, (texto, fundo)
 
@@ -101,7 +112,12 @@ def test_contraste_dos_pares_de_texto_previstos(cores):
     for fundo in (cores.surface, cores.background_window):
         assert contraste(cores.focus, fundo) >= 3, (cores.focus, fundo)
 
-    for texto in (cores.success_text, cores.warning_text, cores.danger_text, cores.info_text):
+    for texto in (
+        cores.success_text,
+        cores.warning_text,
+        cores.danger_text,
+        cores.info_text,
+    ):
         for fundo in (cores.surface, cores.surface_alt, cores.hover_bg):
             assert contraste(texto, fundo) >= 4.5, (texto, fundo)
 

@@ -152,12 +152,13 @@ def test_falha_de_disco_durante_copia_preserva_pendencia_e_snapshot(
         def progresso(status, remaining, total):
             if remaining:
                 raise OSError("falha de escrita simulada")
+
         copiar(origem, destino, progress=progresso)
 
     monkeypatch.setattr(restore, "_copiar_banco", falhar_copia)
     with pytest.raises(OSError, match="falha de escrita simulada"):
         aplicar_restauracao_pendente(atual)
-    anterior, = (tmp_path / "backups").glob("pre_restore_*.db")
+    (anterior,) = (tmp_path / "backups").glob("pre_restore_*.db")
     assert ler_valor(anterior) == "atual"
     assert ler_valor(atual) == "atual"
     assert ler_valor(pendente) == "anterior"
@@ -200,11 +201,22 @@ except FileExistsError:
     pronto2 = tmp_path / "pronto2"
     processos = [
         subprocess.Popen(
-            [sys.executable, "-c", codigo, str(origem), str(atual), str(pronto), str(outro)],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            [
+                sys.executable,
+                "-c",
+                codigo,
+                str(origem),
+                str(atual),
+                str(pronto),
+                str(outro),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
         for origem, pronto, outro in (
-            (origem1, pronto1, pronto2), (origem2, pronto2, pronto1)
+            (origem1, pronto1, pronto2),
+            (origem2, pronto2, pronto1),
         )
     ]
     try:
@@ -216,7 +228,8 @@ except FileExistsError:
                 proc.wait(timeout=10)
     assert all(proc.returncode == 0 for proc in processos), resultados
     assert sorted(stdout.strip() for stdout, _ in resultados) == [
-        "PENDENCIA_EXISTENTE", "SUCESSO"
+        "PENDENCIA_EXISTENTE",
+        "SUCESSO",
     ]
     assert ler_valor(caminho_restauracao_pendente(atual)) in ("primeiro", "segundo")
     assert ler_valor(atual) == "atual"
@@ -261,7 +274,9 @@ finally:
 """
     proc = subprocess.Popen(
         [sys.executable, "-c", codigo, str(atual), str(pedido), str(confirmado)],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     copiar = restore._copiar_banco
 
@@ -293,7 +308,9 @@ finally:
 
 
 @pytest.mark.parametrize("journal_mode", ["DELETE", "WAL"])
-def test_escritor_existente_impede_restauracao_sem_perda(tmp_path, monkeypatch, journal_mode):
+def test_escritor_existente_impede_restauracao_sem_perda(
+    tmp_path, monkeypatch, journal_mode
+):
     import mainerp.data.restore as restore
 
     atual = tmp_path / "atual.db"
@@ -323,7 +340,9 @@ conn.close()
 """
     proc = subprocess.Popen(
         [sys.executable, "-c", codigo, str(atual), str(ativo), str(liberar)],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     conectar = sqlite3.connect
 
@@ -389,7 +408,11 @@ def test_restauracao_reserva_escrita_antes_do_modo_exclusivo(
     monkeypatch.setattr(sqlite3, "connect", conectar_observando)
     anterior = aplicar_restauracao_pendente(atual)
 
-    assert comandos[:3] == ["BEGIN IMMEDIATE", "PRAGMA locking_mode=EXCLUSIVE", "COMMIT"]
+    assert comandos[:3] == [
+        "BEGIN IMMEDIATE",
+        "PRAGMA locking_mode=EXCLUSIVE",
+        "COMMIT",
+    ]
     assert comandos[3].startswith("PRAGMA busy_timeout=")
     assert comandos[4] == "BEGIN EXCLUSIVE"
     assert anterior is not None
@@ -397,9 +420,7 @@ def test_restauracao_reserva_escrita_antes_do_modo_exclusivo(
     assert ler_valor(atual) == "anterior"
 
 
-def test_restauracao_repete_trava_exclusiva_apos_disputa(
-    tmp_path, monkeypatch
-):
+def test_restauracao_repete_trava_exclusiva_apos_disputa(tmp_path, monkeypatch):
     atual = tmp_path / "atual.db"
     origem = tmp_path / "origem.db"
     criar_banco(atual, "atual")
@@ -617,7 +638,9 @@ print("APLICADA" if r.aplicar_restauracao_pendente(atual) else "JA_APLICADA")
     processos = [
         subprocess.Popen(
             [sys.executable, "-c", codigo, str(atual), str(tmp_path), papel],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
         for papel in ("a", "b")
     ]
@@ -629,8 +652,11 @@ print("APLICADA" if r.aplicar_restauracao_pendente(atual) else "JA_APLICADA")
                 proc.kill()
                 proc.wait(timeout=10)
     assert all(proc.returncode == 0 for proc in processos), resultados
-    assert sorted(stdout.strip() for stdout, _ in resultados) == ["APLICADA", "JA_APLICADA"]
-    anterior, = (tmp_path / "backups").glob("pre_restore_*.db")
+    assert sorted(stdout.strip() for stdout, _ in resultados) == [
+        "APLICADA",
+        "JA_APLICADA",
+    ]
+    (anterior,) = (tmp_path / "backups").glob("pre_restore_*.db")
     assert ler_valor(anterior) == "atual"
     assert ler_valor(atual) == "anterior"
     assert not pendente.exists()
@@ -670,7 +696,9 @@ print("APLICADA" if r.aplicar_restauracao_pendente(atual) else "JA_APLICADA")
     processos = [
         subprocess.Popen(
             [sys.executable, "-c", codigo, str(atual), str(pronto), str(outro)],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
         for pronto, outro in ((pronto1, pronto2), (pronto2, pronto1))
     ]
@@ -682,8 +710,11 @@ print("APLICADA" if r.aplicar_restauracao_pendente(atual) else "JA_APLICADA")
                 proc.kill()
                 proc.wait(timeout=10)
     assert all(proc.returncode == 0 for proc in processos), resultados
-    assert sorted(stdout.strip() for stdout, _ in resultados) == ["APLICADA", "JA_APLICADA"]
-    anterior, = (tmp_path / "backups").glob("pre_restore_*.db")
+    assert sorted(stdout.strip() for stdout, _ in resultados) == [
+        "APLICADA",
+        "JA_APLICADA",
+    ]
+    (anterior,) = (tmp_path / "backups").glob("pre_restore_*.db")
     assert ler_valor(anterior) == "atual"
     assert ler_valor(atual) == "anterior"
 
@@ -742,8 +773,13 @@ QApplication.exec = staticmethod(executar)
 app.main()
 """
     resultado = subprocess.run(
-        [sys.executable, "-c", codigo], env=env, capture_output=True,
-        text=True, errors="replace", timeout=45, check=False,
+        [sys.executable, "-c", codigo],
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=45,
+        check=False,
     )
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
     assert sinal.is_file(), resultado.stdout + resultado.stderr
@@ -773,8 +809,13 @@ QMessageBox.critical = lambda *args: print("ERRO:", args[2], flush=True)
 app.main()
 """
     resultado = subprocess.run(
-        [sys.executable, "-c", codigo], env=env, capture_output=True,
-        text=True, errors="replace", timeout=45, check=False,
+        [sys.executable, "-c", codigo],
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=45,
+        check=False,
     )
     assert resultado.returncode == 4, resultado.stdout + resultado.stderr
     assert "restauração pendente" in resultado.stdout
@@ -792,8 +833,12 @@ def test_inicializacao_bloqueia_interface_se_copia_falhar(tmp_path):
     criar_banco(origem, "anterior")
     pendente = preparar_restauracao(origem, atual)
     sinal = tmp_path / "aberto"
-    env = dict(os.environ, MAINERP_DATA=str(dados), MAINERP_OK_FILE=str(sinal),
-               QT_QPA_PLATFORM="offscreen")
+    env = dict(
+        os.environ,
+        MAINERP_DATA=str(dados),
+        MAINERP_OK_FILE=str(sinal),
+        QT_QPA_PLATFORM="offscreen",
+    )
     env["MAINERP_SCHEMA_PROTOCOL"] = "1"
     codigo = """
 from PyQt6.QtWidgets import QMessageBox
@@ -807,14 +852,19 @@ restore._copiar_banco = falhar
 app.main()
 """
     resultado = subprocess.run(
-        [sys.executable, "-c", codigo], env=env, capture_output=True,
-        text=True, errors="replace", timeout=45, check=False,
+        [sys.executable, "-c", codigo],
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=45,
+        check=False,
     )
     assert resultado.returncode == 4, resultado.stdout + resultado.stderr
     assert "disco cheio simulado" in resultado.stdout
     assert not sinal.exists()
     assert pendente.exists()
-    anterior, = (dados / "backups").glob("pre_restore_*.db")
+    (anterior,) = (dados / "backups").glob("pre_restore_*.db")
     assert ler_valor(anterior) == "atual"
     assert ler_valor(atual) == "atual"
 
@@ -831,8 +881,12 @@ def test_falha_ambigua_na_copia_bloqueia_abertura_e_preserva_recuperacao(
     criar_banco(origem, "anterior")
     pendente = preparar_restauracao(origem, atual)
     sinal = tmp_path / "aberto"
-    env = dict(os.environ, MAINERP_DATA=str(dados), MAINERP_OK_FILE=str(sinal),
-               QT_QPA_PLATFORM="offscreen")
+    env = dict(
+        os.environ,
+        MAINERP_DATA=str(dados),
+        MAINERP_OK_FILE=str(sinal),
+        QT_QPA_PLATFORM="offscreen",
+    )
     env["MAINERP_SCHEMA_PROTOCOL"] = "1"
     codigo = """
 import sqlite3, sys
@@ -851,8 +905,13 @@ restore._copiar_banco = falhar
 app.main()
 """
     resultado = subprocess.run(
-        [sys.executable, "-c", codigo, momento], env=env, capture_output=True,
-        text=True, errors="replace", timeout=45, check=False,
+        [sys.executable, "-c", codigo, momento],
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=45,
+        check=False,
     )
 
     assert resultado.returncode == 4, resultado.stdout + resultado.stderr
@@ -862,7 +921,7 @@ app.main()
     assert "falha simulada na confirmação da cópia" in resultado.stdout
     assert not sinal.exists()
     assert pendente.exists()
-    anterior, = (dados / "backups").glob("pre_restore_*.db")
+    (anterior,) = (dados / "backups").glob("pre_restore_*.db")
     assert ler_valor(anterior) == "atual"
     assert ler_valor(atual) == ("anterior" if momento == "apos_a_copia" else "atual")
 
@@ -881,9 +940,7 @@ def test_interrupcao_durante_copia_preserva_banco_e_permite_repetir(
     criar_banco(origem, "anterior")
     conn = sqlite3.connect(origem)
     conn.execute("CREATE TABLE dados_grandes (conteudo BLOB)")
-    conn.executemany(
-        "INSERT INTO dados_grandes VALUES (zeroblob(8192))", [()] * 120
-    )
+    conn.executemany("INSERT INTO dados_grandes VALUES (zeroblob(8192))", [()] * 120)
     conn.commit()
     conn.close()
     conn = sqlite3.connect(atual)
@@ -903,8 +960,12 @@ r._copiar_banco = interromper
 r.aplicar_restauracao_pendente(sys.argv[1])
 """
     resultado = subprocess.run(
-        [sys.executable, "-c", codigo, str(atual)], capture_output=True,
-        text=True, errors="replace", timeout=45, check=False,
+        [sys.executable, "-c", codigo, str(atual)],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=45,
+        check=False,
     )
     assert resultado.returncode == 73, resultado.stdout + resultado.stderr
     assert pendente.exists()
@@ -943,7 +1004,9 @@ r.aplicar_restauracao_pendente(sys.argv[1])
 """
     proc = subprocess.Popen(
         [sys.executable, "-c", codigo, str(atual), str(pronto)],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     try:
         limite = time.monotonic() + 30
@@ -960,7 +1023,7 @@ r.aplicar_restauracao_pendente(sys.argv[1])
             proc.wait(timeout=10)
 
     assert pendente.exists()
-    anterior, = (tmp_path / "backups").glob("pre_restore_*.db")
+    (anterior,) = (tmp_path / "backups").glob("pre_restore_*.db")
     assert ler_valor(anterior) == "atual"
     assert ler_valor(atual) == "anterior"
     for banco in (atual, anterior, pendente):

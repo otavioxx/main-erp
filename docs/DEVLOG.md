@@ -2,6 +2,12 @@
 
 ## 2026-12-05
 
+### Formatação dos testes pelo Ruff
+
+- `ruff format` em `tests/test_automatic_backup.py`, `tests/test_instalador_pacote.py`, `tests/test_restore_pending.py` e `tests/test_theme_tokens.py`, os únicos arquivos de `tests/` fora do padrão. Só formatação: a AST dos quatro arquivos é idêntica antes e depois.
+- Fora de `tests/` continuam 9 arquivos fora do padrão (`ruff format --check .`), não alterados aqui.
+- Validação: Ruff; `ruff format --check tests` sem pendências; os quatro arquivos com 77 aprovados e 1 ignorado; finais de linha preservados.
+
 ### Pasta de dados isolada em toda execução do pytest
 
 - Problema: `mainerp/core/paths.py` resolve `DATA_DIR` na importação e, sem `MAINERP_DATA`, usa `%LOCALAPPDATA%\MainERP\dados`. O `python -m pytest` e o `verificar.bat` não definiam a variável, então a proteção dependia de cada teste substituir caminhos (em 2026-12-02 um teste abriu o banco real e aplicou uma migração). Com o `conftest.py` anterior e sem a variável, o teste novo confirmou que `DATA_DIR` era a pasta real.
