@@ -2,6 +2,12 @@
 
 ## 2026-12-05
 
+### Publicação da release 0.16.0
+
+- PR #77 integrado (`c51f8d9`); tag anotada `v0.16.0` criada sobre esse commit. O workflow Release passou em todos os passos (tag na `main`, versão, `latest`, Ruff, pytest, pacotes, conferência do conteúdo, assinatura no environment `release`) e publicou a 0.16.0 como `latest`.
+- Conferência: `conferir_release` local e o workflow "Conferir release" executado manualmente aprovaram a `latest` v0.16.0 (maior versão, tag na `main`, seis artefatos, SHA-256, conteúdo e assinaturas Ed25519).
+- Atualização online: instalação isolada da 0.15.1 (`git archive v0.15.1`, Python 3.15, `MAINERP_DATA` de teste) com cópia do banco real no esquema 4. Ao fim do instalador, o launcher baixou, verificou e instalou a 0.16.0. Aberta pelo launcher, criou `.ok`, `pre_migracao_v4_para_v8` e o backup automático; banco no esquema 8 com integridade e chaves estrangeiras OK, mesmo número de linhas, 117 cores e 11 tamanhos, nenhum erro no log. A pasta do teste, com as cópias dos dados, foi apagada.
+
 ### Preparação da release 0.16.0
 
 - Versão 0.16.0 (MINOR): PRs #56 a #76 desde a 0.15.1 — relatório de devoluções, vendas com devoluções, estoque negativo opcional, markup e markup mínimo, validação de CPF/CNPJ, e-mail e telefone, inativação com pendências, listas de cores e tamanhos, padrão das listas de produtos e correções. Migração 8 (cores e tamanhos): o banco passa ao esquema 8. O launcher não escolhe a 0.15.x para um banco no esquema 8 (`suporta_esquema` conta as migrações da versão), então não há volta depois da migração; a nota foi incluída em "Alterado" do CHANGELOG, como na 0.13.0 e na 0.15.0.
