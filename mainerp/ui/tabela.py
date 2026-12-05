@@ -6,6 +6,9 @@ from PyQt6.QtWidgets import QHeaderView, QTableWidget
 # fonte das tabelas (Segoe UI 11 px; até cerca de 145 px em textos reais), mais a
 # margem das células comuns (6 px de cada lado) e a margem do estilo.
 LARGURA_COLUNA_COR = 180
+# Coluna "Código" das tabelas de produtos: cabe o título por extenso também em 125% e
+# 150%, como a coluna "Tamanho".
+LARGURA_COLUNA_CODIGO = 70
 
 
 def configurar_listagem_padrao(tabela: QTableWidget) -> None:

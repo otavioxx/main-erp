@@ -279,7 +279,7 @@ def test_dialogo_calcula_total_e_registra_devolucao(banco, app, monkeypatch):
     dialogo.definir_quantidade(1, 2)
 
     assert dialogo.total_label.text() == "Total a devolver: R$ 376,00"
-    item = dialogo.tabela.item(1, 6)
+    item = dialogo.tabela.item(1, 7)
     assert item is not None and item.text() == "R$ 376,00"
     dialogo._confirmar()
 
@@ -674,16 +674,23 @@ def test_tabela_do_dialogo_segue_o_padrao_das_listagens(banco, app, monkeypatch)
         for linha in range(2)
         for coluna in range(tabela.columnCount())
     )
-    textos = [_texto(tabela, 1, coluna) for coluna in range(7)]
-    assert textos == ["Calça", "AZUL", "M", "2", "2", "0", "R$ 0,00"]
+    cabecalhos = [tabela.horizontalHeaderItem(c) for c in range(4)]
+    assert [c.text() for c in cabecalhos if c is not None] == [
+        "Código",
+        "Descrição",
+        "Cor",
+        "Tamanho",
+    ]
+    textos = [_texto(tabela, 1, coluna) for coluna in range(8)]
+    assert textos == ["2", "Calça", "AZUL", "M", "2", "2", "0", "R$ 0,00"]
 
     tabela.setFocus()
     tabela.selectRow(1)
     QTest.keyClick(tabela, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
     assert pedidos == [("Calça AZUL M", 2, 0, 2)]
     assert dialogo.quantidades == [0, 1]
-    assert _texto(tabela, 1, 5) == "1"
-    assert _texto(tabela, 1, 6) == "R$ 188,00"
+    assert _texto(tabela, 1, 6) == "1"
+    assert _texto(tabela, 1, 7) == "R$ 188,00"
     assert dialogo.result() == 0
 
     tabela.cellDoubleClicked.emit(0, 0)

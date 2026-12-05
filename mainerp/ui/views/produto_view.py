@@ -52,7 +52,11 @@ from mainerp.ui.listagem_modelo import (
 )
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
-from mainerp.ui.tabela import LARGURA_COLUNA_COR, configurar_interacao_listagem
+from mainerp.ui.tabela import (
+    LARGURA_COLUNA_CODIGO,
+    LARGURA_COLUNA_COR,
+    configurar_interacao_listagem,
+)
 from mainerp.ui.table_items import (
     NumericTableWidgetItem,
     TextoTableWidgetItem,
@@ -256,8 +260,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         self.tabela_produtos.setColumnCount(11)
         self.tabela_produtos.setHorizontalHeaderLabels(
             [
-                "ID",
-                "Nome",
+                "Código",
+                "Descrição",
                 "Cor",
                 "Tamanho",
                 "Referência",
@@ -278,8 +282,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
         # Configurações específicas por coluna
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # ID
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Nome
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # Código
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Descrição
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)  # Cor
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Tamanho
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Referência
@@ -290,9 +294,9 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         header.setSectionResizeMode(9, QHeaderView.ResizeMode.Fixed)  # Markup %
         header.setSectionResizeMode(10, QHeaderView.ResizeMode.Fixed)  # Fornecedor
 
-        # Larguras para colunas fixas (a coluna Nome será stretch)
+        # Larguras para colunas fixas (a coluna Descrição será stretch)
         larguras_fixas = [
-            50,
+            LARGURA_COLUNA_CODIGO,
             0,
             LARGURA_COLUNA_COR,
             70,

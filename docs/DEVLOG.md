@@ -2,6 +2,14 @@
 
 ## 2026-12-05
 
+### Padrão das listagens de produtos
+
+- Decisão do usuário: toda listagem de produtos tem, no mínimo, as colunas Código, Descrição, Cor e Tamanho, nessa ordem fixa e com os nomes por extenso também nos PDFs.
+- Telas: Produtos, seleção de produto e itens de Venda, Condicional e Pedido trocaram "ID" e "Nome" por "Código" e "Descrição"; a escolha dos itens da devolução ganhou a coluna Código (`produto_id`) e "Produto" virou "Descrição". A primeira coluna das seis tabelas usa `LARGURA_COLUNA_CODIGO` (70 px, novo em `ui/tabela.py`), no lugar de 50 px, para caber o título por extenso.
+- PDFs: comprovantes de venda e de condicional passaram de Tam./Cor para Cor/Tamanho; pedido e relatório de produtos trocaram "Cód.", "Nome" e "Tam." pelos nomes completos; larguras ajustadas. O comprovante de devolução segue o mesmo padrão no PR #59.
+- Fora do escopo, sem alteração: o seletor "Ordenar por" do diálogo do relatório de produtos e o botão de busca "ID (F3)" da tela Produtos, que não são listagens.
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados; `test_outras_listagens.py` e `test_devolucao_registro.py` atualizados (títulos, largura e índices das colunas); PDFs de venda, pedido, condicional e relatório de produtos do banco fictício conferidos visualmente; tela Produtos conferida em imagem (título "Código" com 39 px numa coluna de 70 px).
+
 ### Relatório de vendas com devoluções (problema 9 de `docs/relatorios.md`)
 
 - Decisão do usuário: coluna "Devolvido" com o total já devolvido de cada venda, em qualquer data, e, nos totais, "Devoluções" e "Total líquido", mantendo o total original de cada venda e o "Valor total".

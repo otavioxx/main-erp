@@ -229,22 +229,30 @@ def desenhar_comprovante_venda(
         ),
         modelo.tabela(
             "Itens",
-            ["Cód.", "Descrição", "Tam.", "Cor", "Qtde", "Preço unitário", "Total"],
+            [
+                "Código",
+                "Descrição",
+                "Cor",
+                "Tamanho",
+                "Qtde",
+                "Preço unitário",
+                "Total",
+            ],
             [
                 [
                     str(item.codigo),
                     item.descricao,
-                    item.tamanho,
                     item.cor,
+                    item.tamanho,
                     str(item.quantidade),
                     moeda_centavos(item.preco_centavos),
                     moeda_centavos(item.total_centavos),
                 ]
                 for item in dados.itens
             ],
-            [12, 72, 12, 26, 12, 24, 24],
+            [15, 66, 26, 17, 12, 24, 24],
             direita=(0, 4, 5, 6),
-            centro=(2,),
+            centro=(3,),
             total=(
                 [
                     "",
