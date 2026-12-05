@@ -2,6 +2,16 @@
 
 ## 2026-12-05
 
+### Telas de abertura: splash e janela de atualização com gradiente
+
+- Opção D aprovada entre quatro protótipos: gradiente diagonal `#0A121B` → `#122A44` → `#1F4E79`, símbolo em gradiente azul ao lado do nome "Pluma" (caixa mista, a pedido), barra de 2 px com trilho sólido e parte concluída em gradiente, etapa e percentual abaixo. Aprovados também: exceção à regra "sem gradientes" só para essas duas telas, as duas iguais nos dois temas e a retirada do lema e do rodapé "© OTC Tecnology" da splash, que passa a mostrar só a versão.
+- `theme_tokens.py`: novo `CoresAbertura`/`ABERTURA`. `splash_pluma.py`: `PlumaSplash` deixa de receber `cores` (só `rodape` e `fonte_familia`); `gradiente_fundo` e `_svg_abertura` novos; `pixmap_simbolo` e `pixmap_simbolo_navegacao` (Sobre e barra lateral) sem mudança. `app.py` passa `rodape=f"v{APP_VERSION}"`.
+- `launcher.pyw`: só a janela mudou (constantes `COR_ABERTURA_*` e a classe `Aviso`); download, verificação, instalação e rollback intactos. O gradiente é calculado pixel a pixel em `PhotoImage.put` (`linhas_fundo`, `cor_no_gradiente`), com a mesma geometria do `QLinearGradient`; a barra é a imagem em gradiente coberta pelo trilho na parte não concluída; símbolo em PNG 34 × 36 gerado do SVG com as cores novas. A janela abre em cerca de 0,3 s.
+- O percentual já era real nas duas telas (etapas concluídas na splash; bytes, arquivos e pacotes no launcher); agora a janela do launcher também o mostra.
+- Instalações existentes só recebem a nova janela do launcher ao executar o instalador de novo (o launcher não se atualiza); a splash muda com a atualização normal.
+- Testes: `test_splash.py` confere o gradiente e a barra nos dois temas e nas escalas 1, 1,25 e 1,5; `test_launcher_progresso.py` confere a sincronia `COR_ABERTURA_*` × `ABERTURA`, o gradiente, a interpolação e o percentual e o trilho na janela real; `test_theme_tokens.py` confere contraste ≥ 4,5:1 dos textos na metade escura do gradiente.
+- Capturas da splash e da janela real do launcher conferidas no Windows a 100%.
+
 ### Inconsistências de `docs/identidade_visual.md`
 
 - Direção visual: a Fase 4.3 aparece como origem dos tokens, e a validação, como Fase D do ROADMAP.

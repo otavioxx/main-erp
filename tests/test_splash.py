@@ -28,18 +28,33 @@ def _executar(script, tmp_path, *argumentos, escala="1"):
 
 @pytest.mark.parametrize("tema", ["light", "dark"])
 @pytest.mark.parametrize("escala", ["1", "1.25", "1.5"])
-def test_splash_usa_tema_e_atualiza_progresso(tmp_path, tema, escala):
+def test_splash_igual_nos_temas_e_atualiza_progresso(tmp_path, tema, escala):
     script = """
 import sys
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QApplication, QWidget
 from mainerp.app import show_splash
+from mainerp.ui.splash_pluma import LARGURA_BARRA, LARGURA, TOPO_BARRA
 from mainerp.ui.styles import aplicar_tema
-from mainerp.ui.theme_tokens import CLARO, ESCURO
+from mainerp.ui.theme_tokens import ABERTURA
+
+def perto(cor, esperada, tolerancia=6):
+    alvo = QColor(esperada)
+    return all(
+        abs(a - b) <= tolerancia
+        for a, b in zip(cor.getRgb()[:3], alvo.getRgb()[:3])
+    )
+
+def misturar(c1, c2, t):
+    a, b = QColor(c1), QColor(c2)
+    return QColor(
+        round(a.red() + (b.red() - a.red()) * t),
+        round(a.green() + (b.green() - a.green()) * t),
+        round(a.blue() + (b.blue() - a.blue()) * t),
+    ).name()
 
 app = QApplication([])
 aplicar_tema(app, sys.argv[1])
-cores = CLARO if sys.argv[1] == "light" else ESCURO
 splash = show_splash()
 app.processEvents()
 pixmap = splash.pixmap()
@@ -50,24 +65,27 @@ assert pixmap.height() == round(300 * escala)
 assert splash.width() == 450 and splash.height() == 300
 imagem = pixmap.toImage()
 
-# Fundo plano (sem faixa de cabeçalho) e borda reta na cor do tema
-assert imagem.pixelColor(round(10 * escala), round(10 * escala)) == QColor(cores.surface)
-assert imagem.pixelColor(round(10 * escala), round(100 * escala)) == QColor(cores.surface)
-assert imagem.pixelColor(0, 0) == QColor(cores.border)
-assert imagem.pixelColor(0, round(100 * escala)) == QColor(cores.border)
+# Gradiente igual nos dois temas: escuro embaixo à esquerda, azul em cima à direita
+assert perto(imagem.pixelColor(0, imagem.height() - 1), ABERTURA.fundo_inicio)
+assert perto(imagem.pixelColor(imagem.width() - 1, 0), ABERTURA.fundo_fim)
 for x, y in ((0, 0), (imagem.width() - 1, 0),
              (0, imagem.height() - 1), (imagem.width() - 1, imagem.height() - 1)):
     assert imagem.pixelColor(x, y).alpha() == 255
 
-# Barra sem progresso: só o trilho; com 60%, trilho e preenchimento em cores sólidas
-y_barra = round(216 * escala)
-assert imagem.pixelColor(round(100 * escala), y_barra) == QColor(cores.border)
+# Barra sem progresso: só o trilho; com 60%, preenchimento em gradiente e trilho
+x_barra = (LARGURA - LARGURA_BARRA) / 2
+y_barra = round((TOPO_BARRA + 1) * escala)
+dentro, fora = 100, 300
+assert imagem.pixelColor(round(dentro * escala), y_barra) == QColor(ABERTURA.trilho)
 splash.atualizar("Verificando banco de dados e migrações...", 60)
 app.processEvents()
 assert splash.pixmap().toImage() != imagem
 imagem = splash.pixmap().toImage()
-assert imagem.pixelColor(round(100 * escala), y_barra) == QColor(cores.accent_text)
-assert imagem.pixelColor(round(300 * escala), y_barra) == QColor(cores.border)
+esperada = misturar(
+    ABERTURA.barra_inicio, ABERTURA.barra_fim, (dentro - x_barra) / LARGURA_BARRA
+)
+assert perto(imagem.pixelColor(round(dentro * escala), y_barra), esperada)
+assert imagem.pixelColor(round(fora * escala), y_barra) == QColor(ABERTURA.trilho)
 
 # Sem percentual a barra permanece; ela nunca retrocede
 splash.atualizar("Preparando interface...")
@@ -75,8 +93,8 @@ splash.atualizar("Etapa anterior", 10)
 assert splash.percentual == 60
 app.processEvents()
 imagem_final = splash.pixmap().toImage()
-assert imagem_final.pixelColor(round(100 * escala), y_barra) == QColor(cores.accent_text)
-assert imagem_final.pixelColor(round(300 * escala), y_barra) == QColor(cores.border)
+assert perto(imagem_final.pixelColor(round(dentro * escala), y_barra), esperada)
+assert imagem_final.pixelColor(round(fora * escala), y_barra) == QColor(ABERTURA.trilho)
 
 window = QWidget()
 window.show()

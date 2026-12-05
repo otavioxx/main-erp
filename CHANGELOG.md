@@ -13,6 +13,10 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Alterado
+
+- Nova aparência da tela de abertura e da janela de atualização: fundo azul-escuro em gradiente, o símbolo e o nome Pluma lado a lado, uma barra de progresso fina e o percentual concluído. As duas telas são iguais nos temas claro e escuro. A tela de abertura mostra apenas a etapa em andamento e a versão. Em instalações já existentes, a nova janela de atualização só aparece depois de executar o instalador novamente; a tela de abertura muda com a atualização normal.
+
 ## [0.16.0] - 2026-12-05
 
 ### Adicionado

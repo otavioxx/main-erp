@@ -16,7 +16,8 @@ Princípios:
 
 - **Estrutura plana:** cantos com raio zero e bordas visíveis de 1 px; sem sombras
   nem gradientes decorativos. Um componente pode não ter borda quando sua separação
-  permanecer clara.
+  permanecer clara. Exceção: as telas de abertura (splash e janela de atualização)
+  usam fundo em gradiente (seção 4).
 - **Hierarquia:** azul-marinho na navegação, cinzas neutros nas superfícies e um azul
   de acento para ação primária, foco e links; não usar cor apenas como decoração.
 - **Significado:** sucesso, atenção, perigo e informação representam estados ou ações
@@ -187,6 +188,23 @@ Os tokens de botões sólidos têm a mesma cor nos dois temas:
 
 Essas cores são específicas para botões sólidos e não substituem os tokens semânticos de texto, fundo e borda.
 
+### Telas de abertura
+
+Splash e janela de atualização usam `ABERTURA` (`CoresAbertura`), igual nos dois temas:
+
+| Token | Cor | Aplicação |
+|---|---|---|
+| `fundo_inicio` | `#0A121B` | Gradiente do fundo: canto inferior esquerdo |
+| `fundo_meio` | `#122A44` | Gradiente do fundo: parada a 55% |
+| `fundo_fim` | `#1F4E79` | Gradiente do fundo: canto superior direito |
+| `simbolo_inicio`, `simbolo_meio`, `simbolo_fim` | `#87BDF5`, `#4E93DA`, `#1565A8` | Gradiente do símbolo |
+| `marca` | `#FFFFFF` | Nome "Pluma" |
+| `trilho` | `#22364C` | Parte não concluída da barra |
+| `barra_inicio`, `barra_fim` | `#1565A8`, `#87BDF5` | Gradiente da parte concluída da barra |
+| `texto` | `#9DB2C8` | Etapa atual ou "Atualizando" |
+| `percentual` | `#DCE6F0` | Percentual concluído |
+| `versao` | `#8DA3BA` | Versão no rodapé da splash |
+
 Botões neutros (padrão e `secondary`) usam fundo `info_bg`, borda `info_border` e texto `text_primary`, com `selection_bg` sob o mouse, para não parecerem desabilitados. O botão desabilitado é plano (`surface_disabled`, borda `border`, texto `text_disabled`). Botões de perigo (`danger`) não são sólidos: fundo `danger_bg`, borda `danger_border`, texto e ícone `danger_text`; `button_danger_bg` deixou de ser usado nos botões. Botões só com ícone (navegação e zoom do visualizador de PDF) usam a classe `icone`: as cores do botão neutro, largura igual à altura mínima dos controles e o nome da ação na dica.
 
 ## 3. Regras de utilização
@@ -227,15 +245,26 @@ alguns ícones derivam do Feather, sob licença MIT. Os textos integrais das lic
 acompanham os SVGs em `mainerp/ui/icons/` e são incluídos nas releases e no instalador.
 Mensagens de estado usam texto explícito e os avisos nativos, sem depender de emoji.
 
-A splash de inicialização (`mainerp/ui/splash_pluma.py`) usa o símbolo e a marca
-Pluma, as cores do tema ativo por tokens, superfícies planas, bordas retas e uma barra
-de progresso reta de cor sólida. O símbolo é o SVG da identidade Pluma, embutido no
-módulo. A barra mostra somente progresso real: o percentual corresponde às etapas de
-inicialização já concluídas, sem avanço simulado, e a mensagem é a da etapa em
-execução. Seu tamanho lógico é preservado e a imagem é desenhada na escala da tela
-principal.
+As telas de abertura (splash e janela de atualização) são a exceção à estrutura plana,
+aprovada em 2026-12-05: fundo em gradiente diagonal, do quase preto (canto inferior
+esquerdo) ao azul (canto superior direito); símbolo em gradiente azul ao lado do nome
+"Pluma", centralizados juntos; barra de 2 px com trilho sólido e parte concluída em
+gradiente; abaixo da barra, a etapa à esquerda e o percentual à direita. São iguais nos
+dois temas e usam os tokens de `ABERTURA`. Os textos ficam na metade escura do
+gradiente, onde o contraste é de pelo menos 4,5:1.
 
-A janela de atualização do launcher (`instalador/launcher.pyw`) segue a mesma linguagem: símbolo Pluma, barra de progresso reta e a palavra "Atualizando", sempre no tema claro. O launcher usa só a biblioteca padrão e não importa o aplicativo; por isso as cores dessa janela são constantes copiadas de `CLARO`, mantidas em sincronia manualmente com `theme_tokens.py`.
+A splash de inicialização (`mainerp/ui/splash_pluma.py`, 450 × 300) mostra também a
+versão no rodapé. O símbolo é o SVG da identidade Pluma, embutido no módulo. A barra
+mostra somente progresso real: o percentual corresponde às etapas de inicialização já
+concluídas, sem avanço simulado, e a mensagem é a da etapa em execução. Seu tamanho
+lógico é preservado e a imagem é desenhada na escala da tela principal.
+
+A janela de atualização do launcher (`instalador/launcher.pyw`, 320 × 180) tem o mesmo
+desenho, com "Atualizando" no lugar da etapa. O launcher usa só a biblioteca padrão
+(tkinter) e não importa o aplicativo: o gradiente é calculado pixel a pixel, o símbolo
+é um PNG embutido gerado do mesmo SVG e as cores são constantes `COR_ABERTURA_*`
+copiadas de `ABERTURA`. Um teste (`tests/test_launcher_progresso.py`) confere que elas
+continuam iguais aos tokens.
 
 Em **Configurações > Aparência**, selecione Claro ou Escuro e clique em **Salvar tema**;
 a escolha entra em vigor na próxima abertura. Sem arquivo de configuração, o padrão é

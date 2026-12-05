@@ -14,9 +14,10 @@
 #
 # Parâmetro opcional: --somente-atualizar (aplica atualizações e não abre o sistema).
 #
-# Durante atualizações, uma janela mínima (símbolo Pluma, barra de progresso e a
-# palavra "Atualizando") mostra o andamento real: bytes baixados, arquivos extraídos
-# e pacotes processados pelo pip. Ela usa só tkinter e nunca bloqueia a atualização.
+# Durante atualizações, uma janela mínima (fundo em gradiente, símbolo e nome Pluma,
+# barra fina, "Atualizando" e o percentual) mostra o andamento real: bytes baixados,
+# arquivos extraídos e pacotes processados pelo pip. Ela usa só tkinter e nunca
+# bloqueia a atualização.
 
 import ast
 import base64
@@ -59,17 +60,30 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 TEMPO_MAXIMO_PIP = 1800  # segundos
 
 # Janela de atualização. O launcher usa só a biblioteca padrão e não importa o
-# aplicativo, então as cores do tema claro (padrão de instalações novas) ficam aqui,
-# copiadas de CLARO em mainerp/ui/theme_tokens.py: surface, border, accent_text e
-# text_secondary. Se esses tokens mudarem, atualize estas constantes.
+# aplicativo, então as cores ficam aqui, copiadas de ABERTURA em
+# mainerp/ui/theme_tokens.py (as mesmas da splash, iguais nos dois temas).
+# tests/test_launcher_progresso.py confere que continuam iguais.
 JANELA_LARGURA = 320
 JANELA_ALTURA = 180
-COR_SUPERFICIE = "#FFFFFF"
-COR_BORDA = "#C3CCD7"
-COR_PREENCHIMENTO = "#1565A8"
-COR_TEXTO = "#4B5A6A"
+COR_ABERTURA_FUNDO_INICIO = "#0A121B"
+COR_ABERTURA_FUNDO_MEIO = "#122A44"
+COR_ABERTURA_FUNDO_FIM = "#1F4E79"
+COR_ABERTURA_MARCA = "#FFFFFF"
+COR_ABERTURA_TRILHO = "#22364C"
+COR_ABERTURA_BARRA_INICIO = "#1565A8"
+COR_ABERTURA_BARRA_FIM = "#87BDF5"
+COR_ABERTURA_TEXTO = "#9DB2C8"
+COR_ABERTURA_PERCENTUAL = "#DCE6F0"
+PARADA_MEIO_FUNDO = 0.55
+SIMBOLO_LARGURA = 34  # largura do PNG embutido (SIMBOLO_PNG_B64)
+SIMBOLO_ALTURA = 36
+SIMBOLO_TOPO = 50
+MARCA_PX = 24
 BARRA_LARGURA = 200
-BARRA_ALTURA = 4
+BARRA_ALTURA = 2
+BARRA_TOPO = 116
+FONTE = "Segoe UI"
+FONTE_DESTAQUE = "Segoe UI Semibold"
 
 # Progresso (0 a 100) por etapa concluída da atualização. Download, extração e a
 # coleta de pacotes do pip avançam conforme o trabalho realmente feito; os valores
@@ -87,41 +101,32 @@ MENSAGEM_FALHA_DEPENDENCIAS = (
     "(verifique a conexão com a internet). Detalhes em logs\\launcher.log."
 )
 
-# Símbolo da Pluma (PNG com transparência, 47 x 49 px) para a janela de atualização.
+# Símbolo da Pluma (PNG com transparência, 34 x 36 px) para a janela de atualização,
+# gerado do SVG de mainerp/ui/splash_pluma.py com as cores de ABERTURA.
 SIMBOLO_PNG_B64 = (
-    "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"
+    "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"
 )
 
 
@@ -158,8 +163,53 @@ def mensagem(titulo, texto, erro=True):
         pass
 
 
+def _rgb(cor):
+    return tuple(int(cor[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def cor_no_gradiente(paradas, t):
+    """Cor "#rrggbb" na posição t (0 a 1) de paradas [(posição, "#rrggbb"), ...]."""
+    t = min(1.0, max(0.0, t))
+    for (p0, c0), (p1, c1) in zip(paradas, paradas[1:], strict=False):
+        if t <= p1:
+            f = (t - p0) / (p1 - p0) if p1 > p0 else 0.0
+            a, b = _rgb(c0), _rgb(c1)
+            return "#%02x%02x%02x" % tuple(round(x + (y - x) * f) for x, y in zip(a, b, strict=True))
+    return paradas[-1][1]
+
+
+def linhas_fundo(largura, altura):
+    """Linhas do fundo em gradiente, do canto inferior esquerdo ao superior direito.
+
+    Mesma geometria do QLinearGradient da splash. O resultado vai para
+    PhotoImage.put, que recebe uma linha "{#rrggbb ...}" por linha da imagem.
+    """
+    paradas = [
+        (0.0, COR_ABERTURA_FUNDO_INICIO),
+        (PARADA_MEIO_FUNDO, COR_ABERTURA_FUNDO_MEIO),
+        (1.0, COR_ABERTURA_FUNDO_FIM),
+    ]
+    norma = largura * largura + altura * altura
+    linhas = []
+    for y in range(altura):
+        base = (altura - y - 0.5) * altura
+        cores = [cor_no_gradiente(paradas, ((x + 0.5) * largura + base) / norma)
+                 for x in range(largura)]
+        linhas.append("{" + " ".join(cores) + "}")
+    return linhas
+
+
+def linhas_barra(largura, altura):
+    """Preenchimento da barra: gradiente horizontal do azul escuro ao claro."""
+    paradas = [(0.0, COR_ABERTURA_BARRA_INICIO), (1.0, COR_ABERTURA_BARRA_FIM)]
+    linha = "{" + " ".join(
+        cor_no_gradiente(paradas, (x + 0.5) / largura) for x in range(largura)
+    ) + "}"
+    return [linha] * altura
+
+
 class Aviso:
-    """Janela de atualização: símbolo, barra de progresso reta e "Atualizando".
+    """Janela de atualização: gradiente, símbolo, nome, barra fina e percentual.
 
     Só aparece quando há algo demorado a fazer. Qualquer falha ao desenhá-la
     desativa a janela, sem interromper a atualização.
@@ -170,41 +220,77 @@ class Aviso:
         self.canvas = None
         self.falhou = False
         self.percentual = 0.0
-        self._preenchimento = None
-        self._simbolo = None
+        self._imagens = []
+        self._trilho = None
+        self._texto_percentual = None
+        self._barra_x = 0
 
     def _criar(self):
         import tkinter as tk
+        import tkinter.font as tkfont
 
         root = tk.Tk()
         root.title("PLUMA")
-        root.overrideredirect(True)  # sem barra de título; borda fina própria
+        root.overrideredirect(True)  # sem barra de título
         root.attributes("-topmost", True)
-        root.configure(bg=COR_BORDA)
+        root.configure(bg=COR_ABERTURA_FUNDO_INICIO)
         x = (root.winfo_screenwidth() - JANELA_LARGURA) // 2
         y = (root.winfo_screenheight() - JANELA_ALTURA) // 2
         root.geometry(f"{JANELA_LARGURA}x{JANELA_ALTURA}+{x}+{y}")
 
-        interno = tk.Frame(root, bg=COR_SUPERFICIE)
-        interno.place(x=1, y=1, width=JANELA_LARGURA - 2, height=JANELA_ALTURA - 2)
+        canvas = tk.Canvas(
+            root, width=JANELA_LARGURA, height=JANELA_ALTURA,
+            bg=COR_ABERTURA_FUNDO_INICIO, highlightthickness=0, bd=0,
+        )
+        canvas.place(x=0, y=0)
 
-        self._simbolo = tk.PhotoImage(data=SIMBOLO_PNG_B64)
-        tk.Label(interno, image=self._simbolo, bg=COR_SUPERFICIE, bd=0).place(
-            relx=0.5, y=34, anchor="n"
+        fundo = tk.PhotoImage(width=JANELA_LARGURA, height=JANELA_ALTURA)
+        fundo.put(" ".join(linhas_fundo(JANELA_LARGURA, JANELA_ALTURA)))
+        canvas.create_image(0, 0, anchor="nw", image=fundo)
+
+        # Símbolo e nome lado a lado, centralizados juntos.
+        simbolo = tk.PhotoImage(data=SIMBOLO_PNG_B64)
+        fonte_marca = tkfont.Font(family=FONTE_DESTAQUE, size=-MARCA_PX)
+        largura_nome = fonte_marca.measure("Pluma")
+        intervalo = SIMBOLO_LARGURA // 4
+        inicio = (JANELA_LARGURA - (SIMBOLO_LARGURA + intervalo + largura_nome)) // 2
+        canvas.create_image(inicio, SIMBOLO_TOPO, anchor="nw", image=simbolo)
+        canvas.create_text(
+            inicio + SIMBOLO_LARGURA + intervalo, SIMBOLO_TOPO + SIMBOLO_ALTURA / 2,
+            anchor="w", text="Pluma", font=fonte_marca, fill=COR_ABERTURA_MARCA,
         )
-        self.canvas = tk.Canvas(
-            interno, width=BARRA_LARGURA, height=BARRA_ALTURA,
-            bg=COR_BORDA, highlightthickness=0, bd=0,
+
+        # Barra: o gradiente fica embaixo e o trilho cobre a parte não concluída.
+        self._barra_x = (JANELA_LARGURA - BARRA_LARGURA) // 2
+        barra = tk.PhotoImage(width=BARRA_LARGURA, height=BARRA_ALTURA)
+        barra.put(" ".join(linhas_barra(BARRA_LARGURA, BARRA_ALTURA)))
+        canvas.create_image(self._barra_x, BARRA_TOPO, anchor="nw", image=barra)
+        self._trilho = canvas.create_rectangle(
+            self._barra_x, BARRA_TOPO, self._barra_x + BARRA_LARGURA,
+            BARRA_TOPO + BARRA_ALTURA, fill=COR_ABERTURA_TRILHO, outline="",
         )
-        self.canvas.place(relx=0.5, y=110, anchor="n")
-        self._preenchimento = self.canvas.create_rectangle(
-            0, 0, 0, BARRA_ALTURA, fill=COR_PREENCHIMENTO, outline=""
+
+        y_texto = BARRA_TOPO + 19
+        canvas.create_text(
+            self._barra_x, y_texto, anchor="w", text="Atualizando",
+            font=(FONTE, -10), fill=COR_ABERTURA_TEXTO,
         )
-        tk.Label(
-            interno, text="Atualizando", font=("Segoe UI", 10),
-            fg=COR_TEXTO, bg=COR_SUPERFICIE, bd=0,
-        ).place(relx=0.5, y=124, anchor="n")
+        self._texto_percentual = canvas.create_text(
+            self._barra_x + BARRA_LARGURA, y_texto, anchor="e", text="0%",
+            font=(FONTE_DESTAQUE, -10), fill=COR_ABERTURA_PERCENTUAL,
+        )
+        self._imagens = [fundo, simbolo, barra]  # referências evitam a coleta das imagens
+        self.canvas = canvas
         self.root = root
+        self._desenhar_progresso()
+
+    def _desenhar_progresso(self):
+        preenchido = round(BARRA_LARGURA * self.percentual / 100)
+        self.canvas.coords(
+            self._trilho, self._barra_x + preenchido, BARRA_TOPO,
+            self._barra_x + BARRA_LARGURA, BARRA_TOPO + BARRA_ALTURA,
+        )
+        self.canvas.itemconfigure(self._texto_percentual, text=f"{round(self.percentual)}%")
 
     def _desativar(self):
         self.falhou = True
@@ -228,8 +314,7 @@ class Aviso:
             return
         try:
             self.percentual = max(self.percentual, min(100.0, float(percentual)))
-            largura = round(BARRA_LARGURA * self.percentual / 100)
-            self.canvas.coords(self._preenchimento, 0, 0, largura, BARRA_ALTURA)
+            self._desenhar_progresso()
             self.root.update()
         except Exception:
             self._desativar()

@@ -23,7 +23,7 @@ from mainerp.ui.dialogs.sobre_atualizacoes_dialog import (
     mostrar_novidades_apos_atualizacao,
 )
 from mainerp.ui.splash_pluma import PlumaSplash
-from mainerp.ui.styles import aplicar_tema, cores_ativas
+from mainerp.ui.styles import aplicar_tema
 from mainerp.ui.views.main_window import MainWindow
 
 logger = logging.getLogger(__name__)
@@ -145,12 +145,9 @@ def carregar_icone_aplicacao() -> QIcon:
 
 
 def show_splash():
-    """Mostra a splash Pluma com barra de progresso, com as cores do tema ativo."""
+    """Mostra a splash Pluma com barra de progresso (igual nos dois temas)."""
     config = obter_config()
-    splash = PlumaSplash(
-        cores=cores_ativas(),
-        rodape=f"© OTC Tecnology - {config.APP_NAME} v{config.APP_VERSION}",
-    )
+    splash = PlumaSplash(rodape=f"v{config.APP_VERSION}")
 
     # Aplica ícone no splash se disponível
     icon = carregar_icone_aplicacao()
