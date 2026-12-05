@@ -172,10 +172,9 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 **Objetivo:** consolidar a distribuição e a atualização do sistema depois da estabilização técnica, dos relatórios e do licenciamento.
 
-- [ ] Validar em Windows limpo ou VM: destino padrão, atalhos e avisos.
+- [x] Validar em Windows limpo ou VM: destino padrão, atalhos e avisos.
 - [x] Permitir releases somente de tags sobre commits de `main` e revisar a proteção da branch e o escopo do secret de assinatura.
 - [x] Fixar as GitHub Actions em SHAs imutáveis.
-- [ ] Redesenhar a janela de espera do launcher (hoje em Tkinter), com testes antes de mexer.
 - [ ] Planejar a atualização do launcher fixo e a rotação da chave de assinatura.
 - [ ] Documentar como conferir o instalador `.pyz` antes da primeira execução (SHA-256 de `instalador.sha256` e origem no GitHub). A verificação automática da assinatura só existe depois de instalado, pelo launcher.
 - [x] Conferência automática do conteúdo do ZIP e do instalador antes de publicar.
