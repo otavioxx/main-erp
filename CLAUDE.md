@@ -278,7 +278,7 @@ Regras:
 - Preserve os mecanismos de validação existentes.
 - Não substitua chaves públicas incorporadas ao aplicativo sem avaliar a compatibilidade com instalações existentes.
 
-A chave privada de assinatura das releases é utilizada pelo GitHub Actions por meio do segredo `MAINERP_ED25519_PRIVATE_KEY`. Sua cópia local deve permanecer protegida e fora do repositório.
+A chave privada de assinatura das releases é utilizada pelo GitHub Actions por meio do segredo `MAINERP_ED25519_PRIVATE_KEY`, guardado somente no environment `release` (liberado apenas para tags `v*`), nunca no nível do repositório. Sua cópia local deve permanecer protegida e fora do repositório.
 
 ### Licenciamento
 
@@ -304,6 +304,7 @@ O licenciamento deve ser independente do mecanismo de atualização.
 - Não sobrescreva commits ou arquivos remotos sem autorização.
 - Utilize Conventional Commits quando solicitado a preparar mensagens de commit.
 - Não altere arquivos de configuração do Git sem necessidade.
+- A `main` é protegida: toda alteração entra por pull request, a partir de uma branch com prefixo do tipo (`feat/`, `fix/`, `docs/`, `ci/`, `release/` etc.), usando o modelo `.github/pull_request_template.md`, depois dos checks Ruff, pytest e Interface Windows, e é integrada por merge commit. O fluxo está em `docs/desenvolvimento.md`.
 
 ### Versionamento
 
@@ -375,16 +376,19 @@ As releases oficiais são geradas pelo GitHub Actions após o envio de uma tag a
 
 O workflow deve:
 
-1. Validar a tag e a versão do aplicativo.
+1. Validar a tag (commit integrado à `main`), a versão do aplicativo e a release `latest`.
 2. Executar Ruff.
 3. Executar Pytest.
 4. Gerar o pacote ZIP.
 5. Gerar o instalador `.pyz`.
 6. Gerar manifestos e hashes.
-7. Assinar os pacotes com Ed25519.
-8. Publicar a GitHub Release com os artefatos correspondentes.
+7. Conferir o conteúdo dos pacotes (`publicacao/conferir_pacote.py`).
+8. Assinar os pacotes com Ed25519.
+9. Publicar a GitHub Release com os artefatos correspondentes.
 
 Não monte manualmente pacotes de release com arquivos provenientes de commits diferentes.
+
+O ruleset "Tags de release" impede apagar ou mover tags `v*`, e o workflow "Conferir release" confere diariamente a release `latest`. O procedimento completo, incluindo a conferência e o teste de atualização depois de publicar, está em `docs/publicar_release.md`.
 
 ### Política para falhas de publicação
 
@@ -394,7 +398,7 @@ Diferencie o envio de uma tag ao GitHub da publicação efetiva da GitHub Releas
 
 - Identifique e corrija o problema.
 - Atualize o commit de origem.
-- Se necessário, remova a tag incorreta local e remotamente.
+- Se necessário, remova a tag incorreta local e remotamente (exige desativar temporariamente o ruleset "Tags de release" e reativá-lo logo em seguida).
 - Recrie a mesma tag apontando para o commit corrigido.
 - Execute novamente o workflow.
 

@@ -45,9 +45,9 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 ### Distribuição e compatibilidade
 
-- [ ] Recusar publicação de versão igual ou inferior à última release antes de marcar como `latest`.
+- [x] Recusar publicação de versão igual ou inferior à última release antes de marcar como `latest`.
   - [x] Validar a versão no workflow atual antes do empacotamento e novamente antes da publicação.
-  - [ ] Definir proteção para tags que apontem para workflows anteriores e para publicações externas.
+  - [x] Definir proteção para tags que apontem para workflows anteriores e para publicações externas.
 - [x] Restringir `--destino` alternativo a instalações sem atalhos com `MAINERP_DATA` explícito.
 - [x] Definir procedimento seguro para a trava legada `.update.lock`, sem apagar trava em uso.
 - [x] Adotar centavos como fonte única e remover as colunas `REAL` pela migração 4, validada em cópia do banco.
@@ -173,7 +173,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 **Objetivo:** consolidar a distribuição e a atualização do sistema depois da estabilização técnica, dos relatórios e do licenciamento.
 
 - [ ] Validar em Windows limpo ou VM: destino padrão, atalhos e avisos.
-- [ ] Permitir releases somente de tags sobre commits de `main` e revisar a proteção da branch e o escopo do secret de assinatura.
+- [x] Permitir releases somente de tags sobre commits de `main` e revisar a proteção da branch e o escopo do secret de assinatura.
 - [x] Fixar as GitHub Actions em SHAs imutáveis.
 - [ ] Redesenhar a janela de espera do launcher (hoje em Tkinter), com testes antes de mexer.
 - [ ] Planejar a atualização do launcher fixo e a rotação da chave de assinatura.
