@@ -137,8 +137,9 @@ class _CondicionalViewActions(ComponentMixin):
                     if produto:
                         dialog.adicionar_produto(produto, item["quantidade"])
 
+                # A venda marca a condicional como convertida na mesma
+                # transação em que é gravada.
                 if dialog.exec():
-                    condicional.marcar_como_convertida()
                     self._carregar_condicionais()
                     self._mostrar_sucesso(
                         "Condicional convertida em venda com sucesso!"

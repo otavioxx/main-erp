@@ -375,6 +375,18 @@ class Condicional:
         if self.status != self.STATUS_ATIVA:
             raise ValueError("Apenas condicionais ativas podem ser encerradas.")
 
+        Condicional.encerrar_por_id(self.id, novo_status)
+        self.status = novo_status
+
+    @staticmethod
+    def encerrar_por_id(condicional_id: int, novo_status: str) -> None:
+        """Encerra a condicional se ainda estiver ativa.
+
+        Dentro de outra transação (por exemplo, ao registrar a venda que a
+        converte), faz parte dela e é revertido junto se algo falhar.
+        """
+        if novo_status not in Condicional.STATUS_ENCERRADOS:
+            raise ValueError("Status final da condicional inválido.")
         with obter_database().transacao() as cursor:
             cursor.execute(
                 """
@@ -382,12 +394,10 @@ class Condicional:
                 SET status = ?
                 WHERE id = ? AND status = 'ativa'
                 """,
-                (novo_status, self.id),
+                (novo_status, condicional_id),
             )
             if cursor.rowcount != 1:
                 raise ValueError("Apenas condicionais ativas podem ser encerradas.")
-
-        self.status = novo_status
 
     def marcar_como_devolvida(self):
         self._marcar_como_encerrada("devolvida")

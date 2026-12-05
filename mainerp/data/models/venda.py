@@ -3,13 +3,17 @@ Modelo de Venda - Versão Refatorada
 Simplificado e integrado com VendaUtils refatorado
 """
 
-from datetime import datetime
+from collections.abc import Mapping, Sequence
+from datetime import date, datetime
 from typing import Any, Optional
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import obter_database
 from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.base_model import BaseModel
+from mainerp.data.models.condicional import Condicional
+from mainerp.data.models.duplicata import Duplicata
+from mainerp.data.models.produto import Produto
 from mainerp.data.models.vale_troca import FORMA_VALE, ValeTroca
 from mainerp.data.money import de_centavos, para_centavos
 
@@ -476,60 +480,51 @@ class Venda(BaseModel):
 
         return VendaUtils.obter_resumo_vendas_por_periodo(data_inicio, data_fim)
 
-    @classmethod
-    def criar_venda_completa(
-        cls,
-        cliente_id: int,
-        produtos: list[dict[str, Any]],
-        forma_pagamento: str,
-        parcelas: int = 1,
-        desconto: float = 0.0,
-        observacao: str = "",
-    ) -> "Venda":
-        """Cria venda completa com validações e salvamento de itens"""
+    def registrar(
+        self,
+        itens: Sequence[Mapping[str, Any]],
+        *,
+        data_primeiro_vencimento: date | None = None,
+        condicional_origem_id: int | None = None,
+    ) -> int:
+        """Grava a venda nova inteira numa única transação.
+
+        Venda (com o uso do vale-troca), itens, baixa de estoque, parcelas do
+        crediário e a conversão da condicional de origem são gravados juntos:
+        se qualquer etapa falhar, nada fica gravado.
+        """
+        from mainerp.domain.utils.venda_utils import VendaUtils
+
+        if self.id:
+            raise ValueError("A venda já foi registrada.")
+        crediario = self.forma_pagamento == FormaPagamento.CREDIARIO
+        if crediario and data_primeiro_vencimento is None:
+            raise ValueError("Informe o primeiro vencimento do crediário.")
+
         try:
-            # Importar aqui para evitar import circular
-            from mainerp.domain.utils.venda_utils import VendaUtils
-
-            # Validar dados
-            valido, erro = VendaUtils.validar_finalizacao(
-                {"id": cliente_id} if cliente_id else None, produtos, desconto
-            )
-            if not valido:
-                raise ValueError(erro)
-
-            # Calcular totais
-            _subtotal, total = VendaUtils.calcular_totais_venda(produtos, desconto)
-
-            # Determinar status
-            status = VendaStatus.CONCLUIDA
-            if forma_pagamento == FormaPagamento.CREDIARIO:
-                status = VendaStatus.PARCELADA
-
-            # Criar venda
-            venda = cls(
-                cliente_id=cliente_id,
-                total=total,
-                forma_pagamento=forma_pagamento,
-                status=status,
-                parcelas=parcelas,
-                desconto=desconto,
-                observacao=observacao,
-            )
-
-            # Salvar venda
-            venda_id = venda.salvar()
-
-            # Salvar itens
-            VendaUtils.salvar_itens_venda(venda_id, produtos)
-
-            # Atualizar estoque
-            VendaUtils.atualizar_estoque_produtos(produtos)
-
-            return venda
-
-        except Exception as e:
-            raise ErroERP(f"Erro ao criar venda: {e!s}") from e
+            with obter_database().transacao():
+                venda_id = self.salvar()
+                VendaUtils.salvar_itens_venda(venda_id, itens)
+                for item in itens:
+                    produto = Produto.buscar_por_id(item["id"])
+                    if produto is None:
+                        raise ValueError(f"Produto ID {item['id']} não encontrado.")
+                    produto.estoque -= item["quantidade"]
+                    produto.salvar()
+                if crediario and data_primeiro_vencimento is not None:
+                    Duplicata.criar_parcelas(
+                        venda_id,
+                        self.cliente_id,
+                        self.valor_financiado,
+                        self.parcelas,
+                        data_primeiro_vencimento,
+                    )
+                if condicional_origem_id:
+                    Condicional.encerrar_por_id(condicional_origem_id, "convertida")
+        except Exception:
+            self.id = None
+            raise
+        return venda_id
 
     # ========== MÉTODOS AUXILIARES ==========
 

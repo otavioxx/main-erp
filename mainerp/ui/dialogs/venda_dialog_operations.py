@@ -438,7 +438,6 @@ class _VendaDialogOperations(ComponentMixin):
             valor_financiado = dados_pagamento["valor_financiado"]
             valor_vale = dados_pagamento.get("valor_vale", 0.0)
 
-            from mainerp.data.models.duplicata import Duplicata
             from mainerp.data.models.venda import Venda
 
             observacao = self.observacao
@@ -455,26 +454,15 @@ class _VendaDialogOperations(ComponentMixin):
                 valor_financiado=valor_financiado,
                 valor_vale=valor_vale,
             )
-            venda_id = venda.salvar()
+            # Venda, itens, estoque, parcelas e conversão da condicional de
+            # origem são gravados juntos: se algo falhar, nada fica gravado.
+            venda.registrar(
+                self.produtos_selecionados,
+                data_primeiro_vencimento=data_primeiro_vencimento,
+                condicional_origem_id=self.condicional_origem_id,
+            )
 
-            VendaUtils.salvar_itens_venda(venda_id, self.produtos_selecionados)
-
-            # Atualizar estoque
-            for produto in self.produtos_selecionados:
-                produto_obj = Produto.buscar_por_id(produto["id"])
-                if produto_obj:
-                    produto_obj.estoque -= produto["quantidade"]
-                    produto_obj.salvar()
-
-            # Criar parcelas se crediário - usar valor financiado
             if forma_pagamento == "Crediario":
-                Duplicata.criar_parcelas(
-                    venda_id,
-                    self.cliente_selecionado.id,
-                    valor_financiado,
-                    parcelas,
-                    data_primeiro_vencimento,
-                )
                 self.venda_crediario_realizada.emit(self.cliente_selecionado.id)
 
             QMessageBox.information(self, "Sucesso", "Venda realizada com sucesso!")

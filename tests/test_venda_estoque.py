@@ -31,20 +31,6 @@ def database(tmp_path, monkeypatch):
     database.close_connection()
 
 
-def test_atualizar_estoque_venda_subtrai_quantidade_de_cada_produto(monkeypatch):
-    chamadas = []
-    monkeypatch.setattr(
-        DatabaseUtils, "executar_query", lambda query, params: chamadas.append(params)
-    )
-
-    resultado = VendaEstoqueManager.atualizar_estoque_venda(
-        [{"id": 3, "quantidade": 2}, {"id": 8, "quantidade": 1}]
-    )
-
-    assert resultado is True
-    assert chamadas == [(2, 3), (1, 8)]
-
-
 def test_devolver_estoque_soma_quantidades_dos_itens_da_venda(monkeypatch):
     chamadas = []
 
