@@ -4,7 +4,6 @@ Utilitários para manipulação do banco de dados e backups
 
 import logging
 import os
-import shutil
 import sqlite3
 import tempfile
 import zipfile
@@ -18,21 +17,6 @@ logger = logging.getLogger(__name__)
 
 class DatabaseManager:
     """Gerencia operações do banco de dados"""
-
-    @staticmethod
-    def backup_database(source_db, destination_folder):
-        """Cria backup do banco de dados"""
-        if not os.path.exists(source_db):
-            raise FileNotFoundError(f"Arquivo não encontrado: {source_db}")
-
-        # Criar nome do arquivo
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        backup_file = os.path.join(destination_folder, f"backup_manual_{timestamp}.db")
-
-        # Copiar arquivo
-        shutil.copy2(source_db, backup_file)
-
-        return backup_file
 
     @staticmethod
     def _tabelas_do_esquema(caminho, versao_backup):
