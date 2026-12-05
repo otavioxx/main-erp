@@ -41,6 +41,8 @@ def banco_vendas(tmp_path, monkeypatch):
         "mainerp.data.database_utils",
         "mainerp.data.models.base_model",
         "mainerp.data.models.duplicata",
+        "mainerp.data.models.venda",
+        "mainerp.data.models.condicional",
     ):
         monkeypatch.setattr(f"{modulo}.obter_database", lambda: banco)
     with banco.transacao() as cursor:
@@ -261,6 +263,8 @@ def test_venda_crediario_com_entrada_persiste_parcelas_sem_recebimento(
         "mainerp.data.database_utils",
         "mainerp.data.models.base_model",
         "mainerp.data.models.duplicata",
+        "mainerp.data.models.venda",
+        "mainerp.data.models.condicional",
     ):
         monkeypatch.setattr(f"{modulo}.obter_database", lambda: banco)
 

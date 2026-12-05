@@ -3,6 +3,7 @@ Utilitários de Venda - Versão Refatorada
 Centraliza toda a lógica de negócio relacionada a vendas
 """
 
+from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -299,7 +300,9 @@ class VendaRepository:
         return DatabaseUtils.executar_query(query, tuple(params))
 
     @staticmethod
-    def salvar_itens_venda(venda_id: int, produtos: list[dict[str, Any]]) -> bool:
+    def salvar_itens_venda(
+        venda_id: int, produtos: Sequence[Mapping[str, Any]]
+    ) -> bool:
         """Salva itens da venda no banco"""
         try:
             for produto in produtos:
@@ -422,19 +425,6 @@ class VendaEstoqueManager:
     """Gerenciador de estoque para operações de venda"""
 
     @staticmethod
-    def atualizar_estoque_venda(produtos: list[dict[str, Any]]) -> bool:
-        """Atualiza estoque após venda (diminui)"""
-        try:
-            for produto in produtos:
-                query = "UPDATE produtos SET estoque = estoque - ? WHERE id = ?"
-                DatabaseUtils.executar_query(
-                    query, (produto["quantidade"], produto["id"])
-                )
-            return True
-        except Exception as e:
-            raise ErroERP(f"Erro ao atualizar estoque: {e!s}") from e
-
-    @staticmethod
     def devolver_estoque_venda(venda_id: int) -> bool:
         """Devolve estoque de venda cancelada (aumenta)"""
         try:
@@ -513,7 +503,9 @@ class VendaUtils:
         )
 
     @classmethod
-    def salvar_itens_venda(cls, venda_id: int, produtos: list[dict[str, Any]]) -> bool:
+    def salvar_itens_venda(
+        cls, venda_id: int, produtos: Sequence[Mapping[str, Any]]
+    ) -> bool:
         """Salva itens da venda - método principal para compatibilidade"""
         return cls.repository.salvar_itens_venda(venda_id, produtos)
 
@@ -604,11 +596,6 @@ class VendaUtils:
     def verificar_parcelas_pagas(cls, venda_id: int) -> bool:
         """Verifica se tem parcelas pagas"""
         return cls.repository.verificar_parcelas_pagas(venda_id)
-
-    @classmethod
-    def atualizar_estoque_produtos(cls, produtos: list[dict[str, Any]]) -> bool:
-        """Atualiza estoque dos produtos"""
-        return cls.estoque_manager.atualizar_estoque_venda(produtos)
 
     @classmethod
     def verificar_estoque_disponivel(

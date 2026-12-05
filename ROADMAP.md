@@ -101,9 +101,9 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 ### Persistência e tratamento de falhas
 
 - [x] Criar migração SQLite aditiva para registrar devoluções e movimentações de vale-troca vinculadas às vendas e clientes.
-- [ ] Tornar atômicas as operações de venda, devolução, estoque, parcelas e vale-troca, além do recebimento de pedidos e conversão de condicionais; qualquer falha deve reverter todas as etapas.
+- [x] Tornar atômicas as operações de venda, devolução, estoque, parcelas e vale-troca, além do recebimento de pedidos e conversão de condicionais; qualquer falha deve reverter todas as etapas.
 - [x] Remover ou alinhar o método legado de criação de tabelas de condicionais ao esquema versionado.
-- [ ] Validar identificadores dinâmicos (tabelas, campos e ordenação) nos utilitários SQL; valores já devem continuar parametrizados.
+- [x] Validar identificadores dinâmicos (tabelas, campos e ordenação) nos utilitários SQL; valores já devem continuar parametrizados.
 - [x] Substituir ou remover o helper legado de backup que copia o arquivo SQLite diretamente, sem snapshot consistente.
 - [x] Avisar quando não for possível remover um backup manual que falhou na verificação.
 - [x] Proteger a atualização do texto “Registros exibidos” em `listagem_modelo.py` quando a tabela já tiver sido destruída durante o encerramento após uma falha.
@@ -172,10 +172,9 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 **Objetivo:** consolidar a distribuição e a atualização do sistema depois da estabilização técnica, dos relatórios e do licenciamento.
 
-- [ ] Validar em Windows limpo ou VM: destino padrão, atalhos e avisos.
+- [x] Validar em Windows limpo ou VM: destino padrão, atalhos e avisos.
 - [x] Permitir releases somente de tags sobre commits de `main` e revisar a proteção da branch e o escopo do secret de assinatura.
 - [x] Fixar as GitHub Actions em SHAs imutáveis.
-- [ ] Redesenhar a janela de espera do launcher (hoje em Tkinter), com testes antes de mexer.
 - [ ] Planejar a atualização do launcher fixo e a rotação da chave de assinatura.
 - [ ] Documentar como conferir o instalador `.pyz` antes da primeira execução (SHA-256 de `instalador.sha256` e origem no GitHub). A verificação automática da assinatura só existe depois de instalado, pelo launcher.
 - [x] Conferência automática do conteúdo do ZIP e do instalador antes de publicar.

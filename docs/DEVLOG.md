@@ -2,6 +2,21 @@
 
 ## 2026-12-05
 
+### Identificadores dinâmicos no SQL
+
+- Levantamento de todo SQL montado com nome de tabela, campo ou ordenação em texto: os valores já eram parametrizados em todo o código. Os nomes vêm de constantes do código (modelos, colunas da empresa, migrações, filtros fixos da devolução); os nomes de tabela lidos de um arquivo de backup já iam entre aspas, com as aspas internas escapadas (`db_utils.py`, `restore_backup_dialog.py`).
+- O único ponto que aceitava qualquer texto como tabela, campo e `ORDER BY` eram cinco funções genéricas de `DatabaseUtils` (`buscar_por_tabela`, `buscar_todos`, `buscar_com_filtros`, `buscar_paginado`, `excluir_por_id`), sem uso no aplicativo e nos testes. Por decisão do usuário, foram removidas em vez de ganhar validação; `registrar_excecao` deixou de ser importado no módulo.
+- Sem mudança de comportamento; suíte 1237 aprovados, 3 ignorados.
+
+### Atomicidade da venda e da conversão de condicional
+
+- Análise dos fluxos (item da Fase B): `Database.transacao()` já aninha com SAVEPOINT e todos os modelos usam a mesma conexão por thread, então devolução, cancelamento e exclusão de venda, venda com vale, pedidos (criar, editar, receber), recebimento de parcelas e salvar condicional já eram atômicos. Não eram: a finalização da venda, que a tela gravava em etapas separadas (venda, cada item, cada produto via `Produto.salvar`, parcelas), e a conversão de condicional, marcada como convertida pela tela de condicionais depois da venda, em outra transação.
+- Novo `Venda.registrar(itens, *, data_primeiro_vencimento, condicional_origem_id)`: abre uma transação e grava a venda (com o vale), os itens, a baixa de estoque (por `Produto.salvar`, mantendo a regra de estoque negativo), as parcelas do crediário e a conversão da condicional; qualquer falha reverte tudo e devolve `id = None` ao objeto. Produto inexistente passa a recusar a venda (antes era ignorado na baixa).
+- `Condicional.encerrar_por_id` (novo, usado por `_marcar_como_encerrada`) encerra a condicional dentro da transação da venda. A tela de venda chama só `registrar`; a tela de condicionais deixou de chamar `marcar_como_convertida`.
+- Removidos, com autorização do usuário, `Venda.criar_venda_completa` (sem uso no aplicativo, mesmo padrão não atômico) e, por ficarem sem uso, `VendaUtils.atualizar_estoque_produtos` e `VendaEstoqueManager.atualizar_estoque_venda`, com seus testes. `salvar_itens_venda` passa a anotar `Sequence[Mapping[str, Any]]` (só lê os itens).
+- Testes: `test_venda_atomica.py` (9) registra tudo junto e força falha nos itens, no estoque, nas parcelas e na condicional, conferindo que vendas, itens, estoque, parcelas, vale e condicional ficam como antes; também pela tela. `test_pagamento_dialog.py` passa a apontar os módulos `venda` e `condicional` para o banco do teste. Suíte: 1237 aprovados, 3 ignorados.
+- Cópia do banco real: a conversão da condicional 35 (6 itens, crediário em 3 parcelas) gravada pela sequência antiga da tela e por `registrar` deixou as 18 tabelas idênticas; com falha forçada nas parcelas, nada foi gravado (condicional ativa, estoque e vendas intactos).
+
 ### Telas de abertura: splash e janela de atualização com gradiente
 
 - Opção D aprovada entre quatro protótipos: gradiente diagonal `#0A121B` → `#122A44` → `#1F4E79`, símbolo em gradiente azul ao lado do nome "Pluma" (caixa mista, a pedido), barra de 2 px com trilho sólido e parte concluída em gradiente, etapa e percentual abaixo. Aprovados também: exceção à regra "sem gradientes" só para essas duas telas, as duas iguais nos dois temas e a retirada do lema e do rodapé "© OTC Tecnology" da splash, que passa a mostrar só a versão.
