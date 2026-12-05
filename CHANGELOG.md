@@ -13,6 +13,10 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Corrigido
+
+- No visualizador de relatórios e comprovantes, o zoom com Ctrl + roda do mouse funciona desde a abertura, nos mesmos passos dos botões, e a porcentagem do seletor de zoom acompanha a mudança. Os passos partem do tamanho que aparece na tela, também em "Largura da página" e "Página inteira".
+
 ## [0.15.0] - 2026-12-03
 
 ### Adicionado

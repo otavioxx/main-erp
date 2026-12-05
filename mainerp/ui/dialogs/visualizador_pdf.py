@@ -15,6 +15,7 @@ from PyQt6.QtGui import (
     QPageLayout,
     QPainter,
     QShortcut,
+    QWheelEvent,
 )
 from PyQt6.QtPrintSupport import QPrintDialog, QPrinter
 from PyQt6.QtWidgets import (
@@ -48,6 +49,8 @@ except ImportError:  # instalação sem PyQt6-Pdf: usa o leitor externo
 # trabalhos de impressão enormes (a 1200 dpi, duas páginas passavam de 13 MB).
 DPI_IMPRESSAO = 300
 ZOOMS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0)
+# Um "dente" da roda do mouse; touchpads mandam frações, somadas até completar um.
+PASSO_RODA = 120
 INDICE_LARGURA = 0
 INDICE_PAGINA = 1
 
@@ -84,6 +87,12 @@ class VisualizadorPdf(QDialog):
         self.view.setPageMode(QPdfView.PageMode.MultiPage)
         self.view.setPageSpacing(12)
         self.view.setSearchModel(self.busca)
+        # Ctrl+roda usa os mesmos passos dos botões: o QPdfView só mudaria o fator,
+        # sem efeito nos modos de ajuste e sem atualizar o seletor de zoom.
+        self._roda_acumulada = 0
+        viewport = self.view.viewport()
+        if viewport is not None:
+            viewport.installEventFilter(self)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -130,6 +139,13 @@ class VisualizadorPdf(QDialog):
             dona.showMinimized()
 
     def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:
+        if (
+            a0 is self.view.viewport()
+            and isinstance(a1, QWheelEvent)
+            and a1.modifiers() & Qt.KeyboardModifier.ControlModifier
+        ):
+            self._zoom_pela_roda(a1.angleDelta().y())
+            return True
         dona = self.parentWidget()
         if (
             a0 is dona
@@ -299,9 +315,39 @@ class VisualizadorPdf(QDialog):
             self.view.setZoomFactor(ZOOMS[indice - 2])
         self.combo_zoom.setCurrentIndex(indice)
 
+    def _zoom_atual(self) -> float:
+        """Zoom que aparece na tela; nos modos de ajuste, o calculado pelo QPdfView."""
+        modo = self.view.zoomMode()
+        viewport = self.view.viewport()
+        if (
+            modo == QPdfView.ZoomMode.Custom
+            or viewport is None
+            or self.documento.pageCount() == 0
+        ):
+            return self.view.zoomFactor()
+        pagina = self.documento.pagePointSize(0)
+        margens = self.view.documentMargins()
+        pixels_por_ponto = self.view.logicalDpiY() / 72
+        largura = (viewport.width() - margens.left() - margens.right()) / (
+            pagina.width() * pixels_por_ponto
+        )
+        if modo == QPdfView.ZoomMode.FitToWidth:
+            return largura
+        altura = (viewport.height() - margens.top() - margens.bottom()) / (
+            pagina.height() * pixels_por_ponto
+        )
+        return min(largura, altura)
+
+    def _zoom_pela_roda(self, delta: int) -> None:
+        self._roda_acumulada += delta
+        while abs(self._roda_acumulada) >= PASSO_RODA:
+            direcao = 1 if self._roda_acumulada > 0 else -1
+            self._roda_acumulada -= direcao * PASSO_RODA
+            self.passo_zoom(direcao)
+
     def passo_zoom(self, direcao: int) -> None:
         """Vai para o próximo zoom fixo acima (1) ou abaixo (-1) do atual."""
-        atual = self.view.zoomFactor()
+        atual = self._zoom_atual()
         if direcao > 0:
             candidatos = [z for z in ZOOMS if z > atual + 0.01]
             alvo = min(candidatos) if candidatos else None
