@@ -154,7 +154,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 **Objetivo:** concluir a validação visual e de usabilidade dos componentes do sistema.
 
-- [ ] Validação visual das telas nos dois temas, somente em 100% no Windows.
+- [x] Validação visual das telas nos dois temas, somente em 100% no Windows (conferidas também 125% e 150%).
 - [ ] Padronizar botões de confirmação/cancelamento nos diálogos e configurações.
 - [ ] Aplicar a classe semântica correta às ações de restauração e aos botões destrutivos.
 - [x] Corrigir o carregamento do ícone nos diálogos que usam caminho relativo.
