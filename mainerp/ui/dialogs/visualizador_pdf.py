@@ -6,6 +6,7 @@ ou o arquivo não puder ser carregado, o PDF é aberto no leitor padrão do Wind
 
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QEvent, QModelIndex, QObject, QPointF, QRect, QSize, Qt, QTimer
 from PyQt6.QtGui import (
@@ -43,6 +44,8 @@ try:
 
     QTPDF_DISPONIVEL = True
 except ImportError:  # instalação sem PyQt6-Pdf: usa o leitor externo
+    if TYPE_CHECKING:  # para o Pyright, os nomes do QtPdf sempre existem
+        raise
     QTPDF_DISPONIVEL = False
 
 # A impressão pelo QtPdf é rasterizada; 300 dpi mantém o texto nítido sem gerar

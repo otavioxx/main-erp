@@ -73,9 +73,9 @@ def definir_identidade_windows():
     """
     if os.name != "nt":
         return
-    try:
-        import ctypes
+    import ctypes
 
+    try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
             "OTCTecnology.MainERP"
         )

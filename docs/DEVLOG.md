@@ -2,6 +2,14 @@
 
 ## 2026-12-05
 
+### Nomes possivelmente indefinidos no `app.py` e no visualizador de PDF
+
+- O Pyright no nível `standard` acusava `reportPossiblyUnbound` em dois lugares com import dentro de `try`.
+- `app.py` (`definir_identidade_windows`): o `except` usava `ctypes.ArgumentError`, mas o `import ctypes` ficava dentro do `try`. O import, que é da biblioteca padrão, passa para antes do `try`; os erros tratados continuam os mesmos.
+- `visualizador_pdf.py`: `QPdfDocument`, `QPdfSearchModel` e `QPdfView` ficavam indefinidos quando o import do QtPdf falhava, caso em que o visualizador nunca é aberto (`abrir_pdf` usa o leitor externo). No `except ImportError`, `if TYPE_CHECKING: raise` faz o Pyright considerar os nomes sempre definidos; na execução, `TYPE_CHECKING` é falso e nada muda. Sem `# type: ignore`; a linha seguinte aparece no editor apenas como dica de código inacessível.
+- Conferido em execução que, sem o QtPdf, o módulo importa com `QTPDF_DISPONIVEL = False`.
+- Validação: Ruff; Pyright (3.10 e 3.12, nível `standard`) sem erros nos dois arquivos; suíte completa, 1108 aprovados e 1 ignorado. Seguem no nível `standard` só as assinaturas de `buscar_por_id`/`excluir` dos modelos em relação a `BaseModel`.
+
 ### Tipagem do `keyPressEvent` nos diálogos de seleção
 
 - O Pyright no nível `standard` (mais rígido que o `basic` do projeto) acusava `reportIncompatibleMethodOverride` em `ClienteSelectionDialog`, `FornecedorSelectionDialog` e `ProdutoSelectionDialog`: os stubs do PyQt6 declaram `keyPressEvent(self, a0: QKeyEvent | None)`, e os diálogos aceitavam só `QKeyEvent`.
