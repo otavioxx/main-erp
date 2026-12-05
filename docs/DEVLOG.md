@@ -2,6 +2,13 @@
 
 ## 2026-12-05
 
+### Publicação da release 0.15.1
+
+- PR #54 integrado (`86fdebc`); tag anotada `v0.15.1` criada sobre esse commit. O workflow Release passou com todos os passos, incluindo os novos "Verify tag commit is on main" e "Check package contents", no environment `release`, e publicou a 0.15.1 como `latest`.
+- Conferência: `conferir_release` aprovou a `latest` v0.15.1 (maior versão, tag na `main`, seis artefatos, SHA-256, conteúdo dos pacotes e assinaturas Ed25519 com a chave do launcher).
+- Atualização online: instalação isolada da 0.15.0 (`git archive v0.15.0`, Python 3.15, `MAINERP_DATA` de teste) com cópia de um banco real no esquema 4. Ao fim do instalador, o launcher baixou, verificou e instalou a 0.15.1. Aberta pelo launcher, criou `.ok`, `pre_migracao_v4_para_v7` e o backup automático; banco no esquema 7 com integridade e chaves estrangeiras OK, mesmo número de linhas nas 12 tabelas existentes, tabelas novas vazias e nenhum erro no log. A pasta do teste, com as cópias dos dados, foi apagada.
+- Com a autorização do usuário, o secret `MAINERP_ED25519_PRIVATE_KEY` do nível do repositório foi removido; a chave fica só no environment `release`. Workflows de commits antigos e de outras branches ficam sem a chave. ROADMAP: marcados a recusa de versão igual ou inferior, a proteção de tags e publicações externas (Distribuição e compatibilidade) e o item da Fase E de releases só de tags sobre commits da `main`.
+
 ### Preparação da release 0.15.1
 
 - PATCH: só a correção do zoom com Ctrl + roda no visualizador (PR #50, conferida pelo usuário com mouse e touchpad reais). Sem migração: o banco continua no esquema 7.

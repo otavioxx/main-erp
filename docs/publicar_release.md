@@ -182,9 +182,9 @@ commits antigos e publicações feitas por fora (pela página do GitHub ou por `
   `v*`. Uma versão já criada não pode ser reaproveitada nem apontada para outro commit. Não há
   exceções, nem para administradores; veja abaixo como recuperar uma falha.
 - **Environment `release`** (Settings > Environments): guarda a chave de assinatura e só é
-  liberado para tags `v*`. Os workflows de commits antigos não declaram o environment e,
-  depois que o secret do repositório for removido, ficam sem a chave e falham antes de
-  publicar.
+  liberado para tags `v*`; o repositório não tem mais esse secret (removido em 2026-12-05).
+  Os workflows de commits antigos não declaram o environment, ficam sem a chave e falham
+  antes de publicar.
 - **Commit da tag na `main`**: o workflow atual recusa tags fora da `main`.
 - **Workflow "Conferir release"** (`.github/workflows/conferir-release.yml`): roda todo dia e
   quando uma release é publicada ou alterada fora do workflow de release. Confere se a
