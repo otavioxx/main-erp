@@ -18,7 +18,7 @@ Para instalar, atualizar ou voltar de versão em um computador, veja
 5. Validar a tag.
 6. Criar e enviar a tag anotada.
 7. Acompanhar o GitHub Actions.
-8. Conferir os artefatos da release.
+8. Conferir os artefatos da release, testar a atualização online e registrar a publicação.
 
 ## 1. Preparar a versão
 
@@ -111,14 +111,15 @@ git switch -c release/v0.10.11
 git add <arquivos revisados>
 git commit -m "chore: prepara a versão 0.10.11"
 git push -u origin release/v0.10.11
-gh pr create --fill
+gh pr create --title "chore: prepara a versão 0.10.11" --body-file <descrição.md>
 gh pr checks --watch
 gh pr merge --merge
 git switch main
 git pull --ff-only
 ```
 
-A tag é criada depois, sobre a `main` atualizada.
+A descrição segue o modelo `.github/pull_request_template.md` (`--fill` usaria só as
+mensagens dos commits). A tag é criada depois, sobre o merge commit da `main` atualizada.
 
 ## 5. Validar a tag
 
@@ -217,8 +218,24 @@ os artefatos estão presentes:
 Depois:
 
 1. Verifique, em uma janela anônima, que os artefatos podem ser baixados sem login.
-2. Em uma instalação de teste, abra o sistema pelo atalho e confirme a versão instalada, a
-   assinatura, o SHA-256 e o `sistema\logs\launcher.log` antes de anunciar a atualização.
+2. Execute o workflow **Conferir release** (Actions > Conferir release > Run workflow). Ele
+   confere a `latest`, a tag na `main`, os hashes, o conteúdo dos pacotes e as assinaturas.
+3. Teste a atualização online a partir da versão anterior, em uma instalação de teste com
+   uma cópia dos dados:
+
+   ```powershell
+   git archive v<anterior> -o C:\Temp\MainERP-teste\anterior.zip
+   Expand-Archive C:\Temp\MainERP-teste\anterior.zip C:\Temp\MainERP-teste\fonte
+   $env:MAINERP_DATA = 'C:\Temp\MainERP-teste\dados'
+   python C:\Temp\MainERP-teste\fonte\instalador\instalar.py --destino C:\Temp\MainERP-teste\inst --sem-atalhos
+   ```
+
+   No fim, o instalador executa o launcher, que já baixa e instala a `latest`. Abra o
+   sistema pelo launcher de teste (com `MAINERP_DATA` definido) e confirme a versão, o
+   arquivo `.ok` em `sistema\releases\<versão>\`, a migração e a integridade do banco e o
+   `sistema\logs\launcher.log`. Apague a pasta de teste depois.
+4. Registre a publicação e a conferência no `docs/DEVLOG.md`, em um pull request próprio
+   (branch `docs/release-v<versão>`), e marque no `ROADMAP.md` os itens concluídos.
 
 ## Se o GitHub Actions falhar
 
