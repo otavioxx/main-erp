@@ -16,7 +16,7 @@ class Config:
 
     # Constantes da aplicação
     APP_NAME = "PLUMA"
-    APP_VERSION = "0.15.0"
+    APP_VERSION = "0.15.1"
     DEBUG_MODE = False
     PRAZO_DEVOLUCAO_PADRAO = 30
     PRAZO_DEVOLUCAO_MINIMO = 1
