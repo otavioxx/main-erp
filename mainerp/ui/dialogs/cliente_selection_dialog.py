@@ -160,9 +160,9 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
 
         self.setLayout(layout)
 
-    def keyPressEvent(self, event: QKeyEvent):
+    def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura o evento de tecla pressionada"""
-        if event.key() == Qt.Key.Key_F1:
+        if event is not None and event.key() == Qt.Key.Key_F1:
             self.cadastrar_novo_cliente()
         else:
             super().keyPressEvent(event)

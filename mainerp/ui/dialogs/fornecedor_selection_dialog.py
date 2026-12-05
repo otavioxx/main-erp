@@ -183,9 +183,9 @@ class FornecedorSelectionDialog(
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
-    def keyPressEvent(self, event: QKeyEvent):
+    def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura F1 para novo fornecedor"""
-        if event.key() == Qt.Key.Key_F1:
+        if event is not None and event.key() == Qt.Key.Key_F1:
             self._cadastrar_novo_fornecedor()
         else:
             super().keyPressEvent(event)

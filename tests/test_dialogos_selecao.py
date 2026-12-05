@@ -1,7 +1,11 @@
 """Diálogos de seleção com os mesmos filtros das telas (sem inativos)."""
 
+from types import ModuleType
+
 import pytest
 from auxiliares import texto_celula
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -180,4 +184,55 @@ def test_selecionar_produto_tem_filtros_da_tela(
     assert ids() == [1, 2, 3]
     assert not dialogo.btn_limpar.isEnabled()
     assert _alturas(tabela) == {DIMENSOES.altura_linha}
+    dialogo.deleteLater()
+
+
+@pytest.mark.parametrize(
+    ("modulo", "classe", "modelo", "cadastrar"),
+    [
+        (
+            cliente_selection_dialog,
+            "ClienteSelectionDialog",
+            "Cliente",
+            "cadastrar_novo_cliente",
+        ),
+        (
+            fornecedor_selection_dialog,
+            "FornecedorSelectionDialog",
+            "Fornecedor",
+            "_cadastrar_novo_fornecedor",
+        ),
+        (
+            produto_selection_dialog,
+            "ProdutoSelectionDialog",
+            "Produto",
+            "_cadastrar_novo_produto",
+        ),
+    ],
+    ids=["cliente", "fornecedor", "produto"],
+)
+def test_f1_cadastra_e_outras_teclas_seguem_para_o_dialogo(
+    app: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+    modulo: ModuleType,
+    classe: str,
+    modelo: str,
+    cadastrar: str,
+) -> None:
+    tipo = getattr(modulo, classe)
+    chamadas: list[str] = []
+    monkeypatch.setattr(
+        getattr(modulo, modelo), "buscar_todos", lambda apenas_ativos=True: []
+    )
+    monkeypatch.setattr(tipo, cadastrar, lambda self: chamadas.append("cadastrar"))
+    monkeypatch.setattr(tipo, "reject", lambda self: chamadas.append("fechar"))
+    dialogo = tipo()
+
+    def tecla(codigo: Qt.Key) -> QKeyEvent:
+        return QKeyEvent(QEvent.Type.KeyPress, codigo, Qt.KeyboardModifier.NoModifier)
+
+    dialogo.keyPressEvent(tecla(Qt.Key.Key_F1))
+    assert chamadas == ["cadastrar"]
+    dialogo.keyPressEvent(tecla(Qt.Key.Key_Escape))
+    assert chamadas == ["cadastrar", "fechar"]
     dialogo.deleteLater()
