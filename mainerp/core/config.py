@@ -27,43 +27,12 @@ class Config:
         self.config_file = config_file or caminho_dados("config.json")
         self.config_preexistente = os.path.exists(self.config_file)
         self._carregamento_falhou = False
+        # Somente as opções que o PLUMA usa. Chaves antigas que um config.json
+        # ainda tenha são preservadas ao salvar e simplesmente ignoradas.
         self.default_config = {
             "database": {"name": "erp.db"},
-            "appearance": {
-                "theme": "light",
-                "font_family": "Segoe UI",
-                "font_size": 9,
-                "accent_color": "#007acc",
-            },
-            "company": {
-                "name": "",
-                "cnpj": "",
-                "address": "",
-                "phone": "",
-                "email": "",
-                "logo_path": "",
-            },
-            "sales": {
-                "default_payment_method": "dinheiro",
-                "enable_installments": True,
-                "max_installments": 12,
-                "default_installments": 1,
-            },
-            "inventory": {
-                "low_stock_threshold": 10,
-                "enable_stock_control": True,
-                "notify_low_stock": True,
-            },
-            "security": {
-                "password_required": False,
-                "auto_logout_minutes": 30,
-                "max_login_attempts": 3,
-            },
-            "reports": {
-                "default_report_path": "relatorios",
-                "auto_generate_sales_report": True,
-                "report_format": "pdf",
-            },
+            "appearance": {"theme": "light"},
+            "reports": {"default_report_path": "relatorios"},
         }
         self.config = self.load_config()
 
@@ -101,24 +70,11 @@ class Config:
                 with open(self.config_file, "r", encoding="utf-8") as f:
                     return json.load(f)
             else:
-                return self.default_config.copy()
+                return deepcopy(self.default_config)
         except (OSError, json.JSONDecodeError):
             logger.exception("Erro ao carregar configurações")
             self._carregamento_falhou = True
-            return self.default_config.copy()
-
-    def save_config(self) -> bool:
-        """Salva as configurações no arquivo JSON"""
-        try:
-            dir_name = os.path.dirname(self.config_file)
-            if dir_name:
-                os.makedirs(dir_name, exist_ok=True)
-            with open(self.config_file, "w", encoding="utf-8") as f:
-                json.dump(self.config, f, indent=4, ensure_ascii=False)
-            return True
-        except OSError:
-            logger.exception("Erro ao salvar configurações")
-            return False
+            return deepcopy(self.default_config)
 
     def obter_tema(self) -> str:
         """Preserva o escuro em configurações antigas sem preferência explícita."""
@@ -241,52 +197,6 @@ class Config:
         except (KeyError, TypeError):
             return default
 
-    def set(self, key: str, value: Any) -> bool:
-        """Define um valor de configuração usando notação de ponto"""
-        keys = key.split(".")
-        config_ref = self.config
-        try:
-            for k in keys[:-1]:
-                if k not in config_ref:
-                    config_ref[k] = {}
-                config_ref = config_ref[k]
-            config_ref[keys[-1]] = value
-            return self.save_config()
-        except (KeyError, TypeError):
-            return False
-
-    def reset_to_defaults(self) -> bool:
-        """Restaura as configurações padrão"""
-        self.config = self.default_config.copy()
-        return self.save_config()
-
-    # ------------------------------------------------------------------
-    # Atalhos semânticos
-    # ------------------------------------------------------------------
-
-    def get_database_path(self) -> str:
-        return self.obter_caminho_banco()
-
-    def get_report_path(self) -> str:
-        return self.obter_caminho_relatorios()
-
-    def get_company_info(self) -> dict[str, str]:
-        return {
-            "name": self.get("company.name", ""),
-            "cnpj": self.get("company.cnpj", ""),
-            "address": self.get("company.address", ""),
-            "phone": self.get("company.phone", ""),
-            "email": self.get("company.email", ""),
-        }
-
-    def set_company_info(self, info: dict[str, str]) -> bool:
-        try:
-            for key, value in info.items():
-                self.set(f"company.{key}", value)
-            return True
-        except (AttributeError, TypeError, ValueError):
-            return False
-
 
 # Instância global
 config = Config()
@@ -300,15 +210,3 @@ config = Config()
 def obter_config() -> Config:
     """Retorna a instância global de configuração"""
     return config
-
-
-def get_config(key: str, default: Any = None) -> Any:
-    return config.get(key, default)
-
-
-def set_config(key: str, value: Any) -> bool:
-    return config.set(key, value)
-
-
-def save_config() -> bool:
-    return config.save_config()
