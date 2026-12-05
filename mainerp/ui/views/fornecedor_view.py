@@ -16,7 +16,10 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
+from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.models.fornecedor import Fornecedor
+from mainerp.domain.utils.contatos import formatar_telefone
+from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
@@ -302,16 +305,14 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
             self.tabela_fornecedores.setItem(row, 1, item_nome)
 
             # CNPJ
-            cnpj = fornecedor.cnpj or ""
-            item_cnpj = QTableWidgetItem(cnpj)
+            item_cnpj = QTableWidgetItem(formatar_documento(fornecedor.cnpj))
             if not fornecedor.ativo:
                 item_cnpj.setBackground(cor_fundo_inativo)
                 item_cnpj.setForeground(cor_texto_inativo)
             self.tabela_fornecedores.setItem(row, 2, item_cnpj)
 
             # Telefone
-            telefone = fornecedor.telefone or ""
-            item_telefone = QTableWidgetItem(telefone)
+            item_telefone = QTableWidgetItem(formatar_telefone(fornecedor.telefone))
             if not fornecedor.ativo:
                 item_telefone.setBackground(cor_fundo_inativo)
                 item_telefone.setForeground(cor_texto_inativo)
@@ -437,11 +438,15 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         if not fornecedor:
             self._mostrar_aviso("Selecione um fornecedor para inativar")
             return
+        try:
+            fornecedor.conferir_inativacao()
+        except DadoInvalido as erro:
+            self._mostrar_aviso(str(erro))
+            return
 
         if self._confirmar_inativacao(fornecedor):
             try:
-                fornecedor.ativo = False
-                fornecedor.salvar()
+                fornecedor.inativar()
                 self._carregar_fornecedores()
                 self.tabela_fornecedores.clearSelection()
                 self._mostrar_sucesso("Fornecedor inativado com sucesso!")
@@ -460,8 +465,7 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
             return
 
         try:
-            fornecedor.ativo = True
-            fornecedor.salvar()
+            fornecedor.reativar()
             self._carregar_fornecedores()
             self.tabela_fornecedores.clearSelection()
             self._mostrar_sucesso("Fornecedor reativado com sucesso!")
@@ -479,7 +483,7 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
             "Confirmar Inativação",
             f"Tem certeza que deseja inativar o fornecedor:\n"
             f"Nome: {fornecedor.nome}\n"
-            f"CNPJ: {fornecedor.cnpj or 'Não informado'}\n\n"
+            f"CNPJ: {formatar_documento(fornecedor.cnpj) or 'Não informado'}\n\n"
             "O fornecedor ficará inativo mas seus dados serão preservados.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )

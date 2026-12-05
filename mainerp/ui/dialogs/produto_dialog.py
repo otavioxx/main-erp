@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
 
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.data.models.produto import Produto
+from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
     SelectAllDoubleSpinBox,
     SelectAllLineEdit,
@@ -33,6 +34,12 @@ from mainerp.domain.utils.helpers import (
     aplicar_maiuscula_formulario,
     formatar_data,
     formatar_moeda,
+)
+from mainerp.domain.utils.produto_utils import (
+    calcular_markup,
+    centavos_por_markup,
+    formatar_percentual,
+    preco_por_markup,
 )
 from mainerp.ui.dialogs.fornecedor_selection_dialog import FornecedorSelectionDialog
 from mainerp.ui.formulario import (
@@ -186,6 +193,16 @@ class ProdutoDialog(QDialog):
         self.campos_navegacao.append(self.preco_custo_spin)
         valores_layout.addWidget(self.preco_custo_spin)
 
+        # Markup: calcula a venda a partir do custo, e é recalculado pela venda.
+        valores_layout.addWidget(QLabel("Markup (% sobre o custo):"))
+        self.markup_spin = SelectAllDoubleSpinBox()
+        self.markup_spin.setRange(-100, 99999.99)
+        self.markup_spin.setDecimals(2)
+        ajustar_recuo_campo_numerico(self.markup_spin)
+        self.markup_spin.setMinimumHeight(35)
+        self.campos_navegacao.append(self.markup_spin)
+        valores_layout.addWidget(self.markup_spin)
+
         # Preço venda
         valores_layout.addWidget(QLabel("Preço de Venda:"))
         self.preco_venda_spin = SelectAllDoubleSpinBox()
@@ -195,6 +212,15 @@ class ProdutoDialog(QDialog):
         self.preco_venda_spin.setMinimumHeight(35)
         self.campos_navegacao.append(self.preco_venda_spin)
         valores_layout.addWidget(self.preco_venda_spin)
+        self.preco_minimo_label = QLabel()
+        self.preco_minimo_label.setWordWrap(True)
+        valores_layout.addWidget(self.preco_minimo_label)
+
+        self._sincronizando_precos = False
+        self.preco_custo_spin.valueChanged.connect(self._precos_alterados)
+        self.preco_venda_spin.valueChanged.connect(self._precos_alterados)
+        self.markup_spin.valueChanged.connect(self._markup_alterado)
+        self._precos_alterados()
 
         # Estoque (apenas para edição)
         if self.produto.id is not None:
@@ -215,6 +241,51 @@ class ProdutoDialog(QDialog):
 
         grupo_valores.setLayout(valores_layout)
         layout.addWidget(grupo_valores)
+
+    def _precos_alterados(self, *_args) -> None:
+        """Custo ou venda mudou: recalcula o markup (a venda é mantida)."""
+        if self._sincronizando_precos:
+            return
+        markup = calcular_markup(
+            self.preco_custo_spin.value(), self.preco_venda_spin.value()
+        )
+        # Sem custo, o markup não se aplica.
+        self.markup_spin.setEnabled(markup is not None)
+        self.markup_spin.setToolTip(
+            "" if markup is not None else "Informe o preço de custo para usar o markup."
+        )
+        self._sincronizando_precos = True
+        try:
+            self.markup_spin.setValue(markup if markup is not None else 0)
+        finally:
+            self._sincronizando_precos = False
+        self._atualizar_preco_minimo()
+
+    def _markup_alterado(self, markup: float) -> None:
+        """Markup mudou: calcula o preço de venda a partir do custo."""
+        custo = self.preco_custo_spin.value()
+        if self._sincronizando_precos or custo <= 0:
+            return
+        self._sincronizando_precos = True
+        try:
+            self.preco_venda_spin.setValue(preco_por_markup(custo, markup))
+        finally:
+            self._sincronizando_precos = False
+        self._atualizar_preco_minimo()
+
+    def _atualizar_preco_minimo(self) -> None:
+        """Mostra o preço mínimo quando há markup mínimo em Configurações."""
+        markup_minimo = Produto.markup_minimo()
+        self.preco_minimo_label.setVisible(markup_minimo is not None)
+        if markup_minimo is None:
+            return
+        minimo = centavos_por_markup(
+            para_centavos(self.preco_custo_spin.value()), markup_minimo
+        )
+        self.preco_minimo_label.setText(
+            f"Preço mínimo: {formatar_moeda(de_centavos(minimo))} "
+            f"(markup mínimo de {formatar_percentual(markup_minimo)})"
+        )
 
     def _criar_grupo_entradas(self, layout):
         """Exibe as entradas de compra do produto em modo de somente leitura."""
@@ -554,6 +625,9 @@ class ProdutoDialog(QDialog):
                 # Comportamento normal - fecha a janela
                 super().accept()
 
+        except ValueError as e:
+            # Regra do cadastro (preço abaixo do mínimo, estoque negativo etc.).
+            QMessageBox.warning(self, "Dados do produto", str(e))
         except Exception as e:
             QMessageBox.critical(
                 self, "Erro ao salvar", f"Erro ao salvar produto:\n{e!s}"

@@ -17,6 +17,8 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.cliente import Cliente
+from mainerp.domain.utils.contatos import formatar_telefone
+from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.listagem_modelo import (
     EstadoFiltros,
@@ -253,10 +255,10 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             nome_item = QTableWidgetItem(cliente.nome or "")
             self.tabela.setItem(row, 1, nome_item)
 
-            cpf_item = QTableWidgetItem(cliente.cpf_cnpj or "")
+            cpf_item = QTableWidgetItem(formatar_documento(cliente.cpf_cnpj))
             self.tabela.setItem(row, 2, cpf_item)
 
-            telefone_item = QTableWidgetItem(cliente.telefone or "")
+            telefone_item = QTableWidgetItem(formatar_telefone(cliente.telefone))
             self.tabela.setItem(row, 3, telefone_item)
 
     def selecionar_cliente(self, index):

@@ -16,6 +16,7 @@ from reportlab.lib.units import mm
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.models.empresa import Empresa
+from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda_centavos
 
 logger = logging.getLogger(__name__)
@@ -59,7 +60,7 @@ def buscar_dados_comprovante_recebimento(
         venda=dados["venda_id"],
         data_venda=data_br(dados["data_venda"]),
         cliente=dados["cliente_nome"] or NAO_INFORMADO,
-        cpf_cnpj=dados["cpf_cnpj"] or NAO_INFORMADO,
+        cpf_cnpj=formatar_documento(dados["cpf_cnpj"]) or NAO_INFORMADO,
         endereco=dados["endereco"] or NAO_INFORMADO,
         parcela=dados["numero_parcela"],
         vencimento=data_br(dados["data_vencimento"]),

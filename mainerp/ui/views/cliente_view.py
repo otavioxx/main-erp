@@ -22,10 +22,12 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
-from mainerp.data.models.cliente import Cliente
+from mainerp.data.models.cliente import Cliente, DadoInvalido
 from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.models.vale_troca import ValeTroca
 from mainerp.data.money import de_centavos
+from mainerp.domain.utils.contatos import formatar_telefone
+from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.domain.utils.helpers import (
     aplicar_maiuscula_formulario,
     formatar_data,
@@ -104,6 +106,13 @@ class ClienteDialog(QDialog):
             layout.addWidget(area)
         area.setWidget(conteudo)
 
+        exigidos = Cliente.campos_obrigatorios()
+
+        def rotulo(texto: str, campo: str) -> QLabel:
+            return QLabel(
+                f"{texto} (obrigatório):" if campo in exigidos else f"{texto}:"
+            )
+
         # Dados Pessoais
         grupo_dados = QGroupBox("Dados Pessoais")
         dados_layout = QVBoxLayout()
@@ -114,10 +123,15 @@ class ClienteDialog(QDialog):
         self.nome_edit.setPlaceholderText("Ex: João da Silva Santos")
         dados_layout.addWidget(self.nome_edit)
 
-        dados_layout.addWidget(QLabel("CPF/CNPJ:"))
-        self.cpf_cnpj_edit = QLineEdit(self.cliente.cpf_cnpj or "")
+        dados_layout.addWidget(rotulo("CPF/CNPJ", "cpf_cnpj"))
+        self.cpf_cnpj_edit = QLineEdit(formatar_documento(self.cliente.cpf_cnpj))
         self.cpf_cnpj_edit.setPlaceholderText(
             "Ex: 123.456.789-00 ou 12.345.678/0001-90"
+        )
+        self.cpf_cnpj_edit.editingFinished.connect(
+            lambda: self.cpf_cnpj_edit.setText(
+                formatar_documento(self.cpf_cnpj_edit.text())
+            )
         )
         dados_layout.addWidget(self.cpf_cnpj_edit)
 
@@ -136,12 +150,17 @@ class ClienteDialog(QDialog):
         )
         contato_layout.addWidget(self.endereco_edit)
 
-        contato_layout.addWidget(QLabel("Telefone:"))
-        self.telefone_edit = QLineEdit(self.cliente.telefone or "")
+        contato_layout.addWidget(rotulo("Telefone", "telefone"))
+        self.telefone_edit = QLineEdit(formatar_telefone(self.cliente.telefone))
         self.telefone_edit.setPlaceholderText("(11) 99999-9999")
+        self.telefone_edit.editingFinished.connect(
+            lambda: self.telefone_edit.setText(
+                formatar_telefone(self.telefone_edit.text())
+            )
+        )
         contato_layout.addWidget(self.telefone_edit)
 
-        contato_layout.addWidget(QLabel("Email:"))
+        contato_layout.addWidget(rotulo("Email", "email"))
         self.email_edit = QLineEdit(self.cliente.email or "")
         self.email_edit.setPlaceholderText("joao.silva@email.com")
         contato_layout.addWidget(self.email_edit)
@@ -304,6 +323,27 @@ class ClienteDialog(QDialog):
         self.cliente.observacao = self.observacao_edit.toPlainText().strip()
         self.cliente.ativo = self.ativo_checkbox.isChecked()
         return self.cliente
+
+    def accept(self):
+        """Só fecha com os dados conferidos (nome, obrigatórios e CPF/CNPJ)."""
+        try:
+            self.get_data().conferir()
+        except DadoInvalido as erro:
+            QMessageBox.warning(self, "Dados do cliente", str(erro))
+            if erro.campo == "ativo":
+                self.ativo_checkbox.setChecked(True)
+                self.ativo_checkbox.setFocus()
+                return
+            campo = {
+                "nome": self.nome_edit,
+                "cpf_cnpj": self.cpf_cnpj_edit,
+                "email": self.email_edit,
+                "telefone": self.telefone_edit,
+            }[erro.campo]
+            campo.setFocus()
+            campo.selectAll()
+            return
+        super().accept()
 
 
 class ClienteView(TableScrollNavigationMixin, QWidget):
@@ -587,8 +627,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             self.tabela_clientes.setItem(row, 1, item_nome)
 
             # CPF/CNPJ
-            cpf_cnpj = cliente.cpf_cnpj or ""
-            item_cpf = QTableWidgetItem(cpf_cnpj)
+            item_cpf = QTableWidgetItem(formatar_documento(cliente.cpf_cnpj))
             if not cliente.ativo:
                 item_cpf.setBackground(cor_fundo_inativo)
                 item_cpf.setForeground(cor_texto_inativo)
@@ -603,8 +642,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             self.tabela_clientes.setItem(row, 3, item_endereco)
 
             # Telefone
-            telefone = cliente.telefone or ""
-            item_telefone = QTableWidgetItem(telefone)
+            item_telefone = QTableWidgetItem(formatar_telefone(cliente.telefone))
             if not cliente.ativo:
                 item_telefone.setBackground(cor_fundo_inativo)
                 item_telefone.setForeground(cor_texto_inativo)
@@ -748,11 +786,15 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         if not cliente:
             self._mostrar_aviso("Selecione um cliente para inativar")
             return
+        try:
+            cliente.conferir_inativacao()
+        except DadoInvalido as erro:
+            self._mostrar_aviso(str(erro))
+            return
 
         if self._confirmar_inativacao(cliente):
             try:
-                cliente.ativo = False
-                cliente.salvar()
+                cliente.inativar()
                 self._carregar_clientes()
                 self.tabela_clientes.clearSelection()
                 self._mostrar_sucesso("Cliente inativado com sucesso!")
@@ -771,8 +813,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             return
 
         try:
-            cliente.ativo = True
-            cliente.salvar()
+            cliente.reativar()
             self._carregar_clientes()
             self.tabela_clientes.clearSelection()
             self._mostrar_sucesso("Cliente reativado com sucesso!")
@@ -790,7 +831,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             "Confirmar Inativação",
             f"Tem certeza que deseja inativar o cliente:\n"
             f"Nome: {cliente.nome}\n"
-            f"CPF/CNPJ: {cliente.cpf_cnpj or 'Não informado'}\n\n"
+            f"CPF/CNPJ: {formatar_documento(cliente.cpf_cnpj) or 'Não informado'}\n\n"
             "O cliente ficará inativo mas seus dados serão preservados.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )

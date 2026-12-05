@@ -17,6 +17,7 @@ from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.models.empresa import Empresa
 from mainerp.data.models.vale_troca import FORMA_VALE
+from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda_centavos
 
 logger = logging.getLogger(__name__)
@@ -77,7 +78,7 @@ def buscar_dados_comprovante_devolucao(devolucao_id: int) -> DadosComprovanteDev
         venda=dados["venda_id"],
         data_venda=data_br(dados["data_venda"]) if dados["data_venda"] else "",
         cliente=dados["cliente_nome"] or NAO_INFORMADO,
-        cpf_cnpj=dados["cpf_cnpj"] or NAO_INFORMADO,
+        cpf_cnpj=formatar_documento(dados["cpf_cnpj"]) or NAO_INFORMADO,
         itens=tuple(
             ItemDevolvido(
                 codigo,
