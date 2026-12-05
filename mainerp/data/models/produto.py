@@ -216,20 +216,26 @@ class Produto(BaseModel):
 
         # Verifica se está em pedidos ativos
         pedidos_count = self._contar_pedidos_ativos()
-        if pedidos_count > 0:
+        if pedidos_count is None:
+            motivos.append("Não foi possível verificar os pedidos que contêm o produto")
+        elif pedidos_count > 0:
             motivos.append(f"Produto está em {pedidos_count} pedido(s) ativo(s)")
 
         # Verifica se está em condicionais ativas
         condicionais_count = self._contar_condicionais_ativas()
-        if condicionais_count > 0:
+        if condicionais_count is None:
+            motivos.append(
+                "Não foi possível verificar as condicionais que contêm o produto"
+            )
+        elif condicionais_count > 0:
             motivos.append(
                 f"Produto está em {condicionais_count} condicional(ais) ativa(s)"
             )
 
         return {"pode": len(motivos) == 0, "motivos": motivos}
 
-    def _contar_pedidos_ativos(self):
-        """Conta quantos pedidos ativos contêm este produto"""
+    def _contar_pedidos_ativos(self) -> int | None:
+        """Conta quantos pedidos ativos contêm este produto (None se a consulta falhar)."""
         try:
             query = """
                 SELECT COUNT(DISTINCT p.id)
@@ -242,15 +248,15 @@ class Produto(BaseModel):
                 raise TypeError("A consulta de pedidos ativos não retornou uma lista.")
             return result[0][0] if result else 0
         except sqlite3.Error:
-            # Se a tabela não existir ou houver erro, considera 0
+            # Sem a verificação, a inativação é recusada.
             registrar_excecao(
                 __name__,
                 "Exception handled in Produto._contar_pedidos_ativos in models/produto.py",
             )
-            return 0
+            return None
 
-    def _contar_condicionais_ativas(self):
-        """Conta quantas condicionais ativas contêm este produto"""
+    def _contar_condicionais_ativas(self) -> int | None:
+        """Conta quantas condicionais ativas contêm este produto (None se a consulta falhar)."""
         try:
             query = """
                 SELECT COUNT(DISTINCT c.id)
@@ -265,12 +271,12 @@ class Produto(BaseModel):
                 )
             return result[0][0] if result else 0
         except sqlite3.Error:
-            # Se a tabela não existir ou houver erro, considera 0
+            # Sem a verificação, a inativação é recusada.
             registrar_excecao(
                 __name__,
                 "Exception handled in Produto._contar_condicionais_ativas in models/produto.py",
             )
-            return 0
+            return None
 
     def inativar(self):
         """Inativa o produto após verificar se é possível"""
