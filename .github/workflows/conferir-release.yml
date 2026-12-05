@@ -1,0 +1,42 @@
+name: Conferir release
+
+# Detecta publicações feitas fora do workflow de release: confere se a latest é a
+# maior versão estável, aponta para a main e tem artefatos íntegros e assinados.
+# Publicações do próprio workflow de release não disparam o evento "release" (são
+# feitas com o GITHUB_TOKEN); a execução diária confere também essas.
+
+on:
+  release:
+    types: [published, edited, deleted, released, unpublished, prereleased]
+  schedule:
+    - cron: "17 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pluma-conferir-release
+  cancel-in-progress: false
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Install cryptography
+        run: python -m pip install "$(grep -E '^cryptography' requirements.txt)"
+
+      - name: Check latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m publicacao.conferir_release

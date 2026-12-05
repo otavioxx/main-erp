@@ -174,11 +174,11 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 - [ ] Validar em Windows limpo ou VM: destino padrão, atalhos e avisos.
 - [ ] Permitir releases somente de tags sobre commits de `main` e revisar a proteção da branch e o escopo do secret de assinatura.
-- [ ] Fixar as GitHub Actions em SHAs imutáveis.
+- [x] Fixar as GitHub Actions em SHAs imutáveis.
 - [ ] Redesenhar a janela de espera do launcher (hoje em Tkinter), com testes antes de mexer.
 - [ ] Planejar a atualização do launcher fixo e a rotação da chave de assinatura.
 - [ ] Verificar a assinatura Ed25519 do instalador `.pyz` antes de executar o bootstrap inicial.
-- [ ] Conferência automática do conteúdo do ZIP e do instalador antes de publicar.
+- [x] Conferência automática do conteúdo do ZIP e do instalador antes de publicar.
 - [ ] Ampliar a validação de tipos e regras de negócio na restauração, com bancos legados.
 
 **Pronto quando:** instalação, atualização, recuperação e inicialização estiverem validadas em ambiente Windows limpo, sem comprometer os dados ou a licença.
