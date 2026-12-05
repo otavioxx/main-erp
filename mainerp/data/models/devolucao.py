@@ -320,7 +320,8 @@ class Devolucao:
                 raise ErroERP("Devolução não encontrada.")
             cursor.execute(
                 """
-                SELECT COALESCE(p.nome, ''), i.quantidade, i.valor_centavos
+                SELECT COALESCE(p.nome, ''), COALESCE(p.tamanho, ''),
+                       COALESCE(p.cor, ''), i.quantidade, i.valor_centavos
                 FROM itens_devolucao i
                 LEFT JOIN produtos p ON p.id = i.produto_id
                 WHERE i.devolucao_id = ?

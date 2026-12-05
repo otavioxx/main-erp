@@ -2,6 +2,12 @@
 
 ## 2026-12-05
 
+### Tamanho e cor no comprovante de devolução
+
+- Pedido do usuário: o comprovante de devolução não informava cor e tamanho dos itens.
+- `Devolucao.dados_comprovante` passa a trazer `p.tamanho` e `p.cor` em cada item (`nome, tamanho, cor, quantidade, valor`), lidos do cadastro do produto, como no comprovante de venda; `itens_devolucao` não guarda esses dados. `ItemDevolvido` ganhou `tamanho` e `cor`, e a tabela "Itens devolvidos" ganhou as colunas Tam. (centralizada) e Cor.
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados sem erros; `test_comprovante_devolucao.py` e `test_devolucao_registro.py` conferem as colunas no PDF e os campos lidos do banco; os 3 comprovantes do banco fictício conferidos visualmente.
+
 ### Relatório de vendas com devoluções (problema 9 de `docs/relatorios.md`)
 
 - Decisão do usuário: coluna "Devolvido" com o total já devolvido de cada venda, em qualquer data, e, nos totais, "Devoluções" e "Total líquido", mantendo o total original de cada venda e o "Valor total".
