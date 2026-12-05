@@ -28,6 +28,11 @@
 - Refatoração: `ProdutoDialog` trocou `_navegar_para_proximo`, `_criar_key_press_event_spinbox` (que substituía o `keyPressEvent` dos spin boxes) e o `keyPressEvent` do diálogo pelo mesmo componente, com o destino final no botão do fornecedor (depois, no Salvar; ver a entrada do fornecedor em lista suspensa). Diferença: o markup começa desabilitado e o Enter no custo deixava o foco parado; agora vai para o preço de venda.
 - Testes: `tests/test_navegacao_enter.py` (sequência até o Salvar nos dois cadastros, Enter fora dos campos não salva, observação, campo desabilitado pulado, sequência de produtos). Ruff, Pyright basic (3.10) e 1201 testes aprovados, 3 ignorados.
 
+### PyQt6 fixado em `<6.13`
+
+- Decisão do usuário (2026-12-05): `requirements.txt` passa de `PyQt6>=6.6,<7` para `PyQt6>=6.6,<6.13`. O `PyQt6-Pdf` está fixo em 6.140, testado só com o PyQt6 6.12; cada atualização cria o runtime da versão e instala as dependências pelo `pip`, que escolheria o PyQt6 mais novo disponível, numa combinação não testada com os binários do QtPdf. A abertura no leitor externo cobre só a falha de importação.
+- Subir o PyQt6 passa a exigir atualizar o `PyQt6-Pdf` correspondente e testar o visualizador.
+
 ### Markup no cadastro do produto e markup mínimo
 
 Decisão do usuário para a regra de preço de venda zero: markup mínimo opcional em Configurações (preço mínimo = custo + markup mínimo) e campo Markup no cadastro, editável, com venda e markup recalculando um ao outro.

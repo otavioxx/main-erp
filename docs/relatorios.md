@@ -136,7 +136,8 @@ cerca de 120 KB) e `PyQt6-Pdf-Qt6` (`Qt6Pdf.dll`, `Qt6PdfWidgets.dll` e
 `Qt6PdfQuick.dll`; cerca de 2,8 MB baixados e 5 MB instalados), com licenças GPL-3.0 e
 LGPL-3, as mesmas do PyQt6, sem WebEngine. `requirements.txt` fixa
 `PyQt6-Pdf>=6.140,<6.141`, a versão testada; a numeração desses pacotes não acompanha a
-do Qt. A instalação e cada atualização instalam o pacote no runtime pelo `pip`.
+do Qt. O PyQt6 fica em `<6.13`, a série testada com esse `PyQt6-Pdf` (6.12), para que um
+runtime novo não combine um PyQt6 mais recente com os binários do QtPdf atuais. A instalação e cada atualização instalam o pacote no runtime pelo `pip`.
 
 Particularidades do Qt 6.12:
 
