@@ -20,9 +20,10 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 | 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem, no padrão (C3) | Proporcional | Linha de total e seção Totais |
+| 11 | Relatório de devoluções | `print_relat_devolucao` | Devoluções › Relatório, com os filtros da tela (ou o número buscado com F3) | A4 retrato, no padrão | Proporcional | Linha de total (devolvido, abatido e ressarcido) e Totais com o ressarcido por forma; a parte em vale-troca de um ressarcimento misto entra em Vale-troca |
 
 Ctrl+P é Imprimir em Vendas, Pedidos, Condicionais e Devoluções e Relatório em Produtos e
-Recebimentos; os relatórios de Vendas, Pedidos e Condicionais não têm atalho.
+Recebimentos; os relatórios de Vendas, Pedidos, Condicionais e Devoluções não têm atalho.
 
 ## Padrão visual (Fase C2)
 
@@ -64,6 +65,9 @@ Cada módulo migrado separa dados e desenho:
 - uma função `desenhar_...` recebe esses dados e só monta o PDF com `ModeloPdf`;
 - a classe `Print...` mantém a assinatura usada pela tela e devolve o caminho do arquivo ou
   `None` em caso de erro, registrado no log.
+
+O relatório de devoluções (`print_relat_devolucao`) já nasceu nesse formato; a consulta
+fica em `Devolucao.listar_para_relatorio`.
 
 Migrados: relatórios de vendas (`print_relat_venda`), de pedidos (`print_relat_pedido`), de
 condicionais (`print_relat_condicional`), de recebimentos (`print_relat_recebimento`) e de
@@ -170,7 +174,9 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
    `pasta_destino="imprecoes"` (removidos de `print_venda` na migração). `RecebimentoView.imprimir_comprovante` e a cópia
    `ProdutoView._abrir_arquivo` foram removidos com o visualizador.
 9. **Devoluções:** o relatório de vendas mostra o total original da venda, sem considerar
-   devoluções. Decisão pendente, ligada à etapa 5 do módulo de devoluções.
+   devoluções. Decidido em 2026-12-05: coluna "Devolvido" com o total já devolvido de cada
+   venda (em qualquer data) e, nos totais, "Devoluções" e "Total líquido", mantendo o total
+   bruto. Pendente de implementação, em PR separado do relatório de devoluções.
 10. **Pedidos com observação** (corrigido na migração): o relatório de pedidos falhava
     quando algum pedido do período tinha observação, porque o estilo pedia a fonte
     `Helvetica-Italic`, que não existe no ReportLab (o nome é `Helvetica-Oblique`).

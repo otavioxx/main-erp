@@ -197,14 +197,7 @@ class Devolucao:
         Quando parte do ressarcimento foi em vale-troca e o restante em outra
         forma, o ressarcimento aparece como "Vale-troca + <forma>".
         """
-        condicoes, parametros = [], []
-        if data_inicio:
-            condicoes.append("d.data_devolucao >= ?")
-            parametros.append(data_inicio)
-        if data_fim:
-            condicoes.append("d.data_devolucao <= ?")
-            parametros.append(data_fim)
-        filtro = f"WHERE {' AND '.join(condicoes)}" if condicoes else ""
+        filtro, parametros = Devolucao._filtro_periodo(data_inicio, data_fim)
         with obter_database().transacao() as cursor:
             cursor.execute(
                 f"""
@@ -217,6 +210,47 @@ class Devolucao:
                 FROM devolucoes d
                 LEFT JOIN clientes c ON c.id = d.cliente_id
                 LEFT JOIN vales_troca vt ON vt.devolucao_id = d.id
+                {filtro}
+                ORDER BY d.data_devolucao DESC, d.id DESC
+                """,
+                parametros,
+            )
+            return cursor.fetchall()
+
+    @staticmethod
+    def _filtro_periodo(data_inicio, data_fim) -> tuple[str, list]:
+        """Cláusula WHERE e parâmetros do período (datas ``date`` ou ``None``)."""
+        condicoes, parametros = [], []
+        if data_inicio:
+            condicoes.append("d.data_devolucao >= ?")
+            parametros.append(data_inicio)
+        if data_fim:
+            condicoes.append("d.data_devolucao <= ?")
+            parametros.append(data_fim)
+        filtro = f"WHERE {' AND '.join(condicoes)}" if condicoes else ""
+        return filtro, parametros
+
+    @staticmethod
+    def listar_para_relatorio(data_inicio=None, data_fim=None) -> list[tuple]:
+        """Devoluções do período (datas ``date``), da mais recente, com os valores.
+
+        Cada linha: id, data, venda, cliente, valor devolvido, abatido nas
+        parcelas e ressarcido (centavos), forma gravada do ressarcimento e valor
+        emitido em vale-troca (centavos; 0 sem vale).
+        """
+        filtro, parametros = Devolucao._filtro_periodo(data_inicio, data_fim)
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                f"""
+                SELECT d.id, d.data_devolucao, d.venda_id, COALESCE(c.nome, ''),
+                       d.valor_total_centavos, d.valor_abatido_centavos,
+                       d.valor_ressarcido_centavos, d.forma_ressarcimento,
+                       (SELECT COALESCE(SUM(m.valor_centavos), 0)
+                          FROM movimentos_vale m
+                          JOIN vales_troca vt ON vt.id = m.vale_id
+                         WHERE vt.devolucao_id = d.id AND m.tipo = 'emissao')
+                FROM devolucoes d
+                LEFT JOIN clientes c ON c.id = d.cliente_id
                 {filtro}
                 ORDER BY d.data_devolucao DESC, d.id DESC
                 """,

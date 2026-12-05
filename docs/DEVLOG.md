@@ -2,6 +2,14 @@
 
 ## 2026-12-05
 
+### Relatório de devoluções (etapa 5 do módulo de devoluções)
+
+- Decisões do usuário: botão Relatório na tela Devoluções, com os filtros da tela e sem atalho (Ctrl+P continua sendo o comprovante); uma linha por devolução (Nº, data, venda, cliente, devolvido, abatido, ressarcido e forma) e totais com o ressarcido por forma; vales-troca só como forma de ressarcimento (o saldo continua no cadastro do cliente); no relatório de vendas, coluna "Devolvido" e total líquido, em PR separado (problema 9 de `docs/relatorios.md`).
+- `Devolucao.listar_para_relatorio`: mesma ordem e período de `listar`, com abatido, ressarcido, forma gravada e o valor emitido em vale-troca (movimento `emissao` do vale da devolução). O filtro de período virou `_filtro_periodo`, usado pelas duas consultas.
+- `mainerp/reports/print_relat_devolucao.py`, no formato da C3: `buscar_dados_relatorio_devolucoes` (cliente sem acentos e maiúsculas, como a tela; o número buscado com F3 ignora período e cliente) e `desenhar_relatorio_devolucoes` no padrão de `padrao_pdf`, em retrato. Num ressarcimento misto, a parte do vale entra em "Ressarcido em Vale-troca" e o restante na forma gravada; a soma das formas é o total ressarcido. A coluna Ressarcimento mostra "Vale-troca + Pix" como a tela, e "-" quando não houve ressarcimento.
+- `DevolucaoView`: botão Relatório, que recusa período inválido com aviso e guarda o número da busca F3 até que os filtros mudem.
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados sem erros; testes novos em `tests/test_relatorio_devolucoes.py` (consulta no banco com vale misto e fora do período, separação por forma, filtros, F3, PDF com várias páginas e vazio, botão da tela); suíte completa com `MAINERP_DATA` isolado, 1076 aprovados e 3 ignorados. Na cópia do backup real usada na validação do vale-troca (4 devoluções: só abatimento, vale + Pix e duas em vale), os totais do relatório conferiram com o banco (R$ 591,90 devolvidos, R$ 104,00 abatidos, R$ 487,90 ressarcidos, R$ 435,80 em vale = vales emitidos).
+
 ### Publicação da release 0.15.1
 
 - PR #54 integrado (`86fdebc`); tag anotada `v0.15.1` criada sobre esse commit. O workflow Release passou com todos os passos, incluindo os novos "Verify tag commit is on main" e "Check package contents", no environment `release`, e publicou a 0.15.1 como `latest`.

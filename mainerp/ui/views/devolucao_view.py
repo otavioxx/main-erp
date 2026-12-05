@@ -23,6 +23,7 @@ from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.money import de_centavos
 from mainerp.domain.utils.helpers import formatar_data, formatar_moeda, validar_data
 from mainerp.reports.print_devolucao import PrintDevolucao
+from mainerp.reports.print_relat_devolucao import PrintRelatDevolucao
 from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, CampoData, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
@@ -52,13 +53,15 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         super().__init__()
         self.dados: list[tuple] = []
         self._busca_especifica_ativa = False
+        self._numero_buscado: int | None = None
         self._init_ui()
         configurar_modelo(
             self,
             self.tabela,
             self.busca_cliente,
             saidas=[
-                Acao(self.btn_imprimir, "printer", "Ctrl+P", "Imprimir comprovante")
+                Acao(self.btn_imprimir, "printer", "Ctrl+P", "Imprimir comprovante"),
+                Acao(self.btn_relatorio, "file-text", dica="Relatório de devoluções"),
             ],
         )
         acompanhar_selecao(self.tabela, self._atualizar_acoes)
@@ -128,6 +131,8 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         acoes_layout.setSpacing(8)
         self.btn_imprimir = QPushButton("Imprimir")
         self.btn_imprimir.clicked.connect(self._imprimir_comprovante)
+        self.btn_relatorio = QPushButton("Relatório")
+        self.btn_relatorio.clicked.connect(self._gerar_relatorio)
         layout.addWidget(acoes)
 
         container = QFrame()
@@ -194,6 +199,7 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         Sem parâmetros: também é o slot de ``textChanged`` da busca.
         """
         self._busca_especifica_ativa = False
+        self._numero_buscado = None
         atualizar_limpar_filtros(self)
         busca = chave_alfabetica(self.busca_cliente.text().strip())
         self._exibir_linhas(
@@ -245,6 +251,7 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         self.data_fim.clear()
         self._exibir_linhas([linha for linha in self.dados if linha[0] == numero])
         self._busca_especifica_ativa = True
+        self._numero_buscado = numero
         self.estado_filtros.atualizar()
         self.tabela.setFocus()
 
@@ -273,3 +280,22 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
             QMessageBox.critical(self, "Erro na Impressão", str(erro))
             return
         mostrar_pdf(self, filename, "Comprovante de devolução")
+
+    def _gerar_relatorio(self):
+        """Relatório das devoluções com os filtros da tela (ou o número do F3)."""
+        for campo in (self.data_inicio, self.data_fim):
+            texto = campo.text().strip()
+            if texto and not validar_data(texto):
+                QMessageBox.warning(
+                    self, "Aviso", "Corrija o período antes de gerar o relatório."
+                )
+                campo.setFocus()
+                return
+        filename = PrintRelatDevolucao.gerar_relatorio(
+            self.data_inicio.text().strip(),
+            self.data_fim.text().strip(),
+            self.busca_cliente.text(),
+            self._numero_buscado,
+            "relatorios",
+        )
+        mostrar_pdf(self, filename, "Relatório de devoluções")
