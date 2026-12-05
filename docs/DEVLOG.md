@@ -2,6 +2,22 @@
 
 ## 2026-12-05
 
+### Desmarcar "Permitir estoque negativo" com produtos negativos
+
+- Mudança pedida pelo usuário: a opção pode ser desmarcada mesmo com produtos de estoque negativo, sem aviso. Depois disso, vendas e condicionais não deixam mais o estoque negativo, e o que já está negativo permanece.
+- `ConfigView.salvar_configuracoes` não confere mais os produtos negativos. `Produto.contar_com_estoque_negativo`, que só servia a essa conferência, foi removido.
+- `Produto.salvar`, com a opção desmarcada, recusa:
+  - produto novo com estoque negativo;
+  - estoque que fique abaixo do valor gravado no banco quando o resultado é negativo (`_estoque_gravado` e `_estoque_negativo_recusado`).
+
+  Assim, editar outros dados de um produto já negativo continua funcionando, e o estoque pode ser mantido ou aumentado. O campo do cadastro já tinha como mínimo o próprio estoque negativo.
+- Vendas e condicionais não mudam: com a opção desmarcada, o disponível de um produto negativo é zero e a venda ou reserva é recusada.
+- Validação:
+  - Ruff;
+  - Pyright (3.10 e 3.12) nos arquivos alterados, só com o erro antigo de `buscar_por_id`;
+  - testes atualizados em `test_config_view.py` e `test_estoque_negativo.py`, incluindo o produto que continua negativo;
+  - suíte completa com `MAINERP_DATA` isolado: 1097 aprovados e 3 ignorados. Numa execução anterior, um teste falhou e não se repetiu, nem isolado (`--lf`) nem na execução seguinte.
+
 ### Datas dos testes na virada do dia
 
 - Diagnóstico: a suíte foi executada com o relógio do Python adiantado em 30, 365 e 1100 dias (plugin temporário, fora do repositório, que troca `date.today()` e `datetime.now()`; com 0 dias, a suíte passou inteira). Nenhum teste depende de uma data fixa que vá ficar no passado. As falhas observadas vieram do próprio diagnóstico: o backup automático compara a hora do Python com a data real dos arquivos, e o recebimento de pedido grava `date('now', 'localtime')` pelo SQLite.
