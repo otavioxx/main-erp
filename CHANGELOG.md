@@ -20,6 +20,7 @@ As alterações são organizadas nas categorias:
 ### Alterado
 
 - As listas de produtos seguem a mesma ordem e os mesmos nomes de coluna: Código, Descrição, Cor e Tamanho. Vale para a tela Produtos, a seleção de produto, os itens de venda, condicional e pedido, a escolha dos itens da devolução, os comprovantes de venda, condicional e pedido e o relatório de produtos. Nos comprovantes de venda e de condicional, a cor passa a vir antes do tamanho, e a devolução ganhou a coluna Código.
+- O comprovante de devolução mostra o código, a cor e o tamanho de cada item devolvido.
 - O relatório de vendas ganhou a coluna "Devolvido", com o valor já devolvido de cada venda, e, nos totais, "Devoluções" e "Total líquido". O total de cada venda e o valor total continuam sendo os originais.
 
 ### Corrigido

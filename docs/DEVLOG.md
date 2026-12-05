@@ -10,6 +10,18 @@
 - Fora do escopo, sem alteração: o seletor "Ordenar por" do diálogo do relatório de produtos e o botão de busca "ID (F3)" da tela Produtos, que não são listagens.
 - Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados; `test_outras_listagens.py` e `test_devolucao_registro.py` atualizados (títulos, largura e índices das colunas); PDFs de venda, pedido, condicional e relatório de produtos do banco fictício conferidos visualmente; tela Produtos conferida em imagem (título "Código" com 39 px numa coluna de 70 px).
 
+### Revisão de `docs/relatorios.md`
+
+- Problemas 1 (moeda) e 2 (logo distorcido) marcados como corrigidos na C2 e na C3: os 11 documentos usam `moeda_centavos` e o logo proporcional do cabeçalho de `padrao_pdf`.
+- "Características atuais" passou a "Características anteriores à C2 e à C3", com aviso de que nenhum documento usa mais esse formato; o inventário cita o `ModeloPdf` (`BaseDocTemplate`) no lugar de `SimpleDocTemplate`.
+- Atualizados os nomes dos arquivos gerados (com o número da venda, da condicional e do pagamento) e o zoom do visualizador: abertura em página inteira para retrato e pela largura para paisagem, Ctrl + roda nos atalhos e a particularidade do Qt 6.12 corrigida no PR #50.
+
+### Código, cor e tamanho no comprovante de devolução
+
+- Pedido do usuário: o comprovante de devolução não informava cor e tamanho dos itens. Com a padronização das listagens de produtos (colunas mínimas e ordem fixa Código, Descrição, Cor, Tamanho, com nomes por extenso), o comprovante segue essa ordem.
+- `Devolucao.dados_comprovante` passa a trazer, em cada item, `produto_id, nome, cor, tamanho, quantidade, valor`; cor e tamanho são lidos do cadastro do produto, como no comprovante de venda (`itens_devolucao` não guarda esses dados). `ItemDevolvido` ganhou `codigo`, `cor` e `tamanho`, e a tabela "Itens devolvidos" passou a Código, Descrição, Cor, Tamanho, Qtde e Valor.
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados sem erros; `test_comprovante_devolucao.py` e `test_devolucao_registro.py` conferem as colunas no PDF e os campos lidos do banco; os 3 comprovantes do banco fictício conferidos visualmente.
+
 ### Relatório de vendas com devoluções (problema 9 de `docs/relatorios.md`)
 
 - Decisão do usuário: coluna "Devolvido" com o total já devolvido de cada venda, em qualquer data, e, nos totais, "Devoluções" e "Total líquido", mantendo o total original de cada venda e o "Valor total".
