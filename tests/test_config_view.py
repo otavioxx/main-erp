@@ -462,3 +462,35 @@ def test_prazo_tem_recuo_e_largura_de_tres_digitos(ambiente: Ambiente) -> None:
     margens = editor.textMargins()
     assert editor.width() - margens.left() - margens.right() >= largura_texto
     assert campo.width() < 3 * largura_texto + 40
+
+
+def test_estoque_negativo_salva_e_so_desmarca_sem_negativos(
+    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    negativos = [0]
+    monkeypatch.setattr(
+        config_view.Produto, "contar_com_estoque_negativo", lambda: negativos[0]
+    )
+    tela = _tela(ambiente)
+    assert not tela.estoque_negativo_check.isChecked()
+
+    tela.estoque_negativo_check.setChecked(True)
+    assert tela.barra_salvar.isVisible()
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_permitir_estoque_negativo() is True
+    assert tela.barra_salvar.isHidden()
+
+    negativos[0] = 2
+    tela.estoque_negativo_check.setChecked(False)
+    assert not tela.salvar_configuracoes()
+    assert ambiente.mensagens[-1] == (
+        "Estoque negativo",
+        "Há 2 produto(s) com estoque negativo. Ajuste o estoque deles antes de "
+        'desmarcar "Permitir estoque negativo".',
+    )
+    assert ambiente.config.obter_permitir_estoque_negativo() is True
+    assert tela.barra_salvar.isVisible()
+
+    negativos[0] = 0
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_permitir_estoque_negativo() is False

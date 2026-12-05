@@ -80,7 +80,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Definir regras do vale-troca: titularidade, uso parcial, saldo remanescente, validade e estorno em cancelamentos.
 - [x] Avaliar a persistência do desconto rateado por item: dispensada em 2026-12-05, porque o rateio é calculado na devolução e a venda com devolução não pode ser alterada.
 - [ ] Definir uma regra única para preço de venda zero, alinhando cadastro de produtos e validação da venda.
-- [ ] Rejeitar estoque negativo no modelo de produto, inclusive em atualizações diretas.
+- [x] Rejeitar estoque negativo no modelo de produto, inclusive em atualizações diretas: em 2026-12-05, virou a opção "Permitir estoque negativo" em Configurações (desmarcada por padrão), que vale para o cadastro, as vendas e as condicionais.
 - [ ] Impedir a inativação de produto quando não for possível verificar pedidos e condicionais vinculados.
 - [ ] Definir a regra de inativação de clientes com vendas ou parcelas em aberto, preservando o recebimento de valores existentes.
 - [ ] Exigir nome não vazio e validar CPF/CNPJ quando informado; normalizar o documento para impedir duplicidade por formatação.

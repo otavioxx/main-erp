@@ -238,21 +238,23 @@ class _CondicionalDialogQuickEntry(ComponentMixin):
                 self.entry_codigo.selectAll()
                 return
 
-            # Validações de estoque
+            # Validações de estoque; com estoque negativo permitido, a
+            # confirmação fica em _adicionar_produto.
             estoque_disponivel = self._calcular_estoque_disponivel(produto)
-            if estoque_disponivel <= 0:
-                self._avisar_sem_estoque(produto)
-                return
+            if not Produto.estoque_negativo_permitido():
+                if estoque_disponivel <= 0:
+                    self._avisar_sem_estoque(produto)
+                    return
 
-            if quantidade > estoque_disponivel:
-                QMessageBox.warning(
-                    self,
-                    "Estoque insuficiente",
-                    f"Quantidade solicitada ({quantidade}) maior que o estoque disponível ({estoque_disponivel}).",
-                )
-                self.entry_quantidade.setFocus()
-                self.entry_quantidade.selectAll()
-                return
+                if quantidade > estoque_disponivel:
+                    QMessageBox.warning(
+                        self,
+                        "Estoque insuficiente",
+                        f"Quantidade solicitada ({quantidade}) maior que o estoque disponível ({estoque_disponivel}).",
+                    )
+                    self.entry_quantidade.setFocus()
+                    self.entry_quantidade.selectAll()
+                    return
 
             # Criar uma cópia do produto com o novo preço
             produto_condicional = Produto(

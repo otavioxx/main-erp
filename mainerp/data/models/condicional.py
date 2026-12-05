@@ -174,9 +174,10 @@ class Condicional:
         """Impede reservar mais unidades do que o estoque livre de outras condicionais.
 
         Quantidades que não aumentam em relação ao que já estava reservado nesta
-        condicional são aceitas, para não bloquear condicionais antigas.
+        condicional são aceitas, para não bloquear condicionais antigas. Com
+        "Permitir estoque negativo" marcado, a reserva pode passar do estoque.
         """
-        if self.status != "ativa":
+        if self.status != "ativa" or Produto.estoque_negativo_permitido():
             return
 
         quantidades: dict[int, int] = {}

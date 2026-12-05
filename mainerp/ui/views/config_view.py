@@ -12,6 +12,7 @@ from PyQt6.QtGui import QDesktopServices, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -30,6 +31,7 @@ from PyQt6.QtWidgets import (
 from mainerp.core.config import Config, obter_config
 from mainerp.data.automatic_backup import BACKUP_RETENTION, listar_backups_automaticos
 from mainerp.data.models.empresa import Empresa, formatar_cep
+from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.helpers import SelectAllLineEdit, SelectAllSpinBox
 from mainerp.ui.dialogs.backup_dialog import (
     BackupConfig,
@@ -80,6 +82,13 @@ AJUDA_ENDERECO_ANTIGO = (
     "O endereço cadastrado antes foi colocado em Logradouro. "
     "Separe número, bairro, cidade e CEP nos campos certos e salve."
 )
+
+
+def _juntar(itens: list[str]) -> str:
+    """Junta itens de uma frase: a; a e b; a, b e c."""
+    if len(itens) <= 1:
+        return "".join(itens)
+    return f"{', '.join(itens[:-1])} e {itens[-1]}"
 
 
 def perguntar_saida(pai: QWidget) -> str:
@@ -148,6 +157,7 @@ class ConfigView(QWidget):
         direita.addWidget(self._criar_cartao_backup())
         direita.addWidget(self._criar_cartao_aparencia())
         direita.addWidget(self._criar_cartao_devolucoes())
+        direita.addWidget(self._criar_cartao_estoque())
         direita.addStretch()
 
         colunas.addLayout(esquerda, 1)
@@ -407,6 +417,19 @@ class ConfigView(QWidget):
         )
         return cartao
 
+    def _criar_cartao_estoque(self):
+        cartao, layout = self._criar_cartao("Estoque", "package")
+        self.estoque_negativo_check = QCheckBox("Permitir estoque negativo")
+        self.estoque_negativo_check.toggled.connect(self._atualizar_barra)
+        layout.addWidget(self.estoque_negativo_check)
+        layout.addWidget(
+            self._criar_ajuda(
+                "Marcada, vendas e condicionais podem passar do estoque disponível "
+                "depois de uma confirmação, e o cadastro aceita estoque negativo."
+            )
+        )
+        return cartao
+
     def _criar_barra_salvar(self):
         self.barra_salvar = QFrame()
         self.barra_salvar.setProperty("class", "config-barra-salvar")
@@ -478,6 +501,7 @@ class ConfigView(QWidget):
             "empresa": self._estado_empresa(),
             "tema": self._tema_escolhido(),
             "prazo": self.prazo_devolucao_spin.value(),
+            "estoque_negativo": self.estoque_negativo_check.isChecked(),
         }
 
     def ha_alteracoes_pendentes(self) -> bool:
@@ -514,6 +538,7 @@ class ConfigView(QWidget):
         self.tema_claro.setChecked(tema == "light")
         self.tema_escuro.setChecked(tema != "light")
         self.prazo_devolucao_spin.setValue(config.obter_prazo_devolucao())
+        self.estoque_negativo_check.setChecked(config.obter_permitir_estoque_negativo())
 
         self.logo_path = None
         self._logo_removido = False
@@ -656,6 +681,21 @@ class ConfigView(QWidget):
 
         atual = self._estado_atual()
         salvo = self._estado_salvo
+        estoque_negativo = self.estoque_negativo_check.isChecked()
+        estoque_negativo_mudou = atual["estoque_negativo"] != salvo.get(
+            "estoque_negativo"
+        )
+        if estoque_negativo_mudou and not estoque_negativo:
+            negativos = Produto.contar_com_estoque_negativo()
+            if negativos:
+                QMessageBox.warning(
+                    self,
+                    "Estoque negativo",
+                    f"Há {negativos} produto(s) com estoque negativo. Ajuste o "
+                    'estoque deles antes de desmarcar "Permitir estoque negativo".',
+                )
+                return False
+
         if atual["empresa"] != salvo.get("empresa"):
             original = dict(vars(self.empresa))
             try:
@@ -677,6 +717,12 @@ class ConfigView(QWidget):
         ) and not config.salvar_prazo_devolucao(prazo)
         if prazo_falhou:
             falhas.append("o prazo de devolução")
+        estoque_negativo_falhou = (
+            estoque_negativo_mudou
+            and not config.salvar_permitir_estoque_negativo(estoque_negativo)
+        )
+        if estoque_negativo_falhou:
+            falhas.append("a opção de estoque negativo")
         tema_mudou = atual["tema"] != salvo.get("tema")
         tema_falhou = tema_mudou and not config.salvar_tema(tema)
         if tema_falhou:
@@ -687,13 +733,15 @@ class ConfigView(QWidget):
             # O que não foi salvo continua na tela e mantém a barra visível.
             if prazo_falhou:
                 self.prazo_devolucao_spin.setValue(prazo)
+            if estoque_negativo_falhou:
+                self.estoque_negativo_check.setChecked(estoque_negativo)
             if tema_falhou:
                 self.tema_escuro.setChecked(tema == "dark")
                 self.tema_claro.setChecked(tema != "dark")
             QMessageBox.warning(
                 self,
                 "Configurações não salvas",
-                f"Não foi possível salvar {' e '.join(falhas)}. "
+                f"Não foi possível salvar {_juntar(falhas)}. "
                 "Verifique o acesso à pasta de dados.",
             )
             return False

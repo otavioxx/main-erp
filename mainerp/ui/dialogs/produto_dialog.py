@@ -201,7 +201,13 @@ class ProdutoDialog(QDialog):
             valores_layout.addWidget(QLabel("Estoque:"))
             self.estoque_spin = SelectAllSpinBox()
             self.estoque_spin.setMaximum(999999)
-            self.estoque_spin.setValue(self.produto.estoque)
+            # Negativo só com a opção em Configurações; um estoque já negativo
+            # aparece como está, sem ser zerado ao salvar.
+            estoque = int(self.produto.estoque or 0)
+            self.estoque_spin.setMinimum(
+                -999999 if Produto.estoque_negativo_permitido() else min(0, estoque)
+            )
+            self.estoque_spin.setValue(estoque)
             ajustar_recuo_campo_numerico(self.estoque_spin)
             self.estoque_spin.setMinimumHeight(35)
             self.campos_navegacao.append(self.estoque_spin)
