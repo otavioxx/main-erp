@@ -1,6 +1,7 @@
 """Padrão da barra Ações das listagens."""
 
 import pytest
+from auxiliares import texto_celula
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
@@ -32,9 +33,7 @@ from mainerp.ui.views import cliente_view, pedido_view
 
 
 @pytest.fixture
-def app():
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
+def app(app: QApplication) -> QApplication:
     aplicar_tema(app, "light")
     return app
 
@@ -173,12 +172,6 @@ def test_botao_unico_alterna_inativar_e_reativar(app):
     assert botao.property("icone_listagem") == "rotate-ccw"
 
 
-def _texto(tabela: QTableWidget, linha: int, coluna: int) -> str:
-    item = tabela.item(linha, coluna)
-    assert item is not None
-    return item.text()
-
-
 def _selecionar(app, tabela: QTableWidget, linha: int) -> None:
     tabela.selectRow(linha)
     app.processEvents()
@@ -197,7 +190,9 @@ def test_clientes_habilitam_acoes_e_alternam_ativacao(app, monkeypatch):
     monkeypatch.setattr(view, "_inativar_cliente", lambda: chamadas.append("inativar"))
     monkeypatch.setattr(view, "_reativar_cliente", lambda: chamadas.append("reativar"))
     tabela = view.tabela_clientes
-    linhas = {_texto(tabela, linha, 0): linha for linha in range(tabela.rowCount())}
+    linhas = {
+        texto_celula(tabela, linha, 0): linha for linha in range(tabela.rowCount())
+    }
 
     app.processEvents()
     assert linha_selecionada(tabela) == 0
@@ -244,7 +239,9 @@ def test_condicionais_habilitam_acoes_conforme_status(app, monkeypatch):
     view.combo_status.setCurrentText("Todos")
     view._filtrar_condicionais()
     tabela = view.tabela_condicionais
-    linhas = {_texto(tabela, linha, 0): linha for linha in range(tabela.rowCount())}
+    linhas = {
+        texto_celula(tabela, linha, 0): linha for linha in range(tabela.rowCount())
+    }
     acoes_da_ativa = (
         view.btn_editar_condicional,
         view.btn_converter_venda,
@@ -272,7 +269,9 @@ def test_pedidos_habilitam_acoes_conforme_status(app, monkeypatch):
     view.combo_status.setCurrentText("Todos")
     app.processEvents()
     tabela = view.tabela_pedidos
-    linhas = {_texto(tabela, linha, 0): linha for linha in range(tabela.rowCount())}
+    linhas = {
+        texto_celula(tabela, linha, 0): linha for linha in range(tabela.rowCount())
+    }
 
     def estado():
         return [
@@ -344,7 +343,7 @@ def test_clientes_abrem_em_ordem_alfabetica(app, monkeypatch):
     view = cliente_view.ClienteView()
     app.processEvents()
     tabela = view.tabela_clientes
-    nomes = [_texto(tabela, linha, 1) for linha in range(tabela.rowCount())]
+    nomes = [texto_celula(tabela, linha, 1) for linha in range(tabela.rowCount())]
     assert nomes == ["ÁLVARO", "BRUNO", "ÉRICA", "ZECA"]
     assert linha_selecionada(tabela) == 0
     view.deleteLater()
@@ -453,7 +452,7 @@ def test_clientes_buscam_por_nome_codigo_e_documento(app, monkeypatch):
     tabela = view.tabela_clientes
 
     def nomes():
-        return [_texto(tabela, linha, 1) for linha in range(tabela.rowCount())]
+        return [texto_celula(tabela, linha, 1) for linha in range(tabela.rowCount())]
 
     rotulos = {b.text() for b in view.findChildren(QPushButton)}
     assert {"Código (F3)", "CPF/CNPJ (F4)"} <= rotulos
@@ -490,9 +489,13 @@ def test_produtos_buscam_so_pelo_nome(app, monkeypatch):
     view = produto_view.ProdutoView()
     tabela = view.tabela_produtos
     view.busca_edit.setText("azul")
-    assert [_texto(tabela, r, 1) for r in range(tabela.rowCount())] == ["CAMISA AZUL"]
+    assert [texto_celula(tabela, r, 1) for r in range(tabela.rowCount())] == [
+        "CAMISA AZUL"
+    ]
     view.busca_edit.setText("calca")
-    assert [_texto(tabela, r, 1) for r in range(tabela.rowCount())] == ["CALÇA VERDE"]
+    assert [texto_celula(tabela, r, 1) for r in range(tabela.rowCount())] == [
+        "CALÇA VERDE"
+    ]
     view.deleteLater()
 
 
@@ -521,7 +524,7 @@ def test_pedidos_buscam_por_numero_fora_do_periodo(app, monkeypatch):
 
     view._buscar_por_numero("11")
     tabela = view.tabela_pedidos
-    assert [_texto(tabela, r, 0) for r in range(tabela.rowCount())] == ["11"]
+    assert [texto_celula(tabela, r, 0) for r in range(tabela.rowCount())] == ["11"]
     assert view.data_inicio.text() == "" and view.combo_status.currentText() == "Todos"
     assert view.btn_limpar.isEnabled()
     app.processEvents()
@@ -547,7 +550,7 @@ def test_produtos_filtram_por_cor_e_tamanho(app, monkeypatch):
     tabela = view.tabela_produtos
 
     def ids():
-        return sorted(int(_texto(tabela, r, 0)) for r in range(tabela.rowCount()))
+        return sorted(int(texto_celula(tabela, r, 0)) for r in range(tabela.rowCount()))
 
     cores = [view.combo_cor.itemText(i) for i in range(view.combo_cor.count())]
     assert cores == ["Todas", "AZUL", "PRETO"]

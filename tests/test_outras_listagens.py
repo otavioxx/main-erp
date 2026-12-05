@@ -156,11 +156,6 @@ def test_pedido_limpar_periodo_reconsulta_todos_os_registros(monkeypatch):
     app.processEvents()
 
 
-@pytest.fixture(scope="module")
-def app():
-    return QApplication.instance() or QApplication([])
-
-
 @pytest.fixture(
     params=CASES, ids=["pedidos", "condicionais", "vendas", "produtos", "recebimentos"]
 )

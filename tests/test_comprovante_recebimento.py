@@ -2,7 +2,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import texto_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.core.exceptions import ErroERP
@@ -44,23 +44,6 @@ def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         )
     yield banco
     banco.close_connection()
-
-
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
-def _texto(caminho: Path) -> str:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    texto = "".join(
-        documento.getAllText(p).text() for p in range(documento.pageCount())
-    )
-    documento.close()
-    return texto
 
 
 def test_pagamento_normal_mostra_o_saldo_da_venda(banco: Database) -> None:
@@ -113,7 +96,7 @@ def test_pagamento_parcial_e_pdf(
     )
 
     assert Path(arquivo).name.startswith(f"comprovante_recebimento_{pagamento_id}_")
-    texto = _texto(Path(arquivo))
+    texto = texto_pdf(Path(arquivo))
     for trecho in (
         "Comprovante de recebimento",
         f"Nº {pagamento_id}",
@@ -142,7 +125,7 @@ def test_desenho_sem_dados_do_cliente(tmp_path: Path, app: QApplication) -> None
         saldo_aberto_centavos=0,
     )  # fmt: skip
 
-    texto = _texto(
+    texto = texto_pdf(
         desenhar_comprovante_recebimento(
             dados, tmp_path / "r.pdf", None, datetime(2026, 12, 3, 9, 30)
         )

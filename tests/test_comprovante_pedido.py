@@ -2,7 +2,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import texto_pdf, textos_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.data.database import Database
@@ -37,13 +37,6 @@ def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     banco.close_connection()
 
 
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
 def _item(produto_id: int, quantidade: int, valor: float) -> dict[str, object]:
     return {
         "id": produto_id,
@@ -57,16 +50,6 @@ def _criar_pedido(observacao: str | None = None) -> int:
     return PedidoUtils.criar_pedido(
         3, [_item(1, 10, 35.50), _item(2, 4, 18.75)], 25.0, observacao, 12.40
     )  # produtos R$ 430,00
-
-
-def _texto(caminho: Path) -> str:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    texto = "".join(
-        documento.getAllText(p).text() for p in range(documento.pageCount())
-    )
-    documento.close()
-    return texto
 
 
 def test_dados_do_pedido_em_centavos(banco: Database) -> None:
@@ -117,7 +100,7 @@ def test_pdf_do_pedido(banco: Database, tmp_path: Path, app: QApplication) -> No
 
     assert arquivo is not None
     assert Path(arquivo).name.startswith(f"pedido_{pedido_id}_")
-    texto = _texto(Path(arquivo))
+    texto = texto_pdf(Path(arquivo))
     for trecho in (
         "Comprovante de pedido",
         "Malharia Sul",
@@ -145,10 +128,8 @@ def test_desenho_em_varias_paginas(tmp_path: Path, app: QApplication) -> None:
         dados, tmp_path / "p.pdf", None, datetime(2026, 12, 3, 9, 30)
     )
 
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    assert documento.pageCount() >= 2
-    documento.close()
-    texto = _texto(caminho)
+    textos = textos_pdf(caminho)
+    assert len(textos) >= 2
+    texto = "".join(textos)
     assert "Cancelado" in texto and "R$ 1.200,00" in texto
     assert "Desconto" not in texto and "OBSERVAÇÕES" not in texto

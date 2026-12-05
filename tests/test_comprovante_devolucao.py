@@ -2,7 +2,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import texto_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.core.exceptions import ErroERP
@@ -25,23 +25,6 @@ REGISTRO = {
     "itens": [(11, "Camisa", "Azul", "M", 1, 18800), (12, "Calça", "", "42", 2, 28200)],
     "parcelas": [(2, 15667, 0), (3, 15666, 0)],
 }  # fmt: skip
-
-
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
-def _texto(caminho: Path) -> str:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    texto = "".join(
-        documento.getAllText(p).text() for p in range(documento.pageCount())
-    )
-    documento.close()
-    return texto
 
 
 def test_dados_como_registrados(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -88,7 +71,7 @@ def test_desenho_com_parcelas_canceladas_e_assinatura(
     )
     dados = buscar_dados_comprovante_devolucao(5)
 
-    texto = _texto(
+    texto = texto_pdf(
         desenhar_comprovante_devolucao(
             dados, tmp_path / "d.pdf", None, datetime(2026, 12, 3, 9, 30)
         )
@@ -118,7 +101,7 @@ def test_desenho_com_vale_mostra_o_aviso(tmp_path: Path, app: QApplication) -> N
         forma="Vale-troca", vale=8, vale_centavos=10000, parcelas=(), observacao="",
     )  # fmt: skip
 
-    texto = _texto(desenhar_comprovante_devolucao(dados, tmp_path / "v.pdf"))
+    texto = texto_pdf(desenhar_comprovante_devolucao(dados, tmp_path / "v.pdf"))
 
     assert "Vale-troca Nº 8" in texto
     assert "exclusivo do titular" in texto

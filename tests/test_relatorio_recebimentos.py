@@ -2,7 +2,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import textos_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.domain.utils.recebimento_utils import (
@@ -67,21 +67,6 @@ def modelo(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         duplicata, "contar_parcelas_por_venda", lambda v: TOTAL_PARCELAS[v]
     )
-
-
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
-def _textos(caminho: Path) -> list[str]:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    textos = [documento.getAllText(p).text() for p in range(documento.pageCount())]
-    documento.close()
-    return textos
 
 
 @pytest.mark.parametrize(
@@ -179,7 +164,7 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
         dados, tmp_path / "recebimentos.pdf", None, datetime(2026, 12, 3, 9, 30)
     )
 
-    textos = _textos(caminho)
+    textos = textos_pdf(caminho)
     assert len(textos) >= 2
     assert all("Relatório de recebimentos" in texto for texto in textos)
     assert all("Todo o período" in texto for texto in textos)
@@ -195,5 +180,5 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
 
 def test_desenho_sem_parcelas(tmp_path: Path, app: QApplication) -> None:
     dados = DadosRelatorioRecebimentos("01/01/2020 a 31/01/2020", "Pagas", "Todos", ())
-    texto = _textos(desenhar_relatorio_recebimentos(dados, tmp_path / "v.pdf"))[0]
+    texto = textos_pdf(desenhar_relatorio_recebimentos(dados, tmp_path / "v.pdf"))[0]
     assert "Nenhuma parcela encontrada para os filtros aplicados." in texto

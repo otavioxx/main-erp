@@ -7,14 +7,6 @@ from PyQt6.QtWidgets import QApplication
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
 
 
-@pytest.fixture
-def app() -> QApplication:
-    instancia = QApplication.instance()
-    if isinstance(instancia, QApplication):
-        return instancia
-    return QApplication([])
-
-
 def test_dialogo_usa_o_icone_da_aplicacao(
     app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

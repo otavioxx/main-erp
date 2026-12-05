@@ -3,7 +3,8 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from auxiliares import texto_celula
+from PyQt6.QtWidgets import QMessageBox
 
 from mainerp.core.config import Config
 from mainerp.core.exceptions import ErroERP
@@ -254,11 +255,6 @@ def test_salvar_prazo_nao_sobrescreve_configuracao_ilegivel(tmp_path):
     assert arquivo.read_text(encoding="utf-8") == "{invalido"
 
 
-@pytest.fixture
-def app():
-    return QApplication.instance() or QApplication([])
-
-
 def _venda_namespace(data=None):
     return SimpleNamespace(
         id=42, data_venda=data or date.today(), forma_pagamento="Dinheiro", total=470.0
@@ -401,7 +397,7 @@ def test_devolucoes_buscam_por_numero_de_qualquer_periodo(banco, app):
 
     view._buscar_por_numero(str(devolucao_id))
     assert view.tabela.rowCount() == 1
-    assert _texto(view.tabela, 0, 0) == str(devolucao_id)
+    assert texto_celula(view.tabela, 0, 0) == str(devolucao_id)
     assert view.data_inicio.text() == ""
     assert view.btn_limpar.isEnabled()
 
@@ -637,12 +633,6 @@ def test_dialogo_do_crediario_mostra_abatimento_e_dispensa_forma(
     dialogo.deleteLater()
 
 
-def _texto(tabela, linha, coluna):
-    item = tabela.item(linha, coluna)
-    assert item is not None
-    return item.text()
-
-
 def test_tabela_do_dialogo_segue_o_padrao_das_listagens(banco, app, monkeypatch):
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
@@ -683,7 +673,7 @@ def test_tabela_do_dialogo_segue_o_padrao_das_listagens(banco, app, monkeypatch)
         "Cor",
         "Tamanho",
     ]
-    textos = [_texto(tabela, 1, coluna) for coluna in range(8)]
+    textos = [texto_celula(tabela, 1, coluna) for coluna in range(8)]
     assert textos == ["2", "Calça", "AZUL", "M", "2", "2", "0", "R$ 0,00"]
 
     tabela.setFocus()
@@ -691,8 +681,8 @@ def test_tabela_do_dialogo_segue_o_padrao_das_listagens(banco, app, monkeypatch)
     QTest.keyClick(tabela, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
     assert pedidos == [("Calça AZUL M", 2, 0, 2)]
     assert dialogo.quantidades == [0, 1]
-    assert _texto(tabela, 1, 6) == "1"
-    assert _texto(tabela, 1, 7) == "R$ 188,00"
+    assert texto_celula(tabela, 1, 6) == "1"
+    assert texto_celula(tabela, 1, 7) == "R$ 188,00"
     assert dialogo.result() == 0
 
     tabela.cellDoubleClicked.emit(0, 0)

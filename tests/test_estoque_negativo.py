@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QMessageBox
 
 from mainerp.core.config import Config
 from mainerp.data.database import Database
@@ -25,13 +25,6 @@ from mainerp.ui.dialogs.quantidade_dialog import (
     maximo_quantidade,
 )
 from mainerp.ui.dialogs.venda_dialog_operations import _VendaDialogOperations
-
-
-@pytest.fixture
-def app() -> QApplication:
-    instancia = QApplication.instance() or QApplication([])
-    assert isinstance(instancia, QApplication)
-    return instancia
 
 
 @pytest.fixture

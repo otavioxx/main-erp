@@ -2,7 +2,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import textos_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.data.database import Database
@@ -41,22 +41,6 @@ def modelo(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
         print_relat_devolucao.Devolucao, "listar_para_relatorio", listar
     )
     return chamadas
-
-
-@pytest.fixture
-def app() -> QApplication:
-    instancia = QApplication.instance()
-    if isinstance(instancia, QApplication):
-        return instancia
-    return QApplication([])
-
-
-def _textos(caminho: Path) -> list[str]:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    textos = [documento.getAllText(p).text() for p in range(documento.pageCount())]
-    documento.close()
-    return textos
 
 
 def test_busca_separa_o_ressarcimento_por_forma(modelo: list[tuple]) -> None:
@@ -113,7 +97,7 @@ def test_fachada_gera_o_pdf(
     caminho = PrintRelatDevolucao.gerar_relatorio("", "", pasta_destino=str(tmp_path))
     assert caminho is not None
     assert Path(caminho).name.startswith("relatorio_devolucoes_")
-    assert "Vale-troca + Pix" in _textos(Path(caminho))[0]
+    assert "Vale-troca + Pix" in textos_pdf(Path(caminho))[0]
 
 
 def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
@@ -130,7 +114,7 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
         dados, tmp_path / "devolucoes.pdf", None, datetime(2026, 12, 5, 9, 30)
     )
 
-    textos = _textos(caminho)
+    textos = textos_pdf(caminho)
     assert len(textos) >= 2
     assert all("Relatório de devoluções" in texto for texto in textos)
     assert all("Todo o período" in texto for texto in textos)
@@ -147,7 +131,7 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
 
 def test_desenho_sem_devolucoes(tmp_path: Path, app: QApplication) -> None:
     dados = DadosRelatorioDevolucoes("01/01/2020 a 31/01/2020", "Todos", ())
-    texto = _textos(desenhar_relatorio_devolucoes(dados, tmp_path / "v.pdf"))[0]
+    texto = textos_pdf(desenhar_relatorio_devolucoes(dados, tmp_path / "v.pdf"))[0]
     assert "Nenhuma devolução encontrada para os filtros aplicados." in texto
 
 

@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import textos_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.reports import print_relat_venda
@@ -61,21 +61,6 @@ def repositorio(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
         lambda cliente_id: SimpleNamespace(nome="Ana") if cliente_id == 7 else None,
     )
     return chamadas
-
-
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
-def _textos(caminho: Path) -> list[str]:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    textos = [documento.getAllText(p).text() for p in range(documento.pageCount())]
-    documento.close()
-    return textos
 
 
 def test_busca_calcula_em_centavos_e_usa_rotulos(repositorio: list[tuple]) -> None:
@@ -162,7 +147,7 @@ def test_desenho_no_padrao(tmp_path: Path, app: QApplication) -> None:
         dados, tmp_path / "vendas.pdf", empresa, datetime(2026, 12, 3, 9, 30)
     )
 
-    textos = _textos(caminho)
+    textos = textos_pdf(caminho)
     assert len(textos) >= 2
     assert all("Relatório de vendas" in texto for texto in textos)
     assert all(f"Página {i} de {len(textos)}" in t for i, t in enumerate(textos, 1))
@@ -182,6 +167,6 @@ def test_desenho_sem_vendas_mostra_aviso(tmp_path: Path, app: QApplication) -> N
     dados = DadosRelatorioVendas(
         "01/01/2020", "31/01/2020", "Todos", "Todas", "Todos", ()
     )
-    texto = _textos(desenhar_relatorio_vendas(dados, tmp_path / "vazio.pdf"))[0]
+    texto = textos_pdf(desenhar_relatorio_vendas(dados, tmp_path / "vazio.pdf"))[0]
     assert "Nenhuma venda encontrada para os filtros aplicados." in texto
     assert "R$ 0,00" in texto

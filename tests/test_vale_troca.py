@@ -1,21 +1,13 @@
 from datetime import date, timedelta
 
 import pytest
-from PyQt6.QtWidgets import QApplication
+from auxiliares import texto_celula, textos_pdf
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import Database
 from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.models.vale_troca import ValeTroca
 from mainerp.data.models.venda import Venda
-
-
-@pytest.fixture
-def app() -> QApplication:
-    instancia = QApplication.instance()
-    if isinstance(instancia, QApplication):
-        return instancia
-    return QApplication([])
 
 
 @pytest.fixture
@@ -585,8 +577,6 @@ def test_pagamento_coberto_pelo_vale_usa_forma_vale_troca(monkeypatch):
 def test_comprovante_com_ressarcimento_em_vale_e_pix(banco, tmp_path, monkeypatch, app):
     from types import SimpleNamespace
 
-    from PyQt6.QtPdf import QPdfDocument
-
     from mainerp.reports import print_devolucao
 
     _vale(banco, 7, 3000)
@@ -602,10 +592,7 @@ def test_comprovante_com_ressarcimento_em_vale_e_pix(banco, tmp_path, monkeypatc
         devolucao_id, str(tmp_path / "relatorios")
     )
 
-    documento = QPdfDocument(None)
-    assert documento.load(arquivo) == QPdfDocument.Error.None_
-    texto = documento.getAllText(0).text()
-    documento.close()
+    texto = textos_pdf(arquivo)[0]
     assert "Forma de ressarcimento Vale-troca + Pix" in texto
     assert "Em vale-troca R$ 30,00" in texto
     assert "Em Pix R$ 70,00" in texto
@@ -623,12 +610,6 @@ def test_vales_em_aberto_lista_so_os_com_saldo_do_mais_antigo(banco):
 
     assert [(vale[0], vale[3]) for vale in vales] == [(novo, 5000)]
     assert antigo not in [vale[0] for vale in vales]
-
-
-def _texto(tabela, linha: int, coluna: int) -> str:
-    item = tabela.item(linha, coluna)
-    assert item is not None
-    return item.text()
 
 
 def test_cadastro_de_cliente_mostra_parcelas_e_vales_em_aberto(banco, app, monkeypatch):
@@ -662,7 +643,7 @@ def test_cadastro_de_cliente_mostra_parcelas_e_vales_em_aberto(banco, app, monke
     assert parcelas is not None
     tabela = parcelas.findChild(QTableWidget)
     assert tabela is not None
-    assert [_texto(tabela, 0, c) for c in range(4)] == [
+    assert [texto_celula(tabela, 0, c) for c in range(4)] == [
         str(venda_id),
         "1",
         "01/01/2027",
@@ -674,8 +655,8 @@ def test_cadastro_de_cliente_mostra_parcelas_e_vales_em_aberto(banco, app, monke
     assert vales is not None
     tabela_vales = vales.findChild(QTableWidget)
     assert tabela_vales is not None
-    assert _texto(tabela_vales, 0, 0) == str(vale_id)
-    assert _texto(tabela_vales, 0, 3) == "R$ 94,00"
+    assert texto_celula(tabela_vales, 0, 0) == str(vale_id)
+    assert texto_celula(tabela_vales, 0, 3) == "R$ 94,00"
     assert "Saldo em vales: R$ 94,00" in [
         rotulo.text() for rotulo in vales.findChildren(QLabel)
     ]

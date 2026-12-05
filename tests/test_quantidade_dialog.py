@@ -1,16 +1,11 @@
 import pytest
-from PyQt6.QtWidgets import QApplication, QDialog, QInputDialog, QLineEdit, QSpinBox
+from PyQt6.QtWidgets import QDialog, QInputDialog, QLineEdit, QSpinBox
 
 from mainerp.ui.dialogs.quantidade_dialog import (
     nome_com_variacao,
     solicitar_quantidade,
 )
 from mainerp.ui.theme_tokens import DIMENSOES
-
-
-@pytest.fixture
-def app():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.mark.parametrize(

@@ -10,6 +10,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 import pytest
+from PyQt6.QtWidgets import QApplication
 
 # A pasta de dados é resolvida na importação de ``mainerp.core.paths``: sem
 # ``MAINERP_DATA``, ela seria a pasta real do usuário. Este arquivo é carregado
@@ -22,6 +23,19 @@ os.environ["MAINERP_DATA"] = str(PASTA_DADOS_TESTES)
 def pytest_unconfigure(config: pytest.Config) -> None:
     """Apaga a pasta de dados temporária ao fim da execução."""
     shutil.rmtree(PASTA_DADOS_TESTES, ignore_errors=True)
+
+
+@pytest.fixture(scope="session")
+def app() -> QApplication:
+    """A ``QApplication`` da execução, criada no primeiro teste que precisar dela.
+
+    Para aplicar um tema, o módulo de teste pode sobrescrever a fixture pedindo
+    esta: ``def app(app: QApplication) -> QApplication``.
+    """
+    instancia = QApplication.instance()
+    if isinstance(instancia, QApplication):
+        return instancia
+    return QApplication([])
 
 
 @pytest.fixture(scope="session")

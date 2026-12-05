@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtPdf import QPdfDocument
+from auxiliares import textos_pdf
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.reports import print_relat_pedido
@@ -58,21 +58,6 @@ def consultas(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
         ),
     )
     return chamadas
-
-
-@pytest.fixture
-def app() -> QApplication:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    return app
-
-
-def _textos(caminho: Path) -> list[str]:
-    documento = QPdfDocument(None)
-    assert documento.load(str(caminho)) == QPdfDocument.Error.None_
-    textos = [documento.getAllText(p).text() for p in range(documento.pageCount())]
-    documento.close()
-    return textos
 
 
 def test_busca_converte_datas_e_calcula_em_centavos(consultas: list[tuple]) -> None:
@@ -146,7 +131,7 @@ def test_desenho_com_observacoes_e_totais(tmp_path: Path, app: QApplication) -> 
         dados, tmp_path / "pedidos.pdf", None, datetime(2026, 12, 3, 9, 30)
     )
 
-    textos = _textos(caminho)
+    textos = textos_pdf(caminho)
     assert len(textos) >= 2
     assert all(f"Página {i} de {len(textos)}" in t for i, t in enumerate(textos, 1))
     ultima = textos[-1]
@@ -161,6 +146,6 @@ def test_desenho_com_observacoes_e_totais(tmp_path: Path, app: QApplication) -> 
 
 def test_desenho_sem_pedidos(tmp_path: Path, app: QApplication) -> None:
     dados = DadosRelatorioPedidos("Todos", "Todos", "Todas", ())
-    texto = _textos(desenhar_relatorio_pedidos(dados, tmp_path / "vazio.pdf"))[0]
+    texto = textos_pdf(desenhar_relatorio_pedidos(dados, tmp_path / "vazio.pdf"))[0]
     assert "Nenhum pedido encontrado para os filtros aplicados." in texto
     assert "OBSERVAÇÕES" not in texto

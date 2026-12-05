@@ -26,13 +26,6 @@ from mainerp.ui.dialogs.quantidade_dialog import digitar_valor_no_dialogo
 
 
 @pytest.fixture
-def app() -> Iterator[QApplication]:
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    yield app
-
-
-@pytest.fixture
 def janela(app: QApplication) -> Iterator[QWidget]:
     janela = QWidget()
     QVBoxLayout(janela).addWidget(QLineEdit())
