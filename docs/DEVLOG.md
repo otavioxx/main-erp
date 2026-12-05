@@ -2,6 +2,19 @@
 
 ## 2026-12-05
 
+### Relatório de vendas com devoluções (problema 9 de `docs/relatorios.md`)
+
+- Decisão do usuário: coluna "Devolvido" com o total já devolvido de cada venda, em qualquer data, e, nos totais, "Devoluções" e "Total líquido", mantendo o total original de cada venda e o "Valor total".
+- `Devolucao.total_devolvido_por_venda()` (soma de `valor_total_centavos` por venda, uma consulta por relatório); `LinhaVenda.devolvido_centavos` (padrão 0, compatível com quem monta a linha sem ele) e `DadosRelatorioVendas.devolvido_centavos`/`liquido_centavos`. O ticket médio continua sobre o total bruto. O total líquido é o destaque dos totais.
+- `test_money_reports` usa um banco no esquema 3, sem a tabela `devolucoes`: a consulta nova é substituída ali, como `listar_da_venda`.
+- Comportamento mantido, sem alteração: sem filtro de situação, o relatório inclui as vendas canceladas no total, como antes.
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados sem erros; testes novos e atualizados em `test_relatorio_vendas.py` e `test_relatorio_devolucoes.py`; suíte completa com `MAINERP_DATA` isolado, 1078 aprovados e 3 ignorados. Na cópia do backup real da validação do vale-troca, o devolvido do relatório conferiu com o banco: R$ 452,00 nas vendas de 01 a 05/12 (total R$ 2.223,60, líquido R$ 1.771,60) e R$ 591,90 em todo o período, incluindo a devolução de uma venda de novembro.
+
+### Página em branco no fim dos PDFs (`padrao_pdf`)
+
+- Problema encontrado no teste do relatório de vendas: quando a última seção terminava no pé da página, o `Spacer` que `_secao` põe depois de cada seção não cabia e abria uma página só com cabeçalho e rodapé. Afetava qualquer relatório ou comprovante do padrão, conforme a quantidade de linhas.
+- `ModeloPdf.gerar` remove os `Spacer` do fim antes de montar o documento. Teste novo em `test_padrao_pdf.py` gera a mesma estrutura com 20 a 69 linhas e exige a seção final na última página; falha sem a correção.
+
 ### Relatório de devoluções (etapa 5 do módulo de devoluções)
 
 - Decisões do usuário: botão Relatório na tela Devoluções, com os filtros da tela e sem atalho (Ctrl+P continua sendo o comprovante); uma linha por devolução (Nº, data, venda, cliente, devolvido, abatido, ressarcido e forma) e totais com o ressarcido por forma; vales-troca só como forma de ressarcimento (o saldo continua no cadastro do cliente); no relatório de vendas, coluna "Devolvido" e total líquido, em PR separado (problema 9 de `docs/relatorios.md`).

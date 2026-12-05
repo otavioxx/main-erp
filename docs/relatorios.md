@@ -15,7 +15,7 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab com `SimpleDocTemp
 | 3 | Comprovante de condicional | `print_condicional` | Condicionais › Imprimir (Ctrl+P) | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; Observações; Totais (peças, subtotal, desconto e total) |
 | 4 | Comprovante de devolução | `print_devolucao` | Devoluções › Imprimir (Ctrl+P) e Vendas, logo após registrar a devolução | A4 retrato, no padrão (C3) | Proporcional | Linha de total dos itens; parcelas ajustadas; Ressarcimento (devolvido, abatido, forma, vale e ressarcido); linha de assinatura |
 | 5 | Comprovante de recebimento | `print_comprovante_recebimento` | Recebimentos, só logo após receber, se o usuário confirmar | A4 retrato, no padrão (C3) | Proporcional | Valores (parcela, recebido e saldo em aberto da venda) |
-| 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
+| 6 | Relatório de vendas | `print_relat_venda` | Vendas › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total (desconto, total e devolvido) e seção Totais com devoluções e total líquido |
 | 7 | Relatório de pedidos | `print_relat_pedido` | Pedidos › Relatório | A4 retrato, no padrão (C3) | Proporcional | Linha de total, seção Totais e Observações |
 | 8 | Relatório de condicionais | `print_relat_condicional` | Condicionais › Relatório (diálogo de filtros) | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
@@ -174,9 +174,9 @@ Observados nos PDFs gerados com dados fictícios em banco isolado.
    `pasta_destino="imprecoes"` (removidos de `print_venda` na migração). `RecebimentoView.imprimir_comprovante` e a cópia
    `ProdutoView._abrir_arquivo` foram removidos com o visualizador.
 9. **Devoluções:** o relatório de vendas mostra o total original da venda, sem considerar
-   devoluções. Decidido em 2026-12-05: coluna "Devolvido" com o total já devolvido de cada
-   venda (em qualquer data) e, nos totais, "Devoluções" e "Total líquido", mantendo o total
-   bruto. Pendente de implementação, em PR separado do relatório de devoluções.
+   devoluções. (Corrigido em 2026-12-05, com aprovação: coluna "Devolvido" com o total já
+   devolvido de cada venda, em qualquer data, e, nos totais, "Devoluções" e "Total
+   líquido", mantendo o total bruto e o ticket médio sobre ele.)
 10. **Pedidos com observação** (corrigido na migração): o relatório de pedidos falhava
     quando algum pedido do período tinha observação, porque o estilo pedia a fonte
     `Helvetica-Italic`, que não existe no ReportLab (o nome é `Helvetica-Oblique`).

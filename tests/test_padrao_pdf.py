@@ -172,6 +172,26 @@ def test_retrato_por_padrao_e_paisagem_opcional(
     documento.close()
 
 
+def test_conteudo_no_pe_da_pagina_nao_gera_pagina_em_branco(
+    tmp_path: Path, app: QApplication
+) -> None:
+    # Com alguma quantidade de linhas, a última seção termina no pé da página;
+    # nenhuma quantidade pode deixar a última página só com cabeçalho e rodapé.
+    for quantidade in range(20, 70):
+        modelo = ModeloPdf("Relatório de vendas")
+        caminho = modelo.gerar(
+            tmp_path / f"vendas_{quantidade}.pdf",
+            modelo.tabela(
+                "Vendas",
+                ["Nº", "Total"],
+                [[str(i), "R$ 1,00"] for i in range(quantidade)],
+                [10, 25],
+            ),
+            modelo.totais("Totais", [("Quantidade", str(quantidade))]),
+        )
+        assert "TOTAIS" in _ler(caminho)[1][-1], quantidade
+
+
 def test_tabela_vazia_mostra_aviso(tmp_path: Path, app: QApplication) -> None:
     modelo = ModeloPdf("Relatório de pedidos")
     caminho = modelo.gerar(
