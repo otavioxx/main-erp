@@ -5,7 +5,7 @@
 ## Verificação
 
 - [ ] `python -m ruff check .`
-- [ ] `python -m pytest` (com dados isolados em `MAINERP_DATA`)
+- [ ] `python -m pytest` (a suíte usa uma pasta de dados temporária própria)
 - [ ] Testado no aplicativo, quando houver mudança de interface
 
 ## Documentação
