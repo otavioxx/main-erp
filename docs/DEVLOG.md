@@ -2,6 +2,27 @@
 
 ## 2026-12-05
 
+### Lucro e markup removidos, aviso do backup manual e logo da empresa
+
+Decisões do usuário a partir da análise do nível 2 do ROADMAP.
+
+- **Lucro e markup:** os percentuais não ficavam no banco; eram calculados só na tela Produtos, a partir do custo e da venda. O usuário decidiu remover as duas colunas.
+  - `ProdutoView` passou de 11 para 9 colunas, e Fornecedor agora é a coluna 8.
+  - Saíram `ProdutoUtils.calcular_lucro_percentual` e `calcular_markup_percentual`, e também `aplicar_cores_lucro`, que estava sem uso.
+  - `formatar_item_produto` devolve só os dados, sem os percentuais. Os dois chamadores foram ajustados (`produto_view` e `produto_selection_dialog`).
+- **Backup manual:** quando a cópia gravada não passava na verificação e o `os.remove` falhava, a mensagem dizia "foi descartada" mesmo com o arquivo ainda no destino. Agora ela diz que a cópia não pôde ser apagada, mostra o caminho e pede para apagá-la e não usá-la para restaurar.
+- **Logo da empresa (sugestões "a" e "b", com redução):**
+  - `preparar_logo` lê o arquivo ao salvar e recusa, com o aviso "Logo inválido", um arquivo apagado ou que deixou de ser imagem depois de escolhido. Antes, o `open` falhava dentro de `_salvar_empresa` com uma mensagem genérica.
+  - Imagens com o lado maior acima de `LOGO_MAXIMO` (600 px) são reduzidas, mantendo a proporção: viram PNG se tiverem transparência e JPEG com qualidade 90 se não tiverem. As menores são gravadas como estão.
+  - Nos PDFs, o logo ocupa até 24 mm, cerca de 280 px a 300 dpi.
+  - A validação no modelo da empresa (sugestão "c") não foi feita.
+- Validação:
+  - Ruff;
+  - Pyright (3.10 e 3.12) nos arquivos alterados, sem erros novos. O de `ProdutoSelectionDialog.keyPressEvent` (`reportIncompatibleMethodOverride`) já existia e não aparece no nível basic;
+  - testes novos em `test_manual_backup.py` (cópia que não pode ser apagada) e `test_config_view.py` (redução com e sem transparência, logo pequeno mantido, arquivo apagado ou trocado);
+  - `test_outras_listagens.py` atualizado com as colunas;
+  - suíte completa com `MAINERP_DATA` isolado: 1103 aprovados e 3 ignorados.
+
 ### Desmarcar "Permitir estoque negativo" com produtos negativos
 
 - Mudança pedida pelo usuário: a opção pode ser desmarcada mesmo com produtos de estoque negativo, sem aviso. Depois disso, vendas e condicionais não deixam mais o estoque negativo, e o que já está negativo permanece.

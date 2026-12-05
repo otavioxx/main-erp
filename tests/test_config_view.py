@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
-from PyQt6.QtGui import QColor, QPixmap
+from PyQt6.QtGui import QColor, QImage, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QLineEdit,
@@ -482,3 +482,63 @@ def test_estoque_negativo_marca_e_desmarca_sem_aviso(ambiente: Ambiente) -> None
         "Configurações salvas",
         "Configurações salvas",
     ]
+
+
+def _imagem(caminho: Path, largura: int, altura: int, transparente: bool) -> None:
+    formato = (
+        QImage.Format.Format_ARGB32 if transparente else QImage.Format.Format_RGB32
+    )
+    imagem = QImage(largura, altura, formato)
+    imagem.fill(QColor(0, 0, 255, 0) if transparente else QColor("#A82019"))
+    assert imagem.save(str(caminho), "PNG")
+
+
+@pytest.mark.parametrize(
+    ("transparente", "assinatura"), [(False, b"\xff\xd8"), (True, b"\x89PNG")]
+)
+def test_logo_grande_e_reduzido_ao_salvar(
+    tmp_path: Path, transparente: bool, assinatura: bytes
+) -> None:
+    arquivo = tmp_path / "logo.png"
+    _imagem(arquivo, 2400, 1200, transparente)
+
+    dados = config_view.preparar_logo(str(arquivo))
+
+    assert dados.startswith(assinatura)
+    imagem = QImage()
+    assert imagem.loadFromData(dados)
+    assert (imagem.width(), imagem.height()) == (config_view.LOGO_MAXIMO, 300)
+
+
+def test_logo_pequeno_e_gravado_como_esta(tmp_path: Path) -> None:
+    arquivo = tmp_path / "logo.png"
+    _imagem(arquivo, config_view.LOGO_MAXIMO, 200, False)
+    assert config_view.preparar_logo(str(arquivo)) == arquivo.read_bytes()
+
+
+@pytest.mark.parametrize("problema", ["apagado", "trocado"])
+def test_logo_que_mudou_depois_de_escolhido_nao_e_salvo(
+    ambiente: Ambiente, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, problema: str
+) -> None:
+    tela = _tela(ambiente)
+    arquivo = tmp_path / "logo.png"
+    arquivo.write_bytes(_png("#A82019"))
+    monkeypatch.setattr(
+        config_view.QFileDialog,
+        "getOpenFileName",
+        lambda *_args: (str(arquivo), ""),
+    )
+    tela.btn_selecionar_logo.click()
+    if problema == "apagado":
+        arquivo.unlink()
+    else:
+        arquivo.write_text("não é imagem", encoding="utf-8")
+
+    assert not tela.salvar_configuracoes()
+
+    titulo, texto = ambiente.mensagens[-1]
+    assert titulo == "Logo inválido"
+    assert "Escolha o logo novamente" in texto
+    assert ambiente.salvos == []
+    assert ambiente.empresa.logo is None
+    assert tela.barra_salvar.isVisible()

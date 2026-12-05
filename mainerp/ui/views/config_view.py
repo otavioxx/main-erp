@@ -7,8 +7,8 @@ Os campos ficam sempre editáveis. Qualquer alteração mostra a barra
 
 import re
 
-from PyQt6.QtCore import QSize, Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices, QPixmap
+from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QSize, Qt, QUrl, pyqtSignal
+from PyQt6.QtGui import QDesktopServices, QImage, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -77,6 +77,9 @@ UFS = (
 
 # Área quadrada da logo; a imagem é reduzida sem distorcer.
 LOGO_LADO = 120
+# Lado maior do logo gravado, em pixels. Nos PDFs ele ocupa até 24 mm (cerca de
+# 280 px a 300 dpi); imagens maiores são reduzidas ao salvar.
+LOGO_MAXIMO = 600
 AJUDA_ENDERECO_ANTIGO = (
     "O endereço cadastrado antes foi colocado em Logradouro. "
     "Separe número, bairro, cidade e CEP nos campos certos e salve."
@@ -88,6 +91,49 @@ def _juntar(itens: list[str]) -> str:
     if len(itens) <= 1:
         return "".join(itens)
     return f"{', '.join(itens[:-1])} e {itens[-1]}"
+
+
+def preparar_logo(caminho: str) -> bytes:
+    """Lê o logo escolhido e devolve os bytes a gravar.
+
+    Imagens com o lado maior acima de ``LOGO_MAXIMO`` são reduzidas,
+    mantendo a proporção (PNG se tiver transparência, senão JPEG); as demais
+    são gravadas como estão. Levanta ``ValueError`` se o arquivo não puder
+    ser lido ou não for mais uma imagem.
+    """
+    try:
+        with open(caminho, "rb") as arquivo:
+            dados = arquivo.read()
+    except OSError as erro:
+        raise ValueError(
+            f"Não foi possível ler o arquivo do logo ({erro.strerror or erro}). "
+            "Escolha o logo novamente."
+        ) from erro
+    imagem = QImage()
+    if not imagem.loadFromData(dados):
+        raise ValueError(
+            "O arquivo do logo não é mais uma imagem válida. Escolha o logo novamente."
+        )
+    if max(imagem.width(), imagem.height()) <= LOGO_MAXIMO:
+        return dados
+
+    reduzida = imagem.scaled(
+        LOGO_MAXIMO,
+        LOGO_MAXIMO,
+        Qt.AspectRatioMode.KeepAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+    transparente = reduzida.hasAlphaChannel()
+    saida = QByteArray()
+    buffer = QBuffer(saida)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    gravou = reduzida.save(
+        buffer, "PNG" if transparente else "JPG", -1 if transparente else 90
+    )
+    buffer.close()
+    if not gravou:
+        raise ValueError("Não foi possível reduzir a imagem do logo.")
+    return bytes(saida.data())
 
 
 def perguntar_saida(pai: QWidget) -> str:
@@ -651,7 +697,8 @@ class ConfigView(QWidget):
             return original
         return digitos
 
-    def _salvar_empresa(self):
+    def _salvar_empresa(self, logo: bytes | None):
+        """Grava a empresa; ``logo`` são os bytes de um logo novo, se houver."""
         empresa = self.empresa
         empresa.nome = self.nome_edit.text().strip()
         empresa.cnpj = self._valor_para_persistir(
@@ -666,9 +713,8 @@ class ConfigView(QWidget):
         empresa.cep = formatar_cep(self.cep_edit.text())
         empresa.uf = self.uf_combo.currentData() or ""
         empresa.endereco = empresa.endereco_montado()
-        if self.logo_path:
-            with open(self.logo_path, "rb") as arquivo:
-                empresa.logo = arquivo.read()
+        if logo is not None:
+            empresa.logo = logo
         elif self._logo_removido:
             empresa.logo = None
         empresa.salvar()
@@ -688,9 +734,16 @@ class ConfigView(QWidget):
         )
 
         if atual["empresa"] != salvo.get("empresa"):
+            logo = None
+            if self.logo_path:
+                try:
+                    logo = preparar_logo(self.logo_path)
+                except ValueError as erro:
+                    QMessageBox.warning(self, "Logo inválido", str(erro))
+                    return False
             original = dict(vars(self.empresa))
             try:
-                self._salvar_empresa()
+                self._salvar_empresa(logo)
             except Exception as e:
                 vars(self.empresa).update(original)
                 QMessageBox.critical(

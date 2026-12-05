@@ -75,8 +75,6 @@ CASES = [
             "Preço Custo",
             "Preço Venda",
             "Estoque",
-            "Lucro %",
-            "Markup %",
             "Fornecedor",
         ],
         [
@@ -87,8 +85,6 @@ CASES = [
             100,
             100,
             100,
-            80,
-            80,
             80,
             180,
         ],
