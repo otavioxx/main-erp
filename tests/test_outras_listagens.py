@@ -13,6 +13,9 @@ from mainerp.ui.views import (
     venda_view,
 )
 
+# Coluna principal com largura calculada por ajustar_coluna_principal (modo Fixed).
+PRINCIPAL = -1
+
 CASES = [
     (
         pedido_view,
@@ -79,7 +82,7 @@ CASES = [
         ],
         [
             LARGURA_COLUNA_CODIGO,
-            None,
+            PRINCIPAL,
             LARGURA_COLUNA_COR,
             70,
             100,
@@ -164,6 +167,8 @@ def listagem(request, monkeypatch, app):
     if hasattr(module, "criar_pasta_se_nao_existir"):
         monkeypatch.setattr(module, "criar_pasta_se_nao_existir", lambda path: None)
     view = view_class()
+    # Largura folgada: em Produtos, Cor e Fornecedor só encolhem sem espaço.
+    view.resize(1600, 900)
     view.show()
     app.processEvents()
     yield view, getattr(view, table_name), labels, widths, sorting, has_css
@@ -187,7 +192,7 @@ def test_configuracao_individual(listagem):
             if width is None
             else QHeaderView.ResizeMode.Fixed
         )
-        if width is not None:
+        if width is not None and width != PRINCIPAL:
             assert table.columnWidth(column) == width
     assert not vertical.isVisible()
     assert vertical.defaultSectionSize() == 22

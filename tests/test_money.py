@@ -7,7 +7,11 @@ from mainerp.data.money import (
     para_centavos,
     para_centavos_localizado,
 )
-from mainerp.domain.utils.helpers import aplicar_desconto_total, calcular_subtotal
+from mainerp.domain.utils.helpers import (
+    aplicar_desconto_total,
+    calcular_subtotal,
+    formatar_moeda,
+)
 
 
 @pytest.mark.parametrize(
@@ -62,3 +66,18 @@ def test_helpers_de_itens_calculam_subtotal_e_desconto_em_centavos():
     assert calcular_subtotal(1.005, 2) == 2.02
     assert aplicar_desconto_total(2.02, 0.01) == 2.01
     assert aplicar_desconto_total(2.02, 3) == 0
+
+
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [
+        (0, "R$ 0,00"),
+        (5.5, "R$ 5,50"),
+        (2821.9, "R$ 2.821,90"),
+        (1234567.891, "R$ 1.234.567,89"),
+        (-25, "R$ -25,00"),
+        (-1500, "R$ -1.500,00"),
+    ],
+)
+def test_formatar_moeda_usa_separador_de_milhar(valor: float, esperado: str) -> None:
+    assert formatar_moeda(valor) == esperado

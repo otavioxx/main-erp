@@ -183,9 +183,11 @@ class _PedidoDialogLayout(ComponentMixin):
         resumo_layout = QHBoxLayout()
         resumo_layout.setContentsMargins(12, 12, 12, 12)
         resumo_layout.setSpacing(20)
+        # Rótulo ao lado do valor, numa linha: sobra altura para a tabela de itens
+        # (em 150% no Windows ela mostrava só quatro linhas).
 
         # Subtotal
-        subtotal_layout = QVBoxLayout()
+        subtotal_layout = QHBoxLayout()
         subtotal_label = QLabel("Subtotal:")
         subtotal_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         subtotal_layout.addWidget(subtotal_label)
@@ -193,10 +195,12 @@ class _PedidoDialogLayout(ComponentMixin):
         self.label_subtotal = QLabel("R$ 0,00")
         self.label_subtotal.setAlignment(Qt.AlignmentFlag.AlignRight)
         subtotal_layout.addWidget(self.label_subtotal)
+        # Resumo à direita, sob as colunas de valor da tabela
+        resumo_layout.addStretch()
         resumo_layout.addLayout(subtotal_layout)
 
         # Desconto - NOVO
-        desconto_layout = QVBoxLayout()
+        desconto_layout = QHBoxLayout()
         desconto_label = QLabel("Desconto:")
         desconto_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         desconto_layout.addWidget(desconto_label)
@@ -207,7 +211,7 @@ class _PedidoDialogLayout(ComponentMixin):
         resumo_layout.addLayout(desconto_layout)
 
         # Frete
-        frete_layout = QVBoxLayout()
+        frete_layout = QHBoxLayout()
         frete_label = QLabel("Frete:")
         frete_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         frete_layout.addWidget(frete_label)
@@ -218,7 +222,7 @@ class _PedidoDialogLayout(ComponentMixin):
         resumo_layout.addLayout(frete_layout)
 
         # Total
-        total_layout = QVBoxLayout()
+        total_layout = QHBoxLayout()
         total_label = QLabel("Total:")
         total_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         total_layout.addWidget(total_label)
@@ -228,8 +232,6 @@ class _PedidoDialogLayout(ComponentMixin):
         self.label_total.setAlignment(Qt.AlignmentFlag.AlignRight)
         total_layout.addWidget(self.label_total)
         resumo_layout.addLayout(total_layout)
-
-        resumo_layout.addStretch()
 
         grupo_resumo.setLayout(resumo_layout)
         layout.addWidget(grupo_resumo)

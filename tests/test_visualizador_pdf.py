@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from PyQt6.QtCore import QPoint, QPointF, Qt
-from PyQt6.QtGui import QWheelEvent
+from PyQt6.QtGui import QPalette, QWheelEvent
 from PyQt6.QtPdf import QPdfDocument
 from PyQt6.QtPdfWidgets import QPdfView
 from PyQt6.QtPrintSupport import QPrinter
@@ -76,6 +76,32 @@ def test_carrega_pdf_e_mostra_paginas(visualizador: VisualizadorPdf) -> None:
     assert visualizador.lbl_paginas.text() == "de 2"
     assert not visualizador.btn_anterior.isEnabled()
     assert visualizador.btn_proxima.isEnabled()
+
+
+def test_fundo_das_paginas_usa_a_borda_do_tema(
+    visualizador: VisualizadorPdf,
+) -> None:
+    fundo = visualizador.view.palette().color(QPalette.ColorRole.Dark)
+    assert fundo.name().upper() == cores_ativas().border
+
+
+def test_botoes_de_icone_sao_quadrados_com_a_altura_dos_campos(
+    visualizador: VisualizadorPdf,
+) -> None:
+    visualizador.show()
+    QApplication.processEvents()
+    altura = visualizador.campo_pagina.height()
+    assert visualizador.btn_imprimir.height() == altura
+    for botao in (
+        visualizador.btn_anterior,
+        visualizador.btn_proxima,
+        visualizador.btn_menos,
+        visualizador.btn_mais,
+        visualizador.btn_busca_anterior,
+        visualizador.btn_busca_proxima,
+    ):
+        assert (botao.width(), botao.height()) == (altura, altura)
+    visualizador.close()
 
 
 def test_navega_entre_paginas(visualizador: VisualizadorPdf) -> None:

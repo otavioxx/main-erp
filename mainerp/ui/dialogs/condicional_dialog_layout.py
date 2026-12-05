@@ -300,9 +300,11 @@ class _CondicionalDialogLayout(ComponentMixin):
         resumo_layout = QHBoxLayout()
         resumo_layout.setContentsMargins(12, 12, 12, 12)
         resumo_layout.setSpacing(20)
+        # Rótulo ao lado do valor, numa linha: sobra altura para a tabela de itens
+        # (em 150% no Windows ela mostrava só quatro linhas).
 
         # Subtotal
-        subtotal_layout = QVBoxLayout()
+        subtotal_layout = QHBoxLayout()
         subtotal_label = QLabel("Subtotal:")
         subtotal_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         subtotal_layout.addWidget(subtotal_label)
@@ -310,10 +312,12 @@ class _CondicionalDialogLayout(ComponentMixin):
         self.label_subtotal = QLabel("R$ 0,00")
         self.label_subtotal.setAlignment(Qt.AlignmentFlag.AlignRight)
         subtotal_layout.addWidget(self.label_subtotal)
+        # Resumo à direita, sob as colunas de valor da tabela
+        resumo_layout.addStretch()
         resumo_layout.addLayout(subtotal_layout)
 
         # Desconto
-        desconto_layout = QVBoxLayout()
+        desconto_layout = QHBoxLayout()
         desconto_label = QLabel("Desconto Aplicado:")
         desconto_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         desconto_layout.addWidget(desconto_label)
@@ -324,7 +328,7 @@ class _CondicionalDialogLayout(ComponentMixin):
         resumo_layout.addLayout(desconto_layout)
 
         # Total
-        total_layout = QVBoxLayout()
+        total_layout = QHBoxLayout()
         total_label = QLabel("Total Final:")
         total_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         total_layout.addWidget(total_label)
@@ -334,8 +338,6 @@ class _CondicionalDialogLayout(ComponentMixin):
         self.label_total_final.setAlignment(Qt.AlignmentFlag.AlignRight)
         total_layout.addWidget(self.label_total_final)
         resumo_layout.addLayout(total_layout)
-
-        resumo_layout.addStretch()
 
         grupo_resumo.setLayout(resumo_layout)
         layout.addWidget(grupo_resumo)

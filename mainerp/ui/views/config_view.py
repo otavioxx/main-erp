@@ -183,7 +183,8 @@ class ConfigView(QWidget):
     def initUI(self):
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
-        layout.setContentsMargins(20, 20, 20, 20)
+        # Mesma margem das listagens, para o título ficar na mesma posição
+        layout.setContentsMargins(12, 12, 12, 12)
 
         titulo = QLabel("Configurações")
         titulo.setProperty("class", "title")
@@ -437,7 +438,7 @@ class ConfigView(QWidget):
         linha.addStretch()
         layout.addLayout(linha)
         layout.addWidget(
-            self._criar_ajuda("Ao salvar outro tema, o PLUMA reinicia para aplicá-lo.")
+            self._criar_ajuda("Ao salvar outro tema, o Pluma reinicia para aplicá-lo.")
         )
         return cartao
 
@@ -659,6 +660,14 @@ class ConfigView(QWidget):
         if antigo:
             self.logradouro_edit.setText(endereco_antigo)
         self.ajuda_endereco.setVisible(antigo)
+        # setText deixa o cursor no fim: num campo estreito (150%) apareceria só o
+        # final do texto. O cursor no início mostra o começo.
+        for campo in (
+            self.nome_edit,
+            self.email_edit,
+            *self._campos_endereco().values(),
+        ):
+            campo.setCursorPosition(0)
 
         config = obter_config()
         tema = config.obter_tema()
@@ -880,7 +889,7 @@ class ConfigView(QWidget):
             resposta = QMessageBox.question(
                 self,
                 "Tema salvo",
-                "O novo tema é aplicado ao reiniciar o PLUMA.\n\nReiniciar agora?",
+                "O novo tema é aplicado ao reiniciar o Pluma.\n\nReiniciar agora?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes,
             )
@@ -890,7 +899,7 @@ class ConfigView(QWidget):
                 QMessageBox.information(
                     self,
                     "Tema salvo",
-                    "O novo tema será aplicado na próxima abertura do PLUMA.",
+                    "O novo tema será aplicado na próxima abertura do Pluma.",
                 )
             return True
 

@@ -10,6 +10,12 @@ from mainerp.ui.theme_tokens import CLARO, DIMENSOES, ESCURO, CoresTema
 # Visto da caixa de marcação. O traço do SVG deve ser igual a
 # button_semantic_text (conferido em teste), pois o QSS não recolore imagens.
 ICONE_VISTO_CHECKBOX = Path(__file__).parent / "icons" / "check-indicador.svg"
+# Seta das listas suspensas, uma por tema: o traço de cada SVG deve ser igual ao
+# text_secondary do tema (conferido em teste).
+ICONES_SETA_LISTA = {
+    "light": Path(__file__).parent / "icons" / "seta-lista-claro.svg",
+    "dark": Path(__file__).parent / "icons" / "seta-lista-escuro.svg",
+}
 
 
 class CoresPaleta:
@@ -110,9 +116,13 @@ class ConstrutorEstilos:
             border-color: {self.cores.border_primary};
         }}
 
+        /* Botão só com ícone (barra do visualizador de PDF): quadrado com a altura
+           dos botões com texto, que somam ao mínimo o preenchimento de 4 px em
+           cima e embaixo. */
         QPushButton[class="icone"] {{
-            min-width: {self.dimensoes.altura_controle_minima}px;
-            max-width: {self.dimensoes.altura_controle_minima}px;
+            min-width: {self.dimensoes.altura_controle_minima + 8}px;
+            max-width: {self.dimensoes.altura_controle_minima + 8}px;
+            min-height: {self.dimensoes.altura_controle_minima + 8}px;
             padding: 0px;
         }}
 
@@ -174,6 +184,9 @@ class ConstrutorEstilos:
         }}
         """
 
+    def _seta_lista(self) -> Path:
+        return ICONES_SETA_LISTA["dark" if self.cores.tokens is ESCURO else "light"]
+
     def _estilo_combobox(self) -> str:
         """Estilos para listas suspensas."""
         return f"""
@@ -198,6 +211,20 @@ class ConstrutorEstilos:
         QComboBox:focus {{
             border: {self.dimensoes.borda}px solid {self.cores.border_focus};
             background-color: {self.cores.hover_bg};
+        }}
+
+        /* Botão da seta plano, sem o relevo do Fusion */
+        QComboBox::drop-down {{
+            subcontrol-origin: padding;
+            subcontrol-position: center right;
+            width: 20px;
+            border: none;
+        }}
+
+        QComboBox::down-arrow {{
+            image: url("{self._seta_lista().as_posix()}");
+            width: 12px;
+            height: 12px;
         }}
 
         QComboBox QAbstractItemView {{
@@ -402,8 +429,10 @@ class ConstrutorEstilos:
             border-radius: {self.dimensoes.raio}px;
         }}
 
+        /* Opção única redonda (exceção ao raio zero), com ponto central branco
+           (button_semantic_text) quando marcada, para não parecer caixa de marcação */
         QRadioButton::indicator {{
-            border-radius: {self.dimensoes.raio}px;
+            border-radius: 8px;
         }}
 
         QCheckBox::indicator:checked, QRadioButton::indicator:checked {{
@@ -416,9 +445,29 @@ class ConstrutorEstilos:
             image: url("{ICONE_VISTO_CHECKBOX.as_posix()}");
         }}
 
+        QRadioButton::indicator:checked {{
+            background-color: qradialgradient(
+                cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+                stop: 0 {self.cores.tokens.button_semantic_text},
+                stop: 0.38 {self.cores.tokens.button_semantic_text},
+                stop: 0.45 {self.cores.accent_primary},
+                stop: 1 {self.cores.accent_primary}
+            );
+        }}
+
         QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{
             background-color: {self.cores.tokens.surface_disabled};
             border-color: {self.cores.border_primary};
+        }}
+
+        QRadioButton::indicator:checked:disabled {{
+            background-color: qradialgradient(
+                cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+                stop: 0 {self.cores.text_disabled},
+                stop: 0.38 {self.cores.text_disabled},
+                stop: 0.45 {self.cores.tokens.surface_disabled},
+                stop: 1 {self.cores.tokens.surface_disabled}
+            );
         }}
         """
 
@@ -728,7 +777,7 @@ class ConstrutorEstilos:
         QLabel[estiloVisual="backup-titulo"] {{
             font-size: 18px;
             font-weight: bold;
-            color: {self.cores.tokens.accent_text};
+            color: {self.cores.text_primary};
         }}
         QLabel[estiloVisual="caminho"] {{
             padding: 8px;

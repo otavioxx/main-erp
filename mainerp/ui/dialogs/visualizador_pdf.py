@@ -10,11 +10,13 @@ from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QEvent, QModelIndex, QObject, QPointF, QRect, QSize, Qt, QTimer
 from PyQt6.QtGui import (
+    QColor,
     QGuiApplication,
     QIntValidator,
     QKeySequence,
     QPageLayout,
     QPainter,
+    QPalette,
     QShortcut,
     QWheelEvent,
 )
@@ -89,6 +91,11 @@ class VisualizadorPdf(QDialog):
         self.view.setDocument(self.documento)
         self.view.setPageMode(QPdfView.PageMode.MultiPage)
         self.view.setPageSpacing(12)
+        # O QPdfView pinta o fundo com o papel Dark da paleta, que o tema não
+        # define: usa a borda do tema para destacar as páginas em ambos os temas.
+        paleta = self.view.palette()
+        paleta.setColor(QPalette.ColorRole.Dark, QColor(cores_ativas().border))
+        self.view.setPalette(paleta)
         self.view.setSearchModel(self.busca)
         # Ctrl+roda usa os mesmos passos dos botões: o QPdfView só mudaria o fator,
         # sem efeito nos modos de ajuste e sem atualizar o seletor de zoom.

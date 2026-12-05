@@ -1,9 +1,8 @@
-from PyQt6.QtCore import QDate, Qt
+from PyQt6.QtCore import QDate
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QDialog,
-    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -28,19 +27,6 @@ class RelatorioVendaDialog(QDialog):
         layout = QVBoxLayout()
         layout.setSpacing(15)
         layout.setContentsMargins(20, 20, 20, 20)
-
-        # Título
-        titulo = QLabel("Relatório de Vendas")
-        titulo.setProperty("class", "title")
-        titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(titulo)
-
-        # Separador
-        separator = QFrame()
-        separator.setFrameShape(QFrame.Shape.HLine)
-        separator.setFrameShadow(QFrame.Shadow.Sunken)
-        separator.setProperty("estiloVisual", "separador")
-        layout.addWidget(separator)
 
         # Grupo de datas - Layout horizontal
         grupo_data = QGroupBox("Período")

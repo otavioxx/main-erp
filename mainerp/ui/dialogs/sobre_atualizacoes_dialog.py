@@ -280,7 +280,7 @@ class NovidadesDialog(DialogBase):
 
         textos = QVBoxLayout()
         textos.setSpacing(6)
-        self.titulo = QLabel("Tudo pronto! O PLUMA está atualizado.")
+        self.titulo = QLabel("Tudo pronto! O Pluma está atualizado.")
         self.titulo.setProperty("class", "novidades-titulo")
         textos.addWidget(self.titulo)
         subtitulo = QLabel("Veja o que melhorou para o seu dia a dia.")
@@ -373,7 +373,7 @@ FUNCIONALIDADES = (
 )
 
 APRESENTACAO = (
-    "O PLUMA reúne a rotina da loja em um só lugar: vendas, condicionais, "
+    "O Pluma reúne a rotina da loja em um só lugar: vendas, condicionais, "
     "compras, estoque, crediário e cadastros. Funciona no próprio computador, "
     "sem internet e sem mensalidade de servidor; os dados ficam com você, com "
     "backups automáticos."
@@ -454,7 +454,7 @@ def coletar_informacoes(versao: str, data_versao: str) -> list[tuple[str, str]]:
 
 
 def texto_para_suporte(informacoes: list[tuple[str, str]]) -> str:
-    linhas = ["PLUMA - informações para o suporte"]
+    linhas = ["Pluma - informações para o suporte"]
     linhas.extend(f"{rotulo}: {valor}" for rotulo, valor in informacoes)
     return "\n".join(linhas)
 
@@ -465,7 +465,7 @@ class SobreAtualizacoesDialog(DialogBase):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
 
-        self.setWindowTitle("Sobre o PLUMA")
+        self.setWindowTitle("Sobre o Pluma")
         self.setFixedSize(700, 580)
 
         self.versao = obter_config().APP_VERSION
@@ -492,7 +492,7 @@ class SobreAtualizacoesDialog(DialogBase):
 
         rodape = QHBoxLayout()
         rodape.setContentsMargins(24, 4, 16, 14)
-        direitos = QLabel(f"© {date.today().year} PLUMA · Todos os direitos reservados")
+        direitos = QLabel(f"© {date.today().year} Pluma · Todos os direitos reservados")
         direitos.setProperty("class", "sobre-secundario")
         rodape.addWidget(direitos)
         rodape.addStretch()
@@ -524,7 +524,7 @@ class SobreAtualizacoesDialog(DialogBase):
 
         textos = QVBoxLayout()
         textos.setSpacing(2)
-        nome = QLabel("PLUMA")
+        nome = QLabel("Pluma")
         nome.setProperty("class", "sobre-nome")
         textos.addWidget(nome)
         lema = QLabel("Gestão simples para lojas e pequenos comércios")
@@ -689,7 +689,7 @@ class SobreAtualizacoesDialog(DialogBase):
         area = QApplication.clipboard()
         if area is None:
             QMessageBox.warning(
-                self, "Sobre o PLUMA", "Área de transferência indisponível."
+                self, "Sobre o Pluma", "Área de transferência indisponível."
             )
             return
         area.setText(texto_para_suporte(self.informacoes))
@@ -699,6 +699,6 @@ class SobreAtualizacoesDialog(DialogBase):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(DATA_DIR))):
             QMessageBox.warning(
                 self,
-                "Sobre o PLUMA",
+                "Sobre o Pluma",
                 f"Não foi possível abrir a pasta de dados:\n{DATA_DIR}",
             )

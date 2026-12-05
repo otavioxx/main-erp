@@ -446,7 +446,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
                 Qt.ItemDataRole.UserRole, desconto_valor
             )  # Valor numérico para ordenação
             desconto_item.setTextAlignment(
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             self.tabela_vendas.setItem(row, 4, desconto_item)
 
@@ -457,7 +457,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
                 Qt.ItemDataRole.UserRole, total_valor
             )  # Valor numérico para ordenação
             total_item.setTextAlignment(
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             self.tabela_vendas.setItem(row, 5, total_item)
 

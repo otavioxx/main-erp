@@ -517,7 +517,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             )
             desconto_item.setData(Qt.ItemDataRole.UserRole, desconto_valor)
             desconto_item.setTextAlignment(
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             # Destacar desconto em vermelho se houver
             if desconto_valor > 0:
@@ -533,7 +533,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
                 Qt.ItemDataRole.UserRole, frete_valor
             )  # Valor numérico para ordenação
             frete_item.setTextAlignment(
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             self.tabela_pedidos.setItem(row, 6, frete_item)
 
@@ -544,7 +544,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
                 Qt.ItemDataRole.UserRole, total_valor
             )  # Valor numérico para ordenação
             total_item.setTextAlignment(
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
             self.tabela_pedidos.setItem(row, 7, total_item)
 

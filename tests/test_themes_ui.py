@@ -169,9 +169,16 @@ def test_tema_aplica_paleta_raio_e_estado_desabilitado(tema, cores):
         app.palette().color(QPalette.ColorRole.Window).name().upper()
         == cores.background_window
     )
+    # Única exceção ao raio zero: a opção única (QRadioButton) é redonda.
+    excecao = re.search(
+        r"QRadioButton::indicator\s*\{\s*border-radius:\s*8px;\s*\}",
+        app.styleSheet(),
+    )
+    assert excecao is not None
+    restante = app.styleSheet().replace(excecao.group(0), "")
     raios = re.findall(
         r"border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:\s*([^;}]+)",
-        app.styleSheet(),
+        restante,
     )
     assert raios
     assert all(re.fullmatch(r"0(?:px)?", valor.strip()) for valor in raios), raios
@@ -567,6 +574,8 @@ app = QApplication([])
 aplicar_tema(app, "light")
 for criar in (ProdutoView, ProdutoSelectionDialog, ProdutoVendaDialog, CondicionalDialog, PedidoDialog):
     widget = criar()
+    # Largura folgada: em listas de produtos estreitas (150%) a Cor encolhe.
+    widget.resize(1600, 900)
     widget.show()
     app.processEvents()
     encontradas = 0

@@ -45,6 +45,9 @@ from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
+    LARGURA_MINIMA_DESCRICAO,
+    LARGURA_MINIMA_ENCOLHIVEL,
+    ajustar_coluna_principal,
     fixar_altura_linhas,
 )
 from mainerp.ui.table_items import (
@@ -183,7 +186,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         assert header is not None
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # Código
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Descrição
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)  # Descrição
 
         # Outras colunas com largura fixa
         for i in range(2, 8):
@@ -202,6 +205,13 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         for i, largura in enumerate(larguras):
             if largura:
                 self.tabela_produtos.setColumnWidth(i, largura)
+        # Descrição ocupa o espaço livre; sem espaço (150%), Cor e Fornecedor encolhem.
+        ajustar_coluna_principal(
+            self.tabela_produtos,
+            1,
+            minimo=LARGURA_MINIMA_DESCRICAO,
+            minimos={2: LARGURA_MINIMA_ENCOLHIVEL, 7: LARGURA_MINIMA_ENCOLHIVEL},
+        )
 
         # ========== CONFIGURAÇÃO DE ALTURA ==========
         # Configurar VERTICAL HEADER para altura fixa
@@ -326,7 +336,9 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             item_preco.setData(
                 Qt.ItemDataRole.UserRole, produto.preco_venda
             )  # Valor numérico
-            item_preco.setTextAlignment(Qt.AlignmentFlag.AlignLeft)
+            item_preco.setTextAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
             self.tabela_produtos.setItem(row, 5, item_preco)
 
             # CORREÇÃO: Estoque usando NumericTableWidgetItem para ordenação numérica
