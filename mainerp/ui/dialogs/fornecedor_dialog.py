@@ -1,5 +1,4 @@
 # \erp\views\fornecedor_view.py
-from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -38,7 +37,6 @@ class FornecedorDialog(QDialog):
         self.setWindowTitle("Cadastro de Fornecedor")
         self.setMinimumWidth(500)
         self.resize(500, 750)
-        self.setWindowIcon(QIcon("icon.ico"))
 
         layout = QVBoxLayout()
         layout.setSpacing(12)
