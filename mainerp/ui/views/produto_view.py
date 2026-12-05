@@ -257,7 +257,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         """Configura a tabela de produtos - VERSÃO FINAL COM STRETCH"""
 
         # Configuração básica das colunas
-        self.tabela_produtos.setColumnCount(11)
+        self.tabela_produtos.setColumnCount(9)
         self.tabela_produtos.setHorizontalHeaderLabels(
             [
                 "Código",
@@ -268,8 +268,6 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 "Preço Custo",
                 "Preço Venda",
                 "Estoque",
-                "Lucro %",
-                "Markup %",
                 "Fornecedor",
             ]
         )
@@ -290,9 +288,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # Preço Custo
         header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)  # Preço Venda
         header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)  # Estoque
-        header.setSectionResizeMode(8, QHeaderView.ResizeMode.Fixed)  # Lucro %
-        header.setSectionResizeMode(9, QHeaderView.ResizeMode.Fixed)  # Markup %
-        header.setSectionResizeMode(10, QHeaderView.ResizeMode.Fixed)  # Fornecedor
+        header.setSectionResizeMode(8, QHeaderView.ResizeMode.Fixed)  # Fornecedor
 
         # Larguras para colunas fixas (a coluna Descrição será stretch)
         larguras_fixas = [
@@ -303,8 +299,6 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             100,
             100,
             100,
-            80,
-            80,
             80,
             180,
         ]  # 0 para Nome pois será stretch
@@ -486,11 +480,9 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
 
         # Cores para produtos inativos
         cor_texto_inativo = QColor(cores_ativas().danger_text)
-        cor_lucro_positivo = QColor(cores_ativas().success_text)
-        cor_lucro_negativo = QColor(cores_ativas().danger_text)
 
         for row, produto in enumerate(produtos):
-            dados, lucro, markup = ProdutoUtils.formatar_item_produto(produto)
+            dados = ProdutoUtils.formatar_item_produto(produto)
 
             # CORREÇÃO: ID usando NumericTableWidgetItem para ordenação numérica
             item_id = NumericTableWidgetItem(dados["id"])
@@ -563,37 +555,11 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 item_estoque.setForeground(cor_texto_inativo)
             self.tabela_produtos.setItem(row, 7, item_estoque)
 
-            # CORREÇÃO: Lucro % usando NumericTableWidgetItem
-            item_lucro = NumericTableWidgetItem(dados["lucro"])
-            item_lucro.setData(Qt.ItemDataRole.UserRole, lucro)  # Valor numérico
-            item_lucro.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            if produto.ativo:
-                if lucro > 25:
-                    item_lucro.setForeground(cor_lucro_positivo)
-                elif lucro < 25:
-                    item_lucro.setForeground(cor_lucro_negativo)
-            else:
-                item_lucro.setForeground(cor_texto_inativo)
-            self.tabela_produtos.setItem(row, 8, item_lucro)
-
-            # CORREÇÃO: Markup % usando NumericTableWidgetItem
-            item_markup = NumericTableWidgetItem(dados["markup"])
-            item_markup.setData(Qt.ItemDataRole.UserRole, markup)  # Valor numérico
-            item_markup.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            if produto.ativo:
-                if markup > 50:
-                    item_markup.setForeground(cor_lucro_positivo)
-                elif markup < 50:
-                    item_markup.setForeground(cor_lucro_negativo)
-            else:
-                item_markup.setForeground(cor_texto_inativo)
-            self.tabela_produtos.setItem(row, 9, item_markup)
-
             # Fornecedor
             item_fornecedor = QTableWidgetItem(dados["fornecedor"])
             if not produto.ativo:
                 item_fornecedor.setForeground(cor_texto_inativo)
-            self.tabela_produtos.setItem(row, 10, item_fornecedor)
+            self.tabela_produtos.setItem(row, 8, item_fornecedor)
 
         # CORREÇÃO: Reabilitar ordenação após preenchimento
         self.tabela_produtos.setSortingEnabled(True)

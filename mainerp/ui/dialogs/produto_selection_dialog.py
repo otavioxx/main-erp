@@ -290,7 +290,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         self.tabela_produtos.setRowCount(len(produtos))
 
         for row, produto in enumerate(produtos):
-            dados, _, _ = ProdutoUtils.formatar_item_produto(
+            dados = ProdutoUtils.formatar_item_produto(
                 produto, incluir_fornecedor=True
             )
 
