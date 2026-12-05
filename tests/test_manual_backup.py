@@ -425,6 +425,49 @@ def test_copia_manual_corrompida_na_publicacao_e_descartada(tmp_path, monkeypatc
     assert not list(destino.iterdir())
 
 
+def test_copia_corrompida_que_nao_pode_ser_apagada_e_informada(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    banco = tmp_path / "erp.db"
+    conn = sqlite3.connect(banco)
+    conn.execute("CREATE TABLE dados (valor INTEGER)")
+    conn.commit()
+    conn.close()
+    destino = tmp_path / "destino"
+    destino.mkdir()
+    substituir, remover = os.replace, os.remove
+
+    def substituir_e_corromper(origem: str, final: str) -> None:
+        substituir(origem, final)
+        with open(final, "ab") as arquivo:
+            arquivo.write(b"lixo")
+
+    def remover_menos_o_publicado(caminho: str) -> None:
+        if Path(caminho).parent == destino:
+            raise PermissionError("arquivo em uso")
+        remover(caminho)
+
+    monkeypatch.setattr(
+        "mainerp.ui.dialogs.backup_dialog.os.replace", substituir_e_corromper
+    )
+    monkeypatch.setattr(
+        "mainerp.ui.dialogs.backup_dialog.os.remove", remover_menos_o_publicado
+    )
+    worker = BackupThread(str(banco), str(destino))
+    erros: list[str] = []
+    worker.backup_error.connect(erros.append)
+
+    worker.run()
+
+    publicados = list(destino.iterdir())
+    assert len(publicados) == 1
+    assert len(erros) == 1
+    assert "não pôde ser apagada" in erros[0]
+    assert "foi descartada" not in erros[0]
+    assert str(publicados[0]) in erros[0]
+    assert "não o use para restaurar" in erros[0]
+
+
 @pytest.mark.parametrize("etapa", ["compactacao", "publicacao"])
 def test_falha_disco_na_publicacao_preserva_backup_anterior(
     tmp_path, monkeypatch, etapa

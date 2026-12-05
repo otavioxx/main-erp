@@ -374,6 +374,12 @@ Tamanho do snapshot: {os.path.getsize(snapshot) / (1024 * 1024):.2f} MB
                     logger.exception(
                         "Falha ao remover backup que não passou na verificação"
                     )
+                    self.backup_error.emit(
+                        "A cópia gravada não passou na verificação e não pôde ser "
+                        f"apagada: {e!s}\n\nApague manualmente o arquivo "
+                        f"{full_backup_path} e não o use para restaurar."
+                    )
+                    return
                 self.backup_error.emit(
                     f"A cópia gravada não passou na verificação e foi descartada: {e!s}"
                 )
