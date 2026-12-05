@@ -2,6 +2,12 @@
 
 ## 2026-12-05
 
+### Revisão de `docs/relatorios.md`
+
+- Problemas 1 (moeda) e 2 (logo distorcido) marcados como corrigidos na C2 e na C3: os 11 documentos usam `moeda_centavos` e o logo proporcional do cabeçalho de `padrao_pdf`.
+- "Características atuais" passou a "Características anteriores à C2 e à C3", com aviso de que nenhum documento usa mais esse formato; o inventário cita o `ModeloPdf` (`BaseDocTemplate`) no lugar de `SimpleDocTemplate`.
+- Atualizados os nomes dos arquivos gerados (com o número da venda, da condicional e do pagamento) e o zoom do visualizador: abertura em página inteira para retrato e pela largura para paisagem, Ctrl + roda nos atalhos e a particularidade do Qt 6.12 corrigida no PR #50.
+
 ### Código, cor e tamanho no comprovante de devolução
 
 - Pedido do usuário: o comprovante de devolução não informava cor e tamanho dos itens. Com a padronização das listagens de produtos (colunas mínimas e ordem fixa Código, Descrição, Cor, Tamanho, com nomes por extenso), o comprovante segue essa ordem.
