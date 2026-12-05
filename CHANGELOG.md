@@ -13,6 +13,10 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- Relatório de devoluções, pelo botão Relatório na tela Devoluções, com o período e o cliente filtrados na tela (ou só a devolução buscada pelo número). Lista cada devolução com o valor devolvido, o abatido das parcelas, o ressarcido e a forma, e traz nos totais o ressarcido em dinheiro, Pix, cartão e vale-troca; num ressarcimento misto, cada parte entra na sua forma.
+
 ## [0.15.1] - 2026-12-05
 
 ### Corrigido

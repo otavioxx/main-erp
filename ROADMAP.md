@@ -190,6 +190,8 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] **Prioridade alta:** registrar devoluções parciais vinculadas à venda original, com retorno dos itens ao estoque.
   - [x] Vendas à vista, com ressarcimento em dinheiro, Pix ou cartão, comprovante e prazo configurável.
   - [x] Vendas no crediário, com abatimento das parcelas em aberto pelo saldo real.
+  - [x] Relatório de devoluções por período e cliente, com o ressarcido por forma (incluindo vale-troca).
+  - [ ] Relatório de vendas com o valor devolvido de cada venda e o total líquido (problema 9 de `docs/relatorios.md`).
 - [x] **Prioridade alta:** emitir e resgatar vales-troca vinculados ao cliente, com saldo auditável, uso parcial e reversão em vendas canceladas.
   - [x] Emissão do vale como forma de ressarcimento da devolução, com número no comprovante.
   - [x] Uso do vale na venda (à vista e como entrada no crediário), consumindo o mais antigo primeiro, na mesma transação da venda.
