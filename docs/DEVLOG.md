@@ -1,5 +1,14 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-05
+
+### Preparação da release 0.15.1
+
+- PATCH: só a correção do zoom com Ctrl + roda no visualizador (PR #50, conferida pelo usuário com mouse e touchpad reais). Sem migração: o banco continua no esquema 7.
+- CHANGELOG: `[Unreleased]` virou `[0.15.1] - 2026-12-05`; a extração das notas no formato do workflow retornou 1 item.
+- Primeira release que exercita, no GitHub, o environment `release`, a recusa de tag fora da `main` e a conferência do conteúdo dos pacotes. Depois de publicada e conferida, o secret `MAINERP_ED25519_PRIVATE_KEY` do nível do repositório pode ser removido.
+- Validação: Ruff; `criar_release.py --verificar-tag v0.15.1` válida; `verificar_release` confirmou que v0.15.1 é superior à `latest` v0.15.0; pytest completo com `MAINERP_DATA` isolado, 1070 aprovados e 1 ignorado; pacote local gerado e conferido por `conferir_pacote` (154 arquivos do aplicativo).
+
 ## 2026-12-04
 
 ### Zoom do visualizador com Ctrl + roda
