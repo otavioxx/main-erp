@@ -2,6 +2,16 @@
 
 ## 2026-12-05
 
+### Inconsistências de `docs/identidade_visual.md`
+
+- Direção visual: a Fase 4.3 aparece como origem dos tokens, e a validação, como Fase D do ROADMAP.
+- "Navegação e densidade" e "Tela-modelo de listagem" passam a subseções da seção 1, mantendo a numeração das seções seguintes; o "Caminho incremental" é renumerado de 1 a 6 (pulava a etapa 4).
+- Frase sobre ações desabilitadas reordenada: o exemplo "Editar só para pedido pendente" volta para junto da regra a que se refere.
+- Regra 6 e tabela de botões sólidos descrevem o uso real: confirmar e salvar usam `primary`; a classe `success` existe no QSS, mas nenhum botão a usa; `button_danger_bg` não é mais usado nos botões. O uso de `success` fica para a padronização de botões da Fase D.
+- Validação: a conferência visual é só em 100%; 125% e 150% ficam cobertos pelo teste de interface Windows do CI (área útil).
+- Etapa de ícones: o gerador inclui só os SVGs listados em `ICONES` (`instalador/criar_release.py`); removida a referência antiga à Fase 4.2 dos PDFs.
+- Só documentação; nenhum código alterado.
+
 ### Publicação da release 0.16.0
 
 - PR #77 integrado (`c51f8d9`); tag anotada `v0.16.0` criada sobre esse commit. O workflow Release passou em todos os passos (tag na `main`, versão, `latest`, Ruff, pytest, pacotes, conferência do conteúdo, assinatura no environment `release`) e publicou a 0.16.0 como `latest`.
