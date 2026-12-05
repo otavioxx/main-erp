@@ -606,5 +606,5 @@ def test_cadastro_de_produto_pede_cor_antes_do_tamanho(app):
 
     dialogo = ProdutoDialog()
     campos = dialogo.campos_navegacao
-    assert campos.index(dialogo.cor_edit) < campos.index(dialogo.tamanho_edit)
+    assert campos.index(dialogo.cor_combo) < campos.index(dialogo.tamanho_combo)
     dialogo.deleteLater()

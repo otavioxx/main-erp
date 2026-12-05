@@ -24,6 +24,10 @@ class DatabaseEsquema6(Database):
     MIGRACOES = Database.MIGRACOES[:6]
 
 
+class DatabaseEsquema7(Database):
+    MIGRACOES = Database.MIGRACOES[:7]
+
+
 COLUNAS_REAIS = {
     "produtos": ("preco_custo", "preco_venda"),
     "vendas": ("total", "desconto", "valor_entrada", "valor_financiado"),
@@ -612,7 +616,7 @@ def test_migracao_7_corrige_saldos_divergentes_do_crediario(tmp_path):
     conn.commit()
     banco.close_connection()
 
-    banco = Database(str(caminho))
+    banco = DatabaseEsquema7(str(caminho))
     try:
         conn = banco.get_connection()
         assert banco.versao_esquema() == 7
@@ -660,7 +664,7 @@ def test_migracao_7_nao_altera_casos_fora_da_regra(tmp_path):
     conn.commit()
     banco.close_connection()
 
-    banco = Database(str(caminho))
+    banco = DatabaseEsquema7(str(caminho))
     try:
         conn = banco.get_connection()
         assert banco.versao_esquema() == 7
@@ -673,3 +677,38 @@ def test_migracao_7_nao_altera_casos_fora_da_regra(tmp_path):
         assert _abertas(conn, 7) == [9333, 9333, 9333]
     finally:
         banco.close_connection()
+
+
+def test_migracao_8_cria_cores_e_tamanhos_com_os_valores_dos_produtos(tmp_path):
+    caminho = tmp_path / "esquema7.db"
+    banco = DatabaseEsquema7(str(caminho))
+    conn = banco.get_connection()
+    conn.executemany(
+        "INSERT INTO produtos (nome, cor, tamanho, ativo) VALUES (?, ?, ?, ?)",
+        [
+            ("CAMISA", "AZUL", "M", 1),
+            ("BLUSA", "azul ", "GG", 1),
+            ("SAIA", "verde  claro", "", 0),
+            ("CALÇA", None, None, 1),
+        ],
+    )
+    conn.commit()
+    banco.close_connection()
+
+    banco = Database(str(caminho))
+    try:
+        conn = banco.get_connection()
+        assert banco.versao_esquema() == 8
+        cores = [n for (n,) in conn.execute("SELECT nome FROM cores ORDER BY nome")]
+        tamanhos = [
+            n for (n,) in conn.execute("SELECT nome FROM tamanhos ORDER BY nome")
+        ]
+        assert cores == ["AZUL", "VERDE CLARO"]
+        assert tamanhos == ["GG", "M"]
+        # Os produtos não são alterados.
+        assert conn.execute(
+            "SELECT cor FROM produtos WHERE nome = 'BLUSA'"
+        ).fetchone() == ("azul ",)
+    finally:
+        banco.close_connection()
+    assert list((tmp_path / "backups").glob("pre_migracao_v7_para_v8_*.db"))

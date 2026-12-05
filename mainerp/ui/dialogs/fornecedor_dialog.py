@@ -19,7 +19,7 @@ from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.domain.utils.helpers import SelectAllLineEdit, aplicar_maiuscula_formulario
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
-from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.formulario import NavegacaoEnter, configurar_botoes_formulario
 
 
 class FornecedorDialog(QDialog):
@@ -60,6 +60,18 @@ class FornecedorDialog(QDialog):
         self.criar_botoes(layout)
 
         self.setLayout(layout)
+        self.navegacao = NavegacaoEnter(
+            self,
+            [
+                self.nome_edit,
+                self.cnpj_edit,
+                self.endereco_edit,
+                self.telefone_edit,
+                self.email_edit,
+                self.observacao_edit,
+            ],
+            self.btn_salvar,
+        )
         self.nome_edit.setFocus()
 
     def criar_grupo_dados(self, layout):
@@ -165,11 +177,10 @@ class FornecedorDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
-        ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
         cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
-        if ok_button is None or cancel_button is None:
+        if cancel_button is None:
             raise RuntimeError("Não foi possível criar os botões do diálogo.")
-        configurar_botoes_formulario(buttons)
+        ok_button = self.btn_salvar = configurar_botoes_formulario(buttons)
         ok_button.setToolTip("Salvar as informações do fornecedor")
         cancel_button.setToolTip("Cancelar e fechar sem salvar")
 

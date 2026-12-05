@@ -116,6 +116,15 @@ class ConstrutorEstilos:
             padding: 0px;
         }}
 
+        /* Botão quadrado ao lado de um campo de formulário, como o "+" de Cor
+           e Tamanho no cadastro de produtos: a altura acompanha a do campo e a
+           largura, a altura (BotaoCampo). */
+        QPushButton[class="icone_campo"] {{
+            min-width: 0px;
+            min-height: 0px;
+            padding: 0px;
+        }}
+
         QPushButton[class="success"] {{
             background-color: {self.cores.success};
             border-color: {self.cores.success_border};

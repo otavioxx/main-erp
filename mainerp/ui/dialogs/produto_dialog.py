@@ -4,27 +4,30 @@ Dialog de Produto - Otimizado para novo sistema de estilos com Cadastro em Lote
 
 import logging
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, QObject, QSize, Qt
+from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
-    QDoubleSpinBox,
     QFrame,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
     QMessageBox,
     QPushButton,
-    QSpinBox,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
+from mainerp.data.database import normalizar_opcao
 from mainerp.data.models.fornecedor import Fornecedor
+from mainerp.data.models.opcao_produto import Cor, OpcaoProduto, Tamanho
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
@@ -41,14 +44,80 @@ from mainerp.domain.utils.produto_utils import (
     formatar_percentual,
     preco_por_markup,
 )
-from mainerp.ui.dialogs.fornecedor_selection_dialog import FornecedorSelectionDialog
+from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
 from mainerp.ui.formulario import (
+    NavegacaoEnter,
     ajustar_recuo_campo_numerico,
     configurar_botoes_formulario,
 )
+from mainerp.ui.icones import icone
+from mainerp.ui.listagem_modelo import LINHAS_VISIVEIS_FILTRO
+from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
 
 logger = logging.getLogger(__name__)
+
+TECLAS_APAGAR = (Qt.Key.Key_Backspace, Qt.Key.Key_Delete)
+
+
+class ListaSuspensa(QComboBox):
+    """Lista sem digitação livre; Backspace ou Delete deixam o campo em branco.
+
+    O clique abre a lista; digitar o começo de um nome, com o campo em foco ou a
+    lista aberta, vai ao item correspondente sem alterar o texto. O apagar vale
+    com a lista fechada ou aberta. A primeira opção é a vazia.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setMaxVisibleItems(LINHAS_VISIVEIS_FILTRO)
+        self.setMinimumHeight(35)
+        lista = self.view()
+        if lista is not None:
+            lista.installEventFilter(self)
+
+    def _apagar(self, evento: QKeyEvent) -> bool:
+        if evento.key() not in TECLAS_APAGAR:
+            return False
+        self.hidePopup()
+        self.setCurrentIndex(0)
+        return True
+
+    def keyPressEvent(self, e: QKeyEvent | None) -> None:
+        if e is None or not self._apagar(e):
+            super().keyPressEvent(e)
+
+    def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:
+        if (
+            a0 is not None
+            and a0 is self.view()
+            and isinstance(a1, QKeyEvent)
+            and a1.type() == QEvent.Type.KeyPress
+            and self._apagar(a1)
+        ):
+            return True
+        return super().eventFilter(a0, a1)
+
+
+class BotaoCampo(QPushButton):
+    """Botão quadrado com a altura do campo ao lado.
+
+    A altura vem do layout (política vertical expansível, na linha do campo); a
+    largura é a altura que o campo pede.
+    """
+
+    def __init__(self, campo: QWidget) -> None:
+        super().__init__()
+        self._campo = campo
+        self.setProperty("class", "icone_campo")
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+
+    def sizeHint(self) -> QSize:
+        lado = max(self._campo.sizeHint().height(), self._campo.minimumHeight())
+        return QSize(lado, super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self.sizeHint().width(), 0)
 
 
 class ProdutoDialog(QDialog):
@@ -57,7 +126,6 @@ class ProdutoDialog(QDialog):
     def __init__(self, produto=None, parent=None):
         super().__init__(parent)
         self.produto = produto or Produto()
-        self.fornecedor_nome = ""
         self.produto_original = None  # Para armazenar dados do produto original
         self.ultimo_produto_salvo_id = (
             None  # Para armazenar ID do último produto salvo no lote
@@ -92,9 +160,6 @@ class ProdutoDialog(QDialog):
         # Valores e estoque
         self._criar_grupo_valores(formulario_layout)
 
-        # Fornecedor
-        self._criar_grupo_fornecedor(formulario_layout)
-
         # Status e opções
         self._criar_status_e_opcoes(formulario_layout)
 
@@ -127,20 +192,16 @@ class ProdutoDialog(QDialog):
         # Cor antes de Tamanho, na mesma ordem das tabelas de produtos
         cor_layout = QVBoxLayout()
         cor_layout.addWidget(QLabel("Cor*:"))
-        self.cor_edit = SelectAllLineEdit(self.produto.cor or "")
-        self.cor_edit.setPlaceholderText("Azul, Verde, etc.")
-        self.cor_edit.setMinimumHeight(35)
-        self.campos_navegacao.append(self.cor_edit)
-        cor_layout.addWidget(self.cor_edit)
+        self.cor_combo, self.btn_cores = self._criar_lista_opcoes(
+            cor_layout, Cor, self.produto.cor
+        )
 
         # Tamanho
         tamanho_layout = QVBoxLayout()
         tamanho_layout.addWidget(QLabel("Tamanho*:"))
-        self.tamanho_edit = SelectAllLineEdit(self.produto.tamanho or "")
-        self.tamanho_edit.setPlaceholderText("P, M, G, Unico, etc.")
-        self.tamanho_edit.setMinimumHeight(35)
-        self.campos_navegacao.append(self.tamanho_edit)
-        tamanho_layout.addWidget(self.tamanho_edit)
+        self.tamanho_combo, self.btn_tamanhos = self._criar_lista_opcoes(
+            tamanho_layout, Tamanho, self.produto.tamanho
+        )
 
         row1_layout.addLayout(cor_layout)
         row1_layout.addLayout(tamanho_layout)
@@ -170,6 +231,8 @@ class ProdutoDialog(QDialog):
         row2_layout.addLayout(ea_layout)
         row2_layout.addLayout(ref_layout)
         info_layout.addLayout(row2_layout)
+
+        self._criar_campo_fornecedor(info_layout)
 
         grupo_info.setLayout(info_layout)
         layout.addWidget(grupo_info)
@@ -334,67 +397,137 @@ class ProdutoDialog(QDialog):
         self.grupo_entradas.setLayout(grupo_layout)
         layout.addWidget(self.grupo_entradas, 1)
 
-    def _criar_grupo_fornecedor(self, layout):
-        """Cria grupo de fornecedor"""
-        grupo_fornecedor = QGroupBox("Fornecedor")
+    def _criar_lista_opcoes(
+        self, layout: QVBoxLayout, modelo: type[OpcaoProduto], valor: str | None
+    ) -> tuple[ListaSuspensa, QPushButton]:
+        """Lista suspensa de cores ou tamanhos com o botão "+" à direita.
 
-        fornecedor_layout = QVBoxLayout()
-        fornecedor_layout.setSpacing(6)
+        O "+" abre a janela que inclui e exclui itens da lista.
+        """
+        linha = QHBoxLayout()
+        combo = ListaSuspensa()
+        self._preencher_opcoes(combo, modelo, valor)
+        self.campos_navegacao.append(combo)
+        botao = BotaoCampo(combo)
+        botao.setIcon(icone("plus", cores_ativas().text_primary))
+        # A troca de tema com o cadastro aberto recolore o ícone.
+        botao.setProperty("icone_listagem", "plus")
+        botao.setAutoDefault(False)
+        botao.setToolTip(f"Gerenciar {modelo.TABLE_NAME}")
+        botao.clicked.connect(lambda: self._gerenciar_opcoes(combo, modelo))
+        linha.addWidget(combo, 1)
+        linha.addWidget(botao)
+        layout.addLayout(linha)
+        return combo, botao
 
-        fornecedor_inner_layout = QHBoxLayout()
+    def _preencher_opcoes(
+        self, combo: QComboBox, modelo: type[OpcaoProduto], valor: str | None
+    ) -> None:
+        """Opção vazia e a lista do modelo; seleciona ``valor`` ou a vazia.
 
-        self.fornecedor_label = QLabel("Nenhum fornecedor selecionado")
-        self.fornecedor_label.setFixedWidth(200)
-        self.fornecedor_label.setWordWrap(False)
-        self.fornecedor_label.setAlignment(
-            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
+        O valor gravado no produto fica disponível mesmo fora da lista (nome
+        excluído ou cadastrado antes das listas), para não se perder ao salvar.
+        """
+        combo.clear()
+        combo.addItem("")
+        combo.addItems(modelo.listar())
+        gravado = getattr(self.produto, modelo.COLUNA_PRODUTO, None)
+        if gravado and gravado.strip() and self._indice_opcao(combo, gravado) < 0:
+            combo.addItem(gravado.strip())
+        indice = self._indice_opcao(combo, valor) if valor and valor.strip() else 0
+        combo.setCurrentIndex(max(indice, 0))
+
+    @staticmethod
+    def _indice_opcao(combo: QComboBox, valor: str) -> int:
+        """Índice do item igual a ``valor``, sem diferenciar maiúsculas nem
+        espaços sobrando; -1 se não houver."""
+        procurado = normalizar_opcao(valor).casefold()
+        return next(
+            (
+                i
+                for i in range(combo.count())
+                if normalizar_opcao(combo.itemText(i)).casefold() == procurado
+            ),
+            -1,
         )
 
-        # Carregar fornecedor atual se existir
-        if self.produto.fornecedor_id:
-            fornecedor = Fornecedor.buscar_por_id(self.produto.fornecedor_id)
-            if fornecedor:
-                self.fornecedor_nome = fornecedor.nome
-                self.fornecedor_label.setText(fornecedor.nome)
+    @staticmethod
+    def _opcao_escolhida(combo: QComboBox, gravado: str | None) -> str:
+        """Texto escolhido na lista; se for o valor já gravado, devolve o gravado.
 
-        self.btn_selecionar_fornecedor = QPushButton("Selecionar")
-        self.btn_selecionar_fornecedor.setProperty("class", "secondary")
-        self.btn_selecionar_fornecedor.clicked.connect(self._selecionar_fornecedor)
+        Cadastros antigos podem ter espaços sobrando ("AMARELO "): abrir e salvar
+        o produto sem mudar a cor ou o tamanho não altera o texto gravado.
+        """
+        texto = combo.currentText()
+        if gravado and (
+            normalizar_opcao(texto).casefold() == normalizar_opcao(gravado).casefold()
+        ):
+            return gravado
+        return texto
 
-        fornecedor_inner_layout.addWidget(self.fornecedor_label)
-        fornecedor_inner_layout.addStretch()
-        fornecedor_inner_layout.addWidget(self.btn_selecionar_fornecedor)
+    def _mostrar_opcao(self, combo: QComboBox, valor: str | None) -> None:
+        indice = self._indice_opcao(combo, valor) if valor and valor.strip() else 0
+        if indice < 0 and valor:
+            combo.addItem(valor.strip())
+            indice = combo.count() - 1
+        combo.setCurrentIndex(indice)
 
-        fornecedor_layout.addLayout(fornecedor_inner_layout)
-        grupo_fornecedor.setLayout(fornecedor_layout)
-        layout.addWidget(grupo_fornecedor)
+    def _gerenciar_opcoes(self, combo: QComboBox, modelo: type[OpcaoProduto]) -> None:
+        """Abre a janela de cores ou tamanhos e recarrega a lista ao fechar.
+
+        Um item incluído na janela fica selecionado; senão, mantém a escolha,
+        se ela ainda existir.
+        """
+        janela = OpcoesProdutoDialog(modelo, self)
+        janela.exec()
+        self._preencher_opcoes(combo, modelo, janela.adicionada or combo.currentText())
+        janela.deleteLater()
+        combo.setFocus()
+
+    def _criar_campo_fornecedor(self, layout):
+        """Lista suspensa de fornecedores, sem digitação livre (``ListaSuspensa``)."""
+        layout.addWidget(QLabel("Fornecedor:"))
+        self.fornecedor_combo = ListaSuspensa()
+        self._carregar_fornecedores()
+        self._mostrar_fornecedor(self.produto.fornecedor_id)
+        self.campos_navegacao.append(self.fornecedor_combo)
+        layout.addWidget(self.fornecedor_combo)
+
+    def _carregar_fornecedores(self) -> None:
+        """Opção vazia, fornecedores ativos e, se inativo, o atual do produto."""
+        self.fornecedor_combo.addItem("", None)
+        fornecedores = Fornecedor.buscar_todos()
+        atual = self.produto.fornecedor_id
+        if atual and all(f.id != atual for f in fornecedores):
+            inativo = Fornecedor.buscar_por_id(atual)
+            if inativo:
+                fornecedores.append(inativo)
+        for fornecedor in fornecedores:
+            self.fornecedor_combo.addItem(fornecedor.nome, fornecedor.id)
+
+    def _mostrar_fornecedor(self, fornecedor_id) -> None:
+        indice = self.fornecedor_combo.findData(fornecedor_id) if fornecedor_id else 0
+        self.fornecedor_combo.setCurrentIndex(max(indice, 0))
 
     def _criar_status_e_opcoes(self, layout):
-        """Cria checkboxes de status e opções"""
+        """Cria a opção de cadastro em lote."""
         opcoes_frame = QFrame()
         opcoes_layout = QVBoxLayout()
         opcoes_layout.setContentsMargins(0, 0, 0, 0)
         opcoes_layout.setSpacing(8)
 
-        # Linha 1: Produto Ativo
-        linha1_layout = QHBoxLayout()
-        self.ativo_checkbox = QCheckBox("Produto Ativo")
-        self.ativo_checkbox.setChecked(self.produto.ativo)
-        linha1_layout.addWidget(self.ativo_checkbox)
-        linha1_layout.addStretch()
-        opcoes_layout.addLayout(linha1_layout)
-
-        # Linha 2: Cadastro em Lote (apenas para novos produtos)
+        # Cadastro em Lote (apenas para novos produtos). A inativação fica no
+        # botão Inativar da listagem de produtos.
         if self.produto.id is None:
-            linha2_layout = QHBoxLayout()
+            linha_layout = QHBoxLayout()
             self.cadastro_lote_checkbox = QCheckBox("Cadastro em lote")
             self.cadastro_lote_checkbox.setChecked(False)
             self.cadastro_lote_checkbox.setToolTip(
                 "Manter janela aberta após cadastrar, preservando todos os dados para facilitar cadastro de produtos similares"
             )
-            linha2_layout.addWidget(self.cadastro_lote_checkbox)
-            linha2_layout.addStretch()
-            opcoes_layout.addLayout(linha2_layout)
+            linha_layout.addWidget(self.cadastro_lote_checkbox)
+            linha_layout.addStretch()
+            opcoes_layout.addLayout(linha_layout)
 
         opcoes_frame.setLayout(opcoes_layout)
         layout.addWidget(opcoes_frame)
@@ -404,10 +537,8 @@ class ProdutoDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        configurar_botoes_formulario(buttons)
-        ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        if ok_button is not None:
-            ok_button.setText("Salvar")
+        self.btn_salvar = configurar_botoes_formulario(buttons)
+        self.btn_salvar.setText("Salvar")
         cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
         if cancel_button is not None:
             cancel_button.setText("Cancelar")
@@ -416,94 +547,24 @@ class ProdutoDialog(QDialog):
         layout.addWidget(buttons)
 
     def _configurar_navegacao(self):
-        """Configura navegação entre campos com Enter"""
-        # Conecta o evento returnPressed para cada campo
-        for i, campo in enumerate(self.campos_navegacao):
-            if isinstance(campo, QLineEdit):
-                # Remove conexões existentes de returnPressed
-                try:
-                    campo.returnPressed.disconnect()
-                except TypeError:
-                    pass
-                # Conecta para navegar para próximo campo
-                campo.returnPressed.connect(
-                    lambda idx=i: self._navegar_para_proximo(idx)
-                )
-            elif isinstance(campo, (QDoubleSpinBox, QSpinBox)):
-                # Para spinboxes, precisamos sobrescrever keyPressEvent
-                campo.keyPressEvent = self._criar_key_press_event_spinbox(campo, i)
-
-    def _navegar_para_proximo(self, indice_atual):
-        """Navega para o próximo campo na lista"""
-        proximo_indice = indice_atual + 1
-
-        if proximo_indice < len(self.campos_navegacao):
-            proximo_campo = self.campos_navegacao[proximo_indice]
-            proximo_campo.setFocus()
-            if isinstance(proximo_campo, QLineEdit):
-                proximo_campo.selectAll()
-        else:
-            # Se for o último campo, vai para o botão "Selecionar Fornecedor"
-            self.btn_selecionar_fornecedor.setFocus()
-
-    def _criar_key_press_event_spinbox(self, spinbox, indice):
-        """Cria um keyPressEvent personalizado para spinboxes"""
-
-        def keyPressEvent(event):
-            if event.key() == Qt.Key.Key_Return or event.key() == Qt.Key.Key_Enter:
-                self._navegar_para_proximo(indice)
-                event.accept()
-            else:
-                # Chama o comportamento padrão
-                if isinstance(spinbox, QDoubleSpinBox):
-                    QDoubleSpinBox.keyPressEvent(spinbox, event)
-                else:
-                    QSpinBox.keyPressEvent(spinbox, event)
-
-        return keyPressEvent
-
-    def keyPressEvent(self, event):
-        """Override do keyPressEvent para desabilitar Enter global"""
-        if event.key() == Qt.Key.Key_Return or event.key() == Qt.Key.Key_Enter:
-            # Verifica se o foco está em algum widget que não seja os botões
-            widget_focado = self.focusWidget()
-
-            # Se o foco estiver nos botões do QDialogButtonBox, permite o Enter
-            if isinstance(widget_focado, QPushButton):
-                # Permite o comportamento padrão (acionar o botão)
-                super().keyPressEvent(event)
-            else:
-                # Para outros widgets, apenas ignora o Enter
-                # A navegação já é tratada nos próprios widgets
-                event.ignore()
-        else:
-            super().keyPressEvent(event)
-
-    def _selecionar_fornecedor(self):
-        """Abre dialog para selecionar fornecedor"""
-        dialog = FornecedorSelectionDialog(self)
-        if dialog.exec():
-            fornecedor = dialog.get_fornecedor_selecionado()
-            if fornecedor:
-                self.produto.fornecedor_id = fornecedor.id
-                self.fornecedor_nome = fornecedor.nome
-                self.fornecedor_label.setText(fornecedor.nome)
+        """Enter leva ao campo seguinte; do último, ao botão Salvar."""
+        self.navegacao = NavegacaoEnter(self, self.campos_navegacao, self.btn_salvar)
 
     def get_data(self):
         """Retorna dados do produto preenchidos"""
         self.produto.nome = self.nome_edit.text()
         self.produto.preco_custo = self.preco_custo_spin.value()
         self.produto.preco_venda = self.preco_venda_spin.value()
-        self.produto.tamanho = self.tamanho_edit.text()
-        self.produto.cor = self.cor_edit.text()
+        self.produto.tamanho = self._opcao_escolhida(
+            self.tamanho_combo, self.produto.tamanho
+        )
+        self.produto.cor = self._opcao_escolhida(self.cor_combo, self.produto.cor)
         self.produto.ea = self.ea_edit.text()
         self.produto.referencia = self.referencia_edit.text()
 
         # Estoque apenas em edição
         if hasattr(self, "estoque_spin"):
             self.produto.estoque = self.estoque_spin.value()
-
-        self.produto.ativo = self.ativo_checkbox.isChecked()
         return self.produto
 
     def _preparar_proximo_produto(self):
@@ -531,26 +592,12 @@ class ProdutoDialog(QDialog):
                     self.nome_edit.setText(produto_template.nome)
                     self.preco_custo_spin.setValue(produto_template.preco_custo)
                     self.preco_venda_spin.setValue(produto_template.preco_venda)
-                    self.tamanho_edit.setText(produto_template.tamanho or "")
-                    self.cor_edit.setText(produto_template.cor or "")
+                    self._mostrar_opcao(self.tamanho_combo, produto_template.tamanho)
+                    self._mostrar_opcao(self.cor_combo, produto_template.cor)
                     self.ea_edit.setText(produto_template.ea or "")
                     self.referencia_edit.setText(produto_template.referencia or "")
-                    self.ativo_checkbox.setChecked(produto_template.ativo)
 
-                    # Atualiza o fornecedor na interface
-                    if produto_template.fornecedor_id:
-                        fornecedor = Fornecedor.buscar_por_id(
-                            produto_template.fornecedor_id
-                        )
-                        if fornecedor:
-                            self.fornecedor_nome = fornecedor.nome
-                            self.fornecedor_label.setText(fornecedor.nome)
-                        else:
-                            self.fornecedor_label.setText(
-                                "Nenhum fornecedor selecionado"
-                            )
-                    else:
-                        self.fornecedor_label.setText("Nenhum fornecedor selecionado")
+                    self._mostrar_fornecedor(produto_template.fornecedor_id)
 
                     # Coloca foco no nome e seleciona todo o texto para facilitar edição
                     self.nome_edit.setFocus()
@@ -578,16 +625,18 @@ class ProdutoDialog(QDialog):
                 return
 
             # Valida se a cor foi preenchida
-            if not self.cor_edit.text().strip():
+            if not self.cor_combo.currentText().strip():
                 QMessageBox.warning(self, "Erro", "A cor do produto é obrigatória!")
-                self.cor_edit.setFocus()
+                self.cor_combo.setFocus()
                 return
 
             # Valida se o tamanho foi preenchido
-            if not self.tamanho_edit.text().strip():
+            if not self.tamanho_combo.currentText().strip():
                 QMessageBox.warning(self, "Erro", "O tamanho do produto é obrigatório!")
-                self.tamanho_edit.setFocus()
+                self.tamanho_combo.setFocus()
                 return
+
+            self.produto.fornecedor_id = self.fornecedor_combo.currentData()
 
             # Obtém os dados do formulário
             produto_atualizado = self.get_data()
@@ -666,7 +715,3 @@ class ProdutoDialog(QDialog):
     def init_ui(self):
         """Método público para compatibilidade"""
         self._init_ui()
-
-    def selecionar_fornecedor(self):
-        """Método público para compatibilidade"""
-        self._selecionar_fornecedor()

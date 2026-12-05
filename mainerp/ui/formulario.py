@@ -1,26 +1,87 @@
 """Convenções visuais dos formulários."""
 
 import re
+from collections.abc import Sequence
 
-from PyQt6.QtWidgets import QAbstractSpinBox, QDialogButtonBox, QLineEdit, QWidget
+from PyQt6.QtCore import QEvent, QObject, Qt
+from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtWidgets import (
+    QAbstractSpinBox,
+    QDialog,
+    QDialogButtonBox,
+    QLineEdit,
+    QPushButton,
+    QWidget,
+)
 
 from mainerp.domain.utils.helpers import SelectAllLineEdit, validar_data
 from mainerp.ui.theme_tokens import DIMENSOES
 
 DICA_DATA_INVALIDA = "Data inválida. Use DD/MM/AAAA."
+TECLAS_ENTER = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+
+
+class NavegacaoEnter(QObject):
+    """Enter leva ao campo seguinte; do último, ao ``destino_final``.
+
+    Campos desabilitados ou ocultos são pulados. Fora dos campos da lista, o Enter
+    só aciona botões: em outros controles (caixas de marcação, tabelas) ele é
+    descartado e não salva o formulário.
+    """
+
+    def __init__(
+        self, dialogo: QDialog, campos: Sequence[QWidget], destino_final: QWidget
+    ) -> None:
+        super().__init__(dialogo)
+        self._dialogo = dialogo
+        self._campos = list(campos)
+        self._destino_final = destino_final
+        dialogo.installEventFilter(self)
+        for campo in self._campos:
+            campo.installEventFilter(self)
+
+    def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:
+        if (
+            a0 is None
+            or not isinstance(a1, QKeyEvent)
+            or a1.type() != QEvent.Type.KeyPress
+            or a1.key() not in TECLAS_ENTER
+        ):
+            return super().eventFilter(a0, a1)
+        indice = next((i for i, c in enumerate(self._campos) if c is a0), None)
+        if indice is not None:
+            self.avancar(indice)
+            return True
+        if a0 is self._dialogo:
+            return not isinstance(self._dialogo.focusWidget(), QPushButton)
+        return super().eventFilter(a0, a1)
+
+    def avancar(self, indice: int) -> None:
+        """Põe o foco no próximo campo habilitado depois de ``indice``."""
+        for campo in self._campos[indice + 1 :]:
+            if campo.isEnabled() and not campo.isHidden():
+                break
+        else:
+            campo = self._destino_final
+        campo.setFocus(Qt.FocusReason.TabFocusReason)
+        if isinstance(campo, QLineEdit):
+            campo.selectAll()
+
 
 SEPARADORES_DATA = "/-. "
 _DATA_ISO = re.compile(r"\s*(\d{4})-(\d{2})-(\d{2})\s*")
 _DATA_ANO_CURTO = re.compile(r"(\d{2}/\d{2}/)(\d{2})")
 
 
-def configurar_botoes_formulario(botoes: QDialogButtonBox) -> None:
+def configurar_botoes_formulario(botoes: QDialogButtonBox) -> QPushButton:
+    """Aplica as classes dos botões e devolve o de confirmar."""
     confirmar = botoes.button(QDialogButtonBox.StandardButton.Ok)
     cancelar = botoes.button(QDialogButtonBox.StandardButton.Cancel)
     if confirmar is None or cancelar is None:
         raise RuntimeError("Não foi possível criar os botões do formulário.")
     confirmar.setProperty("class", "primary")
     cancelar.setProperty("class", "secondary")
+    return confirmar
 
 
 def ajustar_recuo_campo_numerico(campo: QAbstractSpinBox) -> None:

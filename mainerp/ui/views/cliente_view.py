@@ -34,7 +34,7 @@ from mainerp.domain.utils.helpers import (
     formatar_moeda,
 )
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
-from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.formulario import NavegacaoEnter, configurar_botoes_formulario
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
     NOME_BARRA_ACOES,
@@ -194,12 +194,24 @@ class ClienteDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        configurar_botoes_formulario(buttons)
+        confirmar = configurar_botoes_formulario(buttons)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
         self.setLayout(layout)
+        self.navegacao = NavegacaoEnter(
+            self,
+            [
+                self.nome_edit,
+                self.cpf_cnpj_edit,
+                self.endereco_edit,
+                self.telefone_edit,
+                self.email_edit,
+                self.observacao_edit,
+            ],
+            confirmar,
+        )
         self.nome_edit.setFocus()
 
     def _criar_grupo_em_aberto(self) -> QGroupBox:

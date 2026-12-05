@@ -16,6 +16,11 @@ logger = logging.getLogger(__name__)
 LIMITE_AJUSTE_PARCELA_CENTAVOS = 5
 
 
+def normalizar_opcao(nome: str | None) -> str:
+    """Cor ou tamanho como fica nas listas: maiúsculas e espaços simples."""
+    return " ".join((nome or "").split()).upper()
+
+
 def _adaptar_data(valor: date) -> str:
     return valor.isoformat()
 
@@ -66,6 +71,7 @@ class Database:
         (5, "_migracao_005_devolucoes_e_vales_troca"),
         (6, "_migracao_006_endereco_da_empresa"),
         (7, "_migracao_007_saldos_do_crediario"),
+        (8, "_migracao_008_cores_e_tamanhos"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -600,6 +606,33 @@ class Database:
             )
             restante -= retirar
         return True
+
+    def _migracao_008_cores_e_tamanhos(self):
+        """Cria as listas de cores e tamanhos do cadastro de produtos (aditiva).
+
+        As listas começam com os valores já usados nos produtos, em maiúsculas e
+        sem repetições que só diferem em maiúsculas/minúsculas. Os produtos
+        continuam guardando o texto da cor e do tamanho: as listas só oferecem
+        as opções do cadastro.
+        """
+        cursor = self.get_connection().cursor()
+        for tabela, coluna in (("cores", "cor"), ("tamanhos", "tamanho")):
+            cursor.execute(f"""
+                CREATE TABLE IF NOT EXISTS {tabela} (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    nome TEXT NOT NULL UNIQUE
+                )
+            """)
+            cursor.execute(f"SELECT DISTINCT {coluna} FROM produtos")
+            nomes: dict[str, str] = {}
+            for (valor,) in cursor.fetchall():
+                nome = normalizar_opcao(valor)
+                if nome:
+                    nomes.setdefault(nome.casefold(), nome)
+            cursor.executemany(
+                f"INSERT OR IGNORE INTO {tabela} (nome) VALUES (?)",
+                [(nome,) for nome in nomes.values()],
+            )
 
     def _migracao_003_valores_monetarios_centavos(self):
         cursor = self.get_connection().cursor()
