@@ -78,7 +78,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Definir regras para devolução parcial, valor líquido após descontos, destino do item e opções de ressarcimento, respeitando os direitos do consumidor.
 - [x] Definir como devoluções de vendas a prazo reduzem parcelas em aberto antes de gerar crédito sobre valores já pagos.
 - [x] Definir regras do vale-troca: titularidade, uso parcial, saldo remanescente, validade e estorno em cancelamentos.
-- [ ] Persistir o desconto da venda rateado por item para calcular corretamente devoluções parciais.
+- [x] Avaliar a persistência do desconto rateado por item: dispensada em 2026-12-05, porque o rateio é calculado na devolução e a venda com devolução não pode ser alterada.
 - [ ] Definir uma regra única para preço de venda zero, alinhando cadastro de produtos e validação da venda.
 - [ ] Rejeitar estoque negativo no modelo de produto, inclusive em atualizações diretas.
 - [ ] Impedir a inativação de produto quando não for possível verificar pedidos e condicionais vinculados.
@@ -102,11 +102,11 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 - [x] Criar migração SQLite aditiva para registrar devoluções e movimentações de vale-troca vinculadas às vendas e clientes.
 - [ ] Tornar atômicas as operações de venda, devolução, estoque, parcelas e vale-troca, além do recebimento de pedidos e conversão de condicionais; qualquer falha deve reverter todas as etapas.
-- [ ] Remover ou alinhar o método legado de criação de tabelas de condicionais ao esquema versionado.
+- [x] Remover ou alinhar o método legado de criação de tabelas de condicionais ao esquema versionado.
 - [ ] Validar identificadores dinâmicos (tabelas, campos e ordenação) nos utilitários SQL; valores já devem continuar parametrizados.
-- [ ] Substituir ou remover o helper legado de backup que copia o arquivo SQLite diretamente, sem snapshot consistente.
+- [x] Substituir ou remover o helper legado de backup que copia o arquivo SQLite diretamente, sem snapshot consistente.
 - [ ] Avisar quando não for possível remover um backup manual que falhou na verificação.
-- [ ] Proteger a atualização do texto “Registros exibidos” em `listagem_modelo.py` quando a tabela já tiver sido destruída durante o encerramento após uma falha.
+- [x] Proteger a atualização do texto “Registros exibidos” em `listagem_modelo.py` quando a tabela já tiver sido destruída durante o encerramento após uma falha.
 
 **Pronto quando:** as verificações automatizadas estiverem funcionando no CI e as pendências técnicas prioritárias estiverem corrigidas, sem regressões.
 
@@ -157,10 +157,10 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [ ] Validação visual das telas nos dois temas, somente em 100% no Windows.
 - [ ] Padronizar botões de confirmação/cancelamento nos diálogos e configurações.
 - [ ] Aplicar a classe semântica correta às ações de restauração e aos botões destrutivos.
-- [ ] Corrigir o carregamento do ícone nos diálogos que usam caminho relativo.
+- [x] Corrigir o carregamento do ícone nos diálogos que usam caminho relativo.
 - [ ] Validar contraste dos estados visíveis (foco, seleção, desativado e hover) nos dois temas.
 - [ ] Conferir navegação por teclado e atalhos nas listagens e diálogos principais.
-- [ ] Usar o mesmo conjunto de tokens nos relatórios (ligação com a C2).
+- [x] Relatórios com identidade própria para impressão: seguem o padrão de `docs/relatorios.md` (tons de cinza, aprovado na C2), e não os tokens de cor das telas.
 
 **Pronto quando:** telas e relatórios estiverem consistentes nos dois temas e a navegação principal estiver validada.
 
@@ -177,7 +177,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Fixar as GitHub Actions em SHAs imutáveis.
 - [ ] Redesenhar a janela de espera do launcher (hoje em Tkinter), com testes antes de mexer.
 - [ ] Planejar a atualização do launcher fixo e a rotação da chave de assinatura.
-- [ ] Verificar a assinatura Ed25519 do instalador `.pyz` antes de executar o bootstrap inicial.
+- [ ] Documentar como conferir o instalador `.pyz` antes da primeira execução (SHA-256 de `instalador.sha256` e origem no GitHub). A verificação automática da assinatura só existe depois de instalado, pelo launcher.
 - [x] Conferência automática do conteúdo do ZIP e do instalador antes de publicar.
 - [ ] Ampliar a validação de tipos e regras de negócio na restauração, com bancos legados.
 
@@ -201,9 +201,8 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] **Prioridade alta:** conciliar devoluções de vendas a prazo com parcelas em aberto e o valor já pago antes de emitir crédito.
 - [x] **Prioridade alta:** testar devolução, estoque, crediário, saldo do vale e cancelamento da venda.
 - [ ] **Prioridade alta:** configurar estoque mínimo por produto e listar itens para reposição, considerando pedidos pendentes e fornecedor; criação do pedido continua manual.
-- [ ] **Prioridade alta:** destacar parcelas vencidas com dias de atraso e saldo em aberto por cliente.
+- [ ] **Prioridade alta:** destacar parcelas vencidas com os dias de atraso em Recebimentos e avisar no cabeçalho das listagens o que pede ação (parcelas e condicionais vencidas), sem repetir o que já aparece nos filtros ou no rodapé. O saldo em aberto por cliente já aparece no quadro "Em aberto" do cadastro.
 - [ ] **Prioridade média:** painel enxuto com vendas por período e produtos mais vendidos, estoque baixo e recebíveis vencidos.
-- [ ] **Prioridade média:** alertas que pedem ação no cabeçalho das listagens (ex.: parcelas vencidas em Recebimentos, condicionais vencidas), sem repetir informações já visíveis nos filtros ou no rodapé.
 - [ ] **Prioridade posterior:** avaliar contas a pagar e despesas, com visão simples de compromissos e fluxo de caixa.
 - [ ] **Evolução futura:** auditar alterações de vendas, preços e estoque, registrando quem alterou o quê e quando.
 - [ ] **Se houver uso em mais de um PC:** reavaliar a persistência compartilhada. A decisão atual é manter SQLite para uso em um único PC; PostgreSQL não está planejado enquanto esse cenário atender.
@@ -224,7 +223,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 Estas tarefas são transversais: devem avançar aos poucos, junto com as demais fases.
 
-- [ ] Revisar os 160 `except Exception` ao tocar em cada módulo, restringindo ou registrando.
+- [ ] Revisar os 131 `except Exception` ao tocar em cada módulo, restringindo ou registrando.
 - [ ] Evitar que falhas em consultas de persistência sejam retornadas como listas vazias ou ausência de registro.
 - [ ] Diferenciar nos rótulos os percentuais de lucro sobre venda e markup sobre custo.
 - [ ] Dividir arquivos grandes quando forem alterados (`produto_view`, `print_venda`, `styles`, `backup_dialog`, `duplicata`).
@@ -233,9 +232,11 @@ Estas tarefas são transversais: devem avançar aos poucos, junto com as demais 
 
 ## Ordem sugerida
 
-**A → B → I → C1 → C2 → C3 → D → C4 → E → H → G**
+**B (restante) → I → D → C4 → E → H → G**
 
-A Fase A protege os dados antes de qualquer evolução. A Fase B estabiliza a base técnica. A Fase I estabelece o licenciamento antes da consolidação da distribuição. As Fases C1–C3 estruturam o visualizador e os relatórios; D finaliza a identidade visual antes da validação de impressão C4. A Fase E consolida a operação e a distribuição já considerando o licenciamento. A Fase H prioriza recursos concretos do produto, enquanto a G permanece como planejamento futuro.
+Já concluídas: A e C1–C3. Adiantados por decisão do usuário: as devoluções e o vale-troca da Fase H e os itens de CI da Fase E.
+
+A Fase B termina a base técnica, começando pela atomicidade das operações, que protege os dados em todos os fluxos. A Fase I estabelece o licenciamento antes da consolidação da distribuição. D finaliza a identidade visual antes da validação de impressão C4. A Fase E consolida a operação e a distribuição já considerando o licenciamento. A Fase H prioriza recursos concretos do produto, enquanto a G permanece como planejamento futuro.
 
 A Fase F é transversal e deve avançar continuamente, sem alterar a ordem principal.
 

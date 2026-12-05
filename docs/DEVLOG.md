@@ -2,6 +2,13 @@
 
 ## 2026-12-05
 
+### Limpeza do ROADMAP e pendências simples
+
+- `FornecedorDialog` chamava `setWindowIcon(QIcon("icon.ico"))`: com a pasta de dados como diretório atual, o arquivo não existe e o diálogo ficava sem ícone (`QIcon` nulo substitui o da aplicação). A linha saiu; o diálogo herda o ícone definido em `app.py`, como os demais. Teste novo em `tests/test_fornecedor_dialog.py`, que falha com a linha antiga.
+- Removidos sem uso (confirmado por busca no código e nos testes): `Condicional.criar_tabelas`, que criava as tabelas de condicionais com colunas `REAL` fora do esquema versionado, e `DatabaseManager.backup_database`, que copiava o arquivo SQLite com `shutil.copy2`, sem snapshot consistente (os backups usam a API de backup do SQLite).
+- ROADMAP revisado com o usuário: marcados os dois itens acima, o ícone dos diálogos e "Registros exibidos" (resolvido em 2026-12-02 pelo `TotalRegistros`, que conta pelo modelo); o desconto rateado por item foi dispensado (o rateio é calculado na devolução e a venda com devolução não é editável); o item de tokens nos relatórios foi substituído pelo padrão próprio da C2; a verificação do `.pyz` antes do bootstrap virou documentação da conferência manual, porque não há chave confiável antes da instalação; `except Exception` atualizado para 131; parcelas vencidas e alertas das listagens unidos num item; "Ordem sugerida" reescrita a partir do que já foi feito.
+- Validação: Ruff; Pyright (3.10 e 3.12) nos arquivos alterados sem erros; suíte completa com `MAINERP_DATA` isolado, 1079 aprovados e 3 ignorados.
+
 ### Padrão das listagens de produtos
 
 - Decisão do usuário: toda listagem de produtos tem, no mínimo, as colunas Código, Descrição, Cor e Tamanho, nessa ordem fixa e com os nomes por extenso também nos PDFs.
