@@ -12,11 +12,12 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements-dev.txt
 
-:: IMPORTANTE: use uma pasta de dados separada, senão o desenvolvimento
-:: mexe no mesmo banco que você usa no dia a dia.
-set MAINERP_DATA=%LOCALAPPDATA%\PLUMA-dev-dados
-
+:: O pytest usa sempre uma pasta de dados temporária própria.
 pytest
+
+:: IMPORTANTE: para abrir o aplicativo, use uma pasta de dados separada,
+:: senão o desenvolvimento mexe no mesmo banco que você usa no dia a dia.
+set MAINERP_DATA=%LOCALAPPDATA%\PLUMA-dev-dados
 :: Somente para testes em dados isolados, simula o protocolo do launcher.
 set MAINERP_SCHEMA_PROTOCOL=1
 python main.py
@@ -51,7 +52,13 @@ python -m ruff format .
 python -m pytest
 ```
 
-Testes sempre com dados e instalações isolados, nunca com dados de produção.
+Testes sempre com dados e instalações isolados, nunca com dados de produção. O
+`tests/conftest.py` cria, a cada execução do pytest, uma pasta temporária
+`pluma-testes-*`, aponta `MAINERP_DATA` para ela (mesmo que a variável já esteja
+definida) e a apaga no fim; `tests/test_isolamento_dados.py` falha se a pasta de dados
+dos testes for a do usuário. Testes que abrem o aplicativo em outro processo continuam
+passando a própria pasta em `MAINERP_DATA`. Scripts executados fora do pytest não têm
+essa proteção.
 
 ### Falhas conhecidas na suíte local
 
