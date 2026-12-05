@@ -15,6 +15,7 @@ As alterações são organizadas nas categorias:
 
 ### Adicionado
 
+- Listas de cores e tamanhos no cadastro de produtos. Cor e Tamanho passaram a ser listas suspensas, que funcionam como a do fornecedor (o clique abre a lista, digitar o começo do nome vai direto ao item, Backspace ou Delete deixam em branco). O botão "+" ao lado de cada lista abre uma janela com as cores (ou os tamanhos) cadastrados, o botão "Nova cor" ("Novo tamanho") para incluir e o botão Excluir, no topo, para excluir o item selecionado. Uma cor ou um tamanho em uso em algum produto ativo não pode ser excluído. As listas começam com as cores e os tamanhos dos produtos já cadastrados, e o produto que usa um valor fora da lista continua com ele.
 - Campo Markup no cadastro do produto, entre o preço de custo e o preço de venda: ao informar o markup, o preço de venda é calculado a partir do custo, e ao mudar o preço de venda (ou o custo) o markup é recalculado. O markup é o percentual sobre o custo; sem custo, o campo fica desabilitado.
 - Quadro Preços em Configurações, com a opção "Exigir markup mínimo" (desmarcada por padrão). Marcada, o preço de venda não pode ficar abaixo do custo mais esse percentual: o cadastro do produto mostra o preço mínimo e não salva abaixo dele. É conferido ao cadastrar um produto ou ao mudar o custo ou o preço; produtos já cadastrados abaixo do mínimo continuam sendo vendidos normalmente.
 - Quadro Clientes em Configurações, para tornar obrigatórios no cadastro de clientes o CPF/CNPJ, o e-mail e o telefone (por padrão, nenhum). Os campos marcados são exigidos ao cadastrar ou editar um cliente e aparecem como "(obrigatório)" no cadastro; quem já está cadastrado sem eles só precisa completá-los ao ser editado. O nome passa a ser sempre obrigatório.
@@ -23,6 +24,8 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- No cadastro de produtos, o fornecedor passou para o quadro "Informações do Produto", abaixo da referência, como uma lista suspensa no lugar do botão Selecionar. O clique abre a lista; digitar o começo do nome vai direto ao fornecedor; Backspace ou Delete deixam o campo em branco (produto sem fornecedor). A lista mostra os fornecedores ativos e, se for o caso, o fornecedor inativo já ligado ao produto.
+- Nos cadastros de clientes e fornecedores, o Enter passa para o campo seguinte, como no cadastro de produtos, até a observação e depois o botão Salvar; antes, o Enter em qualquer campo salvava o cadastro.
 - Clientes com parcelas em aberto, condicionais em aberto ou vale-troca com saldo não podem mais ser inativados, nem pelo botão de inativar nem desmarcando "Cliente ativo" no cadastro; o aviso lista as pendências. Da mesma forma, fornecedores com produtos ativos cadastrados ou pedidos pendentes não podem ser inativados. Quem já está inativo continua como está e pode ser reativado.
 - Os dados da empresa em Configurações seguem as mesmas regras de clientes e fornecedores: CNPJ, telefone e e-mail, quando preenchidos, são conferidos ao salvar, e o telefone é gravado só com os números.
 - E-mail e telefone de clientes e fornecedores, quando preenchidos, passam a ser conferidos ao salvar: o e-mail precisa ter o formato nome@dominio.com, e o telefone, o DDD e o número (10 ou 11 dígitos; o celular começa com 9 depois do DDD). O telefone passa a ser gravado só com os números e aparece formatado, como (11) 99999-8888, nas telas e no cabeçalho dos PDFs. Cadastros antigos fora do formato ficam como estão e só precisam ser corrigidos quando editados.
@@ -34,10 +37,12 @@ As alterações são organizadas nas categorias:
 
 ### Removido
 
+- Caixa "Produto Ativo" do cadastro de produtos. Para inativar ou reativar um produto, use o botão Inativar/Reativar da tela Produtos.
 - Colunas "Lucro %" e "Markup %" da tela Produtos.
 
 ### Corrigido
 
+- No cadastro de produtos, o Enter no preço de custo deixava o cursor parado quando o markup estava desabilitado; agora vai para o preço de venda.
 - Relatórios e comprovantes não terminam mais com uma página em branco quando o conteúdo chega ao pé da página.
 - Se o arquivo do logo for apagado ou trocado depois de escolhido, Configurações avisa e não salva, em vez de mostrar um erro genérico.
 - Quando um backup manual não passa na verificação e não pode ser apagado, a mensagem informa onde está o arquivo e pede para apagá-lo e não usá-lo para restaurar. Antes, ela dizia que a cópia tinha sido descartada.

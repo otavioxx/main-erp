@@ -21,7 +21,10 @@ do total. Diferenças de até 5 centavos vão para a última parcela em aberto; 
 venda sem parcelas em aberto, o recebido acima do total é retirado do valor
 recebido acima do original de cada parcela. Vendas canceladas, com devolução,
 com parcelas em estado legado ou fora dessas regras não são alteradas. Cada
-ajuste é registrado no log do aplicativo.
+ajuste é registrado no log do aplicativo. A migração 8 adiciona as tabelas
+`cores` e `tamanhos`, as listas do cadastro de produtos, preenchidas com as cores
+e os tamanhos já usados nos produtos; os produtos continuam guardando o texto e
+não são alterados.
 
 Antes de migrar um banco existente com tabelas, é criado um backup em
 `dados\backups\pre_migracao_*.db`.

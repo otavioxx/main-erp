@@ -200,8 +200,8 @@ def test_preco_minimo_aparece_e_impede_salvar(
 
     monkeypatch.setattr(QMessageBox, "warning", aviso)
     dialogo.nome_edit.setText("CAMISA")
-    dialogo.cor_edit.setText("AZUL")
-    dialogo.tamanho_edit.setText("M")
+    dialogo._mostrar_opcao(dialogo.cor_combo, "AZUL")
+    dialogo._mostrar_opcao(dialogo.tamanho_combo, "M")
     dialogo.preco_custo_spin.setValue(10)
     assert not dialogo.preco_minimo_label.isHidden()
     assert dialogo.preco_minimo_label.text() == (
