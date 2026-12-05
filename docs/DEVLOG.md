@@ -236,6 +236,13 @@
 - Mantidos o comportamento anterior: maiúsculas e quebras de linha trocadas por espaço (`aplicar_maiuscula_widget`, como em `ObservacaoDialog`), limite de 200 caracteres (`LIMITE_OBSERVACAO`, aplicado no `textChanged`) e Tab para o próximo campo. O valor gravado é `toPlainText().strip()`.
 - Sem entrada no CHANGELOG: a tela de devoluções ainda não foi publicada.
 
+### Vale-troca: validação em cópia do backup real
+
+- Cópia isolada de um backup real (esquema 4, 362 vendas, 173 clientes) com `MAINERP_DATA` próprio; o arquivo original não foi alterado. Ao abrir, o banco migrou de 4 para 7 com `pre_migracao_v4_para_v7` criado e nenhuma venda no crediário com diferença entre total e entrada + vale + parcelas em aberto + recebido.
+- Roteiro pelas mesmas funções da tela de vendas (`Venda.salvar`, `salvar_itens_venda`, baixa de estoque, `Duplicata.criar_parcelas`), num cliente real, em 7 cenários: (1) devolução parcial de uma venda real à vista ressarcida em vale (vale emitido, item de volta ao estoque, comprovante gerado); (2) segundo vale do mesmo cliente; (3) venda com vale + Pix consumindo o vale mais antigo primeiro, com alteração e exclusão recusadas; (4) crediário 3x com vale e entrada em dinheiro, parcelas somando total − vale − entrada; (5) devolução total da venda 3, com a parte paga em vale voltando como vale e o restante em Pix ("Vale-troca + Pix" na listagem); (6) venda paga só com vale e `Venda.cancelar`, com estorno ao vale; (7) devolução de um item da venda 4 abatida das parcelas.
+- Ao final: nenhum vale com saldo negativo, `integrity_check` e `foreign_key_check` OK, nenhuma divergência no crediário. 0 falhas.
+- Limites: o cenário 6 usa `Venda.cancelar`, que não tem botão na tela (venda paga com vale é desfeita pela devolução); nenhum produto do backup tinha mais de 3 unidades, então o roteiro usou dois produtos. As telas novas foram conferidas pelo usuário no aplicativo.
+
 ### Vale-troca: passo 5 (parcelas e vales no cadastro de clientes)
 
 - Ao editar um cliente, o diálogo ganha à esquerda o quadro "Em aberto", no mesmo arranjo do histórico de entradas de produtos, com as abas "Parcelas (N)" (venda, número, vencimento e valor, por vencimento) e "Vales (N)" (vale, emissão, venda de origem e saldo, do mais antigo). Cada aba mostra o total ou um texto quando não há registros; tabelas somente leitura com `configurar_interacao_listagem` e `fixar_altura_linhas`, abas no estilo central de `styles.py`. Cadastro novo continua sem o quadro.
