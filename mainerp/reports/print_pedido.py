@@ -126,10 +126,10 @@ def desenhar_comprovante_pedido(
         modelo.tabela(
             "Itens",
             [
-                "Cód.",
+                "Código",
                 "Descrição",
                 "Cor",
-                "Tam.",
+                "Tamanho",
                 "Ref.",
                 "Qtde",
                 "Valor de compra",
@@ -148,7 +148,7 @@ def desenhar_comprovante_pedido(
                 ]
                 for item in dados.itens
             ],
-            [12, 62, 24, 12, 18, 12, 24, 24],
+            [15, 54, 24, 17, 18, 12, 24, 24],
             direita=(0, 5, 6, 7),
             centro=(3,),
             total=(

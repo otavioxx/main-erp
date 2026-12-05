@@ -191,8 +191,8 @@ def desenhar_relatorio_produtos(
         modelo.tabela(
             "Produtos",
             [
-                "Cód.",
-                "Nome",
+                "Código",
+                "Descrição",
                 "Cor",
                 "Tamanho",
                 "Custo",
@@ -203,7 +203,7 @@ def desenhar_relatorio_produtos(
                 "Valor em estoque",
             ],
             linhas,
-            [10, 59, 26, 14, 20, 20, 15, 52, 16, 25],
+            [14, 55, 26, 14, 20, 20, 15, 52, 16, 25],
             direita=(0, 4, 5, 6, 9),
             centro=(3, 8),
             total=total,

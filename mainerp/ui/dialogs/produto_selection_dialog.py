@@ -42,7 +42,11 @@ from mainerp.ui.listagem_modelo import (
 )
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
-from mainerp.ui.tabela import LARGURA_COLUNA_COR, fixar_altura_linhas
+from mainerp.ui.tabela import (
+    LARGURA_COLUNA_CODIGO,
+    LARGURA_COLUNA_COR,
+    fixar_altura_linhas,
+)
 from mainerp.ui.table_items import (
     NumericTableWidgetItem,
     TextoTableWidgetItem,
@@ -163,8 +167,8 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         self.tabela_produtos.setColumnCount(8)  # Aumentado de 5 para 8
         self.tabela_produtos.setHorizontalHeaderLabels(
             [
-                "ID",
-                "Nome",
+                "Código",
+                "Descrição",
                 "Cor",
                 "Tamanho",
                 "Referência",
@@ -178,15 +182,15 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         header = self.tabela_produtos.horizontalHeader()
         assert header is not None
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # ID
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Nome
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # Código
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Descrição
 
         # Outras colunas com largura fixa
         for i in range(2, 8):
             header.setSectionResizeMode(i, QHeaderView.ResizeMode.Fixed)
 
         larguras = [
-            50,
+            LARGURA_COLUNA_CODIGO,
             None,
             LARGURA_COLUNA_COR,
             70,
@@ -194,7 +198,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             100,
             80,
             180,
-        ]  # None para Nome que é Stretch
+        ]  # None para Descrição, que é Stretch
         for i, largura in enumerate(larguras):
             if largura:
                 self.tabela_produtos.setColumnWidth(i, largura)

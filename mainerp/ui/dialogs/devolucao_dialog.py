@@ -43,6 +43,7 @@ from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import definir_estado_visual
 from mainerp.ui.tabela import (
+    LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
     configurar_interacao_listagem,
     fixar_altura_linhas,
@@ -53,7 +54,8 @@ LIMITE_OBSERVACAO = 200
 
 # (título, largura; 0 = ocupa o espaço restante)
 COLUNAS = (
-    ("Produto", 0),
+    ("Código", LARGURA_COLUNA_CODIGO),
+    ("Descrição", 0),
     ("Cor", LARGURA_COLUNA_COR),
     ("Tamanho", 70),
     ("Vendida", 70),
@@ -62,6 +64,7 @@ COLUNAS = (
     ("Valor", 100),
 )
 (
+    COLUNA_CODIGO,
     COLUNA_PRODUTO,
     COLUNA_COR,
     COLUNA_TAMANHO,
@@ -243,6 +246,7 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         esquerda = Qt.AlignmentFlag.AlignLeft
         for linha, item in enumerate(self.itens):
             for coluna, texto, alinhamento in (
+                (COLUNA_CODIGO, str(item.produto_id), centro),
                 (COLUNA_PRODUTO, item.nome_produto, esquerda),
                 (COLUNA_COR, item.cor, esquerda),
                 (COLUNA_TAMANHO, item.tamanho, centro),

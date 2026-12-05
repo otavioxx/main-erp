@@ -18,7 +18,11 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.condicional import Condicional
 from mainerp.ui.formulario import CampoData
 from mainerp.ui.mixins.component_mixin import ComponentMixin
-from mainerp.ui.tabela import LARGURA_COLUNA_COR, fixar_altura_linhas
+from mainerp.ui.tabela import (
+    LARGURA_COLUNA_CODIGO,
+    LARGURA_COLUNA_COR,
+    fixar_altura_linhas,
+)
 
 __all__ = ["_CondicionalDialogLayout"]
 
@@ -236,13 +240,22 @@ class _CondicionalDialogLayout(ComponentMixin):
         self.tabela_produtos = QTableWidget()
         self.tabela_produtos.setColumnCount(8)
         self.tabela_produtos.setHorizontalHeaderLabels(
-            ["ID", "Nome", "Cor", "Tamanho", "Referência", "Preço", "Qtd", "Subtotal"]
+            [
+                "Código",
+                "Descrição",
+                "Cor",
+                "Tamanho",
+                "Referência",
+                "Preço",
+                "Qtd",
+                "Subtotal",
+            ]
         )
 
         # Configurar colunas
         header = self.tabela_produtos.horizontalHeader()
         assert header is not None
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # ID
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # Código
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Nome
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)  # Cor
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Tamanho
@@ -252,7 +265,7 @@ class _CondicionalDialogLayout(ComponentMixin):
         header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)  # Subtotal
 
         # Larguras das colunas
-        self.tabela_produtos.setColumnWidth(0, 50)  # ID
+        self.tabela_produtos.setColumnWidth(0, LARGURA_COLUNA_CODIGO)
         self.tabela_produtos.setColumnWidth(2, LARGURA_COLUNA_COR)  # Cor
         self.tabela_produtos.setColumnWidth(3, 70)  # Tamanho
         self.tabela_produtos.setColumnWidth(4, 100)  # Referência

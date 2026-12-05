@@ -3,7 +3,7 @@ from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtWidgets import QApplication, QHeaderView, QTableWidget
 
-from mainerp.ui.tabela import LARGURA_COLUNA_COR
+from mainerp.ui.tabela import LARGURA_COLUNA_CODIGO, LARGURA_COLUNA_COR
 from mainerp.ui.table_items import NumericTableWidgetItem
 from mainerp.ui.views import (
     condicional_view,
@@ -67,8 +67,8 @@ CASES = [
         "_carregar_produtos",
         "tabela_produtos",
         [
-            "ID",
-            "Nome",
+            "Código",
+            "Descrição",
             "Cor",
             "Tamanho",
             "Referência",
@@ -79,7 +79,19 @@ CASES = [
             "Markup %",
             "Fornecedor",
         ],
-        [50, None, LARGURA_COLUNA_COR, 70, 100, 100, 100, 80, 80, 80, 180],
+        [
+            LARGURA_COLUNA_CODIGO,
+            None,
+            LARGURA_COLUNA_COR,
+            70,
+            100,
+            100,
+            100,
+            80,
+            80,
+            80,
+            180,
+        ],
         True,
         True,
     ),
