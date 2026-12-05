@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from mainerp.ui.theme_tokens import CLARO, DIMENSOES, ESCURO, cores_do_tema
+from mainerp.ui.theme_tokens import (
+    ABERTURA,
+    CLARO,
+    DIMENSOES,
+    ESCURO,
+    cores_do_tema,
+)
 
 
 def _problemas_de_estilo(texto: str, arquivo: str) -> list[str]:
@@ -143,3 +149,18 @@ def test_navegacao_contraste_ativo_e_foco(cores):
     assert contraste(cores.button_semantic_text, cores.nav_active) >= 4.5
     assert contraste(cores.nav_indicator, cores.nav_active) >= 3
     assert contraste(cores.nav_section, cores.nav_bg) >= 4.5
+
+
+def test_telas_de_abertura_contraste_dos_textos():
+    # Os textos ficam na metade escura do gradiente (até a parada do meio).
+    for fundo in (ABERTURA.fundo_inicio, ABERTURA.fundo_meio):
+        for texto in (
+            ABERTURA.marca,
+            ABERTURA.texto,
+            ABERTURA.percentual,
+            ABERTURA.versao,
+        ):
+            assert contraste(texto, fundo) >= 4.5, (texto, fundo)
+        # Símbolo e barra (elementos gráficos)
+        assert contraste(ABERTURA.simbolo_inicio, fundo) >= 3
+        assert contraste(ABERTURA.barra_fim, fundo) >= 3

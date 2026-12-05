@@ -95,6 +95,34 @@ ESCURO = CoresTema(
 DIMENSOES = DimensoesTema()
 
 
+@dataclass(frozen=True)
+class CoresAbertura:
+    """Splash e janela de atualização: iguais nos dois temas (exceção com gradiente).
+
+    O fundo vai de `fundo_inicio` (canto inferior esquerdo) a `fundo_fim` (canto
+    superior direito), passando por `fundo_meio`. Os textos ficam na metade mais
+    escura do gradiente. O launcher copia estes valores (`COR_ABERTURA_*` em
+    instalador/launcher.pyw); um teste confere a sincronia.
+    """
+
+    fundo_inicio: str = "#0A121B"
+    fundo_meio: str = "#122A44"
+    fundo_fim: str = "#1F4E79"
+    simbolo_inicio: str = "#87BDF5"
+    simbolo_meio: str = "#4E93DA"
+    simbolo_fim: str = "#1565A8"
+    marca: str = "#FFFFFF"
+    trilho: str = "#22364C"
+    barra_inicio: str = "#1565A8"
+    barra_fim: str = "#87BDF5"
+    texto: str = "#9DB2C8"
+    percentual: str = "#DCE6F0"
+    versao: str = "#8DA3BA"
+
+
+ABERTURA = CoresAbertura()
+
+
 def cores_do_tema(tema: NomeTema) -> CoresTema:
     if tema == "light":
         return CLARO

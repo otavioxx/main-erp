@@ -9,6 +9,8 @@ from typing import Any, cast
 
 import pytest
 
+from mainerp.ui.theme_tokens import ABERTURA
+
 CAMINHO_LAUNCHER = Path(__file__).resolve().parents[1] / "instalador" / "launcher.pyw"
 
 
@@ -245,6 +247,11 @@ def test_janela_real_nao_retrocede_e_fecha(launcher):
         janela.progresso(40)
         janela.progresso(25)
         assert janela.percentual == 40
+        canvas = janela.canvas
+        assert canvas is not None
+        assert canvas.itemcget(janela._texto_percentual, "text") == "40%"
+        # O trilho cobre só a parte não concluída da barra
+        assert canvas.coords(janela._trilho)[0] == janela._barra_x + 80
         janela.progresso(250)
         assert janela.percentual == 100
         janela.reiniciar_progresso()
@@ -252,3 +259,45 @@ def test_janela_real_nao_retrocede_e_fecha(launcher):
     finally:
         janela.fechar()
     assert janela.root is None
+
+
+def test_cores_da_janela_iguais_as_da_splash(launcher):
+    nomes = {
+        "FUNDO_INICIO": ABERTURA.fundo_inicio,
+        "FUNDO_MEIO": ABERTURA.fundo_meio,
+        "FUNDO_FIM": ABERTURA.fundo_fim,
+        "MARCA": ABERTURA.marca,
+        "TRILHO": ABERTURA.trilho,
+        "BARRA_INICIO": ABERTURA.barra_inicio,
+        "BARRA_FIM": ABERTURA.barra_fim,
+        "TEXTO": ABERTURA.texto,
+        "PERCENTUAL": ABERTURA.percentual,
+    }
+    for nome, cor in nomes.items():
+        assert getattr(launcher, f"COR_ABERTURA_{nome}").upper() == cor.upper(), nome
+
+
+def test_gradiente_do_fundo_vai_do_canto_inferior_esquerdo_ao_superior_direito(
+    launcher,
+):
+    linhas = launcher.linhas_fundo(40, 20)
+    assert len(linhas) == 20
+    pixels = [linha.strip("{}").split() for linha in linhas]
+    assert all(len(linha) == 40 for linha in pixels)
+    escuro, claro = launcher._rgb(pixels[-1][0]), launcher._rgb(pixels[0][-1])
+    assert sum(escuro) < sum(claro)
+
+    def diferenca(rgb: tuple[int, ...], cor: str) -> int:
+        return max(abs(a - b) for a, b in zip(rgb, launcher._rgb(cor), strict=True))
+
+    assert diferenca(escuro, ABERTURA.fundo_inicio) <= 8
+    assert diferenca(claro, ABERTURA.fundo_fim) <= 8
+
+
+def test_cor_no_gradiente_interpola_entre_paradas(launcher):
+    paradas = [(0.0, "#000000"), (0.5, "#808080"), (1.0, "#FFFFFF")]
+    assert launcher.cor_no_gradiente(paradas, 0) == "#000000"
+    assert launcher.cor_no_gradiente(paradas, 0.25) == "#404040"
+    assert launcher.cor_no_gradiente(paradas, 1) == "#ffffff"
+    assert launcher.cor_no_gradiente(paradas, 2) == "#ffffff"
+    assert launcher.cor_no_gradiente(paradas, -1) == "#000000"

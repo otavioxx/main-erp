@@ -5,8 +5,10 @@ critérios de validação da identidade visual.
 
 ## 1. Direção visual
 
-O PLUMA adota uma identidade visual inspirada em sistemas ERP corporativos, priorizando sobriedade, legibilidade, consistência e densidade de informação.
-Esta é a direção da Fase 4.3; a implementação e a validação visual são incrementais.
+O PLUMA adota uma identidade visual inspirada em sistemas ERP corporativos, priorizando
+sobriedade, legibilidade, consistência e densidade de informação. A direção foi definida
+na Fase 4.3 (tokens, raio zero e estilos centralizados); a validação visual continua,
+de forma incremental, na Fase D do `ROADMAP.md`.
 As referências são de padrão de uso: não copiar logotipos, ícones, textos ou outros
 ativos de terceiros.
 
@@ -14,7 +16,8 @@ Princípios:
 
 - **Estrutura plana:** cantos com raio zero e bordas visíveis de 1 px; sem sombras
   nem gradientes decorativos. Um componente pode não ter borda quando sua separação
-  permanecer clara.
+  permanecer clara. Exceção: as telas de abertura (splash e janela de atualização)
+  usam fundo em gradiente (seção 4).
 - **Hierarquia:** azul-marinho na navegação, cinzas neutros nas superfícies e um azul
   de acento para ação primária, foco e links; não usar cor apenas como decoração.
 - **Significado:** sucesso, atenção, perigo e informação representam estados ou ações
@@ -29,7 +32,7 @@ Princípios:
   ícones e seleção, sem supor que uma cor isolada garante contraste em todo contexto.
 - **Temas:** claro como padrão para configurações novas e escuro como opção.
 
-## Navegação e densidade
+### Navegação e densidade
 
 A navegação lateral tem no topo o símbolo e a marca Pluma e agrupa os itens em
 seções: **Movimento** (Vendas, Condicionais, Pedidos, Recebimentos, Devoluções),
@@ -46,7 +49,7 @@ Testes também verificam as métricas para fontes base de 12 e 14 pt. O trabalho
 atual prioriza exclusivamente 100%; os registros anteriores de outras escalas são
 históricos, não critérios para a etapa atual.
 
-## Tela-modelo de listagem
+### Tela-modelo de listagem
 
 Cada listagem mantém título, painel de filtros, barra de ações e grade com cabeçalho
 destacado e linhas alternadas. O título é só o nome da tela, igual ao da barra lateral,
@@ -81,8 +84,10 @@ na mesma ordem, com ícones Lucide e texto:
 
 Os nomes são curtos (Editar, Imprimir, Relatório); a dica do botão traz o nome completo e
 o atalho. Amarelo e verde não são usados na barra. As ações que dependem de um registro
-ficam desabilitadas sem registro selecionado ou quando a situação dele não as permite. Com a grade sem seleção (ao filtrar ou recarregar), a primeira linha é selecionada; ao abrir a tela pela barra lateral, a seleção sempre vai para a primeira linha (por
-exemplo, Editar só para pedido pendente). Em cadastros, Inativar e Reativar são um único
+ficam desabilitadas sem registro selecionado ou quando a situação dele não as permite
+(por exemplo, Editar só para pedido pendente). Com a grade sem seleção (ao filtrar ou
+recarregar), a primeira linha é selecionada; ao abrir a tela pela barra lateral, a
+seleção sempre vai para a primeira linha. Em cadastros, Inativar e Reativar são um único
 botão: Inativar (vermelho) para registro ativo e Reativar (neutro) para inativo. Os
 handlers mantêm as próprias validações.
 
@@ -173,15 +178,32 @@ Cada estado possui três cores: texto, fundo e borda.
 
 ### Botões de ação semântica
 
-Botões sólidos de confirmação e ações destrutivas possuem cores próprias:
+Os tokens de botões sólidos têm a mesma cor nos dois temas:
 
 | Token | Cor | Aplicação |
 |---|---|---|
-| `button_success_bg` | `#1E7B34` | Confirmar e concluir ações |
-| `button_danger_bg` | `#B3261E` | Excluir e executar ações destrutivas |
-| `button_semantic_text` | `#FFFFFF` | Texto dos botões |
+| `button_success_bg` | `#1E7B34` | Classe `success` (verde sólido); nenhum botão a usa atualmente |
+| `button_danger_bg` | `#B3261E` | Sem uso nos botões desde que `danger` passou a ser leve (abaixo) |
+| `button_semantic_text` | `#FFFFFF` | Texto da classe `success` e traço do visto das caixas de marcação |
 
 Essas cores são específicas para botões sólidos e não substituem os tokens semânticos de texto, fundo e borda.
+
+### Telas de abertura
+
+Splash e janela de atualização usam `ABERTURA` (`CoresAbertura`), igual nos dois temas:
+
+| Token | Cor | Aplicação |
+|---|---|---|
+| `fundo_inicio` | `#0A121B` | Gradiente do fundo: canto inferior esquerdo |
+| `fundo_meio` | `#122A44` | Gradiente do fundo: parada a 55% |
+| `fundo_fim` | `#1F4E79` | Gradiente do fundo: canto superior direito |
+| `simbolo_inicio`, `simbolo_meio`, `simbolo_fim` | `#87BDF5`, `#4E93DA`, `#1565A8` | Gradiente do símbolo |
+| `marca` | `#FFFFFF` | Nome "Pluma" |
+| `trilho` | `#22364C` | Parte não concluída da barra |
+| `barra_inicio`, `barra_fim` | `#1565A8`, `#87BDF5` | Gradiente da parte concluída da barra |
+| `texto` | `#9DB2C8` | Etapa atual ou "Atualizando" |
+| `percentual` | `#DCE6F0` | Percentual concluído |
+| `versao` | `#8DA3BA` | Versão no rodapé da splash |
 
 Botões neutros (padrão e `secondary`) usam fundo `info_bg`, borda `info_border` e texto `text_primary`, com `selection_bg` sob o mouse, para não parecerem desabilitados. O botão desabilitado é plano (`surface_disabled`, borda `border`, texto `text_disabled`). Botões de perigo (`danger`) não são sólidos: fundo `danger_bg`, borda `danger_border`, texto e ícone `danger_text`; `button_danger_bg` deixou de ser usado nos botões. Botões só com ícone (navegação e zoom do visualizador de PDF) usam a classe `icone`: as cores do botão neutro, largura igual à altura mínima dos controles e o nome da ação na dica.
 
@@ -192,7 +214,8 @@ Botões neutros (padrão e `secondary`) usam fundo `info_bg`, borda `info_border
 3. O azul de acento não deve ser utilizado indiscriminadamente como decoração.
 4. Cores semânticas devem representar estados reais do sistema.
 5. Botões de exclusão devem utilizar o padrão de perigo.
-6. Botões de confirmação devem utilizar o padrão de sucesso quando a ação justificar destaque semântico.
+6. Botões de confirmação e salvamento usam o padrão primário (`primary`, azul). O uso
+   da classe `success` será definido na padronização de botões da Fase D.
 7. Estados desabilitados devem preservar legibilidade e contraste.
 8. A linha selecionada deve manter contraste adequado entre fundo e texto.
 9. O tema claro deve ser utilizado por padrão em novas instalações.
@@ -222,15 +245,26 @@ alguns ícones derivam do Feather, sob licença MIT. Os textos integrais das lic
 acompanham os SVGs em `mainerp/ui/icons/` e são incluídos nas releases e no instalador.
 Mensagens de estado usam texto explícito e os avisos nativos, sem depender de emoji.
 
-A splash de inicialização (`mainerp/ui/splash_pluma.py`) usa o símbolo e a marca
-Pluma, as cores do tema ativo por tokens, superfícies planas, bordas retas e uma barra
-de progresso reta de cor sólida. O símbolo é o SVG da identidade Pluma, embutido no
-módulo. A barra mostra somente progresso real: o percentual corresponde às etapas de
-inicialização já concluídas, sem avanço simulado, e a mensagem é a da etapa em
-execução. Seu tamanho lógico é preservado e a imagem é desenhada na escala da tela
-principal.
+As telas de abertura (splash e janela de atualização) são a exceção à estrutura plana,
+aprovada em 2026-12-05: fundo em gradiente diagonal, do quase preto (canto inferior
+esquerdo) ao azul (canto superior direito); símbolo em gradiente azul ao lado do nome
+"Pluma", centralizados juntos; barra de 2 px com trilho sólido e parte concluída em
+gradiente; abaixo da barra, a etapa à esquerda e o percentual à direita. São iguais nos
+dois temas e usam os tokens de `ABERTURA`. Os textos ficam na metade escura do
+gradiente, onde o contraste é de pelo menos 4,5:1.
 
-A janela de atualização do launcher (`instalador/launcher.pyw`) segue a mesma linguagem: símbolo Pluma, barra de progresso reta e a palavra "Atualizando", sempre no tema claro. O launcher usa só a biblioteca padrão e não importa o aplicativo; por isso as cores dessa janela são constantes copiadas de `CLARO`, mantidas em sincronia manualmente com `theme_tokens.py`.
+A splash de inicialização (`mainerp/ui/splash_pluma.py`, 450 × 300) mostra também a
+versão no rodapé. O símbolo é o SVG da identidade Pluma, embutido no módulo. A barra
+mostra somente progresso real: o percentual corresponde às etapas de inicialização já
+concluídas, sem avanço simulado, e a mensagem é a da etapa em execução. Seu tamanho
+lógico é preservado e a imagem é desenhada na escala da tela principal.
+
+A janela de atualização do launcher (`instalador/launcher.pyw`, 320 × 180) tem o mesmo
+desenho, com "Atualizando" no lugar da etapa. O launcher usa só a biblioteca padrão
+(tkinter) e não importa o aplicativo: o gradiente é calculado pixel a pixel, o símbolo
+é um PNG embutido gerado do mesmo SVG e as cores são constantes `COR_ABERTURA_*`
+copiadas de `ABERTURA`. Um teste (`tests/test_launcher_progresso.py`) confere que elas
+continuam iguais aos tokens.
 
 Em **Configurações > Aparência**, selecione Claro ou Escuro e clique em **Salvar tema**;
 a escolha entra em vigor na próxima abertura. Sem arquivo de configuração, o padrão é
@@ -258,15 +292,15 @@ Cada etapa deve ser pequena e preservar o funcionamento anterior até ser valida
 3. **Fundação e preferência:** tokens, aplicação e persistência foram implementados;
    ampliar a validação visual, em especial nas telas e nos estados menos frequentes.
    Preservar as classes semânticas e a compatibilidade dos chamadores.
-5. **Protótipo limitado:** aplicar o padrão a Clientes e seu diálogo e comparar com a
+4. **Protótipo limitado:** aplicar o padrão a Clientes e seu diálogo e comparar com a
    linha de base. Preservar filtros, ordenação, seleção, atalhos, cadastro e validações.
    Depois de validado, expandir em lotes pequenos para outras telas e navegação.
-6. **Consolidação:** migrar estilos locais gradualmente, inclusive backup e restauração.
+5. **Consolidação:** migrar estilos locais gradualmente, inclusive backup e restauração.
    Introduzir verificações automatizadas por componentes já migrados; uma proibição
    global de cores ou raios antes da migração faria o projeto atual falhar.
-7. **Ícones e relatórios:** escolher ícones e conferir licença e inclusão na release.
-   O gerador atual inclui arquivos Python dos pacotes autorizados, não SVGs
-   automaticamente. Alinhar PDFs após a escolha dos componentes da Fase 4.2.
+6. **Ícones e relatórios:** escolher ícones e conferir licença e inclusão na release.
+   O gerador inclui somente os SVGs listados em `ICONES` (`instalador/criar_release.py`);
+   um ícone novo precisa entrar nessa lista. Os PDFs têm padrão próprio (seção 6).
 
 Antes de mudar dimensões, conferir `mainerp/ui/tabela.py`: a listagem padrão fixa linhas
 em 22 unidades Qt. Validar o resultado com fonte e escala reais no Windows em vez de
@@ -279,9 +313,11 @@ Em cada lote, usar uma instalação ou dados de teste isolados e:
 
 - Medir contraste de combinações efetivamente exibidas e conferir foco, estados ativos,
   desabilitados, seleção, mensagens e legibilidade sem depender apenas de cor.
-- Conferir os temas em 100%, 125% e 150% no Windows, incluindo textos longos,
+- Conferir os temas em 100% no Windows, a escala priorizada, incluindo textos longos,
   redimensionamento, cortes e acesso aos controles. Capturas offscreen ajudam na
-  regressão, mas não substituem a conferência visual nessas escalas.
+  regressão, mas não substituem a conferência visual. Em 125% e 150%, o teste de
+  interface Windows do CI (`tests/test_dialogos_tela_windows.py`) confere que diálogos
+  e botões ficam dentro da área útil da tela.
 - Comparar as telas migradas com a linha de base e verificar navegação por teclado,
   filtros, ordenação, seleção, ações e comportamento dos diálogos.
 - Executar testes Qt relevantes para os dois temas e os fluxos afetados; ao alterar

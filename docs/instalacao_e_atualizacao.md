@@ -101,9 +101,9 @@ Pacotes locais colocados em `sistema\atualizacoes\` também são instalados na a
 
 ### Janela de atualização
 
-Enquanto instala uma atualização, o launcher mostra uma janela mínima (Tkinter, tema claro,
-não a interface Qt do aplicativo): o símbolo da Pluma, uma barra de progresso e a palavra
-"Atualizando". A barra avança com o trabalho realmente feito: bytes baixados (quando o
+Enquanto instala uma atualização, o launcher mostra uma janela mínima (Tkinter, não a
+interface Qt do aplicativo), com o mesmo desenho da splash: fundo em gradiente, símbolo e
+nome Pluma, uma barra fina, a palavra "Atualizando" e o percentual. A barra avança com o trabalho realmente feito: bytes baixados (quando o
 servidor informa o tamanho), arquivos extraídos e pacotes coletados pelo `pip`. A criação do
 ambiente e a instalação final dos pacotes pelo `pip` não informam andamento, então a barra
 pode permanecer parada nessas etapas por algum tempo. Se a janela não puder ser aberta, a
