@@ -2,6 +2,14 @@
 
 ## 2026-12-06
 
+### Preparação da release 0.17.0
+
+- Versão 0.17.0 (MINOR): PRs #79 a #87 desde a 0.16.0 — telas de abertura e janela de atualização novas, venda e conversão de condicional numa única transação, padronização visual, de botões e de colunas, diálogos de venda, condicional e pedido com entrada por EAN, "Alterar qtde" e modo Retirar, setas nas tabelas, ícone novo. Sem migração: o banco continua no esquema 8, e a 0.16.0 continua abrindo o banco (o rollback do launcher segue possível).
+- O launcher mudou (janela de espera com gradiente, PR #79); instalações existentes só recebem o launcher novo executando o instalador, como diz o CHANGELOG. O ícone novo chega pela atualização: ao abrir, o aplicativo troca só o `sistema\icon.ico` da própria instalação.
+- CHANGELOG: o `[Unreleased]` tinha categorias repetidas (dois "Alterado", dois "Corrigido" e "Adicionado" depois de "Corrigido"); os 19 itens foram reagrupados, sem mudar o texto, em Adicionado (4), Alterado (12) e Corrigido (3), e a seção virou `[0.17.0] - 2026-12-06`. A extração das notas no formato do workflow retornou 19 itens.
+- Comparação de dados com o backup real de 2026-12-06 (esquema 8; 170 clientes, 351 vendas, 642 produtos, 493 parcelas): uma cópia aberta pelo código da 0.16.0 e outra pelo da `main`, com leitura pelos modelos de clientes, fornecedores, produtos, vendas, condicionais, parcelas, pedidos e devoluções e regravação de todos os cadastros sem mudanças. As duas versões deram resultados idênticos (abertura, leituras e banco regravado), sem recusas, com integridade e chaves estrangeiras OK; ao regravar, só `empresa` e `fornecedores` mudam, nas duas versões (normalização de CNPJ e telefone da 0.16.0). As cópias foram apagadas.
+- Validação: Ruff; `criar_release.py --verificar-tag v0.17.0` válida; `verificar_release`: v0.17.0 superior à `latest` v0.16.0; pytest completo, 1344 aprovados e 1 ignorado; pacote local conferido por `conferir_pacote` (164 arquivos do aplicativo).
+
 ### Kit de identidade e novo ícone
 
 - Pedido do usuário: criar os materiais visuais da marca numa pasta do projeto e escolher um novo ícone. Seis propostas de ícone (folha comparativa em 192 px e na barra de tarefas clara e escura em 48 a 16 px); escolhida a A, pluma clara no ladrilho azul-escuro da tela de abertura. O `icon.ico` anterior tinha só 48 px.
