@@ -13,13 +13,17 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- EAN automático e único nos produtos. Produto cadastrado sem EAN recebe um EAN-13 gerado a partir do código (começa com 2, faixa reservada para uso interno), e apagar o EAN no cadastro volta ao automático. O EAN digitado precisa ter 13 dígitos com o dígito verificador correto, e o PLUMA não aceita dois produtos com o mesmo EAN. No cadastro em lote, cada produto recebe o seu EAN. Os produtos já cadastrados recebem o EAN automático na atualização.
+- Quadro Produtos em Configurações, para escolher se a cor e o tamanho são obrigatórios no cadastro de produtos. Por padrão os dois continuam obrigatórios, como antes; desmarcados, o produto pode ser salvo sem eles. Produtos já cadastrados sem cor ou tamanho continuam sendo vendidos normalmente.
+
 ### Alterado
 
-- Novo ícone do Pluma: a pluma clara sobre um quadrado azul-escuro, nas mesmas cores da tela de abertura. O ícone passa a ter todos os tamanhos usados pelo Windows (de 16 a 256 px) e fica nítido na barra de tarefas. Ao abrir, o Pluma também atualiza o ícone dos atalhos da área de trabalho e do menu Iniciar quando ele muda numa atualização, sem precisar reinstalar (em alguns computadores, o Windows só mostra o ícone novo depois de reiniciar a sessão).
+- O banco de dados é atualizado na primeira abertura desta versão, com um backup automático antes. Depois disso, as versões anteriores do aplicativo não abrem o banco atualizado nem os backups feitos nesta versão.
+- Nova organização da tela Configurações: os cartões ficam numa coluna só, agrupados nas seções Empresa, Produtos e estoque, Clientes e vendas, Aparência e Backup. À esquerda, um índice leva direto a cada seção e acompanha a rolagem, e o campo "Buscar configuração" mostra só os cartões com as palavras digitadas (sem diferença de acentos ou maiúsculas). Os cartões escondidos pela busca não perdem as alterações, e a barra "Há alterações não salvas" continua salvando tudo de uma vez.
 
-### Corrigido
-
-- No tema escuro, a opção marcada que estava com o cursor (por exemplo, a forma de pagamento escolhida) ganhava uma borda branca. Agora a borda é azul-clara, como a das outras opções com foco.
+## [0.17.0] - 2026-12-06
 
 ### Adicionado
 
@@ -30,9 +34,9 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- Novo ícone do Pluma: a pluma clara sobre um quadrado azul-escuro, nas mesmas cores da tela de abertura. O ícone passa a ter todos os tamanhos usados pelo Windows (de 16 a 256 px) e fica nítido na barra de tarefas. Ao abrir, o Pluma também atualiza o ícone dos atalhos da área de trabalho e do menu Iniciar quando ele muda numa atualização, sem precisar reinstalar (em alguns computadores, o Windows só mostra o ícone novo depois de reiniciar a sessão).
 - Setas no campo de busca: nas listagens e nas janelas Selecionar Cliente, Produto e Fornecedor, as setas para cima e para baixo (e PageUp/PageDown) movem a linha selecionada da tabela enquanto o cursor continua na busca. Assim dá para digitar parte do nome, descer até o registro com as setas e confirmar com Enter, sem usar o mouse.
 - Novo desenho das janelas de venda, condicional e pedido: abrem maximizadas sobre o sistema, sem o título grande; a devolução prevista da condicional fica na linha do cliente; as ações dos itens ficam numa barra acima da tabela, com a observação à direita marcada com ✓ quando preenchida; e o rodapé, numa linha só, mostra a quantidade de itens e de peças, os totais e os botões de confirmar e cancelar juntos à direita.
-
 - Cadastro de cliente: a caixa "Cliente ativo" saiu do formulário, como já acontecia no de fornecedores; o cliente passa a ser inativado ou reativado só pelo botão Inativar/Reativar da tela Clientes, e salvar o cadastro mantém a situação. O campo Observações ocupa o espaço livre. As abas Parcelas e Vales ganharam aparência de ficha: a aba aberta fica destacada, ligada à tabela, com uma linha azul em cima, e sem a faixa escura que aparecia atrás das abas. A mesma aparência vale para as abas da janela Sobre.
 - Navegação pelo teclado nas listagens e janelas: ao abrir uma tela pela barra lateral, o cursor já fica na tabela, e os atalhos (Ctrl+N, Ctrl+F, Delete etc.) funcionam sem precisar clicar nela; Enter ou duplo clique na linha abre a edição (em Recebimentos, o recebimento da parcela); o Tab passa da tabela e do campo Observação para o próximo campo, em vez de ficar preso neles (as setas continuam movendo a seleção); e nas janelas Selecionar Cliente, Fornecedor e Produto, Ctrl+N também cadastra um novo registro, como nas listagens (F1 continua funcionando).
 - Navegação pelo teclado mais visível: o botão, a caixa de marcação ou a opção com foco ganham uma borda azul destacada; a linha selecionada nas tabelas tem uma linha azul em cima e embaixo; campos e listas desativados ficam acinzentados; no tema escuro, a caixa marcada e a aba ativa ficaram mais visíveis. Clicar nos botões da barra de ações das listagens não tira mais o foco da tabela, então as setas, o Enter e o Delete continuam funcionando logo depois.
@@ -45,6 +49,7 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- No tema escuro, a opção marcada que estava com o cursor (por exemplo, a forma de pagamento escolhida) ganhava uma borda branca. Agora a borda é azul-clara, como a das outras opções com foco.
 - Uma falha ao finalizar uma venda (por exemplo, o banco ocupado por um backup ou o estoque alterado durante o pagamento) podia deixar a venda gravada pela metade: sem itens, sem a baixa de estoque ou, no crediário, sem as parcelas. Agora a venda, os itens, a baixa de estoque, as parcelas e o uso do vale-troca são gravados juntos: se algo falhar, nada fica gravado e a venda pode ser refeita.
 - Ao converter uma condicional em venda, a condicional passa a ser marcada como convertida junto com a venda. Antes, uma falha nessa etapa deixava a venda gravada e a condicional ainda ativa, com os produtos reservados.
 

@@ -47,7 +47,7 @@ ICONES = (
     "file-text.svg", "check-indicador.svg",
     "seta-lista-claro.svg", "seta-lista-escuro.svg",
     "chevron-left.svg", "chevron-right.svg", "zoom-in.svg", "zoom-out.svg",
-    "save.svg", "external-link.svg",
+    "save.svg", "external-link.svg", "tag.svg",
     "LICENSE-LUCIDE.txt", "LICENSE-FEATHER.txt",
 )
 FONTES = (

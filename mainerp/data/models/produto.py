@@ -1,7 +1,9 @@
 import sqlite3
 
 from mainerp.core.app_logging import registrar_excecao
-from mainerp.core.config import obter_config
+from mainerp.core.config import Config, obter_config
+from mainerp.core.exceptions import DadoInvalido
+from mainerp.data.models import base_model
 from mainerp.data.models.base_model import BaseModel
 
 # \erp\model\produto.py
@@ -43,6 +45,28 @@ class Produto(BaseModel):
     def estoque_negativo_permitido() -> bool:
         """Opção "Permitir estoque negativo" de Configurações."""
         return obter_config().obter_permitir_estoque_negativo()
+
+    @staticmethod
+    def campos_obrigatorios() -> tuple[str, ...]:
+        """Campos exigidos no cadastro pelas Configurações, na ordem da tela."""
+        exigidos = obter_config().obter_campos_obrigatorios_produto()
+        return tuple(c for c in Config.CAMPOS_OBRIGATORIOS_PRODUTO if c in exigidos)
+
+    def conferir_obrigatorios(self) -> None:
+        """Lança ``DadoInvalido`` se faltar um campo exigido em Configurações.
+
+        É conferido pelo cadastro (incluir ou editar), não em toda gravação:
+        um produto antigo sem cor ou tamanho continua sendo vendido.
+        """
+        mensagens = {
+            "cor": "Informe a cor do produto: ela é obrigatória pelas Configurações.",
+            "tamanho": (
+                "Informe o tamanho do produto: ele é obrigatório pelas Configurações."
+            ),
+        }
+        for campo in Produto.campos_obrigatorios():
+            if not (getattr(self, campo) or "").strip():
+                raise DadoInvalido(campo, mensagens[campo])
 
     @staticmethod
     def markup_minimo() -> float | None:
@@ -113,6 +137,42 @@ class Produto(BaseModel):
         gravado = self._estoque_gravado()
         return gravado is None or estoque < gravado
 
+    def _conferir_ea(self) -> str:
+        """EAN a gravar ("" para usar o automático) ou ``DadoInvalido``.
+
+        O EAN digitado só é conferido quando muda: um produto antigo com EAN
+        fora do padrão continua sendo vendido, inativado e reativado (essas
+        operações também gravam o produto). Nunca aceita o EAN de outro produto.
+        """
+        from mainerp.domain.utils.ean import normalizar_ean, validar_ean
+
+        ea = normalizar_ean(self.ea)
+        if not ea:
+            return ""
+        gravado = None
+        if self.id:
+            resultado = Produto.executar_query(
+                "SELECT ea FROM produtos WHERE id = ?", (self.id,)
+            )
+            if isinstance(resultado, list) and resultado:
+                gravado = normalizar_ean(resultado[0][0])
+        if ea == gravado:
+            return ea
+        try:
+            ea = validar_ean(ea, self.id)
+        except ValueError as erro:
+            raise DadoInvalido("ea", str(erro)) from erro
+        outro = Produto.executar_query(
+            "SELECT id, nome FROM produtos WHERE ea = ? AND id IS NOT ?",
+            (ea, self.id),
+        )
+        if isinstance(outro, list) and outro:
+            raise DadoInvalido(
+                "ea",
+                f"O EAN {ea} já é usado pelo produto {outro[0][0]} - {outro[0][1]}.",
+            )
+        return ea
+
     def salvar(self):
         from mainerp.domain.utils.produto_utils import ProdutoUtils
 
@@ -133,55 +193,76 @@ class Produto(BaseModel):
         abaixo_do_minimo = self._preco_abaixo_do_minimo(custo_centavos, venda_centavos)
         if abaixo_do_minimo:
             raise ValueError(abaixo_do_minimo)
+        ea = self._conferir_ea()
         self.preco_custo = float(de_centavos(custo_centavos))
         self.preco_venda = float(de_centavos(venda_centavos))
 
-        if self.id:
-            query = """
-                UPDATE produtos
-                SET nome=?, preco_custo_centavos=?, preco_venda_centavos=?,
-                    estoque=?, fornecedor_id=?, ativo=?, tamanho=?, cor=?, ea=?,
-                    referencia=?
-                WHERE id=?
-            """
-            params = (
-                self.nome,
-                custo_centavos,
-                venda_centavos,
-                self.estoque,
-                self.fornecedor_id,
-                self.ativo,
-                self.tamanho,
-                self.cor,
-                self.ea,
-                self.referencia,
-                self.id,
-            )
-        else:
-            query = """
-                INSERT INTO produtos
-                (nome, preco_custo_centavos, preco_venda_centavos, estoque,
-                 fornecedor_id, ativo, tamanho, cor, ea, referencia)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """
-            params = (
-                self.nome,
-                custo_centavos,
-                venda_centavos,
-                self.estoque,
-                self.fornecedor_id,
-                self.ativo,
-                self.tamanho,
-                self.cor,
-                self.ea,
-                self.referencia,
-            )
+        from mainerp.domain.utils.ean import ean_interno
 
-        result = self.executar_query(query, params)
-        if not self.id:
-            if not isinstance(result, int):
-                raise RuntimeError("A inserção do produto não retornou um ID.")
-            self.id = result
+        try:
+            # A inclusão e o EAN automático (que usa o código gerado) são
+            # gravados juntos.
+            with base_model.obter_database().transacao():
+                if self.id:
+                    self.executar_query(
+                        """
+                        UPDATE produtos
+                        SET nome=?, preco_custo_centavos=?, preco_venda_centavos=?,
+                            estoque=?, fornecedor_id=?, ativo=?, tamanho=?, cor=?,
+                            ea=?, referencia=?
+                        WHERE id=?
+                        """,
+                        (
+                            self.nome,
+                            custo_centavos,
+                            venda_centavos,
+                            self.estoque,
+                            self.fornecedor_id,
+                            self.ativo,
+                            self.tamanho,
+                            self.cor,
+                            ea or ean_interno(self.id),
+                            self.referencia,
+                            self.id,
+                        ),
+                    )
+                    produto_id = self.id
+                else:
+                    produto_id = self.executar_query(
+                        """
+                        INSERT INTO produtos
+                        (nome, preco_custo_centavos, preco_venda_centavos, estoque,
+                         fornecedor_id, ativo, tamanho, cor, ea, referencia)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            self.nome,
+                            custo_centavos,
+                            venda_centavos,
+                            self.estoque,
+                            self.fornecedor_id,
+                            self.ativo,
+                            self.tamanho,
+                            self.cor,
+                            ea or None,
+                            self.referencia,
+                        ),
+                    )
+                    if not isinstance(produto_id, int):
+                        raise RuntimeError("A inserção do produto não retornou um ID.")
+                    if not ea:
+                        self.executar_query(
+                            "UPDATE produtos SET ea = ? WHERE id = ?",
+                            (ean_interno(produto_id), produto_id),
+                        )
+        except sqlite3.IntegrityError as erro:
+            if "produtos.ea" in str(erro):
+                raise DadoInvalido(
+                    "ea", "Este EAN já é usado por outro produto."
+                ) from erro
+            raise
+        self.id = produto_id
+        self.ea = ea or ean_interno(produto_id)
         return self.id
 
     def atualizar_estoque(self, nova_quantidade):

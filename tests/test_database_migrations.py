@@ -28,6 +28,10 @@ class DatabaseEsquema7(Database):
     MIGRACOES = Database.MIGRACOES[:7]
 
 
+class DatabaseEsquema8(Database):
+    MIGRACOES = Database.MIGRACOES[:8]
+
+
 COLUNAS_REAIS = {
     "produtos": ("preco_custo", "preco_venda"),
     "vendas": ("total", "desconto", "valor_entrada", "valor_financiado"),
@@ -695,7 +699,7 @@ def test_migracao_8_cria_cores_e_tamanhos_com_os_valores_dos_produtos(tmp_path):
     conn.commit()
     banco.close_connection()
 
-    banco = Database(str(caminho))
+    banco = DatabaseEsquema8(str(caminho))
     try:
         conn = banco.get_connection()
         assert banco.versao_esquema() == 8
