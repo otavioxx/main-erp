@@ -24,7 +24,9 @@ com parcelas em estado legado ou fora dessas regras não são alteradas. Cada
 ajuste é registrado no log do aplicativo. A migração 8 adiciona as tabelas
 `cores` e `tamanhos`, as listas do cadastro de produtos, preenchidas com as cores
 e os tamanhos já usados nos produtos; os produtos continuam guardando o texto e
-não são alterados.
+não são alterados. A migração 10 adiciona as colunas `grupo`, `subgrupo` e
+`colecao` aos produtos, em branco, e as listas `grupos`, `subgrupos` e `colecoes`.
+A migração 11 cria a tabela `movimentacoes_estoque`, vazia; o estoque não muda.
 
 Antes de migrar um banco existente com tabelas, é criado um backup em
 `dados\backups\pre_migracao_*.db`.
