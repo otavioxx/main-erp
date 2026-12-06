@@ -22,6 +22,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- Setas no campo de busca: nas listagens e nas janelas Selecionar Cliente, Produto e Fornecedor, as setas para cima e para baixo (e PageUp/PageDown) movem a linha selecionada da tabela enquanto o cursor continua na busca. Assim dá para digitar parte do nome, descer até o registro com as setas e confirmar com Enter, sem usar o mouse.
 - Novo desenho das janelas de venda, condicional e pedido: abrem maximizadas sobre o sistema, sem o título grande; a devolução prevista da condicional fica na linha do cliente; as ações dos itens ficam numa barra acima da tabela, com a observação à direita marcada com ✓ quando preenchida; e o rodapé, numa linha só, mostra a quantidade de itens e de peças, os totais e os botões de confirmar e cancelar juntos à direita.
 
 - Cadastro de cliente: a caixa "Cliente ativo" saiu do formulário, como já acontecia no de fornecedores; o cliente passa a ser inativado ou reativado só pelo botão Inativar/Reativar da tela Clientes, e salvar o cadastro mantém a situação. O campo Observações ocupa o espaço livre. As abas Parcelas e Vales ganharam aparência de ficha: a aba aberta fica destacada, ligada à tabela, com uma linha azul em cima, e sem a faixa escura que aparecia atrás das abas. A mesma aparência vale para as abas da janela Sobre.
