@@ -2,6 +2,14 @@
 
 ## 2026-12-06
 
+### Avisos do Pylance e do Ruff no launcher e no relatório de produtos
+
+- `instalador/launcher.pyw` tinha 6 erros do Pylance e 6 avisos S110 (`try`/`except`/`pass`) que só aparecem com o arquivo aberto no editor: o `ruff check .` lê apenas arquivos `.py`, então o launcher não passa pelo Ruff do projeto nem do CI.
+- Pylance: `_desenhar_progresso` sai se o canvas e os itens ainda não existem; `mostrar` usa a janela por variável local depois de `_criar`; a leitura da saída do `pip` usa `processo.stdout or ()`. Os três casos só estreitam o tipo, sem mudar o fluxo.
+- S110: os seis pontos (eco do log no console, caixa de mensagem já registrada no log, fechamento da janela e as três funções de progresso, chamadas muitas vezes durante a atualização) passaram a `contextlib.suppress(Exception)`, com o motivo em comentário. Mesmo comportamento: a falha continua sem interromper a atualização e sem encher o log.
+- `print_produto.py`: `LinhaProduto.codigo` é `int` e `Produto.id` é `int | None`; o gerador filtra `produto.id is not None` (produtos lidos do banco sempre têm id), sem mudar o relatório.
+- O launcher é fixo nas instalações: a mudança só chega aos clientes pelo instalador. Validação: Ruff no launcher, Pyright `basic` (3.10) sem erros nos dois arquivos e 137 testes do launcher, da atualização e do relatório de produtos aprovados.
+
 ### Kit de identidade e novo ícone
 
 - Pedido do usuário: criar os materiais visuais da marca numa pasta do projeto e escolher um novo ícone. Seis propostas de ícone (folha comparativa em 192 px e na barra de tarefas clara e escura em 48 a 16 px); escolhida a A, pluma clara no ladrilho azul-escuro da tela de abertura. O `icon.ico` anterior tinha só 48 px.
