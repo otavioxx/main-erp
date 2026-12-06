@@ -34,6 +34,7 @@ from mainerp.ui.listagem_modelo import (
     filtrar_por_codigo,
     filtrar_por_digitos,
     filtrar_por_nome,
+    ligar_setas_a_tabela,
 )
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
@@ -176,6 +177,7 @@ class FornecedorSelectionDialog(
             scroll_sensibilidade=1,  # 1 linha por scroll (padrão)
             auto_select_first=True,  # Seleciona primeira linha automaticamente
         )
+        ligar_setas_a_tabela(self.busca_edit, self.tabela_fornecedores)
 
         layout.addWidget(self.tabela_fornecedores)
 
