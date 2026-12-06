@@ -2,6 +2,14 @@
 
 ## 2026-12-06
 
+### ROADMAP reorganizado
+
+- Pedido do usuário: limpar o ROADMAP e reorganizar as tarefas. As Fases A, B, C1 a C3 e D estavam concluídas e ocupavam a maior parte do arquivo; os 102 itens marcados (com os subitens) saíram da lista e viraram um resumo por fase em "Concluído", com as decisões mantidas no DEVLOG (nova regra de trabalho).
+- Os 24 itens pendentes foram mantidos com o mesmo texto e as mesmas prioridades, na ordem de execução (I → C4 → E restante → H restante → G, com a F transversal), conferidos um a um contra a versão anterior. A ordem sugerida antiga ainda começava pela Fase B, já concluída.
+- Dois itens da Fase F foram atualizados com medições de 2026-12-06: 125 `except Exception` em `mainerp/` (o texto dizia 131) e a lista de arquivos acima de 750 linhas (`print_venda.py`, com 343 linhas após a C3, saiu; entraram `config_view`, `database`, `cliente_view`, `pedido_view` e `restore_backup_dialog`).
+- As observações da Fase I passaram para dentro da própria fase; as decisões gerais (Qt Widgets, SQLite e ReportLab) ficaram em "Decisões de planejamento".
+- Novo bloco "Produtos e estoque" na Fase H, com as decisões do usuário: EAN-13 automático e único (`2` + código + dígito verificador, gerado também para os produtos existentes), grupo, subgrupo e coleção independentes e opcionais, cadastros auxiliares com renomear, movimentações de estoque (EP, SV, EV, ED, EM/SM, EC/SC) com ajuste por quantidade e motivo, preço promocional com datas opcionais e até 5 fotos em `dados/fotos`. O item de auditoria deixou de incluir o estoque (fica com as movimentações); tela de inventário, etiquetas e outros usos das fotos ficaram para depois. Ordem entre os itens e posição frente às fases I, C4 e E ainda por decidir.
+
 ### Publicação da release 0.17.0
 
 - PR #90 integrado (`d907323`); tag anotada `v0.17.0` criada sobre esse commit. O workflow Release passou em todos os passos e publicou a 0.17.0 como `latest`.
