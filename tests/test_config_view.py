@@ -530,6 +530,26 @@ def test_campos_obrigatorios_de_clientes(ambiente: Ambiente) -> None:
     ]
 
 
+def test_campos_obrigatorios_de_produtos(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    checks = tela.produto_obrigatorio_checks
+    assert list(checks) == ["cor", "tamanho"]
+    # Padrão: cor e tamanho exigidos, como antes da opção.
+    assert all(check.isChecked() for check in checks.values())
+
+    checks["cor"].setChecked(False)
+    assert tela.barra_salvar.isVisible()
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_campos_obrigatorios_produto() == {"tamanho"}
+    assert ambiente.config.obter_campos_obrigatorios_cliente() == frozenset()
+
+    outra = _tela(ambiente)
+    assert [c.isChecked() for c in outra.produto_obrigatorio_checks.values()] == [
+        False,
+        True,
+    ]
+
+
 def test_markup_minimo(ambiente: Ambiente) -> None:
     tela = _tela(ambiente)
     assert not tela.markup_minimo_check.isChecked()

@@ -23,7 +23,6 @@ PRODUTOS = (
     (3, "CALCA", 4000, 8990, 0, 1, "7890000000017"),
     (4, "VESTIDO", 5000, 9990, 1, 0, "7890000000024"),
     (5, "SHORT", 1000, 3990, 1, 1, "7890000000031"),
-    (6, "SHORT B", 1000, 3990, 1, 1, "7890000000031"),
 )
 
 
@@ -72,11 +71,6 @@ def avisos(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         ("1A", None, "Código inválido: 1A"),
         ("7890000000024", None, "Produto do EAN 7890000000024 está inativo"),
         ("7899999999999", None, "Nenhum produto com o EAN 7899999999999"),
-        (
-            "7890000000031",
-            None,
-            "EAN 7890000000031 em mais de um produto (5, 6); use o código",
-        ),
     ],
 )
 def test_busca_por_codigo_ou_ean(

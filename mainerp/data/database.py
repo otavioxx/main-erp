@@ -72,6 +72,7 @@ class Database:
         (6, "_migracao_006_endereco_da_empresa"),
         (7, "_migracao_007_saldos_do_crediario"),
         (8, "_migracao_008_cores_e_tamanhos"),
+        (9, "_migracao_009_ean_dos_produtos"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -633,6 +634,44 @@ class Database:
                 f"INSERT OR IGNORE INTO {tabela} (nome) VALUES (?)",
                 [(nome,) for nome in nomes.values()],
             )
+
+    def _migracao_009_ean_dos_produtos(self):
+        """Dá a cada produto um EAN-13 único e impede EANs repetidos.
+
+        Produto sem EAN recebe o EAN interno (2 + código + dígito verificador).
+        Um EAN já informado é mantido, sem os espaços, exceto quando repete o de
+        outro produto ou começa com 2 (faixa reservada aos EANs automáticos):
+        nesses casos o produto também recebe o EAN interno.
+        """
+        from mainerp.domain.utils.ean import (
+            PREFIXO_INTERNO,
+            ean_interno,
+            normalizar_ean,
+        )
+
+        cursor = self.get_connection().cursor()
+        cursor.execute("SELECT id, ea FROM produtos ORDER BY id")
+        usados: set[str] = set()
+        atualizacoes: list[tuple[str, int]] = []
+        for produto_id, ea in cursor.fetchall():
+            atual = normalizar_ean(ea)
+            automatico = ean_interno(produto_id)
+            if (
+                atual
+                and atual not in usados
+                and (atual == automatico or not atual.startswith(PREFIXO_INTERNO))
+            ):
+                novo = atual
+            else:
+                novo = automatico
+            usados.add(novo)
+            if novo != ea:
+                atualizacoes.append((novo, produto_id))
+        cursor.executemany("UPDATE produtos SET ea = ? WHERE id = ?", atualizacoes)
+        cursor.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_produtos_ea_unico "
+            "ON produtos (ea) WHERE ea IS NOT NULL AND ea <> ''"
+        )
 
     def _migracao_003_valores_monetarios_centavos(self):
         cursor = self.get_connection().cursor()
