@@ -156,12 +156,12 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 
 - [x] Validação visual das telas nos dois temas, somente em 100% no Windows (conferidas também 125% e 150%).
 - [x] Padronizar botões de confirmação/cancelamento nos diálogos e configurações.
-- [ ] Padronizar tabelas e nomes de colunas. Aplicar uma ordem padrão e colunas minimas para cada cadastro. Em produtos por exemplo, padronizar Código, Descrição, Cor e Tamanho como colunas minimas e manter essa ordem em tudo que as usa, demais colunas necessárias em viwes, gialogos ou impressões entrar após elas.
+- [x] Padronizar tabelas e nomes de colunas. Aplicar uma ordem padrão e colunas minimas para cada cadastro. Em produtos por exemplo, padronizar Código, Descrição, Cor e Tamanho como colunas minimas e manter essa ordem em tudo que as usa, demais colunas necessárias em viwes, gialogos ou impressões entrar após elas.
 - [x] Remover completamente cores indicativas das tabelas (exceto cadastros inativos, por decisão do usuário).
-- [ ] Aplicar a classe semântica correta às ações de restauração e aos botões destrutivos.
+- [x] Aplicar a classe semântica correta às ações de restauração e aos botões destrutivos.
 - [x] Corrigir o carregamento do ícone nos diálogos que usam caminho relativo.
-- [ ] Validar contraste dos estados visíveis (foco, seleção, desativado e hover) nos dois temas.
-- [ ] Conferir navegação por teclado e atalhos nas listagens e diálogos principais.
+- [x] Validar contraste dos estados visíveis (foco, seleção, desativado e hover) nos dois temas.
+- [x] Conferir navegação por teclado e atalhos nas listagens e diálogos principais.
 - [x] Relatórios com identidade própria para impressão: seguem o padrão de `docs/relatorios.md` (tons de cinza, aprovado na C2), e não os tokens de cor das telas.
 
 **Pronto quando:** telas e relatórios estiverem consistentes nos dois temas e a navegação principal estiver validada.
