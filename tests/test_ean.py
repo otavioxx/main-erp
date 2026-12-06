@@ -258,7 +258,8 @@ def test_cadastro_recusa_ean_repetido_e_volta_ao_campo(
     dialogo._salvar_produto()
 
     assert avisos and "já é usado pelo produto 1" in avisos[-1]
-    assert dialogo.ea_edit.hasFocus()
+    # focusWidget, e não hasFocus: no CI (offscreen) a janela não fica ativa.
+    assert dialogo.focusWidget() is dialogo.ea_edit
     assert dialogo.result() != ProdutoDialog.DialogCode.Accepted
 
 

@@ -144,7 +144,8 @@ def test_cadastro_exige_o_tamanho_marcado_e_volta_ao_campo(
         assert avisos == [
             "Informe o tamanho do produto: ele é obrigatório pelas Configurações."
         ]
-        assert dialogo.tamanho_combo.hasFocus()
+        # focusWidget, e não hasFocus: no CI (offscreen) a janela não fica ativa.
+        assert dialogo.focusWidget() is dialogo.tamanho_combo
         assert dialogo.result() != ProdutoDialog.DialogCode.Accepted
         assert banco.get_connection().execute(
             "SELECT COUNT(*) FROM produtos"
