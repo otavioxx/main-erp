@@ -4,10 +4,11 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
-from PyQt6.QtCore import QObject, QSize, Qt, QTimer, pyqtSlot
-from PyQt6.QtGui import QAction, QKeySequence, QShortcut
+from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer, pyqtSlot
+from PyQt6.QtGui import QAction, QKeyEvent, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QAbstractButton,
+    QAbstractItemView,
     QApplication,
     QComboBox,
     QFrame,
@@ -199,6 +200,42 @@ def adicionar_busca_especifica(
     shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
     shortcut.activated.connect(abrir)
     return botao
+
+
+_TECLAS_DA_TABELA = (
+    Qt.Key.Key_Up,
+    Qt.Key.Key_Down,
+    Qt.Key.Key_PageUp,
+    Qt.Key.Key_PageDown,
+)
+
+
+class _SetasParaTabela(QObject):
+    """Repassa as setas e PageUp/PageDown do campo para a tabela."""
+
+    def __init__(self, campo: QLineEdit, tabela: QAbstractItemView) -> None:
+        super().__init__(campo)
+        self._tabela = tabela
+
+    def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:
+        if (
+            isinstance(a1, QKeyEvent)
+            and a1.type() == QEvent.Type.KeyPress
+            and a1.key() in _TECLAS_DA_TABELA
+            and a1.modifiers() == Qt.KeyboardModifier.NoModifier
+        ):
+            copia = QKeyEvent(a1.type(), a1.key(), a1.modifiers(), a1.text())
+            QApplication.sendEvent(self._tabela, copia)
+            return True
+        return False
+
+
+def ligar_setas_a_tabela(campo: QLineEdit, tabela: QAbstractItemView) -> None:
+    """No campo de busca, ↑/↓ e PageUp/PageDown movem a seleção da tabela.
+
+    O cursor fica no campo, para continuar digitando; ←/→ seguem no texto.
+    """
+    campo.installEventFilter(_SetasParaTabela(campo, tabela))
 
 
 def adicionar_icone_busca(campo: QLineEdit) -> None:
@@ -583,6 +620,7 @@ def configurar_modelo(
     shortcut_busca.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
     shortcut_busca.activated.connect(busca.setFocus)
     busca.setToolTip("Pesquisar (Ctrl+F)")
+    ligar_setas_a_tabela(busca, tabela)
     adicionar_icone_busca(busca)
 
     rodape = TotalRegistros(tabela, view)

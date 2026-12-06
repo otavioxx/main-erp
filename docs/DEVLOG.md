@@ -1,5 +1,13 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-06
+
+### Setas do campo de busca movem a tabela
+
+- Pedido do usuário: além da rolagem do mouse, as setas devem navegar nas tabelas (produtos, clientes). Sonda numa cópia isolada do banco: com o foco na tabela as setas já funcionavam, mas os diálogos de seleção abrem com o foco na busca, e as listagens ficam nela depois do Ctrl+F ou do clique; ali ↑/↓ não faziam nada.
+- `ligar_setas_a_tabela` (`listagem_modelo.py`): filtro de eventos no campo que repassa ↑, ↓, PageUp e PageDown sem modificadores para a tabela (`QApplication.sendEvent` de uma cópia do evento), mantendo o foco no campo; ←/→, Home e End seguem no texto. Ligado em `configurar_modelo` (todas as listagens) e nos três diálogos de seleção.
+- Teste: `test_setas_na_busca_movem_a_selecao_da_tabela` (`tests/test_dialogos_selecao.py`).
+
 ## 2026-12-05
 
 ### Diálogos de venda, condicional e pedido

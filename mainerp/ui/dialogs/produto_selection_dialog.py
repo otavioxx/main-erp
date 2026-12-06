@@ -39,6 +39,7 @@ from mainerp.ui.listagem_modelo import (
     filtrar_por_digitos,
     filtrar_por_nome,
     filtrar_por_texto,
+    ligar_setas_a_tabela,
     preencher_lista_filtro,
 )
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
@@ -239,6 +240,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             scroll_sensibilidade=1,  # 1 linha por scroll (padrão)
             auto_select_first=True,  # Seleciona primeira linha automaticamente
         )
+        ligar_setas_a_tabela(self.busca_edit, self.tabela_produtos)
 
         layout.addWidget(self.tabela_produtos)
 

@@ -30,6 +30,7 @@ from mainerp.ui.listagem_modelo import (
     filtrar_por_codigo,
     filtrar_por_digitos,
     filtrar_por_nome,
+    ligar_setas_a_tabela,
 )
 
 # IMPORTAR O MIXIN DE DIMENSIONAMENTO
@@ -148,6 +149,7 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         self.setup_scroll_navigation(
             tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
         )
+        ligar_setas_a_tabela(self.busca_edit, self.tabela)
 
         buttons_frame = QFrame()
         buttons_layout = QHBoxLayout()

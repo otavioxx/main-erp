@@ -6,6 +6,7 @@ import pytest
 from auxiliares import texto_celula
 from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -242,4 +243,39 @@ def test_ctrl_n_e_f1_cadastram_e_outras_teclas_seguem_para_o_dialogo(
     dialogo.keyPressEvent(tecla(Qt.Key.Key_Escape))
     assert chamadas == ["cadastrar", "cadastrar", "fechar"]
     assert any("Ctrl+N" in rotulo.text() for rotulo in dialogo.findChildren(QLabel))
+    dialogo.deleteLater()
+
+
+def test_setas_na_busca_movem_a_selecao_da_tabela(
+    app: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O diálogo abre na busca; ↑/↓ movem a linha e o cursor segue na busca."""
+    clientes = [Cliente(id=i, nome=f"CLIENTE {i:02}") for i in range(1, 31)]
+    monkeypatch.setattr(
+        cliente_selection_dialog.Cliente,
+        "buscar_todos",
+        lambda apenas_ativos=True: clientes,
+    )
+    dialogo = cliente_selection_dialog.ClienteSelectionDialog()
+    dialogo.show()
+    dialogo.activateWindow()
+    dialogo.busca_edit.setFocus()
+    app.processEvents()
+    tabela = dialogo.tabela
+    busca = dialogo.busca_edit
+    assert linha_selecionada(tabela) == 0
+
+    for tecla in (Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Up):
+        QTest.keyClick(busca, tecla)  # type: ignore[reportCallIssue]
+    assert linha_selecionada(tabela) == 1
+    QTest.keyClick(busca, Qt.Key.Key_PageDown)  # type: ignore[reportCallIssue]
+    assert (linha_selecionada(tabela) or 0) > 2
+
+    # Letras e ←/→ continuam no texto da busca.
+    QTest.keyClicks(busca, "cli")  # type: ignore[reportCallIssue]
+    QTest.keyClick(busca, Qt.Key.Key_Left)  # type: ignore[reportCallIssue]
+    assert busca.text().lower() == "cli"
+    assert busca.cursorPosition() == 2
+    assert app.focusWidget() is busca
+    dialogo.close()
     dialogo.deleteLater()
