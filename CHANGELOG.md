@@ -13,6 +13,10 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Corrigido
+
+- No tema escuro, a opção marcada que estava com o cursor (por exemplo, a forma de pagamento escolhida) ganhava uma borda branca. Agora a borda é azul-clara, como a das outras opções com foco.
+
 ### Adicionado
 
 - Venda, condicional e pedido: o cliente (ou o fornecedor) pode ser escolhido digitando o código e teclando Enter; a lupa ao lado (F2) continua abrindo a busca. Código inexistente, inválido ou de cadastro inativo mostra um aviso e mantém o cliente já escolhido. As janelas abrem com o cursor nesse campo.
