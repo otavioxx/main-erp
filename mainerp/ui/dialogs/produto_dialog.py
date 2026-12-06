@@ -4,7 +4,7 @@ Dialog de Produto - Otimizado para novo sistema de estilos com Cadastro em Lote
 
 import logging
 
-from PyQt6.QtCore import QEvent, QObject, QSize, Qt
+from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -18,11 +18,9 @@ from PyQt6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
-    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
-    QWidget,
 )
 
 from mainerp.data.database import normalizar_opcao
@@ -46,6 +44,7 @@ from mainerp.domain.utils.produto_utils import (
 )
 from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
 from mainerp.ui.formulario import (
+    BotaoCampo,
     NavegacaoEnter,
     ajustar_recuo_campo_numerico,
     configurar_botoes_formulario,
@@ -97,27 +96,6 @@ class ListaSuspensa(QComboBox):
         ):
             return True
         return super().eventFilter(a0, a1)
-
-
-class BotaoCampo(QPushButton):
-    """Botão quadrado com a altura do campo ao lado.
-
-    A altura vem do layout (política vertical expansível, na linha do campo); a
-    largura é a altura que o campo pede.
-    """
-
-    def __init__(self, campo: QWidget) -> None:
-        super().__init__()
-        self._campo = campo
-        self.setProperty("class", "icone_campo")
-        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
-
-    def sizeHint(self) -> QSize:
-        lado = max(self._campo.sizeHint().height(), self._campo.minimumHeight())
-        return QSize(lado, super().sizeHint().height())
-
-    def minimumSizeHint(self) -> QSize:
-        return QSize(self.sizeHint().width(), 0)
 
 
 class ProdutoDialog(QDialog):
