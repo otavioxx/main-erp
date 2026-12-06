@@ -66,12 +66,10 @@ A Fase H prioriza recursos concretos do produto, enquanto a G permanece como pla
 
 Prioridade alta:
 
-- [ ] Configurar estoque mínimo por produto e listar itens para reposição, considerando pedidos pendentes e fornecedor; criação do pedido continua manual.
 - [ ] Destacar parcelas vencidas com os dias de atraso em Recebimentos e avisar no cabeçalho das listagens o que pede ação (parcelas e condicionais vencidas), sem repetir o que já aparece nos filtros ou no rodapé. O saldo em aberto por cliente já aparece no quadro "Em aberto" do cadastro.
 
 Produtos e estoque (decidido em 2026-12-06; ordem sugerida: EAN → grupos e cadastros auxiliares → movimentações → promoção → fotos):
 
-- [ ] EAN automático e único: produto sem EAN recebe um EAN-13 interno (`2` + código com 11 dígitos + dígito verificador); o EAN digitado só é aceito com 13 dígitos e dígito verificador válido; apagar o EAN no cadastro restaura o automático; dois produtos nunca têm o mesmo EAN; os produtos já cadastrados recebem o EAN automático na atualização.
 - [ ] Grupo, subgrupo e coleção no produto, opcionais e independentes entre si, em listas como Cor e Tamanho, e disponíveis como filtro na tela Produtos e nos relatórios.
 - [ ] Cadastros auxiliares em Configurações: incluir, renomear (atualizando os produtos que usam o nome) e excluir grupos, subgrupos, coleções, cores e tamanhos; item em uso por produto ativo não é excluído.
 - [ ] Movimentações de estoque por produto, numa aba ao lado do "Histórico de entradas", com os tipos EP (entrada de pedido), SV (saída por venda), EV (estorno de venda cancelada ou excluída), ED (entrada por devolução), EM/SM (ajuste manual) e EC/SC (contagem), registradas a partir da atualização; o estoque deixa de ser editado livremente no cadastro e passa a ser ajustado com quantidade e motivo. A condicional não gera movimentação (só reserva).
@@ -128,7 +126,7 @@ Se houver uso em mais de um PC:
 - **Fase C1 a C3 (relatórios):** visualizador de PDF embutido, padrão visual dos relatórios (Source Sans 3, `docs/relatorios.md`), componentes em `mainerp/reports/padrao_pdf.py` e todos os relatórios e comprovantes separados entre dados e desenho.
 - **Fase D (identidade visual):** telas validadas nos dois temas (100%, 125% e 150%), botões, tabelas e colunas padronizados (Código, Descrição, Cor, Tamanho), contraste e navegação por teclado conferidos, diálogos de venda, condicional e pedido redesenhados e relatórios com identidade própria para impressão.
 - **Fase E (parte):** validação em Windows limpo, releases só de tags sobre a `main`, secret de assinatura restrito ao environment `release`, GitHub Actions fixadas por SHA e conferência automática do ZIP e do instalador antes de publicar.
-- **Fase H (parte):** devoluções parciais de vendas à vista e no crediário (abatimento pelo saldo real), vale-troca (emissão, uso na venda, estorno e quadro no cadastro do cliente), relatório de devoluções e vendas com o valor devolvido.
+- **Fase H (parte):** EAN-13 automático e único nos produtos (migração 9); devoluções parciais de vendas à vista e no crediário (abatimento pelo saldo real), vale-troca (emissão, uso na venda, estorno e quadro no cadastro do cliente), relatório de devoluções e vendas com o valor devolvido.
 - **Fase F (parte):** colunas de lucro e markup removidas da tela Produtos, por decisão do usuário.
 
 ## Decisões de planejamento

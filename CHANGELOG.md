@@ -13,6 +13,15 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- EAN automático e único nos produtos. Produto cadastrado sem EAN recebe um EAN-13 gerado a partir do código (começa com 2, faixa reservada para uso interno), e apagar o EAN no cadastro volta ao automático. O EAN digitado precisa ter 13 dígitos com o dígito verificador correto, e o PLUMA não aceita dois produtos com o mesmo EAN. No cadastro em lote, cada produto recebe o seu EAN. Os produtos já cadastrados recebem o EAN automático na atualização.
+- Quadro Produtos em Configurações, para escolher se a cor e o tamanho são obrigatórios no cadastro de produtos. Por padrão os dois continuam obrigatórios, como antes; desmarcados, o produto pode ser salvo sem eles. Produtos já cadastrados sem cor ou tamanho continuam sendo vendidos normalmente.
+
+### Alterado
+
+- O banco de dados é atualizado na primeira abertura desta versão, com um backup automático antes. Depois disso, as versões anteriores do aplicativo não abrem o banco atualizado nem os backups feitos nesta versão.
+
 ## [0.17.0] - 2026-12-06
 
 ### Adicionado
