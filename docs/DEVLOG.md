@@ -2,6 +2,12 @@
 
 ## 2026-12-06
 
+### Anel de foco da opção marcada no tema escuro
+
+- Relato do usuário: na forma de pagamento, as opções marcadas ficavam com borda branca. Era o anel de foco de `indicator:checked:focus`, que usava `text_primary` (escolhido porque no tema claro o azul de foco é igual ao preenchimento); no escuro, `text_primary` é quase branco.
+- `_anel_marcado` (`styles.py`): usa `focus` quando difere do acento (escuro, `#87BDF5` sobre `#2B6CB0`) e `text_primary` só quando são iguais (claro). Vale para opções e caixas de marcação.
+- Teste: `test_opcao_marcada_com_foco_nao_tem_anel_branco` (falha com o QSS anterior no tema escuro).
+
 ### Setas do campo de busca movem a tabela
 
 - Pedido do usuário: além da rolagem do mouse, as setas devem navegar nas tabelas (produtos, clientes). Sonda numa cópia isolada do banco: com o foco na tabela as setas já funcionavam, mas os diálogos de seleção abrem com o foco na busca, e as listagens ficam nela depois do Ctrl+F ou do clique; ali ↑/↓ não faziam nada.
