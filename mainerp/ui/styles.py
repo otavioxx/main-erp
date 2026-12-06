@@ -412,6 +412,13 @@ class ConstrutorEstilos:
         }}
         """
 
+    def _anel_marcado(self) -> str:
+        """Borda de foco da caixa ou opção marcada, que já é preenchida de azul."""
+        foco = self.cores.border_focus
+        if foco.lower() != self.cores.accent_primary.lower():
+            return foco
+        return self.cores.text_primary
+
     def _estilo_controles(self) -> str:
         """Estilos para checkboxes, radiobuttons, etc."""
         return f"""
@@ -478,8 +485,9 @@ class ConstrutorEstilos:
             );
         }}
 
-        /* Foco do teclado: borda de 2 px no azul de foco; marcada, na cor do
-           texto principal, porque o preenchimento já é azul. O miolo perde 2 px
+        /* Foco do teclado: borda de 2 px no azul de foco. Marcada, também no
+           azul de foco quando ele difere do preenchimento (tema escuro); se for
+           igual (tema claro), na cor do texto principal. O miolo perde 2 px
            para o indicador manter 18 px e não empurrar o texto. */
         QCheckBox::indicator:focus, QRadioButton::indicator:focus {{
             width: 14px;
@@ -487,7 +495,7 @@ class ConstrutorEstilos:
             border: 2px solid {self.cores.border_focus};
         }}
         QCheckBox::indicator:checked:focus, QRadioButton::indicator:checked:focus {{
-            border: 2px solid {self.cores.text_primary};
+            border: 2px solid {self._anel_marcado()};
         }}
         """
 

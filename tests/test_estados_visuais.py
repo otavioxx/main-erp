@@ -9,6 +9,9 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QLineEdit,
     QPushButton,
+    QRadioButton,
+    QStyle,
+    QStyleOptionButton,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -167,3 +170,30 @@ def test_linha_selecionada_tem_borda_de_foco(
     assert cor(topo) == cores.focus
     assert cor(topo + altura // 2) == cores.selection_bg
     tabela.close()
+
+
+@pytest.mark.parametrize("tema,cores", TEMAS)
+def test_opcao_marcada_com_foco_nao_tem_anel_branco(
+    app: QApplication, tema: str, cores: CoresTema
+) -> None:
+    """Anel da opção marcada: azul de foco no escuro; texto principal no claro."""
+    aplicar_tema(app, tema)
+    janela = QWidget()
+    opcao = QRadioButton("Dinheiro", janela)
+    opcao.setChecked(True)
+    _mostrar(app, janela)
+    opcao.setFocus(Qt.FocusReason.TabFocusReason)
+    app.processEvents()
+    assert opcao.hasFocus()
+    estilo = opcao.style()
+    assert estilo is not None
+    opcao_estilo = QStyleOptionButton()
+    opcao.initStyleOption(opcao_estilo)
+    indicador = estilo.subElementRect(
+        QStyle.SubElement.SE_RadioButtonIndicator, opcao_estilo, opcao
+    )
+    # Pixel da borda na ponta esquerda, na altura do centro do círculo.
+    anel = _cor(opcao, indicador.left() + 1, indicador.center().y())
+    esperado = cores.focus if cores.focus != cores.accent else cores.text_primary
+    assert anel == esperado.upper()
+    assert anel != "#FFFFFF"
