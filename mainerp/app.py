@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from mainerp.core import paths
 from mainerp.core.app_logging import configurar_logging, registrar_excecao
 from mainerp.core.config import obter_config
+from mainerp.core.icone_instalado import sincronizar_icone_instalado
 
 # Importações movidas para o topo para evitar problemas
 from mainerp.data.database import Database, obter_database
@@ -314,6 +315,8 @@ def main():
     logger.info("Banco: %s", config.obter_caminho_banco())
     logger.info("Relatórios: %s", config.obter_caminho_relatorios())
     logger.info("Debug: %s", config.DEBUG_MODE)
+    # Ícone novo de uma atualização também nos atalhos (o instalador só roda uma vez).
+    sincronizar_icone_instalado()
 
     # Criar aplicação
     app = QApplication(sys.argv)
