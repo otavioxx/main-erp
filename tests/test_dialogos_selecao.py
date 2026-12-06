@@ -153,7 +153,7 @@ def test_selecionar_produto_tem_filtros_da_tela(
     def ids() -> list[int]:
         return sorted(int(texto) for texto in _coluna(tabela, 0))
 
-    assert {"ID (F3)", "EAN (F4)", "Referência (F5)", "Limpar filtros"} <= _rotulos(
+    assert {"Código (F3)", "EAN (F4)", "Referência (F5)", "Limpar filtros"} <= _rotulos(
         dialogo
     )
     cores = [dialogo.combo_cor.itemText(i) for i in range(dialogo.combo_cor.count())]

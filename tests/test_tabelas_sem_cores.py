@@ -90,7 +90,7 @@ def test_condicionais_mostram_status_sem_cor(
     view.combo_status.setCurrentText("Todos")
     view._filtrar_condicionais()
     tabela = view.tabela_condicionais
-    coluna = _coluna(tabela, "Status")
+    coluna = _coluna(tabela, "Situação")
     obtido = {
         texto_celula(tabela, linha, 0): texto_celula(tabela, linha, coluna)
         for linha in range(tabela.rowCount())
@@ -144,7 +144,8 @@ def test_recebimentos_mostram_vencido_sem_cor(
     for linha, dup in enumerate(linhas):
         view._preencher_linha_tabela_otimizado(linha, dup)
 
-    assert [texto_celula(tabela, linha, 2) for linha in range(3)] == [
+    coluna = _coluna(tabela, "Situação")
+    assert [texto_celula(tabela, linha, coluna) for linha in range(3)] == [
         "Vencido",
         "Aberto",
         "Pago (Pix)",

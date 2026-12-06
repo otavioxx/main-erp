@@ -208,7 +208,7 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         """Configura a tabela de fornecedores - VERSÃO SIMPLIFICADA"""
         self.tabela_fornecedores.setColumnCount(6)
         self.tabela_fornecedores.setHorizontalHeaderLabels(
-            ["ID", "Nome", "CNPJ", "Telefone", "Email", "Observação"]
+            ["Código", "Nome", "CNPJ", "Telefone", "E-mail", "Observação"]
         )
 
         # Configuração das colunas

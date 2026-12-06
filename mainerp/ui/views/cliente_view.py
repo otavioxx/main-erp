@@ -242,7 +242,7 @@ class ClienteDialog(QDialog):
 
         self.abas_em_aberto.addTab(
             self._criar_aba_em_aberto(
-                ["Venda", "Nº", "Vencimento", "Valor R$"],
+                ["Venda", "Parcela", "Vencimento", "Valor"],
                 [
                     (
                         str(venda_id),
@@ -261,7 +261,7 @@ class ClienteDialog(QDialog):
         )
         self.abas_em_aberto.addTab(
             self._criar_aba_em_aberto(
-                ["Vale", "Emissão", "Venda", "Saldo R$"],
+                ["Vale", "Emissão", "Venda", "Saldo"],
                 [
                     (
                         str(vale_id),
@@ -518,7 +518,15 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         """Configura a tabela de clientes - VERSÃO COM ALTURA FIXA"""
         self.tabela_clientes.setColumnCount(7)
         self.tabela_clientes.setHorizontalHeaderLabels(
-            ["ID", "Nome", "CPF/CNPJ", "Endereço", "Telefone", "Email", "Observação"]
+            [
+                "Código",
+                "Nome",
+                "CPF/CNPJ",
+                "Endereço",
+                "Telefone",
+                "E-mail",
+                "Observação",
+            ]
         )
 
         # Configuração das colunas

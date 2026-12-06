@@ -167,7 +167,7 @@ class _RecebimentoViewFilters(ComponentMixin):
 
         # 2. Cliente
         cliente_item = QTableWidgetItem(str(cliente_nome) if cliente_nome else "N/A")
-        self.tabela_duplicatas.setItem(row, 1, cliente_item)
+        self.tabela_duplicatas.setItem(row, 2, cliente_item)
 
         # 3. Venda ID - também usar NumericTableWidgetItem
         venda_item = NumericTableWidgetItem(str(venda_id))
@@ -189,7 +189,7 @@ class _RecebimentoViewFilters(ComponentMixin):
         )
         self.tabela_duplicatas.setItem(row, 5, valor_item)
 
-        # 6. Status (coluna 2), por texto e sem cor: a aberta atrasada é "Vencido".
+        # 6. Situação (coluna 6), por texto e sem cor: a aberta atrasada é "Vencido".
         status_text = status.capitalize()
         if status == "pago" and forma_pagamento:
             status_text = f"{status_text} ({forma_pagamento})"
@@ -198,9 +198,9 @@ class _RecebimentoViewFilters(ComponentMixin):
 
         status_item = QTableWidgetItem(status_text)
         status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.tabela_duplicatas.setItem(row, 2, status_item)
+        self.tabela_duplicatas.setItem(row, 6, status_item)
 
-        # 7. Vencimento (coluna 6)
+        # 7. Vencimento (coluna 1)
         vencimento = (
             formatar_data(data_vencimento, "%Y-%m-%d", "%d/%m/%Y")
             if data_vencimento
@@ -208,7 +208,7 @@ class _RecebimentoViewFilters(ComponentMixin):
         )
         venc_item = QTableWidgetItem(vencimento)
         venc_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.tabela_duplicatas.setItem(row, 6, venc_item)
+        self.tabela_duplicatas.setItem(row, 1, venc_item)
 
         # 8. Pagamento (coluna 7)
         pagamento = (

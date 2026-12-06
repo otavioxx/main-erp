@@ -233,7 +233,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         # Configuração básica das colunas
         self.tabela_vendas.setColumnCount(6)
         self.tabela_vendas.setHorizontalHeaderLabels(
-            ["ID", "Cliente", "Data", "Pagamento", "Desconto", "Total"]
+            ["Nº", "Data", "Cliente", "Pagamento", "Desconto", "Total"]
         )
 
         # Configuração das colunas (com Stretch na coluna Cliente)
@@ -244,15 +244,15 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
             # Configurações específicas por coluna
-            header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # ID
-            header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Cliente
-            header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)  # Data
+            header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # Nº
+            header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)  # Data
+            header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)  # Cliente
             header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Pagamento
             header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Desconto
             header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # Total
 
         # Larguras para colunas fixas (a coluna Cliente será stretch)
-        larguras_fixas = [50, 0, 100, 120, 80, 100]  # 0 para Cliente pois será stretch
+        larguras_fixas = [50, 100, 0, 120, 80, 100]  # 0 para Cliente pois será stretch
         for i, largura in enumerate(larguras_fixas):
             if largura > 0:  # Aplica apenas larguras positivas
                 self.tabela_vendas.setColumnWidth(i, largura)
@@ -425,14 +425,14 @@ class VendaView(TableScrollNavigationMixin, QWidget):
                 if len(venda) > 0 and venda[-1]
                 else "Cliente não informado"
             )
-            self.tabela_vendas.setItem(row, 1, QTableWidgetItem(cliente_nome))
+            self.tabela_vendas.setItem(row, 2, QTableWidgetItem(cliente_nome))
 
             # Data
             data_item = QTableWidgetItem(
                 formatar_data(venda[2], "%Y-%m-%d", "%d/%m/%Y")
             )
             data_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.tabela_vendas.setItem(row, 2, data_item)
+            self.tabela_vendas.setItem(row, 1, data_item)
 
             # Pagamento
             pagamento_item = QTableWidgetItem(str(venda[4]))
@@ -552,7 +552,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             return
 
         linha = self.tabela_vendas.currentRow()
-        celula_cliente = self.tabela_vendas.item(linha, 1)
+        celula_cliente = self.tabela_vendas.item(linha, 2)
         nome_cliente = celula_cliente.text() if celula_cliente is not None else ""
         try:
             dialogo = DevolucaoDialog(venda, nome_cliente, self)

@@ -135,7 +135,7 @@ class FornecedorSelectionDialog(
         self.tabela_fornecedores = QTableWidget()
         self.tabela_fornecedores.setColumnCount(4)
         self.tabela_fornecedores.setHorizontalHeaderLabels(
-            ["ID", "Nome", "CNPJ", "Telefone"]
+            ["Código", "Nome", "CNPJ", "Telefone"]
         )
 
         # Configurar colunas

@@ -72,10 +72,10 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         aplicar_maiuscula_formulario(self)
         for texto, atalho, titulo, placeholder, executar in (
             (
-                "ID",
+                "Código",
                 "F3",
-                "Buscar por ID",
-                "Digite o ID do produto...",
+                "Buscar produto por código",
+                "Digite o código do produto...",
                 self._buscar_por_id,
             ),
             (
@@ -176,7 +176,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
                 "Cor",
                 "Tamanho",
                 "Referência",
-                "Preço Venda",
+                "Preço de venda",
                 "Estoque",
                 "Fornecedor",
             ]

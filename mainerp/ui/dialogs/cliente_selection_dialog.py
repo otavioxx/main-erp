@@ -112,7 +112,9 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         # Configurar tabela
         self.tabela = QTableWidget()
         self.tabela.setColumnCount(4)
-        self.tabela.setHorizontalHeaderLabels(["ID", "Nome", "CPF/CNPJ", "Telefone"])
+        self.tabela.setHorizontalHeaderLabels(
+            ["Código", "Nome", "CPF/CNPJ", "Telefone"]
+        )
 
         header = self.tabela.horizontalHeader()
         if header is not None:

@@ -235,7 +235,7 @@ def desenhar_comprovante_venda(
                 "Cor",
                 "Tamanho",
                 "Qtde",
-                "Preço unitário",
+                "Preço unit.",
                 "Total",
             ],
             [

@@ -363,7 +363,7 @@ class ProdutoDialog(QDialog):
         else:
             self.tabela_entradas = QTableWidget(len(entradas), 3)
             self.tabela_entradas.setHorizontalHeaderLabels(
-                ["Data", "Quant.", "Custo R$"]
+                ["Data", "Qtde", "Custo unit."]
             )
             configurar_interacao_listagem(self.tabela_entradas, ordenar=False)
             fixar_altura_linhas(self.tabela_entradas)

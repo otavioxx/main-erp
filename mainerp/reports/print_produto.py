@@ -29,7 +29,7 @@ ROTULOS_ESTOQUE = {
 ROTULOS_SITUACAO = {"ativos": "Ativos", "inativos": "Inativos", "ambos": "Todos"}
 ROTULOS_ORDEM = {
     "id": "Código",
-    "nome": "Nome",
+    "nome": "Descrição",
     "estoque": "Estoque",
     "preco_venda": "Preço de venda",
     "preco_custo": "Preço de custo",
@@ -195,8 +195,8 @@ def desenhar_relatorio_produtos(
                 "Descrição",
                 "Cor",
                 "Tamanho",
-                "Custo",
-                "Venda",
+                "Preço de custo",
+                "Preço de venda",
                 "Estoque",
                 "Fornecedor",
                 "Situação",

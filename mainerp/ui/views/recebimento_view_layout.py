@@ -75,7 +75,7 @@ class _RecebimentoViewLayout(ComponentMixin):
         filtro_layout.addWidget(self.busca_cliente)
 
         # ComboBox de status (após busca de cliente)
-        filtro_layout.addWidget(QLabel("Status:"))
+        filtro_layout.addWidget(QLabel("Situação:"))
 
         self.combo_status = QComboBox()
         self.combo_status.addItems(["Abertas", "Vencidas", "Pagas", "Todas"])
@@ -171,13 +171,13 @@ class _RecebimentoViewLayout(ComponentMixin):
         self.tabela_duplicatas.setColumnCount(8)
         self.tabela_duplicatas.setHorizontalHeaderLabels(
             [
-                "ID",
+                "Nº",
+                "Vencimento",
                 "Cliente",
-                "Status",
                 "Venda",
                 "Parcela",
                 "Valor",
-                "Vencimento",
+                "Situação",
                 "Pagamento",
             ]
         )
@@ -186,8 +186,8 @@ class _RecebimentoViewLayout(ComponentMixin):
         assert header is not None
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
@@ -195,7 +195,7 @@ class _RecebimentoViewLayout(ComponentMixin):
         header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)
 
         # Larguras
-        larguras = [50, 0, 120, 60, 60, 80, 100, 100]
+        larguras = [50, 100, 0, 60, 60, 80, 120, 100]
         for i, largura in enumerate(larguras):
             if largura > 0:
                 self.tabela_duplicatas.setColumnWidth(i, largura)

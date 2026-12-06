@@ -354,7 +354,7 @@ def test_listagem_de_devolucoes_mostra_registros_do_periodo(banco, app):
         item = view.tabela.item(0, coluna)
         assert item is not None
         textos.append(item.text())
-    assert textos[2:] == ["42", "Maria", "R$ 94,00", "Pix"]
+    assert textos[2:] == ["Maria", "42", "R$ 94,00", "Pix"]
     view.busca_cliente.setText("joão")
     assert view.tabela.rowCount() == 0
     view.deleteLater()

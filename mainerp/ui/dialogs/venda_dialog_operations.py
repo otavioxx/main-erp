@@ -346,17 +346,21 @@ class _VendaDialogOperations(ComponentMixin):
 
             # Preço
             preco_item = QTableWidgetItem(formatar_moeda(produto["preco"]))
-            preco_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.tabela_produtos.setItem(row, 5, preco_item)
+            preco_item.setTextAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
+            self.tabela_produtos.setItem(row, 6, preco_item)
 
             # Quantidade
             qtde_item = QTableWidgetItem(str(produto["quantidade"]))
             qtde_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.tabela_produtos.setItem(row, 6, qtde_item)
+            self.tabela_produtos.setItem(row, 5, qtde_item)
 
             # Subtotal
             subtotal_item = QTableWidgetItem(formatar_moeda(produto["subtotal"]))
-            subtotal_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            subtotal_item.setTextAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
             self.tabela_produtos.setItem(row, 7, subtotal_item)
 
         # Rolar para o final da tabela para mostrar o produto recém-adicionado

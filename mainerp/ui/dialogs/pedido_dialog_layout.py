@@ -127,9 +127,9 @@ class _PedidoDialogLayout(ComponentMixin):
                 "Cor",
                 "Tamanho",
                 "Referência",
-                "Valor de Compra",
-                "Qtd",
-                "Subtotal",
+                "Qtde",
+                "Custo unit.",
+                "Total",
             ]
         )
 
@@ -150,9 +150,9 @@ class _PedidoDialogLayout(ComponentMixin):
         self.tabela_produtos.setColumnWidth(2, LARGURA_COLUNA_COR)  # Cor
         self.tabela_produtos.setColumnWidth(3, 70)  # Tamanho
         self.tabela_produtos.setColumnWidth(4, 100)  # Referência
-        self.tabela_produtos.setColumnWidth(5, 105)  # Valor de compra
-        self.tabela_produtos.setColumnWidth(6, 60)  # Qtd
-        self.tabela_produtos.setColumnWidth(7, 90)  # Subtotal
+        self.tabela_produtos.setColumnWidth(5, 60)  # Qtde
+        self.tabela_produtos.setColumnWidth(6, 90)  # Custo unit.
+        self.tabela_produtos.setColumnWidth(7, 90)  # Total
 
         # ========== CONFIGURAÇÃO DE ALTURA ==========
         # Configurar VERTICAL HEADER para altura fixa

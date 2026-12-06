@@ -211,7 +211,7 @@ def desenhar_relatorio_condicionais(
                 "Devolução prevista",
                 "Situação",
                 "Itens",
-                "Valor",
+                "Total",
             ],
             linhas,
             [10, 18, 64, 22, 18, 11, 24],
