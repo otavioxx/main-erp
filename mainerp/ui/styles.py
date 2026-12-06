@@ -36,8 +36,6 @@ class CoresPaleta:
         self.border_primary = tokens.border
         self.border_secondary = tokens.border_input
         self.border_focus = tokens.focus
-        self.warning = tokens.warning_bg
-        self.warning_border = tokens.warning_border
         self.danger = tokens.button_danger_bg
         self.danger_border = tokens.button_danger_bg
         self.selection_bg = tokens.selection_bg
@@ -143,16 +141,6 @@ class ConstrutorEstilos:
             background-color: {self.cores.tokens.danger_bg};
             border-color: {self.cores.tokens.danger_text};
         }}
-        QPushButton[class="warning"]:hover, QPushButton[class="warning"]:pressed {{
-            background-color: {self.cores.warning};
-        }}
-
-        QPushButton[class="warning"] {{
-            background-color: {self.cores.warning};
-            border-color: {self.cores.warning_border};
-            color: {self.cores.tokens.warning_text};
-        }}
-
         QPushButton[class="primary"] {{
             background-color: {self.cores.accent_primary};
             border-color: {self.cores.accent_hover};
@@ -946,6 +934,10 @@ class ConstrutorEstilos:
 
     def construir_stylesheet(self) -> str:
         """Constrói o stylesheet completo"""
+        /* Aviso de "Modificações não salvas" nos diálogos de venda, condicional e pedido */
+        QLabel[class="warning"] {{
+            color: {self.cores.tokens.warning_text};
+        }}
         return "".join(
             [
                 self._estilo_widget_base(),

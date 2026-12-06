@@ -68,7 +68,6 @@ def _atualizar_icone_botao(widget: QPushButton, nome: str) -> None:
     cor = {
         "danger": cores.danger_text,
         "primary": cores.button_semantic_text,
-        "warning": cores.warning_text,
     }.get(widget.property("class"), cores.text_primary)
     widget.setIcon(icone(nome, cor))
 

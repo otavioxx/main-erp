@@ -359,7 +359,8 @@ class ConfigView(QWidget):
         self.btn_selecionar_logo.setProperty("class", "secondary")
         self.btn_selecionar_logo.clicked.connect(self.selecionar_logo)
         self.btn_remover_logo = QPushButton("Remover")
-        self.btn_remover_logo.setProperty("class", "danger")
+        # Reversível na hora (basta escolher a imagem de novo): neutro.
+        self.btn_remover_logo.setProperty("class", "secondary")
         self.btn_remover_logo.clicked.connect(self.remover_logo)
         botoes.addWidget(self.btn_selecionar_logo)
         botoes.addWidget(self.btn_remover_logo)
@@ -407,8 +408,10 @@ class ConfigView(QWidget):
         )
         self.btn_backup.clicked.connect(self._criar_backup)
         self.btn_restore = QPushButton("Restaurar…")
-        self.btn_restore.setProperty("class", "warning")
-        self.btn_restore.setIcon(icone("rotate-ccw", cores.warning_text))
+        # Só abre a janela de restauração: neutro. O vermelho fica no
+        # "Restaurar este backup", que de fato substitui os dados.
+        self.btn_restore.setProperty("class", "secondary")
+        self.btn_restore.setIcon(icone("rotate-ccw", cores.text_primary))
         self.btn_restore.clicked.connect(self._restaurar_backup)
         self.btn_pasta_backups = QPushButton("Abrir pasta de backups")
         self.btn_pasta_backups.setProperty("class", "secondary")
