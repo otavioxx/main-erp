@@ -307,7 +307,9 @@ def test_cor_obrigatoria(
     cadastro.nome_edit.setText("CAMISA")
     cadastro.tamanho_combo.setCurrentText("M")
     cadastro._salvar_produto()
-    assert avisos == ["A cor do produto é obrigatória!"]
+    assert avisos == [
+        "Informe a cor do produto: ela é obrigatória pelas Configurações."
+    ]
     assert cadastro.focusWidget() in (cadastro.cor_combo, None)
 
 

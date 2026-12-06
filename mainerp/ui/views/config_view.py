@@ -210,6 +210,7 @@ class ConfigView(QWidget):
         direita.addWidget(self._criar_cartao_backup())
         direita.addWidget(self._criar_cartao_aparencia())
         direita.addWidget(self._criar_cartao_devolucoes())
+        direita.addWidget(self._criar_cartao_produtos())
         direita.addWidget(self._criar_cartao_estoque())
         direita.addWidget(self._criar_cartao_precos())
         direita.addWidget(self._criar_cartao_clientes())
@@ -475,6 +476,35 @@ class ConfigView(QWidget):
         )
         return cartao
 
+    def _criar_cartao_produtos(self):
+        cartao, layout = self._criar_cartao("Produtos", "tag")
+        layout.addWidget(self._criar_rotulo("Campos obrigatórios no cadastro"))
+        linha = QHBoxLayout()
+        linha.setSpacing(16)
+        self.produto_obrigatorio_checks: dict[str, QCheckBox] = {}
+        for campo, texto in (("cor", "Cor"), ("tamanho", "Tamanho")):
+            check = QCheckBox(texto)
+            check.toggled.connect(self._atualizar_barra)
+            self.produto_obrigatorio_checks[campo] = check
+            linha.addWidget(check)
+        linha.addStretch()
+        layout.addLayout(linha)
+        layout.addWidget(
+            self._criar_ajuda(
+                "O nome é sempre obrigatório. Os campos marcados passam a ser "
+                "exigidos ao cadastrar ou editar um produto; produtos já "
+                "cadastrados sem eles continuam sendo vendidos."
+            )
+        )
+        return cartao
+
+    def _campos_obrigatorios_produto_escolhidos(self) -> tuple[str, ...]:
+        return tuple(
+            campo
+            for campo, check in self.produto_obrigatorio_checks.items()
+            if check.isChecked()
+        )
+
     def _criar_cartao_estoque(self):
         cartao, layout = self._criar_cartao("Estoque", "package")
         self.estoque_negativo_check = QCheckBox("Permitir estoque negativo")
@@ -636,6 +666,7 @@ class ConfigView(QWidget):
             "prazo": self.prazo_devolucao_spin.value(),
             "estoque_negativo": self.estoque_negativo_check.isChecked(),
             "obrigatorios": self._campos_obrigatorios_escolhidos(),
+            "obrigatorios_produto": self._campos_obrigatorios_produto_escolhidos(),
             "markup_minimo": self._markup_minimo_escolhido(),
         }
 
@@ -687,6 +718,9 @@ class ConfigView(QWidget):
         exigidos = config.obter_campos_obrigatorios_cliente()
         for campo, check in self.obrigatorio_checks.items():
             check.setChecked(campo in exigidos)
+        exigidos_produto = config.obter_campos_obrigatorios_produto()
+        for campo, check in self.produto_obrigatorio_checks.items():
+            check.setChecked(campo in exigidos_produto)
 
         self.logo_path = None
         self._logo_removido = False
@@ -855,6 +889,12 @@ class ConfigView(QWidget):
         ) and not config.salvar_campos_obrigatorios_cliente(obrigatorios)
         if obrigatorios_falhou:
             falhas.append("os campos obrigatórios de clientes")
+        obrigatorios_produto = self._campos_obrigatorios_produto_escolhidos()
+        obrigatorios_produto_falhou = atual["obrigatorios_produto"] != salvo.get(
+            "obrigatorios_produto"
+        ) and not config.salvar_campos_obrigatorios_produto(obrigatorios_produto)
+        if obrigatorios_produto_falhou:
+            falhas.append("os campos obrigatórios de produtos")
         markup_minimo = self._markup_minimo_escolhido()
         markup_falhou = atual["markup_minimo"] != salvo.get(
             "markup_minimo"
@@ -876,6 +916,9 @@ class ConfigView(QWidget):
             if obrigatorios_falhou:
                 for campo, check in self.obrigatorio_checks.items():
                     check.setChecked(campo in obrigatorios)
+            if obrigatorios_produto_falhou:
+                for campo, check in self.produto_obrigatorio_checks.items():
+                    check.setChecked(campo in obrigatorios_produto)
             if markup_falhou:
                 self.markup_minimo_check.setChecked(markup_minimo is not None)
                 self.markup_minimo_spin.setValue(markup_minimo or 0)

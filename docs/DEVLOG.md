@@ -2,6 +2,26 @@
 
 ## 2026-12-06
 
+### Cor e tamanho obrigatórios por configuração
+
+- Pedido do usuário: obrigatoriedade de Cor e Tamanho opcional, configurada em Configurações. Padrão: os dois exigidos, como antes (preserva o comportamento de quem já usa).
+- `Config.CAMPOS_OBRIGATORIOS_PRODUTO` e `obter_/salvar_campos_obrigatorios_produto` (`products.required_fields`); a leitura e a gravação dos campos obrigatórios de cliente e de produto passaram a usar os mesmos auxiliares (`_obter_campos_obrigatorios`, `_salvar_campos_obrigatorios`). Valor inválido no arquivo volta ao padrão de cada cadastro.
+- `Produto.campos_obrigatorios` e `Produto.conferir_obrigatorios` (`DadoInvalido` com o campo). A conferência é feita pelo cadastro, não em `salvar`: a venda grava o produto e não deve ser barrada por um produto antigo sem cor ou tamanho.
+- Cadastro: rótulos "Cor*:" e "Tamanho*:" só quando exigidos; o aviso volta o foco ao campo. As verificações fixas de cor e tamanho saíram do diálogo.
+- Configurações: novo quadro Produtos, acima de Estoque, que também vai receber os cadastros auxiliares. Ícone novo `tag.svg` (Lucide, mesma licença dos demais), incluído em `ICONES` de `instalador/criar_release.py` com autorização do usuário.
+- Testes: `test_produto_obrigatorios.py` (12) e `test_campos_obrigatorios_de_produtos` em `test_config_view.py`; a mensagem esperada em `test_cores_tamanhos.py` foi atualizada. Suíte: 1373 aprovados, 3 ignorados.
+
+### EAN automático e único (Produtos e estoque, item 1)
+
+- Decisões do usuário: EAN-13 interno `2` + código com 11 dígitos + dígito verificador; EAN digitado só com 13 dígitos e DV válido; apagar restaura o automático; único; produtos existentes recebem o automático na atualização.
+- `mainerp/domain/utils/ean.py` (novo): `digito_verificador`, `ean_interno`, `normalizar_ean`, `ean13_valido` e `validar_ean`. EAN digitado que começa com 2 é recusado, exceto o automático do próprio produto: sem essa reserva, um EAN digitado poderia coincidir com o automático de um produto cadastrado depois.
+- `Produto.salvar`: `_conferir_ea` só confere o EAN quando ele muda (venda, inativar e reativar gravam o produto e não são barrados por EAN antigo fora do padrão) e recusa EAN de outro produto com `DadoInvalido("ea")`. A inclusão e o EAN automático, que depende do código gerado, ficam na mesma transação; `IntegrityError` do índice vira a mesma recusa.
+- Migração 9 (`_migracao_009_ean_dos_produtos`): EAN interno para produtos sem EAN, com EAN repetido ou na faixa do 2 (que não seja o próprio automático); os demais são mantidos sem espaços, mesmo fora do padrão. Índice único parcial `idx_produtos_ea_unico` (ignora nulo e vazio). Banco passa ao esquema 9.
+- Cadastro: aviso "Em branco: gerado ao salvar", foco no EAN quando ele é recusado e o cadastro em lote deixa de copiar o EAN do produto anterior.
+- Removido o aviso "EAN em mais de um produto" da entrada rápida: o índice único torna o caso impossível. O teste da migração 8 passou a parar no esquema 8 (`DatabaseEsquema8`).
+- Testes: `test_ean.py` (19) com regras, modelo, migração e cadastro. Suíte: 1360 aprovados, 3 ignorados. Pyright basic: o único erro, em `print_produto.py`, já existe na `main` (corrigido no PR #88).
+- Cópia do banco real (esquema 4): migrada pela `main` (esquema 8) e por esta versão (esquema 9), todas as tabelas idênticas exceto `produtos.ea`; os 654 produtos receberam o EAN automático (`2000000000015` a `2000000006543`), todos válidos e únicos; integridade e chaves estrangeiras OK.
+
 ### ROADMAP reorganizado
 
 - Pedido do usuário: limpar o ROADMAP e reorganizar as tarefas. As Fases A, B, C1 a C3 e D estavam concluídas e ocupavam a maior parte do arquivo; os 102 itens marcados (com os subitens) saíram da lista e viraram um resumo por fase em "Concluído", com as decisões mantidas no DEVLOG (nova regra de trabalho).

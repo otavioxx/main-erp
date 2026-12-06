@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.database import normalizar_opcao
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.data.models.opcao_produto import Cor, OpcaoProduto, Tamanho
@@ -169,14 +170,17 @@ class ProdutoDialog(QDialog):
 
         # Cor antes de Tamanho, na mesma ordem das tabelas de produtos
         cor_layout = QVBoxLayout()
-        cor_layout.addWidget(QLabel("Cor*:"))
+        exigidos = Produto.campos_obrigatorios()
+        cor_layout.addWidget(QLabel("Cor*:" if "cor" in exigidos else "Cor:"))
         self.cor_combo, self.btn_cores = self._criar_lista_opcoes(
             cor_layout, Cor, self.produto.cor
         )
 
         # Tamanho
         tamanho_layout = QVBoxLayout()
-        tamanho_layout.addWidget(QLabel("Tamanho*:"))
+        tamanho_layout.addWidget(
+            QLabel("Tamanho*:" if "tamanho" in exigidos else "Tamanho:")
+        )
         self.tamanho_combo, self.btn_tamanhos = self._criar_lista_opcoes(
             tamanho_layout, Tamanho, self.produto.tamanho
         )
@@ -192,7 +196,11 @@ class ProdutoDialog(QDialog):
         ea_layout = QVBoxLayout()
         ea_layout.addWidget(QLabel("EAN:"))
         self.ea_edit = SelectAllLineEdit(self.produto.ea or "")
-        self.ea_edit.setPlaceholderText("Código EAN de 13 dígitos")
+        self.ea_edit.setPlaceholderText("Em branco: gerado ao salvar")
+        self.ea_edit.setToolTip(
+            "EAN de 13 dígitos. Em branco, o PLUMA gera um EAN único a partir "
+            "do código do produto."
+        )
         self.ea_edit.setMinimumHeight(35)
         self.campos_navegacao.append(self.ea_edit)
         ea_layout.addWidget(self.ea_edit)
@@ -556,7 +564,6 @@ class ProdutoDialog(QDialog):
                     self.produto.preco_venda = produto_template.preco_venda
                     self.produto.tamanho = produto_template.tamanho
                     self.produto.cor = produto_template.cor
-                    self.produto.ea = produto_template.ea
                     self.produto.referencia = produto_template.referencia
                     self.produto.fornecedor_id = produto_template.fornecedor_id
                     self.produto.ativo = produto_template.ativo
@@ -568,7 +575,8 @@ class ProdutoDialog(QDialog):
                     self.preco_venda_spin.setValue(produto_template.preco_venda)
                     self._mostrar_opcao(self.tamanho_combo, produto_template.tamanho)
                     self._mostrar_opcao(self.cor_combo, produto_template.cor)
-                    self.ea_edit.setText(produto_template.ea or "")
+                    # O EAN é de cada produto: o próximo recebe o automático.
+                    self.ea_edit.clear()
                     self.referencia_edit.setText(produto_template.referencia or "")
 
                     self._mostrar_fornecedor(produto_template.fornecedor_id)
@@ -598,22 +606,12 @@ class ProdutoDialog(QDialog):
                 self.nome_edit.setFocus()
                 return
 
-            # Valida se a cor foi preenchida
-            if not self.cor_combo.currentText().strip():
-                QMessageBox.warning(self, "Erro", "A cor do produto é obrigatória!")
-                self.cor_combo.setFocus()
-                return
-
-            # Valida se o tamanho foi preenchido
-            if not self.tamanho_combo.currentText().strip():
-                QMessageBox.warning(self, "Erro", "O tamanho do produto é obrigatório!")
-                self.tamanho_combo.setFocus()
-                return
-
             self.produto.fornecedor_id = self.fornecedor_combo.currentData()
 
             # Obtém os dados do formulário
             produto_atualizado = self.get_data()
+            # Cor e tamanho, se exigidos em Configurações.
+            produto_atualizado.conferir_obrigatorios()
 
             # Salva no banco de dados
             produto_atualizado.salvar()
@@ -651,6 +649,16 @@ class ProdutoDialog(QDialog):
         except ValueError as e:
             # Regra do cadastro (preço abaixo do mínimo, estoque negativo etc.).
             QMessageBox.warning(self, "Dados do produto", str(e))
+            if isinstance(e, DadoInvalido):
+                campo = {
+                    "ea": self.ea_edit,
+                    "cor": self.cor_combo,
+                    "tamanho": self.tamanho_combo,
+                }.get(e.campo)
+                if campo is not None:
+                    campo.setFocus()
+                if campo is self.ea_edit:
+                    self.ea_edit.selectAll()
         except Exception as e:
             QMessageBox.critical(
                 self, "Erro ao salvar", f"Erro ao salvar produto:\n{e!s}"
