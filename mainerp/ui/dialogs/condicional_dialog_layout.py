@@ -1,10 +1,8 @@
 """Componentes de CondicionalDialog."""
 
 from PyQt6.QtWidgets import (
-    QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
     QPushButton,
     QTableWidget,
     QVBoxLayout,
@@ -17,7 +15,6 @@ from mainerp.ui.dialogs.movimento_comum import (
     criar_rodape,
 )
 from mainerp.ui.formulario import CampoData
-from mainerp.ui.listagem_modelo import criar_barra
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
@@ -69,46 +66,6 @@ class _CondicionalDialogLayout(ComponentMixin):
         self.date_devolucao.textChanged.connect(self._marcar_como_modificado)
         self.linha_cliente.layout.addWidget(self.date_devolucao)
         layout.addWidget(self.linha_cliente.barra)
-
-    def _criar_frame_entrada_rapida(self, layout):
-        """Linha de entrada rápida: código, quantidade e preço unitário."""
-        barra = criar_barra("entrada_rapida")
-        entrada_layout = QHBoxLayout(barra)
-
-        entrada_layout.addWidget(QLabel("Produto:"))
-        self.entry_codigo = QLineEdit()
-        self.entry_codigo.setPlaceholderText("Código")
-        self.entry_codigo.setFixedWidth(150)
-        entrada_layout.addWidget(self.entry_codigo)
-
-        entrada_layout.addWidget(QLabel("Qtde:"))
-        self.entry_quantidade = QLineEdit()
-        self.entry_quantidade.setText("1")
-        self.entry_quantidade.setFixedWidth(60)
-        entrada_layout.addWidget(self.entry_quantidade)
-
-        entrada_layout.addWidget(QLabel("Preço unit.:"))
-        self.entry_valor = QLineEdit()
-        self.entry_valor.setPlaceholderText("R$ 0,00")
-        self.entry_valor.setFixedWidth(110)
-        entrada_layout.addWidget(self.entry_valor)
-
-        # Produto encontrado (ou o aviso) ao lado dos campos
-        self.label_produto_encontrado = QLabel("")
-        self.label_produto_encontrado.setProperty("class", "muted")
-        entrada_layout.addWidget(self.label_produto_encontrado, 1)
-
-        self.entry_codigo.returnPressed.connect(self._processar_enter_codigo)
-        self.entry_codigo.textChanged.connect(self._buscar_produto_por_codigo)
-        self.entry_codigo.textChanged.connect(self._marcar_como_modificado)
-
-        self.entry_quantidade.returnPressed.connect(self._processar_enter_quantidade)
-        self.entry_quantidade.textChanged.connect(self._marcar_como_modificado)
-
-        self.entry_valor.returnPressed.connect(self._processar_enter_valor)
-        self.entry_valor.textChanged.connect(self._marcar_como_modificado)
-
-        layout.addWidget(barra)
 
     def _criar_secao_produtos(self, layout):
         """Barra com as ações dos itens e a tabela, que ocupa o espaço livre."""

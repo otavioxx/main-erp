@@ -13,12 +13,14 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.fornecedor import Fornecedor
+from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
     calcular_subtotal,
     formatar_moeda,
 )
 from mainerp.domain.utils.pedido_utils import PedidoUtils
+from mainerp.ui.dialogs.entrada_rapida import EntradaRapidaMixin
 from mainerp.ui.dialogs.movimento_comum import (
     buscar_por_codigo,
     marcar_observacao,
@@ -35,12 +37,28 @@ from mainerp.ui.dialogs.quantidade_dialog import (
     solicitar_quantidade,
 )
 from mainerp.ui.formulario import configurar_botoes_formulario
-from mainerp.ui.mixins.component_mixin import ComponentMixin
 
 __all__ = ["_PedidoDialogItems"]
 
 
-class _PedidoDialogItems(ComponentMixin):
+class _PedidoDialogItems(EntradaRapidaMixin):
+    ROTULO_CAMPO = "Custo unit."
+    ROTULO_VALOR = "custo unitário"
+
+    def _valor_sugerido(self, produto: Produto) -> float:
+        return produto.preco_custo
+
+    def _complemento_produto(self, produto: Produto) -> str:
+        return (
+            f"custo {formatar_moeda(produto.preco_custo)} · estoque: {produto.estoque}"
+        )
+
+    def _incluir_item_rapido(
+        self, produto: Produto, quantidade: int, valor: float
+    ) -> bool:
+        self._adicionar_produto(produto, valor, quantidade)
+        return True
+
     def _selecionar_fornecedor(self):
         """F2 - Selecionar fornecedor"""
         from .fornecedor_selection_dialog import FornecedorSelectionDialog
@@ -66,6 +84,7 @@ class _PedidoDialogItems(ComponentMixin):
             )
             return
         self._definir_fornecedor(fornecedor)
+        self.entry_codigo.setFocus()
 
     def _definir_fornecedor(self, fornecedor: Fornecedor, modificado: bool = True):
         """Fornecedor do pedido: código, nome e CNPJ na linha do fornecedor."""

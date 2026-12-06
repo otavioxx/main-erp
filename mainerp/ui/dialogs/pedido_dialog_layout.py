@@ -26,7 +26,7 @@ __all__ = ["_PedidoDialogLayout"]
 
 class _PedidoDialogLayout(ComponentMixin):
     def _init_ui(self):
-        """Fornecedor, ações dos itens, tabela e rodapé."""
+        """Fornecedor, entrada rápida, ações dos itens, tabela e rodapé."""
         self.setWindowTitle("Novo Pedido")
 
         layout = QVBoxLayout()
@@ -34,6 +34,7 @@ class _PedidoDialogLayout(ComponentMixin):
         layout.setContentsMargins(12, 12, 12, 12)
 
         self._criar_secao_fornecedor(layout)
+        self._criar_frame_entrada_rapida(layout)
         self._criar_secao_produtos(layout)
         self._criar_rodape(layout)
 

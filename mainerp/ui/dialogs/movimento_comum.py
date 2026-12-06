@@ -43,7 +43,8 @@ def maximizar(dialogo: QDialog) -> None:
     dialogo.setWindowState(dialogo.windowState() | Qt.WindowState.WindowMaximized)
 
 
-def _repolir(widget: QWidget) -> None:
+def repolir(widget: QWidget) -> None:
+    """Reaplica o estilo depois de mudar a classe do widget."""
     estilo = widget.style()
     if estilo is not None:
         estilo.unpolish(widget)
@@ -125,7 +126,7 @@ def mostrar_pessoa(
     linha.nome.setText(nome)
     linha.documento.setText(descrever_documento(documento))
     linha.documento.setProperty("class", "muted")
-    _repolir(linha.documento)
+    repolir(linha.documento)
 
 
 def mostrar_aviso_pessoa(linha: LinhaPessoa, aviso: str, codigo: int | None) -> None:
@@ -134,7 +135,7 @@ def mostrar_aviso_pessoa(linha: LinhaPessoa, aviso: str, codigo: int | None) -> 
     linha.codigo.selectAll()
     linha.documento.setText(aviso)
     linha.documento.setProperty("class", "warning")
-    _repolir(linha.documento)
+    repolir(linha.documento)
 
 
 def buscar_por_codigo(
