@@ -13,12 +13,16 @@ from mainerp.core.config import Config
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import condicional as condicional_model
+from mainerp.data.models.movimentacao_estoque import (
+    AJUSTE_ENTRADA,
+    AJUSTE_SAIDA,
+    MovimentacaoEstoque,
+)
 from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.venda_utils import VendaEstoqueManager
 from mainerp.ui.dialogs.condicional_dialog_operations import (
     _CondicionalDialogOperations,
 )
-from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 from mainerp.ui.dialogs.quantidade_dialog import (
     MAXIMO_QUANTIDADE,
     confirmar_estoque,
@@ -113,21 +117,15 @@ def test_salvar_opcao_preserva_configuracoes_e_recusa_invalido(tmp_path: Path) -
 
 
 @pytest.mark.usefixtures("database")
-def test_cadastro_so_grava_estoque_negativo_com_a_opcao(
+def test_produto_novo_so_grava_estoque_negativo_com_a_opcao(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    produto = _produto()
-    produto.estoque = -3
+    novo = Produto(nome="Nova", preco_custo=1, preco_venda=2, estoque=-1)
     _permitir(monkeypatch, False)
     with pytest.raises(ValueError, match="Permitir estoque negativo"):
-        produto.salvar()
-    assert _produto().estoque == 2
-    with pytest.raises(ValueError, match="Permitir estoque negativo"):
-        Produto(nome="Nova", preco_custo=1, preco_venda=2, estoque=-1).salvar()
-
+        novo.salvar()
     _permitir(monkeypatch, True)
-    produto.salvar()
-    assert _produto().estoque == -3
+    assert novo.salvar()
 
 
 @pytest.mark.usefixtures("database")
@@ -135,19 +133,16 @@ def test_sem_a_opcao_o_estoque_ja_negativo_permanece(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _permitir(monkeypatch, True)
-    produto = _produto()
-    produto.estoque = -3
-    produto.salvar()
+    assert MovimentacaoEstoque.ajustar(1, AJUSTE_SAIDA, 5, "TESTE") == -3
 
     _permitir(monkeypatch, False)
+    produto = _produto()
     produto.nome = "Camisa Azul"
     produto.salvar()  # mantém o -3 ao editar outros dados
-    produto.estoque = -1
-    produto.salvar()  # aumentar é permitido
-    assert _produto().estoque == -1
-    produto.estoque = -2
+    assert _produto().estoque == -3
+    MovimentacaoEstoque.ajustar(1, AJUSTE_ENTRADA, 2, "TESTE")  # aumentar pode
     with pytest.raises(ValueError, match="Permitir estoque negativo"):
-        produto.salvar()
+        MovimentacaoEstoque.ajustar(1, AJUSTE_SAIDA, 1, "TESTE")
     assert _produto().estoque == -1
 
     # Venda e condicional não usam mais o que falta.
@@ -288,23 +283,3 @@ def test_telas_somam_o_ja_selecionado_e_respeitam_a_resposta(
     classe._adicionar_produto(tela, produto, 1)
     assert tela.produtos_selecionados[0]["quantidade"] == 3
     assert "ficará em -1" in mensagens.perguntas[-1][1]
-
-
-# ---------- Cadastro do produto ----------
-
-
-@pytest.mark.usefixtures("app", "database")
-@pytest.mark.parametrize(
-    ("permitir", "estoque", "minimo"),
-    [(False, 2, 0), (False, -4, -4), (True, 2, -999999)],
-)
-def test_campo_estoque_aceita_negativo_so_com_a_opcao(
-    monkeypatch: pytest.MonkeyPatch, permitir: bool, estoque: int, minimo: int
-) -> None:
-    _permitir(monkeypatch, permitir)
-    produto = _produto()
-    produto.estoque = estoque
-    dialogo = ProdutoDialog(produto)
-    assert dialogo.estoque_spin.minimum() == minimo
-    assert dialogo.estoque_spin.value() == estoque
-    dialogo.deleteLater()

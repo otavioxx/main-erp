@@ -117,19 +117,18 @@ def test_historico_de_entradas_mostra_compras_recebidas_no_dialogo(database):
         for grupo in dialogo.findChildren(QGroupBox)
         if grupo.title() == "Valores e Estoque"
     )
-    grupos_formulario = [
-        grupo
-        for grupo in dialogo.findChildren(QGroupBox)
-        if grupo is not dialogo.grupo_entradas
+    # Fixo à esquerda; à direita, as abas Produto (cadastro) e Movimentações.
+    abas = dialogo.abas
+    entradas = dialogo.grupo_entradas
+    assert entradas.width() == 280
+    assert entradas.geometry().right() < abas.geometry().left()
+    assert [abas.tabText(i) for i in range(abas.count())] == [
+        "Produto",
+        "Movimentações",
     ]
-    assert dialogo.grupo_entradas.minimumWidth() == 280
-    assert dialogo.grupo_entradas.geometry().right() < grupo_valores.geometry().left()
-    assert dialogo.grupo_entradas.geometry().top() == min(
-        grupo.geometry().top() for grupo in grupos_formulario
-    )
-    assert dialogo.grupo_entradas.geometry().bottom() >= max(
-        grupo.geometry().bottom() for grupo in grupos_formulario
-    )
+    assert abas.currentIndex() == 0 and grupo_valores.isVisible()
+    abas.setCurrentIndex(1)
+    assert entradas.isVisible() and not grupo_valores.isVisible()
     dialogo.close()
     app.processEvents()
 

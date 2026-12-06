@@ -112,13 +112,7 @@ def test_produto_antigo_abaixo_do_minimo_so_e_conferido_ao_mudar_o_preco(
     produto.salvar()
     _minimo(monkeypatch, 80)
 
-    # Venda (baixa de estoque), inativar e reativar gravam o produto sem conferir.
-    produto.estoque = -1
-    monkeypatch.setattr(
-        Produto, "estoque_negativo_permitido", staticmethod(lambda: True)
-    )
-    produto.salvar()
-    produto.estoque = 0
+    # Inativar e reativar gravam o produto sem conferir.
     produto.inativar()
     produto.reativar()
     produto.nome = "CAMISA AZUL"

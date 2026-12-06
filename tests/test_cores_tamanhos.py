@@ -1,5 +1,6 @@
 """Listas de cores e tamanhos do cadastro de produtos e a janela que as gerencia."""
 
+import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from PyQt6.QtWidgets import (
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.database import Database
 from mainerp.data.models import base_model, opcao_produto
-from mainerp.data.models.opcao_produto import Cor, Tamanho
+from mainerp.data.models.opcao_produto import CLASSIFICACOES, Cor, OpcaoProduto, Tamanho
 from mainerp.data.models.produto import Produto
 from mainerp.ui.dialogs import opcoes_produto_dialog, produto_dialog
 from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
@@ -73,6 +74,52 @@ def test_adicionar_normaliza_e_recusa_vazio_ou_repetido(banco: Database) -> None
     with pytest.raises(DadoInvalido, match="Informe a cor"):
         Cor.adicionar("   ")
     assert Cor.listar() == ["AZUL CLARO"]
+
+
+@pytest.mark.parametrize("modelo", [Cor, Tamanho, *CLASSIFICACOES])
+def test_nenhuma_lista_aceita_nomes_iguais(
+    banco: Database, modelo: type[OpcaoProduto]
+) -> None:
+    modelo.adicionar("VERÃO")
+    modelo.adicionar("INVERNO")
+    for igual in ("VERÃO", "verão", "  Verão ", "VERAO"):
+        with pytest.raises(DadoInvalido, match="VERÃO já está na lista"):
+            modelo.adicionar(igual)
+        with pytest.raises(DadoInvalido, match="VERÃO já está na lista"):
+            modelo.renomear("INVERNO", igual)
+    assert modelo.listar() == ["INVERNO", "VERÃO"]
+    # O banco também recusa, mesmo sem passar pelo modelo.
+    with pytest.raises(sqlite3.IntegrityError), banco.transacao() as cursor:
+        cursor.execute(f"INSERT INTO {modelo.TABLE_NAME} (nome) VALUES ('VERÃO')")
+
+
+def _cores(banco: Database) -> list[str]:
+    linhas = banco.get_connection().execute("SELECT cor FROM produtos ORDER BY id")
+    return [cor for (cor,) in linhas]
+
+
+def test_renomear_atualiza_produtos_ativos_e_inativos(banco: Database) -> None:
+    for nome in ("AZUL", "AZUL CLARO"):
+        Cor.adicionar(nome)
+    _produto(banco, "azul ", "M", ativo=True)
+    _produto(banco, "AZUL", "M", ativo=False)
+    _produto(banco, "AZUL CLARO", "M", ativo=True)
+    assert Cor.renomear("AZUL", " marinho ") == "MARINHO"
+    assert Cor.listar() == ["AZUL CLARO", "MARINHO"]
+    assert _cores(banco) == ["MARINHO", "MARINHO", "AZUL CLARO"]
+
+    # Nome repetido, vazio ou fora da lista: nada muda.
+    for atual, novo in (("MARINHO", "Azul claro"), ("MARINHO", " "), ("ROSA", "LILÁS")):
+        with pytest.raises(DadoInvalido):
+            Cor.renomear(atual, novo)
+    assert _cores(banco) == ["MARINHO", "MARINHO", "AZUL CLARO"]
+    assert Cor.listar() == ["AZUL CLARO", "MARINHO"]
+
+
+def test_renomear_corrige_o_acento_do_proprio_nome(banco: Database) -> None:
+    Cor.adicionar("LILAS")
+    assert Cor.renomear("LILAS", "LILÁS") == "LILÁS"
+    assert Cor.listar() == ["LILÁS"]
 
 
 def test_nao_exclui_em_uso_em_produto_ativo(banco: Database) -> None:
@@ -178,6 +225,30 @@ def test_caixa_da_nova_cor_escreve_em_maiusculas(
     assert textos == ["ROSA"]
 
 
+def test_renomear_na_janela_avisa_se_ja_existe(
+    janela: OpcoesProdutoDialog, monkeypatch: pytest.MonkeyPatch, avisos: list[str]
+) -> None:
+    assert not janela.btn_renomear.isEnabled()  # nada selecionado
+    janela.tabela.selectRow(0)
+    monkeypatch.setattr(janela, "_pedir_nome", lambda atual: "VERDE")
+    janela.btn_renomear.click()
+    assert avisos == ["A cor VERDE já está na lista."]
+    assert (Cor.listar(), janela.renomeadas) == (["AZUL", "VERDE"], [])
+
+    monkeypatch.setattr(janela, "_pedir_nome", lambda atual: f"{atual} CLARO")
+    janela.btn_renomear.click()
+    assert Cor.listar() == ["AZUL CLARO", "VERDE"]
+    assert janela.selecionado() == "AZUL CLARO"
+    assert janela.renomeadas == [("AZUL", "AZUL CLARO")]
+
+
+def test_caixa_de_renomear_comeca_com_o_nome_atual(
+    janela: OpcoesProdutoDialog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(opcoes_produto_dialog.QInputDialog, "exec", lambda caixa: 1)
+    assert janela._pedir_nome("AZUL") == "AZUL"
+
+
 def test_excluir_remove_ou_avisa_se_em_uso(
     janela: OpcoesProdutoDialog, banco: Database, avisos: list[str]
 ) -> None:
@@ -265,6 +336,30 @@ def test_nova_cor_da_janela_fica_selecionada(
     cadastro.cor_combo.setCurrentIndex(1)
     cadastro.btn_cores.click()
     assert cadastro.cor_combo.currentText() == "AZUL"
+
+
+def test_cadastro_aberto_acompanha_a_cor_renomeada(
+    banco: Database, app: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Salvar depois de renomear pelo "+" não devolve o nome antigo ao produto."""
+    Cor.adicionar("AZUL")
+    _produto(banco, "AZUL", "M", ativo=True)
+    produto = Produto.buscar_por_id(1)
+    dialogo = ProdutoDialog(produto)
+
+    def exec_simulado(janela: OpcoesProdutoDialog) -> int:
+        janela.renomeadas.append(("AZUL", Cor.renomear("AZUL", "MARINHO")))
+        return 1
+
+    monkeypatch.setattr(produto_dialog.OpcoesProdutoDialog, "exec", exec_simulado)
+    try:
+        dialogo.btn_cores.click()
+        assert dialogo.dados_alterados
+        assert dialogo.cor_combo.currentText() == "MARINHO"
+        assert dialogo.cor_combo.findText("AZUL") < 0
+        assert dialogo.get_data().cor == "MARINHO"
+    finally:
+        dialogo.deleteLater()
 
 
 def test_cor_excluida_na_janela_deixa_o_campo_em_branco(

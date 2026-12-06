@@ -1,7 +1,6 @@
 import pytest
 
 from mainerp.data.database import Database
-from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models import base_model
 from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.venda_utils import VendaEstoqueManager
@@ -31,20 +30,25 @@ def database(tmp_path, monkeypatch):
     database.close_connection()
 
 
-def test_devolver_estoque_soma_quantidades_dos_itens_da_venda(monkeypatch):
-    chamadas = []
-
-    def executar_query(query, params):
-        if query.startswith("SELECT"):
-            return [(3, 2), (8, 1)]
-        chamadas.append(params)
-
-    monkeypatch.setattr(DatabaseUtils, "executar_query", executar_query)
-
-    resultado = VendaEstoqueManager.devolver_estoque_venda(venda_id=14)
-
-    assert resultado is True
-    assert chamadas == [(2, 3), (1, 8)]
+def test_devolver_estoque_soma_quantidades_e_ignora_produto_inexistente(
+    database, monkeypatch
+):
+    """Itens de bancos antigos podem apontar para um produto que não existe."""
+    conn = database.get_connection()
+    conn.execute("PRAGMA foreign_keys = OFF")
+    with database.transacao() as cursor:
+        cursor.executemany(
+            "INSERT INTO itens_venda (venda_id, produto_id, quantidade, "
+            "preco_unitario_centavos) VALUES (14, ?, ?, 100)",
+            [(3, 2), (99, 4), (8, 1)],
+        )
+        assert VendaEstoqueManager.devolver_estoque_venda(
+            cursor, 14, "Venda 14 cancelada"
+        )
+    assert conn.execute("SELECT id, estoque FROM produtos ORDER BY id").fetchall() == [
+        (3, 7),
+        (8, 3),
+    ]
 
 
 @pytest.mark.usefixtures("database")

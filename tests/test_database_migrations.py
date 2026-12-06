@@ -114,6 +114,12 @@ def test_migracao_4_preserva_centavos_sem_recalcular(tmp_path, monkeypatch):
             "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' "
             "AND name LIKE 'trg_%_centavos_%'"
         ).fetchone() == (0,)
+    finally:
+        banco.close_connection()
+    # O modelo atual lê e grava os centavos depois das demais migrações.
+    banco = Database(str(caminho))
+    try:
+        conn = banco.get_connection()
         monkeypatch.setattr(base_model, "obter_database", lambda: banco)
         produto = Produto.buscar_por_id(1)
         assert produto is not None

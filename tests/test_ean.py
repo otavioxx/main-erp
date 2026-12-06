@@ -27,6 +27,10 @@ class DatabaseEsquema8(Database):
     MIGRACOES = Database.MIGRACOES[:8]
 
 
+class DatabaseEsquema9(Database):
+    MIGRACOES = Database.MIGRACOES[:9]
+
+
 # ---------- Regras ----------
 
 
@@ -164,7 +168,7 @@ def test_ean_antigo_fora_do_padrao_so_e_conferido_ao_mudar(banco: Database) -> N
     produto = Produto.buscar_por_id(1)
     assert produto is not None
 
-    # Venda (baixa de estoque), inativar e reativar continuam funcionando.
+    # Salvar sem mudar o EAN, inativar e reativar continuam funcionando.
     produto.estoque = 0
     produto.salvar()
     produto.inativar()
@@ -199,7 +203,7 @@ def test_migracao_9_da_um_ean_unico_a_cada_produto(tmp_path: Path) -> None:
     conn.commit()
     banco.close_connection()
 
-    banco = Database(str(caminho))
+    banco = DatabaseEsquema9(str(caminho))
     try:
         conn = banco.get_connection()
         assert banco.versao_esquema() == 9
