@@ -2,6 +2,14 @@
 
 ## 2026-12-06
 
+### Atalhos com o nome Pluma
+
+- Pedido do usuário: o instalador criava os atalhos (área de trabalho, menu Iniciar e `sistema\`) como `MainERP.lnk`. `criar_atalhos.ps1` passou a criar `Pluma.lnk`.
+- Sem limpeza, quem reinstalasse ficaria com dois atalhos. O script remove o `MainERP.lnk` da mesma pasta somente se os argumentos dele forem o mesmo launcher (comparação sem diferenciar maiúsculas); atalhos com esse nome que abrem outro programa, como o do antigo executável PyInstaller, são mantidos.
+- O identificador do Windows (`OTCTecnology.MainERP`) não mudou, para não separar o programa fixado na barra de tarefas nem o agrupamento das janelas. A pasta `%LOCALAPPDATA%\MainERP` e os demais identificadores técnicos continuam com `MainERP`.
+- Só vale para quem executar o instalador atualizado: atualizações automáticas não recriam atalhos. `docs/instalacao_e_atualizacao.md` atualizado.
+- Teste do atalho real (`test_windows_shortcut_has_identity_icon_and_launcher`) passou a conferir `Pluma.lnk` e a remoção do atalho antigo do mesmo launcher, com a preservação do que abre outro programa (falharia com o script anterior, que recriava o `MainERP.lnk`).
+
 ### Avisos do Pylance e do Ruff no launcher e no relatório de produtos
 
 - `instalador/launcher.pyw` tinha 6 erros do Pylance e 6 avisos S110 (`try`/`except`/`pass`) que só aparecem com o arquivo aberto no editor: o `ruff check .` lê apenas arquivos `.py`, então o launcher não passa pelo Ruff do projeto nem do CI.

@@ -4,7 +4,7 @@ Cria, em %LOCALAPPDATA%\\MainERP:
     sistema\\   runtime (Python + bibliotecas), launcher e releases do código
     dados\\     banco, config, backups e relatórios (nunca tocados por atualizações)
 
-e os atalhos "PLUMA" na Área de Trabalho e no Menu Iniciar. Pode ser executado
+e os atalhos "Pluma" na Área de Trabalho e no Menu Iniciar. Pode ser executado
 de novo quando quiser (reinstala o launcher e recria os atalhos, sem apagar dados).
 
 Uso:  instalar.bat      (ou: python instalador/instalar.py [--destino PASTA])

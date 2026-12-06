@@ -85,15 +85,26 @@ public static class MainErpShortcutIdentity
 '@
 
 $ws = New-Object -ComObject WScript.Shell
+$argumentos = '"' + $Launcher + '"'
 foreach ($pasta in @($Destinos + $Sistema) | Select-Object -Unique) {
-    $caminho = Join-Path $pasta 'MainERP.lnk'
+    $caminho = Join-Path $pasta 'Pluma.lnk'
     $lnk = $ws.CreateShortcut($caminho)
     $lnk.TargetPath = $Alvo
-    $lnk.Arguments = '"' + $Launcher + '"'
+    $lnk.Arguments = $argumentos
     $lnk.WorkingDirectory = $Sistema
     $lnk.IconLocation = $Icone
     $lnk.Description = 'PLUMA - Sistema de Gest' + [char]0xE3 + 'o Empresarial'
     $lnk.Save()
     [MainErpShortcutIdentity]::SetAppId($caminho, $AppId)
     Write-Output ('Atalho criado: ' + $caminho)
+
+    # Atalho com o nome antigo (MainERP.lnk), criado por instaladores anteriores:
+    # removido apenas se abrir este mesmo launcher, para nao ficarem dois atalhos.
+    $antigo = Join-Path $pasta 'MainERP.lnk'
+    if (Test-Path -LiteralPath $antigo) {
+        if ($ws.CreateShortcut($antigo).Arguments -ieq $argumentos) {
+            Remove-Item -LiteralPath $antigo
+            Write-Output ('Atalho antigo removido: ' + $antigo)
+        }
+    }
 }
