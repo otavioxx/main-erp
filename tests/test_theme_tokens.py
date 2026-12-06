@@ -102,7 +102,6 @@ def test_contraste_dos_pares_de_texto_previstos(cores):
         (cores.warning_text, cores.warning_bg),
         (cores.danger_text, cores.danger_bg),
         (cores.info_text, cores.info_bg),
-        (cores.button_semantic_text, cores.button_success_bg),
         (cores.button_semantic_text, cores.button_danger_bg),
         (cores.button_semantic_text, cores.accent),
         (cores.button_semantic_text, cores.accent_hover),

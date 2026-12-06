@@ -23,6 +23,7 @@ from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.domain.utils.produto_utils import ProdutoUtils
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
+from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.listagem_modelo import (
     TODAS_AS_CORES,
     TODOS_OS_TAMANHOS,
@@ -244,6 +245,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        configurar_botoes_formulario(buttons, "Selecionar")
         buttons.accepted.connect(self._selecionar_produto)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

@@ -375,8 +375,10 @@ class RestoreBackupDialog(DialogBase):
         self.btn_restore.clicked.connect(self._iniciar_restauracao)
         self.btn_restore.setEnabled(False)
         self.btn_restore.setProperty("class", "danger")
-        button_layout.addWidget(btn_cancel)
+        # Padrão dos diálogos: confirmar à esquerda de Cancelar.
         button_layout.addWidget(self.btn_restore)
+        button_layout.addWidget(btn_cancel)
+        self.setTabOrder(self.btn_restore, btn_cancel)
         layout.addLayout(button_layout)
 
         self._mostrar_detalhes(False)

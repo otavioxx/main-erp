@@ -157,7 +157,7 @@ class FornecedorDialog(QDialog):
         cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
         if cancel_button is None:
             raise RuntimeError("Não foi possível criar os botões do diálogo.")
-        ok_button = self.btn_salvar = configurar_botoes_formulario(buttons)
+        ok_button = self.btn_salvar = configurar_botoes_formulario(buttons, "Salvar")
         ok_button.setToolTip("Salvar as informações do fornecedor")
         cancel_button.setToolTip("Cancelar e fechar sem salvar")
 

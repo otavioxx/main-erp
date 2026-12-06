@@ -184,9 +184,8 @@ Os tokens de botões sólidos têm a mesma cor nos dois temas:
 
 | Token | Cor | Aplicação |
 |---|---|---|
-| `button_success_bg` | `#1E7B34` | Classe `success` (verde sólido); nenhum botão a usa atualmente |
 | `button_danger_bg` | `#B3261E` | Sem uso nos botões desde que `danger` passou a ser leve (abaixo) |
-| `button_semantic_text` | `#FFFFFF` | Texto da classe `success` e traço do visto das caixas de marcação |
+| `button_semantic_text` | `#FFFFFF` | Texto e ícone dos botões `primary`, traço do visto das caixas de marcação e ponto da opção única |
 
 Essas cores são específicas para botões sólidos e não substituem os tokens semânticos de texto, fundo e borda.
 
@@ -207,7 +206,9 @@ Splash e janela de atualização usam `ABERTURA` (`CoresAbertura`), igual nos do
 | `percentual` | `#DCE6F0` | Percentual concluído |
 | `versao` | `#8DA3BA` | Versão no rodapé da splash |
 
-Botões neutros (padrão e `secondary`) usam fundo `info_bg`, borda `info_border` e texto `text_primary`, com `selection_bg` sob o mouse, para não parecerem desabilitados. O botão desabilitado é plano (`surface_disabled`, borda `border`, texto `text_disabled`). Botões de perigo (`danger`) não são sólidos: fundo `danger_bg`, borda `danger_border`, texto e ícone `danger_text`; `button_danger_bg` deixou de ser usado nos botões. Botões só com ícone (navegação e zoom do visualizador de PDF) usam a classe `icone`: as cores do botão neutro, largura igual à altura mínima dos controles e o nome da ação na dica.
+Botões neutros (padrão e `secondary`) usam fundo `info_bg`, borda `info_border` e texto `text_primary`, com `selection_bg` sob o mouse, para não parecerem desabilitados. O botão desabilitado é plano (`surface_disabled`, borda `border`, texto `text_disabled`). Botões de perigo (`danger`) não são sólidos: fundo `danger_bg`, borda `danger_border`, texto e ícone `danger_text`; `button_danger_bg` deixou de ser usado nos botões. Botões só com ícone (navegação e zoom do visualizador de PDF) usam a classe `icone`: as cores do botão neutro, quadrados com a altura dos botões com texto e o nome da ação na dica.
+
+Não há botão verde: a antiga classe `success` e o token `button_success_bg` foram removidos (2026-12-05); o verde fica para mensagens e estados de sucesso (`success_text`, `success_bg`, `success_border`).
 
 ## 3. Regras de utilização
 
@@ -216,8 +217,19 @@ Botões neutros (padrão e `secondary`) usam fundo `info_bg`, borda `info_border
 3. O azul de acento não deve ser utilizado indiscriminadamente como decoração.
 4. Cores semânticas devem representar estados reais do sistema.
 5. Botões de exclusão devem utilizar o padrão de perigo.
-6. Botões de confirmação e salvamento usam o padrão primário (`primary`, azul). O uso
-   da classe `success` será definido na padronização de botões da Fase D.
+6. Botões dos diálogos (padrão aprovado em 2026-12-05):
+   - o confirmar usa `primary` (azul) em todos os diálogos, inclusive Finalizar Venda e
+     Receber; ações destrutivas mantêm `danger`;
+   - Cancelar usa `secondary` e fica à direita do confirmar, como no Windows
+     ("Salvar | Cancelar"), os dois alinhados à direita do rodapé;
+   - o confirmar tem o verbo da ação, não "OK": Salvar (cadastros), Selecionar
+     (seleções), Confirmar (pagamento, observação), Receber, Buscar, Aplicar, Gerar
+     Relatório, Registrar devolução;
+   - ações do fluxo (como F10 - Aplicar Desconto) são neutras (`secondary`); amarelo
+     (`warning`) só para atenção;
+   - diálogos com `QDialogButtonBox` usam `configurar_botoes_formulario`
+     (`mainerp/ui/formulario.py`), que aplica as classes e os textos; um teste
+     (`tests/test_botoes_dialogos.py`) confere o padrão.
 7. Estados desabilitados devem preservar legibilidade e contraste.
 8. A linha selecionada deve manter contraste adequado entre fundo e texto.
 9. O tema claro deve ser utilizado por padrão em novas instalações.
@@ -276,6 +288,12 @@ A validação das telas nos dois temas, em Windows a 100% (2026-12-05), fixou:
   quadrados com a altura dos campos e botões da barra.
 - **Situação do cadastro:** o fornecedor é inativado ou reativado só pelo botão da
   listagem; o formulário não tem caixa de situação.
+- **Tabelas sem cores indicativas** (2026-12-05): status, atraso e valores aparecem
+  como texto, sem cor nem negrito. O atraso entra no status: "Vencido" em Recebimentos
+  (duplicata aberta com vencimento passado) e "Vencida" na coluna Status de Condicionais
+  (ativa com devolução prevista passada). A única exceção são os cadastros inativos
+  (clientes, fornecedores e produtos, com "Mostrar inativos"), que seguem em vermelho
+  (`danger_text`; em clientes e fornecedores, com fundo `danger_bg`).
 
 As telas de abertura (splash e janela de atualização) são a exceção à estrutura plana,
 aprovada em 2026-12-05: fundo em gradiente diagonal, do quase preto (canto inferior

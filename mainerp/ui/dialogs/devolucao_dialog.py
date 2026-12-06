@@ -164,10 +164,7 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         botoes = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        configurar_botoes_formulario(botoes)
-        confirmar = botoes.button(QDialogButtonBox.StandardButton.Ok)
-        if confirmar is not None:
-            confirmar.setText("Registrar devolução")
+        configurar_botoes_formulario(botoes, "Registrar devolução")
         cancelar = botoes.button(QDialogButtonBox.StandardButton.Cancel)
         if cancelar is not None:
             cancelar.setText("Cancelar")

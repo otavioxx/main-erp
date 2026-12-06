@@ -24,6 +24,7 @@ from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
+from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.listagem_modelo import (
     EstadoFiltros,
     acompanhar_selecao,
@@ -181,6 +182,7 @@ class FornecedorSelectionDialog(
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        configurar_botoes_formulario(buttons, "Selecionar")
         buttons.accepted.connect(self._selecionar_fornecedor)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

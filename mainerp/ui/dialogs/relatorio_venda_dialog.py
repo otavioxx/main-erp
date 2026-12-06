@@ -141,15 +141,16 @@ class RelatorioVendaDialog(QDialog):
         botoes_layout = QHBoxLayout()
         botoes_layout.addStretch()
 
-        self.btn_cancelar = QPushButton("Cancelar")
-        self.btn_cancelar.setProperty("class", "secondary")
-        self.btn_cancelar.clicked.connect(self.reject)
-        botoes_layout.addWidget(self.btn_cancelar)
-
+        # Padrão dos diálogos: confirmar à esquerda de Cancelar, como no Windows.
         self.btn_gerar = QPushButton("Gerar Relatório")
         self.btn_gerar.setProperty("class", "primary")
         self.btn_gerar.clicked.connect(self.accept)
         botoes_layout.addWidget(self.btn_gerar)
+
+        self.btn_cancelar = QPushButton("Cancelar")
+        self.btn_cancelar.setProperty("class", "secondary")
+        self.btn_cancelar.clicked.connect(self.reject)
+        botoes_layout.addWidget(self.btn_cancelar)
 
         layout.addLayout(botoes_layout)
 

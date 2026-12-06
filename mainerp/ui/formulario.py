@@ -73,14 +73,25 @@ _DATA_ISO = re.compile(r"\s*(\d{4})-(\d{2})-(\d{2})\s*")
 _DATA_ANO_CURTO = re.compile(r"(\d{2}/\d{2}/)(\d{2})")
 
 
-def configurar_botoes_formulario(botoes: QDialogButtonBox) -> QPushButton:
-    """Aplica as classes dos botões e devolve o de confirmar."""
+def configurar_botoes_formulario(
+    botoes: QDialogButtonBox, texto: str | None = None
+) -> QPushButton:
+    """Aplica as classes dos botões e devolve o de confirmar.
+
+    Padrão dos diálogos: confirmar azul (``primary``) à esquerda de Cancelar
+    (``secondary``), como no Windows. ``texto`` troca o "OK" pelo verbo da ação
+    (Salvar, Selecionar, Confirmar...).
+    """
     confirmar = botoes.button(QDialogButtonBox.StandardButton.Ok)
     cancelar = botoes.button(QDialogButtonBox.StandardButton.Cancel)
     if confirmar is None or cancelar is None:
         raise RuntimeError("Não foi possível criar os botões do formulário.")
     confirmar.setProperty("class", "primary")
     cancelar.setProperty("class", "secondary")
+    # Texto próprio: não depende da tradução do Qt estar carregada.
+    cancelar.setText("Cancelar")
+    if texto is not None:
+        confirmar.setText(texto)
     return confirmar
 
 

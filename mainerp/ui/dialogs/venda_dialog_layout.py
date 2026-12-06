@@ -328,7 +328,8 @@ class _VendaDialogLayout(ComponentMixin):
 
         # Botão desconto
         self.btn_desconto = QPushButton("F10 - Aplicar Desconto")
-        self.btn_desconto.setProperty("class", "warning")
+        # Ação do fluxo, não aviso: neutro como as outras (amarelo é só atenção).
+        self.btn_desconto.setProperty("class", "secondary")
         self.btn_desconto.setAutoDefault(False)
         self.btn_desconto.clicked.connect(self._aplicar_desconto)
         buttons_layout.addWidget(self.btn_desconto)

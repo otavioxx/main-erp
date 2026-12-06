@@ -36,8 +36,6 @@ class CoresPaleta:
         self.border_primary = tokens.border
         self.border_secondary = tokens.border_input
         self.border_focus = tokens.focus
-        self.success = tokens.button_success_bg
-        self.success_border = tokens.button_success_bg
         self.warning = tokens.warning_bg
         self.warning_border = tokens.warning_border
         self.danger = tokens.button_danger_bg
@@ -135,21 +133,12 @@ class ConstrutorEstilos:
             padding: 0px;
         }}
 
-        QPushButton[class="success"] {{
-            background-color: {self.cores.success};
-            border-color: {self.cores.success_border};
-            color: {self.cores.tokens.button_semantic_text};
-        }}
-
         QPushButton[class="danger"] {{
             background-color: {self.cores.tokens.danger_bg};
             border-color: {self.cores.tokens.danger_border};
             color: {self.cores.tokens.danger_text};
         }}
 
-        QPushButton[class="success"]:hover, QPushButton[class="success"]:pressed {{
-            background-color: {self.cores.success};
-        }}
         QPushButton[class="danger"]:hover, QPushButton[class="danger"]:pressed {{
             background-color: {self.cores.tokens.danger_bg};
             border-color: {self.cores.tokens.danger_text};
@@ -174,8 +163,7 @@ class ConstrutorEstilos:
             background-color: {self.cores.accent_hover};
         }}
 
-        QPushButton:disabled,
-        QPushButton[class="success"]:disabled, QPushButton[class="danger"]:disabled,
+        QPushButton:disabled, QPushButton[class="danger"]:disabled,
         QPushButton[class="warning"]:disabled, QPushButton[class="primary"]:disabled,
         QPushButton[class="secondary"]:disabled, QPushButton[class="nav-button"]:disabled {{
             background-color: {self.cores.tokens.surface_disabled};
@@ -301,11 +289,6 @@ class ConstrutorEstilos:
         /* Quando a linha está selecionada E tem hover */
         QTableWidget::item:selected:hover {{
             background-color: {self.cores.selection_bg};
-        }}
-
-        /* Estilo específico para células inativas com hover */
-        QTableWidget::item[class="inativo"]:hover {{
-            background-color: {self.cores.tokens.danger_bg};
         }}
 
         QHeaderView::section {{
@@ -958,27 +941,6 @@ class ConstrutorEstilos:
         }}
         QFrame[estiloVisual="separador"] {{
             color: {self.cores.border_primary};
-        }}
-
-        /* Estilos para status de cadastros */
-        QTableWidgetItem[class="inativo"] {{
-            background-color: {self.cores.tokens.danger_bg};
-            color: {self.cores.tokens.danger_text};
-        }}
-
-        QTableWidgetItem[class="pendente"] {{
-            background-color: {self.cores.tokens.warning_bg};
-            color: {self.cores.tokens.warning_text};
-        }}
-
-        QTableWidgetItem[class="concluido"] {{
-            background-color: {self.cores.tokens.success_bg};
-            color: {self.cores.tokens.success_text};
-        }}
-
-        QTableWidgetItem[class="novo"] {{
-            background-color: {self.cores.tokens.info_bg};
-            color: {self.cores.tokens.info_text};
         }}
         """
 

@@ -537,11 +537,7 @@ class ProdutoDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        self.btn_salvar = configurar_botoes_formulario(buttons)
-        self.btn_salvar.setText("Salvar")
-        cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
-        if cancel_button is not None:
-            cancel_button.setText("Cancelar")
+        self.btn_salvar = configurar_botoes_formulario(buttons, "Salvar")
         buttons.accepted.connect(self._salvar_produto)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

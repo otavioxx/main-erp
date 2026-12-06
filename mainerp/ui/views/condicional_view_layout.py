@@ -167,13 +167,14 @@ class _CondicionalViewLayout(ComponentMixin):
 
     def _configurar_tabela_condicionais(self):
         """Configura a tabela de condicionais - VERSÃO COM ALTURA FIXA"""
-        self.tabela_condicionais.setColumnCount(7)  # Aumentei para 7 colunas
+        self.tabela_condicionais.setColumnCount(8)
         self.tabela_condicionais.setHorizontalHeaderLabels(
             [
                 "ID",
                 "Cliente",
                 "Data",
                 "Prev. Devolução",
+                "Status",
                 "Itens",
                 "Desconto",
                 "Valor Total",
@@ -192,12 +193,13 @@ class _CondicionalViewLayout(ComponentMixin):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Cliente
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)  # Data
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Prev. Devolução
-        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Itens
-        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # Desconto
-        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)  # Total
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Status
+        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # Itens
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)  # Desconto
+        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)  # Total
 
         # Larguras otimizadas
-        larguras_colunas = [50, 100, 200, 120, 60, 80, 100]
+        larguras_colunas = [50, 100, 200, 120, 90, 60, 80, 100]
         for i, largura in enumerate(larguras_colunas):
             if largura > 0:  # Aplica apenas larguras positivas
                 self.tabela_condicionais.setColumnWidth(i, largura)

@@ -27,7 +27,7 @@ from mainerp.domain.utils.helpers import (
     formatar_moeda,
 )
 from mainerp.domain.utils.venda_utils import VendaCalculator, VendaValidator
-from mainerp.ui.formulario import CampoData
+from mainerp.ui.formulario import CampoData, configurar_botoes_formulario
 from mainerp.ui.theme_tokens import DIMENSOES
 
 
@@ -191,6 +191,7 @@ class PagamentoDialog(QDialog):
         button_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        configurar_botoes_formulario(button_box, "Confirmar")
         button_box.accepted.connect(self._validar_e_aceitar)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)

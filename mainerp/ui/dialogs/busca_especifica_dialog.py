@@ -30,15 +30,17 @@ class BuscaEspecificaDialog(QDialog):
 
         # Botões
         btn_layout = QHBoxLayout()
-        btn_cancelar = QPushButton("Cancelar")
-        btn_cancelar.clicked.connect(self.reject)
         btn_buscar = QPushButton("Buscar")
         btn_buscar.setProperty("class", "primary")
         btn_buscar.clicked.connect(self.accept)
+        btn_cancelar = QPushButton("Cancelar")
+        btn_cancelar.setProperty("class", "secondary")
+        btn_cancelar.clicked.connect(self.reject)
 
-        btn_layout.addWidget(btn_cancelar)
+        # Padrão dos diálogos: confirmar à esquerda de Cancelar, à direita.
         btn_layout.addStretch()
         btn_layout.addWidget(btn_buscar)
+        btn_layout.addWidget(btn_cancelar)
 
         layout.addLayout(btn_layout)
         self.setLayout(layout)

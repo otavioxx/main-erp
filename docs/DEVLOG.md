@@ -2,6 +2,25 @@
 
 ## 2026-12-05
 
+### Remoção das cores indicativas das tabelas
+
+- Levantamento das células coloridas por código (`setForeground`, `setBackground`, negrito): Pedidos (status pendente/recebido/cancelado e desconto em vermelho), Recebimentos (status pago/aberto e vencimento atrasado em vermelho e negrito), Condicionais (linha inteira laranja na devolvida, verde na convertida e previsão atrasada em vermelho e negrito) e os inativos de Clientes, Fornecedores e Produtos.
+- Em Condicionais e no atraso, a cor era o único sinal. Decisão do usuário: manter o vermelho só nos cadastros inativos; Condicionais ganha a coluna Status (entre Prev. Devolução e Itens, 90 px), com "Vencida" para a ativa atrasada; em Recebimentos, a duplicata aberta e vencida mostra "Vencido" no status. Os filtros por status não mudaram (usam o dado do banco), nem o botão Receber.
+- `texto_status_condicional` (`condicional_view_filters.py`) substitui `_aplicar_estilo_linha`; `_vencida` (`recebimento_view_filters.py`) concentra a comparação do vencimento.
+- Removidas de `styles.py` as regras `QTableWidgetItem[class=...]` (inativo, pendente, concluido, novo) e `QTableWidget::item[class="inativo"]:hover`: o QSS não alcança itens de tabela e nenhum código definia essas classes, então nunca tiveram efeito.
+- Mantido o negrito da quantidade a devolver no diálogo de devolução: marca o que o usuário digitou, não um estado.
+- Teste novo `test_tabelas_sem_cores.py` (texto do status, ausência de cor, fundo e negrito em Condicionais, Recebimentos e Pedidos); `test_outras_listagens` com a coluna nova.
+
+### Padronização dos botões dos diálogos
+
+- Levantamento: cinco diálogos com OK/Cancelar sem classes (seleções de cliente, fornecedor e produto, forma de pagamento, frete e desconto do pedido), ordem invertida em relatórios, buscas, Restaurar backup, Observação e Configurações, "OK" em uns e verbo em outros, classe `success` sem uso e F10 em `warning`.
+- Decisão do usuário (as quatro recomendações): confirmar `primary` em todos, "Confirmar | Cancelar" como no Windows, verbo da ação no confirmar e F10 neutro.
+- `configurar_botoes_formulario` ganhou `texto` (verbo do confirmar) e passa a escrever "Cancelar" no botão de cancelar, sem depender da tradução do Qt; aplicado aos cinco diálogos sem classes e usado no lugar dos `setText` soltos de Produto e Devolução. Cliente e Fornecedor: "Salvar"; Recebimento: "Receber"; seleções: "Selecionar"; pagamento: "Confirmar"; frete e desconto: "Aplicar".
+- Ordem invertida para "confirmar | Cancelar" nos filtros dos três relatórios, na busca específica (Cancelar ganhou `secondary`), em Observação, em Restaurar backup (o restaurar continua `danger`) e na barra de Configurações ("Salvar alterações | Descartar"); onde a ordem de criação diferia, `setTabOrder` mantém o Tab da esquerda para a direita.
+- F10 de Venda, Condicional e Pedido: `warning` → `secondary`.
+- Removidos a classe `success` do QSS, `CoresPaleta.success`/`success_border`, o token `button_success_bg` (e o par no teste de contraste) e a entrada `success` do mapa de cor dos ícones em `listagem_modelo.py`; nenhum botão usava.
+- Teste novo `test_botoes_dialogos.py` (17): classe, texto e posição do confirmar em 14 diálogos e F10 neutro. Suíte: 1268 aprovados, 3 ignorados; Ruff e Pyright (basic) limpos. Capturas dos rodapés conferidas nos dois temas.
+
 ### Validação visual das telas e correções de padronização
 
 - Captura de todas as telas e diálogos alcançáveis nos dois temas, em Windows a 100%, com cópia do banco real em `MAINERP_DATA` isolado (o original conferido por SHA-256 antes e depois). Itens fora do padrão corrigidos e sugestões aprovadas pelo usuário aplicadas.
