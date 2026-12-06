@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from mainerp.data.models.empresa import Empresa
+from mainerp.data.models.opcao_produto import CLASSIFICACOES
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import para_centavos
 from mainerp.domain.utils.helpers import chave_alfabetica
@@ -63,6 +64,8 @@ class DadosRelatorioProdutos:
     situacao: str
     ordem: str
     produtos: tuple[LinhaProduto, ...]
+    # Grupo, subgrupo e coleção escolhidos: (rótulo, valor).
+    classificacao: tuple[tuple[str, str], ...] = ()
 
     @property
     def quantidade(self) -> int:
@@ -94,8 +97,9 @@ def buscar_dados_relatorio_produtos(
 
     ``filtros``: ``filtro_estoque`` ("com_estoque", "sem_estoque", "ambos"),
     ``filtro_status`` ("ativos", "inativos", "ambos"), ``ordenar_por`` ("id", "nome",
-    "estoque", "preco_venda", "preco_custo") e ``direcao`` ("asc", "desc"). Sem
-    filtros: ativos, por código decrescente.
+    "estoque", "preco_venda", "preco_custo") e ``direcao`` ("asc", "desc");
+    ``grupo``, ``subgrupo`` e ``colecao`` só quando escolhidos. Sem filtros: ativos,
+    por código decrescente.
     """
     filtros = filtros or {}
     estoque = filtros.get("filtro_estoque", "ambos")
@@ -104,12 +108,22 @@ def buscar_dados_relatorio_produtos(
     decrescente = filtros.get("direcao", "desc") == "desc"
     if ordenar_por not in CHAVES_ORDEM:
         ordenar_por, decrescente = "id", True
+    escolhidas = [
+        (modelo, filtros[modelo.COLUNA_PRODUTO])
+        for modelo in CLASSIFICACOES
+        if filtros.get(modelo.COLUNA_PRODUTO)
+    ]
 
     produtos = sorted(
         (
             produto
             for produto in Produto.buscar_todos(apenas_ativos=False)
             if _passa_filtros(produto, estoque, situacao)
+            and all(
+                chave_alfabetica(getattr(produto, modelo.COLUNA_PRODUTO))
+                == chave_alfabetica(valor)
+                for modelo, valor in escolhidas
+            )
         ),
         key=CHAVES_ORDEM[ordenar_por],
         reverse=decrescente,
@@ -138,6 +152,9 @@ def buscar_dados_relatorio_produtos(
         situacao=ROTULOS_SITUACAO.get(situacao, "Todos"),
         ordem=f"{ROTULOS_ORDEM[ordenar_por]} ({direcao})",
         produtos=linhas,
+        classificacao=tuple(
+            (modelo.NOME.capitalize(), valor) for modelo, valor in escolhidas
+        ),
     )
 
 
@@ -187,6 +204,7 @@ def desenhar_relatorio_produtos(
             [
                 ("Situação", dados.situacao),
                 ("Estoque", dados.estoque),
+                *dados.classificacao,
                 ("Ordenação", dados.ordem),
             ],
         ),

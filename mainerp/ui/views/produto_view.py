@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QColor
 from PyQt6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -23,6 +24,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
+from mainerp.data.models.opcao_produto import CLASSIFICACOES
 from mainerp.data.models.produto import Produto
 from mainerp.domain.utils.produto_utils import ProdutoUtils
 from mainerp.reports.print_produto import PrintProduto
@@ -112,7 +114,13 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         acompanhar_selecao(self.tabela_produtos, self._atualizar_acoes)
         self.estado_filtros = EstadoFiltros(
             self.btn_limpar,
-            [self.busca_edit, self.chk_inativos, self.combo_cor, self.combo_tamanho],
+            [
+                self.busca_edit,
+                self.chk_inativos,
+                self.combo_cor,
+                self.combo_tamanho,
+                *(combo for _, combo in self.filtros_classificacao.values()),
+            ],
             lambda: self._busca_especifica_ativa,
         )
         self._carregar_produtos()
@@ -214,8 +222,33 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         self.btn_limpar.clicked.connect(self._limpar_filtros)
         filtro_layout.addWidget(self.btn_limpar)
 
-        grupo_filtros.setLayout(filtro_layout)
+        barra_layout = QVBoxLayout(grupo_filtros)
+        barra_layout.setContentsMargins(0, 0, 0, 0)
+        barra_layout.setSpacing(0)
+        barra_layout.addLayout(filtro_layout)
+        self._criar_filtros_classificacao(barra_layout)
         layout.addWidget(grupo_filtros)
+
+    def _criar_filtros_classificacao(self, layout: QVBoxLayout) -> None:
+        """Segunda linha de filtros: grupo, subgrupo e coleção.
+
+        Cada filtro só aparece quando algum produto carregado tem o campo
+        preenchido; sem nenhum, a linha não ocupa espaço.
+        """
+        # Só layout, sem QWidget: com todos os campos ocultos, o Qt ignora a linha.
+        linha = QHBoxLayout()
+        linha.setContentsMargins(8, 0, 8, 8)
+        linha.setSpacing(8)
+        self.filtros_classificacao: dict[str, tuple[QLabel, QComboBox]] = {}
+        for modelo in CLASSIFICACOES:
+            rotulo = QLabel(f"{modelo.NOME.capitalize()}:")
+            combo = criar_lista_filtro(f"Tod{modelo.ARTIGO}s", 140)
+            combo.currentTextChanged.connect(self._filtrar_produtos)
+            linha.addWidget(rotulo)
+            linha.addWidget(combo)
+            self.filtros_classificacao[modelo.COLUNA_PRODUTO] = (rotulo, combo)
+        linha.addStretch()
+        layout.addLayout(linha)
 
     def _criar_grupo_acoes(self, layout):
         """Cria os botões; a barra é montada por configurar_modelo."""
@@ -431,7 +464,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             else:
                 self.dados = Produto.buscar_todos(apenas_ativos=True)
 
-            self._atualizar_opcoes_cor_tamanho()
+            self._atualizar_opcoes_filtros()
             self._filtrar_produtos()
 
         except Exception as e:
@@ -464,6 +497,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         dados_filtrados = filtrar_pela_lista(
             dados_filtrados, self.combo_tamanho, "tamanho"
         )
+        for coluna, (_, combo) in self.filtros_classificacao.items():
+            dados_filtrados = filtrar_pela_lista(dados_filtrados, combo, coluna)
 
         self.tabela_produtos.setRowCount(len(dados_filtrados))
         self._preencher_tabela_produtos(dados_filtrados)
@@ -471,13 +506,18 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         # Restaurar o estado após preencher
         self._restaurar_estado_tabela()
 
-    def _atualizar_opcoes_cor_tamanho(self):
-        """Monta as listas com as cores e os tamanhos dos produtos carregados.
+    def _atualizar_opcoes_filtros(self):
+        """Monta as listas de filtro com os valores dos produtos carregados.
 
         Mantém a opção escolhida quando ela continua existindo.
         """
         preencher_lista_filtro(self.combo_cor, self.dados, "cor", chave_alfabetica)
         preencher_lista_filtro(self.combo_tamanho, self.dados, "tamanho", chave_tamanho)
+        for coluna, (rotulo, combo) in self.filtros_classificacao.items():
+            preencher_lista_filtro(combo, self.dados, coluna, chave_alfabetica)
+            em_uso = combo.count() > 1
+            rotulo.setVisible(em_uso)
+            combo.setVisible(em_uso)
         atualizar_limpar_filtros(self)
 
     def _produto_corresponde_busca(self, produto, texto_busca):
@@ -582,6 +622,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         self.chk_inativos.setChecked(False)
         self.combo_cor.setCurrentIndex(0)
         self.combo_tamanho.setCurrentIndex(0)
+        for _, combo in self.filtros_classificacao.values():
+            combo.setCurrentIndex(0)
         # Resetar para ordenação padrão ao limpar filtros
         self.ultima_ordenacao_coluna = 1
         self.ultima_ordenacao_ordem = Qt.SortOrder.AscendingOrder
@@ -687,6 +729,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             self._salvar_estado_selecao()
             self._carregar_produtos()
             self._mostrar_sucesso("Produto cadastrado com sucesso!")
+        elif dialog.dados_alterados:
+            self._carregar_produtos()
 
     def _get_produto_selecionado(self):
         """Obtém o produto selecionado na tabela"""
@@ -716,6 +760,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         if dialog.exec():
             self._carregar_produtos()
             self._mostrar_sucesso("Produto atualizado com sucesso!")
+        elif dialog.dados_alterados:
+            self._carregar_produtos()
 
     def _atualizar_acoes(self):
         """Habilita as ações conforme o produto selecionado."""

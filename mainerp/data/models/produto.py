@@ -9,6 +9,12 @@ from mainerp.data.models.base_model import BaseModel
 # \erp\model\produto.py
 from mainerp.data.money import de_centavos, para_centavos
 
+ESTOQUE_NEGATIVO_RECUSADO = (
+    "O estoque não pode ficar negativo (um estoque que já está "
+    "negativo pode ser mantido ou aumentado). Para permitir, marque "
+    '"Permitir estoque negativo" em Configurações.'
+)
+
 
 class Produto(BaseModel):
     TABLE_NAME = "produtos"
@@ -27,6 +33,9 @@ class Produto(BaseModel):
         ea="",
         referencia="",
         fornecedor_nome="Nenhum",
+        grupo="",
+        subgrupo="",
+        colecao="",
     ):
         self.id = id
         self.nome = nome
@@ -40,6 +49,9 @@ class Produto(BaseModel):
         self.ea = ea
         self.referencia = referencia
         self.fornecedor_nome = fornecedor_nome
+        self.grupo = grupo
+        self.subgrupo = subgrupo
+        self.colecao = colecao
 
     @staticmethod
     def estoque_negativo_permitido() -> bool:
@@ -115,28 +127,6 @@ class Produto(BaseModel):
             "definido em Configurações."
         )
 
-    def _estoque_gravado(self) -> int | None:
-        """Estoque atual no banco, ou ``None`` para produto ainda não gravado."""
-        if not self.id:
-            return None
-        resultado = Produto.executar_query(
-            "SELECT estoque FROM produtos WHERE id = ?", (self.id,)
-        )
-        if not isinstance(resultado, list):
-            raise TypeError("A consulta do estoque não retornou uma lista.")
-        return int(resultado[0][0] or 0) if resultado else None
-
-    def _estoque_negativo_recusado(self) -> bool:
-        """Sem a opção, recusa deixar o estoque negativo ou mais negativo.
-
-        Um estoque que já estava negativo pode ser mantido ou aumentado.
-        """
-        estoque = int(self.estoque or 0)
-        if estoque >= 0 or Produto.estoque_negativo_permitido():
-            return False
-        gravado = self._estoque_gravado()
-        return gravado is None or estoque < gravado
-
     def _conferir_ea(self) -> str:
         """EAN a gravar ("" para usar o automático) ou ``DadoInvalido``.
 
@@ -174,17 +164,19 @@ class Produto(BaseModel):
         return ea
 
     def salvar(self):
+        """Grava o cadastro. O estoque só é gravado na inclusão: depois, muda
+        apenas pelas movimentações (``MovimentacaoEstoque``)."""
         from mainerp.domain.utils.produto_utils import ProdutoUtils
 
         erros = ProdutoUtils.validar_produto(
             self.nome, self.preco_custo, self.preco_venda
         )
-        if self._estoque_negativo_recusado():
-            erros.append(
-                "O estoque não pode ficar negativo (um estoque que já está "
-                "negativo pode ser mantido ou aumentado). Para permitir, marque "
-                '"Permitir estoque negativo" em Configurações.'
-            )
+        if (
+            not self.id
+            and int(self.estoque or 0) < 0
+            and not Produto.estoque_negativo_permitido()
+        ):
+            erros.append(ESTOQUE_NEGATIVO_RECUSADO)
         if erros:
             raise ValueError("\n".join(erros))
 
@@ -208,21 +200,23 @@ class Produto(BaseModel):
                         """
                         UPDATE produtos
                         SET nome=?, preco_custo_centavos=?, preco_venda_centavos=?,
-                            estoque=?, fornecedor_id=?, ativo=?, tamanho=?, cor=?,
-                            ea=?, referencia=?
+                            fornecedor_id=?, ativo=?, tamanho=?, cor=?,
+                            ea=?, referencia=?, grupo=?, subgrupo=?, colecao=?
                         WHERE id=?
                         """,
                         (
                             self.nome,
                             custo_centavos,
                             venda_centavos,
-                            self.estoque,
                             self.fornecedor_id,
                             self.ativo,
                             self.tamanho,
                             self.cor,
                             ea or ean_interno(self.id),
                             self.referencia,
+                            self.grupo,
+                            self.subgrupo,
+                            self.colecao,
                             self.id,
                         ),
                     )
@@ -232,8 +226,9 @@ class Produto(BaseModel):
                         """
                         INSERT INTO produtos
                         (nome, preco_custo_centavos, preco_venda_centavos, estoque,
-                         fornecedor_id, ativo, tamanho, cor, ea, referencia)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         fornecedor_id, ativo, tamanho, cor, ea, referencia,
+                         grupo, subgrupo, colecao)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             self.nome,
@@ -246,6 +241,9 @@ class Produto(BaseModel):
                             self.cor,
                             ea or None,
                             self.referencia,
+                            self.grupo,
+                            self.subgrupo,
+                            self.colecao,
                         ),
                     )
                     if not isinstance(produto_id, int):
@@ -264,10 +262,6 @@ class Produto(BaseModel):
         self.id = produto_id
         self.ea = ea or ean_interno(produto_id)
         return self.id
-
-    def atualizar_estoque(self, nova_quantidade):
-        self.estoque = nova_quantidade
-        self.salvar()
 
     @staticmethod
     def buscar_quantidade_em_condicionais(
@@ -451,7 +445,8 @@ class Produto(BaseModel):
     _CONSULTA = """
         SELECT p.id, p.nome, p.preco_custo_centavos,
                p.preco_venda_centavos, p.estoque, p.fornecedor_id, p.ativo,
-               p.tamanho, p.cor, p.ea, p.referencia, f.nome
+               p.tamanho, p.cor, p.ea, p.referencia, f.nome,
+               p.grupo, p.subgrupo, p.colecao
         FROM produtos p
         LEFT JOIN fornecedores f ON p.fornecedor_id = f.id
     """
@@ -473,6 +468,9 @@ class Produto(BaseModel):
             ea=row[9] if len(row) > 9 else "",
             referencia=row[10] if len(row) > 10 else "",
             fornecedor_nome=row[11] if len(row) > 11 and row[11] else "Nenhum",
+            grupo=row[12] if len(row) > 12 else "",
+            subgrupo=row[13] if len(row) > 13 else "",
+            colecao=row[14] if len(row) > 14 else "",
         )
 
     @staticmethod
