@@ -42,6 +42,12 @@ from mainerp.core.config import Config, obter_config
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.automatic_backup import BACKUP_RETENTION, listar_backups_automaticos
 from mainerp.data.models.empresa import Empresa, formatar_cep
+from mainerp.data.models.opcao_produto import (
+    CLASSIFICACOES,
+    Cor,
+    OpcaoProduto,
+    Tamanho,
+)
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento, normalizar_documento
 from mainerp.domain.utils.helpers import (
@@ -56,6 +62,7 @@ from mainerp.ui.dialogs.backup_dialog import (
     pasta_backups_automaticos,
     ultimo_backup,
 )
+from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
 from mainerp.ui.dialogs.restore_backup_dialog import RestoreBackupDialog
 from mainerp.ui.formulario import ajustar_recuo_campo_numerico
 from mainerp.ui.icones import icone
@@ -652,7 +659,34 @@ class ConfigView(QWidget):
                 "cadastrados sem eles continuam sendo vendidos."
             )
         )
+
+        layout.addWidget(self._criar_rotulo("Listas do cadastro"))
+        listas = QHBoxLayout()
+        listas.setSpacing(8)
+        self.botoes_listas: dict[str, QPushButton] = {}
+        for modelo in (Cor, Tamanho, *CLASSIFICACOES):
+            botao = QPushButton(modelo.PLURAL.capitalize())
+            botao.setProperty("class", "secondary")
+            botao.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            botao.clicked.connect(lambda _=False, m=modelo: self._abrir_lista(m))
+            self.botoes_listas[modelo.COLUNA_PRODUTO] = botao
+            listas.addWidget(botao)
+        listas.addStretch()
+        layout.addLayout(listas)
+        layout.addWidget(
+            self._criar_ajuda(
+                "Incluir, renomear e excluir. Renomear muda também os produtos que "
+                "usam o nome; um item em uso por produto ativo não é excluído. "
+                "Essas mudanças valem na hora, sem precisar salvar."
+            )
+        )
         return cartao
+
+    def _abrir_lista(self, modelo: type[OpcaoProduto]) -> None:
+        """Abre a mesma janela do botão "+" do cadastro de produtos."""
+        janela = OpcoesProdutoDialog(modelo, self)
+        janela.exec()
+        janela.deleteLater()
 
     def _campos_obrigatorios_produto_escolhidos(self) -> tuple[str, ...]:
         return tuple(

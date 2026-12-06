@@ -1,4 +1,4 @@
-"""Janela pequena para incluir e excluir cores ou tamanhos dos produtos."""
+"""Janela para incluir, renomear e excluir itens das listas dos produtos."""
 
 from PyQt6.QtCore import QSize
 from PyQt6.QtWidgets import (
@@ -40,18 +40,20 @@ def _botao(texto: str, nome_icone: str, classe: str) -> QPushButton:
 
 
 class OpcoesProdutoDialog(QDialog):
-    """Lista de cores (ou tamanhos) com Excluir no topo e Nova cor embaixo.
+    """Lista de cores (tamanhos, grupos...) com Renomear e Excluir no topo e Nova cor embaixo.
 
     ``adicionada`` guarda o último nome incluído, para o cadastro de produto
-    já selecioná-lo ao fechar a janela.
+    já selecioná-lo ao fechar a janela. ``renomeadas`` guarda as trocas de nome
+    (antigo, novo), na ordem, para o cadastro aberto não regravar o nome antigo.
     """
 
     def __init__(self, modelo: type[OpcaoProduto], parent: QWidget | None = None):
         super().__init__(parent)
         self._modelo = modelo
         self.adicionada: str | None = None
+        self.renomeadas: list[tuple[str, str]] = []
         nome = modelo.NOME
-        self.setWindowTitle(str(modelo.TABLE_NAME).capitalize())
+        self.setWindowTitle(modelo.PLURAL.capitalize())
         self.setModal(True)
         self.setFixedWidth(320)
 
@@ -60,6 +62,13 @@ class OpcoesProdutoDialog(QDialog):
         layout.setContentsMargins(15, 15, 15, 15)
 
         topo = QHBoxLayout()
+        self.btn_renomear = _botao("Renomear", "pencil", "secondary")
+        self.btn_renomear.setToolTip(
+            f"Renomear {modelo.ARTIGO} {nome} na lista e nos produtos"
+        )
+        self.btn_renomear.setAutoDefault(False)
+        self.btn_renomear.clicked.connect(self._renomear)
+        topo.addWidget(self.btn_renomear)
         self.btn_excluir = _botao("Excluir", "trash-2", "danger")
         self.btn_excluir.setToolTip(
             f"Excluir {modelo.ARTIGO} {nome} selecionad{modelo.ARTIGO}"
@@ -113,17 +122,29 @@ class OpcoesProdutoDialog(QDialog):
         return item.text() if item is not None else None
 
     def _atualizar_botoes(self) -> None:
-        self.btn_excluir.setEnabled(self.selecionado() is not None)
+        for botao in (self.btn_renomear, self.btn_excluir):
+            botao.setEnabled(self.selecionado() is not None)
 
-    def _pedir_nome(self) -> str | None:
-        """Pergunta o nome em uma caixa de texto; ``None`` se cancelar."""
+    def _pedir_nome(self, atual: str | None = None) -> str | None:
+        """Pergunta o nome em uma caixa de texto; ``None`` se cancelar.
+
+        ``atual`` é o nome a renomear; sem ele, a caixa pede um item novo.
+        """
+        artigo, nome = self._modelo.ARTIGO, self._modelo.NOME
         caixa = QInputDialog(self)
-        caixa.setWindowTitle(self.btn_novo.text())
         caixa.setInputMode(QInputDialog.InputMode.TextInput)
-        caixa.setLabelText(
-            f"Nome d{self._modelo.ARTIGO} {self.btn_novo.text().lower()}:"
-        )
-        caixa.setOkButtonText("Adicionar")
+        if atual is None:
+            caixa.setWindowTitle(self.btn_novo.text())
+            caixa.setLabelText(f"Nome d{artigo} {self.btn_novo.text().lower()}:")
+            caixa.setOkButtonText("Adicionar")
+        else:
+            caixa.setWindowTitle(f"Renomear {nome}")
+            caixa.setLabelText(
+                f"Novo nome d{artigo} {nome} {atual}\n"
+                "(os produtos que usam este nome também mudam):"
+            )
+            caixa.setTextValue(atual)
+            caixa.setOkButtonText("Renomear")
         caixa.setCancelButtonText("Cancelar")
         campo = caixa.findChild(QLineEdit)
         if campo is not None:
@@ -144,6 +165,24 @@ class OpcoesProdutoDialog(QDialog):
             QMessageBox.warning(self, self.btn_novo.text(), str(erro))
             return
         self.adicionada = gravado
+        self._carregar(gravado)
+
+    def _renomear(self) -> None:
+        atual = self.selecionado()
+        if atual is None:
+            return
+        nome = self._pedir_nome(atual)
+        if nome is None:
+            return
+        try:
+            gravado = self._modelo.renomear(atual, nome)
+        except DadoInvalido as erro:
+            QMessageBox.warning(self, f"Renomear {self._modelo.NOME}", str(erro))
+            return
+        if gravado != atual:
+            self.renomeadas.append((atual, gravado))
+            if self.adicionada == atual:
+                self.adicionada = gravado
         self._carregar(gravado)
 
     def _excluir(self) -> None:

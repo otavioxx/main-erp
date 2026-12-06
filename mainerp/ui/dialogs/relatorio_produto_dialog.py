@@ -11,6 +11,11 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.data.models.opcao_produto import CLASSIFICACOES
+from mainerp.data.models.produto import Produto
+from mainerp.domain.utils.helpers import chave_alfabetica
+from mainerp.ui.listagem_modelo import criar_lista_filtro, preencher_lista_filtro
+
 
 class RelatorioProdutoDialog(QDialog):
     def __init__(self, parent=None):
@@ -69,6 +74,8 @@ class RelatorioProdutoDialog(QDialog):
         layout_status.addStretch()
         grupo_status.setLayout(layout_status)
         layout.addWidget(grupo_status)
+
+        self._criar_filtros_classificacao(layout)
 
         # Grupo de ordenação
         grupo_ordenacao = QGroupBox("Ordenação")
@@ -130,6 +137,28 @@ class RelatorioProdutoDialog(QDialog):
         layout.addLayout(botoes_layout)
 
         self.setLayout(layout)
+
+    def _criar_filtros_classificacao(self, layout: QVBoxLayout) -> None:
+        """Grupo, subgrupo e coleção; só aparecem os usados em algum produto."""
+        self.classificacao_combos: dict[str, QComboBox] = {}
+        produtos = Produto.buscar_todos(apenas_ativos=False)
+        linha = QHBoxLayout()
+        for modelo in CLASSIFICACOES:
+            combo = criar_lista_filtro(f"Tod{modelo.ARTIGO}s", 140)
+            preencher_lista_filtro(
+                combo, produtos, modelo.COLUNA_PRODUTO, chave_alfabetica
+            )
+            if combo.count() == 1:
+                continue
+            coluna = QVBoxLayout()
+            coluna.addWidget(QLabel(f"{modelo.NOME.capitalize()}:"))
+            coluna.addWidget(combo)
+            linha.addLayout(coluna, 1)
+            self.classificacao_combos[modelo.COLUNA_PRODUTO] = combo
+        if self.classificacao_combos:
+            grupo = QGroupBox("Filtro por Classificação")
+            grupo.setLayout(linha)
+            layout.addWidget(grupo)
 
     def showEvent(self, event):
         """Sobrescreve o showEvent para centralizar a janela na tela"""
@@ -193,4 +222,9 @@ class RelatorioProdutoDialog(QDialog):
             "filtro_status": self._obter_filtro_status(),
             "ordenar_por": campo_ordenacao,
             "direcao": direcao_ordenacao,
+            **{
+                coluna: combo.currentText()
+                for coluna, combo in self.classificacao_combos.items()
+                if combo.currentIndex() > 0
+            },
         }

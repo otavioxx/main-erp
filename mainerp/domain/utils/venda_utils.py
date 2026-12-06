@@ -3,12 +3,17 @@ Utilitários de Venda - Versão Refatorada
 Centraliza toda a lógica de negócio relacionada a vendas
 """
 
+import sqlite3
 from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database_utils import DatabaseUtils
+from mainerp.data.models.movimentacao_estoque import (
+    ESTORNO_VENDA,
+    MovimentacaoEstoque,
+)
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import converter_data_string
 
@@ -425,21 +430,19 @@ class VendaEstoqueManager:
     """Gerenciador de estoque para operações de venda"""
 
     @staticmethod
-    def devolver_estoque_venda(venda_id: int) -> bool:
-        """Devolve estoque de venda cancelada (aumenta)"""
+    def devolver_estoque_venda(
+        cursor: sqlite3.Cursor, venda_id: int, origem: str
+    ) -> bool:
+        """Devolve ao estoque os itens de venda cancelada ou excluída (EV)."""
         try:
-            # Buscar itens da venda
-            query_itens = (
-                "SELECT produto_id, quantidade FROM itens_venda WHERE venda_id = ?"
+            cursor.execute(
+                "SELECT produto_id, quantidade FROM itens_venda WHERE venda_id = ?",
+                (venda_id,),
             )
-            itens = DatabaseUtils.executar_query(query_itens, (venda_id,))
-
-            # Devolver cada item
-            for item in itens:
-                produto_id, quantidade = item
-                query_estoque = "UPDATE produtos SET estoque = estoque + ? WHERE id = ?"
-                DatabaseUtils.executar_query(query_estoque, (quantidade, produto_id))
-
+            for produto_id, quantidade in cursor.fetchall():
+                MovimentacaoEstoque.registrar(
+                    cursor, produto_id, ESTORNO_VENDA, quantidade, origem
+                )
             return True
         except Exception as e:
             raise ErroERP(f"Erro ao devolver estoque: {e!s}") from e
@@ -510,9 +513,11 @@ class VendaUtils:
         return cls.repository.salvar_itens_venda(venda_id, produtos)
 
     @classmethod
-    def devolver_estoque(cls, venda_id: int) -> bool:
+    def devolver_estoque(
+        cls, cursor: sqlite3.Cursor, venda_id: int, origem: str
+    ) -> bool:
         """Devolve estoque - método principal para compatibilidade"""
-        return cls.estoque_manager.devolver_estoque_venda(venda_id)
+        return cls.estoque_manager.devolver_estoque_venda(cursor, venda_id, origem)
 
     @classmethod
     def calcular_totais_venda(

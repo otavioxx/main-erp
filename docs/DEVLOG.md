@@ -2,6 +2,34 @@
 
 ## 2026-12-06
 
+### Movimentações de estoque e ajuste com motivo (Produtos e estoque, item 4)
+
+- Decisões do usuário: Estoque só para leitura com "Ajustar estoque…"; Histórico de entradas fixo à esquerda (280 px) e, à direita, as abas Produto (o cadastro, que abre primeiro) e Movimentações; contagem igual ao estoque sem registro.
+- Migração 11 (`_migracao_011_movimentacoes_de_estoque`), aditiva: tabela `movimentacoes_estoque` (produto, data e hora, tipo, quantidade com sinal, saldo e origem), vazia. A origem é texto porque uma venda excluída deixa de existir.
+- `MovimentacaoEstoque.registrar` é o único ponto que muda o estoque de um produto já gravado: usa o cursor da transação de quem chama e grava estoque e movimentação juntos. Usado em `Venda.registrar` (SV), cancelar e excluir venda (EV), `Devolucao.registrar` (ED), `PedidoUtils.receber_pedido` (EP) e `ajustar` (EM, SM, EC e SC). A regra do estoque negativo passou para ele.
+- `Produto.salvar` não grava mais o estoque ao editar: um cadastro aberto com o número antigo desfaria uma movimentação. `Produto.atualizar_estoque`, sem uso, foi removido.
+- Item de banco antigo que aponta para produto inexistente continua sendo ignorado ao receber pedido e ao cancelar ou excluir venda.
+- `ajuste_estoque_dialog.py` (novo). A janela de edição passou de 900 para 960 px de largura; na edição, Preço de venda e Estoque ficam lado a lado para compensar a altura das abas. Depois de um ajuste, a tela Produtos recarrega mesmo se o cadastro for cancelado (`dados_alterados`, que também cobre as listas renomeadas).
+- Testes: `test_movimentacoes_estoque.py` (novo); os que gravavam estoque pelo cadastro passaram a usar o ajuste. Suíte: 1419 aprovados, 3 ignorados. Cópia isolada do banco real (654 produtos): do esquema 10 para o 11, todas as tabelas anteriores idênticas.
+
+### Cadastros auxiliares em Configurações (Produtos e estoque, item 3)
+
+- Decisões do usuário: renomear para um nome que já existe só avisa, sem juntar os itens; cores, tamanhos, grupos, subgrupos e coleções são únicos em cada lista.
+- `OpcaoProduto.renomear`: troca o nome na lista e nos produtos, ativos ou não, na mesma transação. `_conferir_nome` vale para incluir e renomear e passou a ignorar também os acentos, como os filtros já faziam ("VERAO" e "VERÃO" seriam a mesma opção). Corrigir o acento do próprio item continua possível. No banco, as tabelas já têm `UNIQUE` no nome; itens antigos que só diferem no acento são mantidos.
+- `OpcoesProdutoDialog`: botão Renomear ao lado de Excluir. O cadastro aberto acompanha as trocas (`renomeadas`); sem isso, salvar o produto depois de renomear pelo "+" devolveria o nome antigo. Se o cadastro for cancelado depois de uma troca, a tela Produtos é recarregada.
+- Configurações: botões das cinco listas no cartão Produtos, que abrem a mesma janela do "+". As mudanças valem na hora, fora da barra de salvar. Sem migração.
+- Testes novos em `test_cores_tamanhos.py` e `test_config_view.py`. Suíte: 1403 aprovados, 3 ignorados.
+
+### Grupo, subgrupo e coleção (Produtos e estoque, item 2)
+
+- Decisões do usuário: três campos opcionais e independentes entre si (o subgrupo não depende do grupo), em listas como Cor e Tamanho, com filtros na tela Produtos e nos relatórios.
+- Migração 10 (`_migracao_010_grupo_subgrupo_e_colecao`), aditiva: colunas `grupo`, `subgrupo` e `colecao` em `produtos` e as listas `grupos`, `subgrupos` e `colecoes`, vazias. Como na cor e no tamanho, o produto guarda o texto.
+- `opcao_produto.py`: `Grupo`, `Subgrupo` e `Colecao` reaproveitam `OpcaoProduto` (mesmas regras de inclusão e exclusão); `CLASSIFICACOES` define a ordem nas telas e nos filtros. Novo atributo `PLURAL`, porque o nome da tabela não tem acento ("colecoes").
+- Cadastro: Grupo e Subgrupo numa linha, Coleção e Fornecedor na outra; o cadastro em lote repete os valores. Com a linha a mais, a janela de edição passaria de 633 para 693 px e não caberia em 1080p a 150%; Custo e Markup ficaram lado a lado e a altura voltou à anterior. A largura mínima do produto novo foi de 450 para 500 px.
+- Tela Produtos: segunda linha na barra de filtros (a primeira já está no limite em 150%). Cada filtro só aparece se algum produto carregado tem o campo preenchido.
+- Relatório de produtos: os mesmos filtros no diálogo, e o valor escolhido aparece no quadro Filtros do PDF. Os demais relatórios listam documentos, e não produtos, e não receberam o filtro.
+- Testes: `test_classificacao_produtos.py` (8); `test_ean.py` e o teste da migração 4 passaram a fixar o esquema que verificam. Suíte: 1392 aprovados, 3 ignorados. Cópia isolada do banco real (654 produtos): do esquema 9 para o 10, todos os dados anteriores idênticos.
+
 ### Atalhos com o nome Pluma
 
 - Pedido do usuário: o instalador criava os atalhos (área de trabalho, menu Iniciar e `sistema\`) como `MainERP.lnk`. `criar_atalhos.ps1` passou a criar `Pluma.lnk`.

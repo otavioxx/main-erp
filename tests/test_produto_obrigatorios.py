@@ -159,15 +159,14 @@ def test_cadastro_exige_o_tamanho_marcado_e_volta_ao_campo(
 def test_produto_antigo_sem_cor_continua_sendo_gravado_fora_do_cadastro(
     banco: Database, config: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A venda grava o produto (baixa de estoque) sem passar pelo cadastro."""
+    """Inativar e reativar gravam o produto sem passar pelo cadastro."""
     monkeypatch.setattr(Produto, "markup_minimo", staticmethod(lambda: None))
     monkeypatch.setattr(
         Produto, "estoque_negativo_permitido", staticmethod(lambda: False)
     )
-    produto = Produto(nome="CAMISA", preco_custo=10, preco_venda=20, estoque=3)
+    produto = Produto(nome="CAMISA", preco_custo=10, preco_venda=20)
     produto.salvar()
-    produto.estoque = 2
-    produto.salvar()
-    assert banco.get_connection().execute(
-        "SELECT estoque FROM produtos"
-    ).fetchone() == (2,)
+    produto.inativar()
+    assert banco.get_connection().execute("SELECT ativo FROM produtos").fetchone() == (
+        0,
+    )

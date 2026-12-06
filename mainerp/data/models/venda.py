@@ -13,7 +13,7 @@ from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.base_model import BaseModel
 from mainerp.data.models.condicional import Condicional
 from mainerp.data.models.duplicata import Duplicata
-from mainerp.data.models.produto import Produto
+from mainerp.data.models.movimentacao_estoque import SAIDA_VENDA, MovimentacaoEstoque
 from mainerp.data.models.vale_troca import FORMA_VALE, ValeTroca
 from mainerp.data.money import de_centavos, para_centavos
 
@@ -228,7 +228,9 @@ class Venda(BaseModel):
                 if not pode_excluir:
                     raise ValueError(motivo)
 
-                VendaUtils.devolver_estoque(self.id)
+                VendaUtils.devolver_estoque(
+                    cursor, self.id, f"Venda {self.id} excluída"
+                )
                 cursor.execute("DELETE FROM itens_venda WHERE venda_id = ?", (self.id,))
                 cursor.execute("DELETE FROM duplicatas WHERE venda_id = ?", (self.id,))
                 cursor.execute("DELETE FROM vendas WHERE id = ?", (self.id,))
@@ -271,7 +273,9 @@ class Venda(BaseModel):
                     (venda_id,),
                 )
                 ValeTroca.estornar_venda(cursor, venda_id)
-                VendaUtils.devolver_estoque(venda_id)
+                VendaUtils.devolver_estoque(
+                    cursor, venda_id, f"Venda {venda_id} cancelada"
+                )
 
             self.status = VendaStatus.CANCELADA
             return True
@@ -502,15 +506,19 @@ class Venda(BaseModel):
             raise ValueError("Informe o primeiro vencimento do crediário.")
 
         try:
-            with obter_database().transacao():
+            with obter_database().transacao() as cursor:
                 venda_id = self.salvar()
                 VendaUtils.salvar_itens_venda(venda_id, itens)
                 for item in itens:
-                    produto = Produto.buscar_por_id(item["id"])
-                    if produto is None:
+                    saldo = MovimentacaoEstoque.registrar(
+                        cursor,
+                        item["id"],
+                        SAIDA_VENDA,
+                        -item["quantidade"],
+                        f"Venda {venda_id}",
+                    )
+                    if saldo is None:
                         raise ValueError(f"Produto ID {item['id']} não encontrado.")
-                    produto.estoque -= item["quantidade"]
-                    produto.salvar()
                 if crediario and data_primeiro_vencimento is not None:
                     Duplicata.criar_parcelas(
                         venda_id,

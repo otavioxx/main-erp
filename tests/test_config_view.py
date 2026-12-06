@@ -24,6 +24,7 @@ from mainerp.core.config import Config
 from mainerp.data.database import Database
 from mainerp.data.models import empresa as empresa_model
 from mainerp.data.models.empresa import Empresa, formatar_cep
+from mainerp.data.models.opcao_produto import Colecao, Cor, Grupo, Subgrupo, Tamanho
 from mainerp.ui.styles import aplicar_tema
 from mainerp.ui.views import config_view
 from mainerp.ui.views.config_view import AJUDA_ENDERECO_ANTIGO, ConfigView
@@ -550,6 +551,35 @@ def test_campos_obrigatorios_de_produtos(ambiente: Ambiente) -> None:
         False,
         True,
     ]
+
+
+def test_listas_de_produtos_abrem_a_janela_de_cada_uma(
+    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    abertas: list[object] = []
+
+    class Janela:
+        def __init__(self, modelo: object, _pai: QWidget) -> None:
+            abertas.append(modelo)
+
+        def exec(self) -> None: ...
+
+        def deleteLater(self) -> None: ...
+
+    monkeypatch.setattr(config_view, "OpcoesProdutoDialog", Janela)
+    tela = _tela(ambiente)
+    botoes = tela.botoes_listas.values()
+    assert [b.text() for b in botoes] == [
+        "Cores",
+        "Tamanhos",
+        "Grupos",
+        "Subgrupos",
+        "Coleções",
+    ]
+    for botao in botoes:
+        botao.click()
+    assert abertas == [Cor, Tamanho, Grupo, Subgrupo, Colecao]
+    assert not tela.barra_salvar.isVisible()
 
 
 def test_markup_minimo(ambiente: Ambiente) -> None:

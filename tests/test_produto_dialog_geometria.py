@@ -35,8 +35,6 @@ for produto in (
     dialogo.show()
     app.processEvents()
     campos = [dialogo.preco_custo_spin, dialogo.preco_venda_spin]
-    if produto.id is not None:
-        campos.append(dialogo.estoque_spin)
     for campo in campos:
         editor = campo.findChild(QLineEdit)
         assert editor is not None

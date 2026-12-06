@@ -10,6 +10,10 @@ from typing import Any, NamedTuple
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import obter_database
+from mainerp.data.models.movimentacao_estoque import (
+    ENTRADA_DEVOLUCAO,
+    MovimentacaoEstoque,
+)
 from mainerp.data.models.vale_troca import FORMA_VALE, ValeTroca
 from mainerp.domain.utils.devolucao_utils import (
     AjusteParcela,
@@ -178,12 +182,14 @@ class Devolucao:
                         item.valor_centavos,
                     ),
                 )
-                cursor.execute(
-                    "UPDATE produtos SET estoque = COALESCE(estoque, 0) + ? "
-                    "WHERE id = ?",
-                    (item.quantidade, item.produto_id),
+                saldo = MovimentacaoEstoque.registrar(
+                    cursor,
+                    item.produto_id,
+                    ENTRADA_DEVOLUCAO,
+                    item.quantidade,
+                    f"Devolução {devolucao_id}",
                 )
-                if cursor.rowcount != 1:
+                if saldo is None:
                     raise ErroERP("Produto da devolução não encontrado.")
             if valor_vale > 0:
                 ValeTroca.emitir(cursor, simulacao.cliente_id, devolucao_id, valor_vale)

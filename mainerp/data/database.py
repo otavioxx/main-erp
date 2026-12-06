@@ -17,7 +17,7 @@ LIMITE_AJUSTE_PARCELA_CENTAVOS = 5
 
 
 def normalizar_opcao(nome: str | None) -> str:
-    """Cor ou tamanho como fica nas listas: maiúsculas e espaços simples."""
+    """Cor, tamanho, grupo etc. como fica nas listas: maiúsculas e espaços simples."""
     return " ".join((nome or "").split()).upper()
 
 
@@ -73,6 +73,8 @@ class Database:
         (7, "_migracao_007_saldos_do_crediario"),
         (8, "_migracao_008_cores_e_tamanhos"),
         (9, "_migracao_009_ean_dos_produtos"),
+        (10, "_migracao_010_grupo_subgrupo_e_colecao"),
+        (11, "_migracao_011_movimentacoes_de_estoque"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -671,6 +673,50 @@ class Database:
         cursor.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_produtos_ea_unico "
             "ON produtos (ea) WHERE ea IS NOT NULL AND ea <> ''"
+        )
+
+    def _migracao_010_grupo_subgrupo_e_colecao(self):
+        """Grupo, subgrupo e coleção dos produtos, com as listas (aditiva).
+
+        São opcionais e independentes entre si. Como na cor e no tamanho, o
+        produto guarda o texto e as listas só oferecem as opções do cadastro.
+        """
+        cursor = self.get_connection().cursor()
+        for tabela, coluna in (
+            ("grupos", "grupo"),
+            ("subgrupos", "subgrupo"),
+            ("colecoes", "colecao"),
+        ):
+            self._garantir_coluna(cursor, "produtos", coluna, "TEXT")
+            cursor.execute(f"""
+                CREATE TABLE IF NOT EXISTS {tabela} (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    nome TEXT NOT NULL UNIQUE
+                )
+            """)
+
+    def _migracao_011_movimentacoes_de_estoque(self):
+        """Cria a tabela de movimentações de estoque, vazia (aditiva).
+
+        Só registra o que acontecer a partir daqui; o estoque não é alterado.
+        ``origem`` é texto porque uma venda excluída deixa de existir.
+        """
+        cursor = self.get_connection().cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS movimentacoes_estoque (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                produto_id INTEGER NOT NULL,
+                data_hora TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+                tipo TEXT NOT NULL,
+                quantidade INTEGER NOT NULL CHECK (quantidade <> 0),
+                saldo INTEGER NOT NULL,
+                origem TEXT NOT NULL,
+                FOREIGN KEY (produto_id) REFERENCES produtos (id)
+            )
+        """)
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_movimentacoes_estoque_produto "
+            "ON movimentacoes_estoque (produto_id)"
         )
 
     def _migracao_003_valores_monetarios_centavos(self):

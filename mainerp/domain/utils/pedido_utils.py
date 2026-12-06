@@ -5,6 +5,10 @@ from typing import Any
 from mainerp.core.exceptions import ErroERP
 from mainerp.data import database_utils
 from mainerp.data.database_utils import DatabaseUtils
+from mainerp.data.models.movimentacao_estoque import (
+    ENTRADA_PEDIDO,
+    MovimentacaoEstoque,
+)
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import converter_data_string
 
@@ -238,13 +242,12 @@ class PedidoUtils:
 
                 produtos_atualizados = 0
                 for produto_id, quantidade in itens:
-                    cursor.execute(
-                        """
-                        UPDATE produtos
-                        SET estoque = estoque + ?
-                        WHERE id = ?
-                        """,
-                        (quantidade, produto_id),
+                    MovimentacaoEstoque.registrar(
+                        cursor,
+                        produto_id,
+                        ENTRADA_PEDIDO,
+                        quantidade,
+                        f"Pedido {pedido_id}",
                     )
 
                     produtos_atualizados += 1

@@ -110,8 +110,9 @@ def test_clique_abre_a_lista(dialogo: ProdutoDialog) -> None:
 def test_enter_so_seleciona_o_campo_sem_abrir_a_lista(dialogo: ProdutoDialog) -> None:
     _ativar(dialogo)
     combo = dialogo.fornecedor_combo
-    dialogo.referencia_edit.setFocus()
-    QTest.keyClick(dialogo.referencia_edit, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
+    anterior = dialogo.classificacao_combos["colecao"]
+    anterior.setFocus()
+    QTest.keyClick(anterior, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
     assert dialogo.focusWidget() is combo
     lista = combo.view()
     assert lista is not None and not lista.isVisible()

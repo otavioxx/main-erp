@@ -113,9 +113,12 @@ def test_produto_navega_pelo_fornecedor_ate_o_salvar(app: QApplication) -> None:
     _mostrar(dialogo)
     try:
         campos = dialogo.campos_navegacao
-        # O fornecedor fica depois da referência, antes dos valores.
+        # Referência, grupo, subgrupo, coleção, fornecedor e depois os valores.
         indice = campos.index(dialogo.fornecedor_combo)
-        assert campos[indice - 1] is dialogo.referencia_edit
+        assert campos[indice - 4] is dialogo.referencia_edit
+        assert campos[indice - 3 : indice] == [
+            dialogo.classificacao_combos[c] for c in ("grupo", "subgrupo", "colecao")
+        ]
         assert campos[indice + 1] is dialogo.preco_custo_spin
         # O markup começa desabilitado (sem custo) e é pulado; antes, o Enter no
         # custo deixava o foco parado.

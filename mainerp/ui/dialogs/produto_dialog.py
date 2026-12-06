@@ -12,27 +12,39 @@ from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFrame,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.database import normalizar_opcao
 from mainerp.data.models.fornecedor import Fornecedor
-from mainerp.data.models.opcao_produto import Cor, OpcaoProduto, Tamanho
+from mainerp.data.models.movimentacao_estoque import TIPOS, MovimentacaoEstoque
+from mainerp.data.models.opcao_produto import (
+    CLASSIFICACOES,
+    Colecao,
+    Cor,
+    Grupo,
+    OpcaoProduto,
+    Subgrupo,
+    Tamanho,
+)
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
     SelectAllDoubleSpinBox,
     SelectAllLineEdit,
-    SelectAllSpinBox,
     aplicar_maiuscula_formulario,
     formatar_data,
     formatar_moeda,
@@ -43,6 +55,7 @@ from mainerp.domain.utils.produto_utils import (
     formatar_percentual,
     preco_por_markup,
 )
+from mainerp.ui.dialogs.ajuste_estoque_dialog import AjusteEstoqueDialog
 from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
 from mainerp.ui.formulario import (
     BotaoCampo,
@@ -109,16 +122,22 @@ class ProdutoDialog(QDialog):
         self.ultimo_produto_salvo_id = (
             None  # Para armazenar ID do último produto salvo no lote
         )
+        # Algo já foi gravado sem o Salvar: nome de lista trocado pelo "+" ou
+        # estoque ajustado. A tela Produtos recarrega mesmo se cancelar.
+        self.dados_alterados = False
         self.campos_navegacao = []  # Lista de campos para navegação com Tab/Enter
         self._init_ui()
 
         aplicar_maiuscula_formulario(self)
         self._configurar_navegacao()
+        # Sem isto, na edição o foco inicial ficaria na barra de abas.
+        self.nome_edit.setFocus()
+        self.nome_edit.selectAll()
 
     def _init_ui(self):
         """Inicializa interface otimizada"""
         self.setWindowTitle("Cadastro de Produto")
-        self.setMinimumWidth(900 if self.produto.id is not None else 450)
+        self.setMinimumWidth(960 if self.produto.id is not None else 500)
 
         layout = QVBoxLayout()
         layout.setSpacing(12)
@@ -142,7 +161,10 @@ class ProdutoDialog(QDialog):
         # Status e opções
         self._criar_status_e_opcoes(formulario_layout)
 
-        conteudo_layout.addLayout(formulario_layout, 2)
+        if self.produto.id is not None:
+            self._criar_abas(conteudo_layout, formulario_layout)
+        else:
+            conteudo_layout.addLayout(formulario_layout, 1)
         layout.addLayout(conteudo_layout)
 
         # Botões
@@ -218,7 +240,19 @@ class ProdutoDialog(QDialog):
         row2_layout.addLayout(ref_layout)
         info_layout.addLayout(row2_layout)
 
-        self._criar_campo_fornecedor(info_layout)
+        # Duas colunas: Grupo e Subgrupo; Coleção e Fornecedor.
+        self.classificacao_combos: dict[str, ListaSuspensa] = {}
+        row3_layout = QHBoxLayout()
+        for modelo in (Grupo, Subgrupo):
+            self._criar_campo_classificacao(row3_layout, modelo)
+        info_layout.addLayout(row3_layout)
+
+        row4_layout = QHBoxLayout()
+        self._criar_campo_classificacao(row4_layout, Colecao)
+        fornecedor_layout = QVBoxLayout()
+        self._criar_campo_fornecedor(fornecedor_layout)
+        row4_layout.addLayout(fornecedor_layout, 1)
+        info_layout.addLayout(row4_layout)
 
         grupo_info.setLayout(info_layout)
         layout.addWidget(grupo_info)
@@ -230,8 +264,16 @@ class ProdutoDialog(QDialog):
         valores_layout = QVBoxLayout()
         valores_layout.setSpacing(6)
 
+        # Custo e markup lado a lado: o cadastro precisa caber na tela em 150%.
+        custo_markup_layout = QHBoxLayout()
+        custo_layout = QVBoxLayout()
+        markup_layout = QVBoxLayout()
+        custo_markup_layout.addLayout(custo_layout, 1)
+        custo_markup_layout.addLayout(markup_layout, 1)
+        valores_layout.addLayout(custo_markup_layout)
+
         # Preço custo
-        valores_layout.addWidget(QLabel("Preço de Custo:"))
+        custo_layout.addWidget(QLabel("Preço de Custo:"))
         self.preco_custo_spin = SelectAllDoubleSpinBox()
         self.preco_custo_spin.setMaximum(999999.99)
         self.preco_custo_spin.setValue(self.produto.preco_custo)
@@ -240,27 +282,32 @@ class ProdutoDialog(QDialog):
         # o tema já oculta os botões sem alterar o modo do controle.
         self.preco_custo_spin.setMinimumHeight(35)
         self.campos_navegacao.append(self.preco_custo_spin)
-        valores_layout.addWidget(self.preco_custo_spin)
+        custo_layout.addWidget(self.preco_custo_spin)
 
         # Markup: calcula a venda a partir do custo, e é recalculado pela venda.
-        valores_layout.addWidget(QLabel("Markup (% sobre o custo):"))
+        rotulo_markup = QLabel("Markup (% sobre o custo):")
+        rotulo_markup.setMinimumWidth(1)  # o rótulo não alarga a coluna do markup
+        markup_layout.addWidget(rotulo_markup)
         self.markup_spin = SelectAllDoubleSpinBox()
         self.markup_spin.setRange(-100, 99999.99)
         self.markup_spin.setDecimals(2)
         ajustar_recuo_campo_numerico(self.markup_spin)
         self.markup_spin.setMinimumHeight(35)
         self.campos_navegacao.append(self.markup_spin)
-        valores_layout.addWidget(self.markup_spin)
+        markup_layout.addWidget(self.markup_spin)
 
-        # Preço venda
-        valores_layout.addWidget(QLabel("Preço de Venda:"))
+        # Preço venda; na edição, com o estoque ao lado.
+        venda_estoque_layout = QGridLayout()
+        venda_estoque_layout.setColumnStretch(0, 1)
+        valores_layout.addLayout(venda_estoque_layout)
+        venda_estoque_layout.addWidget(QLabel("Preço de Venda:"), 0, 0)
         self.preco_venda_spin = SelectAllDoubleSpinBox()
         self.preco_venda_spin.setMaximum(999999.99)
         self.preco_venda_spin.setValue(self.produto.preco_venda)
         ajustar_recuo_campo_numerico(self.preco_venda_spin)
         self.preco_venda_spin.setMinimumHeight(35)
         self.campos_navegacao.append(self.preco_venda_spin)
-        valores_layout.addWidget(self.preco_venda_spin)
+        venda_estoque_layout.addWidget(self.preco_venda_spin, 1, 0)
         self.preco_minimo_label = QLabel()
         self.preco_minimo_label.setWordWrap(True)
         valores_layout.addWidget(self.preco_minimo_label)
@@ -273,20 +320,9 @@ class ProdutoDialog(QDialog):
 
         # Estoque (apenas para edição)
         if self.produto.id is not None:
-            valores_layout.addWidget(QLabel("Estoque:"))
-            self.estoque_spin = SelectAllSpinBox()
-            self.estoque_spin.setMaximum(999999)
-            # Negativo só com a opção em Configurações; um estoque já negativo
-            # aparece como está, sem ser zerado ao salvar.
-            estoque = int(self.produto.estoque or 0)
-            self.estoque_spin.setMinimum(
-                -999999 if Produto.estoque_negativo_permitido() else min(0, estoque)
-            )
-            self.estoque_spin.setValue(estoque)
-            ajustar_recuo_campo_numerico(self.estoque_spin)
-            self.estoque_spin.setMinimumHeight(35)
-            self.campos_navegacao.append(self.estoque_spin)
-            valores_layout.addWidget(self.estoque_spin)
+            venda_estoque_layout.addWidget(QLabel("Estoque:"), 0, 1)
+            venda_estoque_layout.addLayout(self._criar_campo_estoque(), 1, 1)
+            venda_estoque_layout.setColumnStretch(1, 1)
 
         grupo_valores.setLayout(valores_layout)
         layout.addWidget(grupo_valores)
@@ -336,10 +372,93 @@ class ProdutoDialog(QDialog):
             f"(markup mínimo de {formatar_percentual(markup_minimo)})"
         )
 
+    def _criar_campo_estoque(self) -> QHBoxLayout:
+        """Estoque só para leitura, com o botão que abre o ajuste."""
+        linha = QHBoxLayout()
+        self.estoque_edit = QLineEdit(str(int(self.produto.estoque or 0)))
+        self.estoque_edit.setEnabled(False)
+        self.estoque_edit.setMinimumHeight(35)
+        self.btn_ajustar_estoque = QPushButton("Ajustar estoque…")
+        self.btn_ajustar_estoque.setProperty("class", "secondary")
+        self.btn_ajustar_estoque.setAutoDefault(False)
+        self.btn_ajustar_estoque.setMinimumHeight(35)
+        self.btn_ajustar_estoque.clicked.connect(self._ajustar_estoque)
+        linha.addWidget(self.estoque_edit, 1)
+        linha.addWidget(self.btn_ajustar_estoque)
+        return linha
+
+    def _ajustar_estoque(self) -> None:
+        """Abre o ajuste, que é gravado na hora, e mostra o novo estoque."""
+        janela = AjusteEstoqueDialog(self.produto, self)
+        janela.exec()
+        if janela.novo_estoque is not None:
+            self.dados_alterados = True
+            self.produto.estoque = janela.novo_estoque
+            self.estoque_edit.setText(str(janela.novo_estoque))
+            self._carregar_movimentacoes()
+        janela.deleteLater()
+
+    def _criar_abas(self, layout: QHBoxLayout, formulario: QVBoxLayout) -> None:
+        """Abas Produto (o cadastro, que abre primeiro) e Movimentações."""
+        aba_produto = QWidget()
+        formulario.setContentsMargins(8, 8, 8, 8)
+        aba_produto.setLayout(formulario)
+        self.abas = QTabWidget()
+        self.abas.addTab(aba_produto, "Produto")
+        self.abas.addTab(self._criar_aba_movimentacoes(), "Movimentações")
+        layout.addWidget(self.abas, 1)
+
+    def _criar_aba_movimentacoes(self) -> QWidget:
+        aba = QWidget()
+        layout = QVBoxLayout(aba)
+        layout.setContentsMargins(8, 8, 8, 8)
+        self.sem_movimentacoes_label = QLabel("Nenhuma movimentação registrada.")
+        layout.addWidget(self.sem_movimentacoes_label)
+        self.tabela_movimentacoes = QTableWidget(0, 5)
+        self.tabela_movimentacoes.setHorizontalHeaderLabels(
+            ["Data", "Tipo", "Qtde", "Saldo", "Origem"]
+        )
+        configurar_interacao_listagem(self.tabela_movimentacoes, ordenar=False)
+        fixar_altura_linhas(self.tabela_movimentacoes)
+        cabecalho = self.tabela_movimentacoes.horizontalHeader()
+        if cabecalho is not None:
+            for coluna in range(4):
+                cabecalho.setSectionResizeMode(
+                    coluna, QHeaderView.ResizeMode.ResizeToContents
+                )
+            cabecalho.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        layout.addWidget(self.tabela_movimentacoes)
+        self._carregar_movimentacoes()
+        return aba
+
+    def _carregar_movimentacoes(self) -> None:
+        """Da mais recente para a mais antiga."""
+        movimentacoes = MovimentacaoEstoque.listar(self.produto.id)
+        tabela = self.tabela_movimentacoes
+        self.sem_movimentacoes_label.setVisible(not movimentacoes)
+        tabela.setVisible(bool(movimentacoes))
+        tabela.setRowCount(len(movimentacoes))
+        direita = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        for linha, mov in enumerate(movimentacoes):
+            data, _, hora = mov.data_hora.partition(" ")
+            celulas = (
+                (formatar_data(data), f"{formatar_data(data)} {hora}", None),
+                (mov.tipo, TIPOS.get(mov.tipo, ""), Qt.AlignmentFlag.AlignCenter),
+                (f"{mov.quantidade:+d}", "", direita),
+                (str(mov.saldo), "", direita),
+                (mov.origem, mov.origem, None),
+            )
+            for coluna, (texto, dica, alinhamento) in enumerate(celulas):
+                item = QTableWidgetItem(texto)
+                item.setToolTip(dica)
+                if alinhamento is not None:
+                    item.setTextAlignment(alinhamento)
+                tabela.setItem(linha, coluna, item)
+
     def _criar_grupo_entradas(self, layout):
         """Exibe as entradas de compra do produto em modo de somente leitura."""
         self.grupo_entradas = QGroupBox("Histórico de entradas")
-        self.grupo_entradas.setMinimumWidth(280)
+        self.grupo_entradas.setFixedWidth(280)
         grupo_layout = QVBoxLayout()
         grupo_layout.setSpacing(6)
 
@@ -381,14 +500,27 @@ class ProdutoDialog(QDialog):
             grupo_layout.addWidget(self.tabela_entradas)
 
         self.grupo_entradas.setLayout(grupo_layout)
-        layout.addWidget(self.grupo_entradas, 1)
+        layout.addWidget(self.grupo_entradas)
+
+    def _criar_campo_classificacao(
+        self, linha: QHBoxLayout, modelo: type[OpcaoProduto]
+    ) -> None:
+        """Grupo, subgrupo ou coleção: lista opcional, como Cor e Tamanho."""
+        coluna = modelo.COLUNA_PRODUTO
+        campo_layout = QVBoxLayout()
+        campo_layout.addWidget(QLabel(f"{modelo.NOME.capitalize()}:"))
+        combo, _botao = self._criar_lista_opcoes(
+            campo_layout, modelo, getattr(self.produto, coluna)
+        )
+        self.classificacao_combos[coluna] = combo
+        linha.addLayout(campo_layout, 1)
 
     def _criar_lista_opcoes(
         self, layout: QVBoxLayout, modelo: type[OpcaoProduto], valor: str | None
     ) -> tuple[ListaSuspensa, QPushButton]:
-        """Lista suspensa de cores ou tamanhos com o botão "+" à direita.
+        """Lista suspensa de cores, tamanhos, grupos etc. com o botão "+" à direita.
 
-        O "+" abre a janela que inclui e exclui itens da lista.
+        O "+" abre a janela que inclui, renomeia e exclui itens da lista.
         """
         linha = QHBoxLayout()
         combo = ListaSuspensa()
@@ -399,7 +531,7 @@ class ProdutoDialog(QDialog):
         # A troca de tema com o cadastro aberto recolore o ícone.
         botao.setProperty("icone_listagem", "plus")
         botao.setAutoDefault(False)
-        botao.setToolTip(f"Gerenciar {modelo.TABLE_NAME}")
+        botao.setToolTip(f"Gerenciar {modelo.PLURAL}")
         botao.clicked.connect(lambda: self._gerenciar_opcoes(combo, modelo))
         linha.addWidget(combo, 1)
         linha.addWidget(botao)
@@ -459,14 +591,25 @@ class ProdutoDialog(QDialog):
         combo.setCurrentIndex(indice)
 
     def _gerenciar_opcoes(self, combo: QComboBox, modelo: type[OpcaoProduto]) -> None:
-        """Abre a janela de cores ou tamanhos e recarrega a lista ao fechar.
+        """Abre a janela da lista (cores, grupos etc.) e recarrega a lista ao fechar.
 
         Um item incluído na janela fica selecionado; senão, mantém a escolha,
-        se ela ainda existir.
+        se ela ainda existir. Um nome trocado na janela já foi trocado no banco:
+        o produto aberto e a escolha acompanham, para não voltar ao nome antigo.
         """
         janela = OpcoesProdutoDialog(modelo, self)
         janela.exec()
-        self._preencher_opcoes(combo, modelo, janela.adicionada or combo.currentText())
+        escolha = combo.currentText()
+        coluna = modelo.COLUNA_PRODUTO
+        for antigo, novo in janela.renomeadas:
+            self.dados_alterados = True
+            chave = normalizar_opcao(antigo).casefold()
+            if normalizar_opcao(escolha).casefold() == chave:
+                escolha = novo
+            gravado = getattr(self.produto, coluna)
+            if normalizar_opcao(gravado).casefold() == chave:
+                setattr(self.produto, coluna, novo)
+        self._preencher_opcoes(combo, modelo, janela.adicionada or escolha)
         janela.deleteLater()
         combo.setFocus()
 
@@ -541,12 +684,14 @@ class ProdutoDialog(QDialog):
             self.tamanho_combo, self.produto.tamanho
         )
         self.produto.cor = self._opcao_escolhida(self.cor_combo, self.produto.cor)
+        for modelo in CLASSIFICACOES:
+            coluna = modelo.COLUNA_PRODUTO
+            escolhida = self._opcao_escolhida(
+                self.classificacao_combos[coluna], getattr(self.produto, coluna)
+            )
+            setattr(self.produto, coluna, escolhida)
         self.produto.ea = self.ea_edit.text()
         self.produto.referencia = self.referencia_edit.text()
-
-        # Estoque apenas em edição
-        if hasattr(self, "estoque_spin"):
-            self.produto.estoque = self.estoque_spin.value()
         return self.produto
 
     def _preparar_proximo_produto(self):
@@ -575,6 +720,10 @@ class ProdutoDialog(QDialog):
                     self.preco_venda_spin.setValue(produto_template.preco_venda)
                     self._mostrar_opcao(self.tamanho_combo, produto_template.tamanho)
                     self._mostrar_opcao(self.cor_combo, produto_template.cor)
+                    for coluna, combo in self.classificacao_combos.items():
+                        valor = getattr(produto_template, coluna)
+                        setattr(self.produto, coluna, valor)
+                        self._mostrar_opcao(combo, valor)
                     # O EAN é de cada produto: o próximo recebe o automático.
                     self.ea_edit.clear()
                     self.referencia_edit.setText(produto_template.referencia or "")
@@ -599,6 +748,9 @@ class ProdutoDialog(QDialog):
 
     def _salvar_produto(self):
         """Salva o produto - chamado apenas pelo botão Salvar"""
+        if self.produto.id is not None:
+            # Um campo recusado precisa estar visível para receber o foco.
+            self.abas.setCurrentIndex(0)
         try:
             # Valida se o nome foi preenchido
             if not self.nome_edit.text().strip():

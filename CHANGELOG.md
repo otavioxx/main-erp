@@ -17,12 +17,17 @@ As alterações são organizadas nas categorias:
 
 - EAN automático e único nos produtos. Produto cadastrado sem EAN recebe um EAN-13 gerado a partir do código (começa com 2, faixa reservada para uso interno), e apagar o EAN no cadastro volta ao automático. O EAN digitado precisa ter 13 dígitos com o dígito verificador correto, e o PLUMA não aceita dois produtos com o mesmo EAN. No cadastro em lote, cada produto recebe o seu EAN. Os produtos já cadastrados recebem o EAN automático na atualização.
 - Quadro Produtos em Configurações, para escolher se a cor e o tamanho são obrigatórios no cadastro de produtos. Por padrão os dois continuam obrigatórios, como antes; desmarcados, o produto pode ser salvo sem eles. Produtos já cadastrados sem cor ou tamanho continuam sendo vendidos normalmente.
+- Grupo, subgrupo e coleção no cadastro de produtos, opcionais e independentes entre si. São listas como as de cor e tamanho, com o botão "+" para incluir e excluir itens. Na tela Produtos e no relatório de produtos, os filtros de grupo, subgrupo e coleção aparecem quando algum produto tem o campo preenchido.
+- Listas do cadastro de produtos em Configurações: cores, tamanhos, grupos, subgrupos e coleções podem ser incluídos, renomeados e excluídos. Renomear muda também todos os produtos que usam o nome, inclusive os inativos. Cada lista não aceita nomes iguais, mesmo que só mudem maiúsculas, acentos ou espaços: o Pluma avisa que o nome já existe e não altera nada.
+- Movimentações de estoque: ao editar um produto, a aba Movimentações mostra cada entrada e saída com data, tipo, quantidade, saldo e origem (pedido recebido, venda, venda cancelada ou excluída, devolução, ajuste ou contagem). São registradas a partir desta versão; condicionais não entram, porque só reservam as peças.
 
 ### Alterado
 
 - O banco de dados é atualizado na primeira abertura desta versão, com um backup automático antes. Depois disso, as versões anteriores do aplicativo não abrem o banco atualizado nem os backups feitos nesta versão.
 - Nova organização da tela Configurações: os cartões ficam numa coluna só, agrupados nas seções Empresa, Produtos e estoque, Clientes e vendas, Aparência e Backup. À esquerda, um índice leva direto a cada seção e acompanha a rolagem, e o campo "Buscar configuração" mostra só os cartões com as palavras digitadas (sem diferença de acentos ou maiúsculas). Os cartões escondidos pela busca não perdem as alterações, e a barra "Há alterações não salvas" continua salvando tudo de uma vez.
 - Os atalhos da área de trabalho e do menu Iniciar passam a se chamar "Pluma" em vez de "MainERP". Os atalhos antigos são substituídos ao executar o instalador atualizado; o item fixado na barra de tarefas não é alterado.
+- Cadastro de produto: o preço de custo e o markup ficam lado a lado, e o fornecedor ao lado da coleção, para a janela continuar cabendo na tela.
+- O estoque não é mais digitado no cadastro do produto. O botão "Ajustar estoque…" registra uma entrada, uma saída ou uma contagem, sempre com o motivo, e mostra o resultado antes de confirmar. O ajuste vale na hora, mesmo que o cadastro seja cancelado depois.
 
 ## [0.17.0] - 2026-12-06
 
