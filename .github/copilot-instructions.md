@@ -25,6 +25,7 @@ Estas instruções definem os padrões que devem ser seguidos pelo GitHub Copilo
 - `docs/README.md`: índice e orientação de leitura da documentação.
 - `docs/banco_e_backups.md` e `docs/backup_recuperacao.md`: funcionamento técnico e procedimentos de backup e recuperação.
 - `docs/identidade_visual.md` e documentos relacionados: princípios, interface, tokens e implementação visual.
+- `marca/README.md`: arquivos do kit de identidade, cores, fonte e regras de uso da marca.
 - `docs/instalacao_e_atualizacao.md`: instalação, estrutura de pastas, atualização, rollback e diagnóstico.
 - `docs/publicar_release.md`: publicação de releases, assinaturas, manifesto e política para falhas.
 - `instalador/README.md` e `publicacao/README.md`: função de cada arquivo dessas pastas.
@@ -171,6 +172,7 @@ Respeite as responsabilidades atuais dos principais diretórios:
 - `tests/`: testes automatizados.
 - `instalador/`: instalador, launcher e `criar_release.py`; é o que acompanha o download de instalação.
 - `publicacao/`: ferramentas de quem publica (empacotamento do instalador, assinatura e chaves); não vai no download.
+- `marca/`: kit de identidade (ícone, símbolo, logotipos, banners, papelaria) e o gerador `gerar_marca.py`; não vai no download. O `icon.ico` da raiz é cópia de `marca/icone/icon.ico`.
 
 Não altere essa organização sem avaliar os impactos e justificar a necessidade.
 

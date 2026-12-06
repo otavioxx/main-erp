@@ -24,6 +24,8 @@ este índice direciona para os procedimentos completos.
 
 - [Identidade visual](identidade_visual.md): princípios, interface, paleta, implementação
   e validação.
+- [Marca](../marca/README.md): ícone, símbolo, logotipos, banners e papelaria, com as
+  regras de uso e o gerador do kit.
 - [Relatórios em PDF](relatorios.md): inventário dos documentos, padrão visual, saída,
   abertura e problemas conhecidos.
 - [Histórico técnico](DEVLOG.md): decisões e progresso de desenvolvimento.

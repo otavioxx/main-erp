@@ -13,6 +13,10 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Alterado
+
+- Novo ícone do Pluma: a pluma clara sobre um quadrado azul-escuro, nas mesmas cores da tela de abertura. O ícone passa a ter todos os tamanhos usados pelo Windows (de 16 a 256 px) e fica nítido na barra de tarefas. Ao abrir, o Pluma também atualiza o ícone dos atalhos da área de trabalho e do menu Iniciar quando ele muda numa atualização, sem precisar reinstalar (em alguns computadores, o Windows só mostra o ícone novo depois de reiniciar a sessão).
+
 ### Corrigido
 
 - No tema escuro, a opção marcada que estava com o cursor (por exemplo, a forma de pagamento escolhida) ganhava uma borda branca. Agora a borda é azul-clara, como a das outras opções com foco.
