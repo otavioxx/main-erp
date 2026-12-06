@@ -12,12 +12,20 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
     calcular_subtotal,
     formatar_moeda,
 )
 from mainerp.domain.utils.pedido_utils import PedidoUtils
+from mainerp.ui.dialogs.movimento_comum import (
+    buscar_por_codigo,
+    marcar_observacao,
+    mostrar_aviso_pessoa,
+    mostrar_pessoa,
+    texto_contagem,
+)
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.quantidade_dialog import (
     JANELA_FIXA,
@@ -41,10 +49,33 @@ class _PedidoDialogItems(ComponentMixin):
         if dialog.exec():
             fornecedor = dialog.get_fornecedor_selecionado()
             if fornecedor:
-                self.fornecedor_selecionado = fornecedor
-                self.label_fornecedor.setText(fornecedor.nome)
-                self._marcar_como_modificado()  # NOVO: Marca como modificado
-                self._verificar_habilitar_finalizacao()
+                self._definir_fornecedor(fornecedor)
+
+    def _buscar_fornecedor_pelo_codigo(self):
+        """Enter no código: seleciona o fornecedor ativo com o código."""
+        texto = self.linha_fornecedor.codigo.text()
+        atual = self.fornecedor_selecionado
+        if not texto.strip():
+            return
+        fornecedor, aviso = buscar_por_codigo(
+            texto, Fornecedor.buscar_por_id, "Fornecedor"
+        )
+        if fornecedor is None:
+            mostrar_aviso_pessoa(
+                self.linha_fornecedor, aviso, atual.id if atual is not None else None
+            )
+            return
+        self._definir_fornecedor(fornecedor)
+
+    def _definir_fornecedor(self, fornecedor: Fornecedor, modificado: bool = True):
+        """Fornecedor do pedido: código, nome e CNPJ na linha do fornecedor."""
+        self.fornecedor_selecionado = fornecedor
+        mostrar_pessoa(
+            self.linha_fornecedor, fornecedor.id, fornecedor.nome, fornecedor.cnpj
+        )
+        if modificado:
+            self._marcar_como_modificado()
+        self._verificar_habilitar_finalizacao()
 
     def _selecionar_produto(self):
         """F3 - Adicionar produto"""
@@ -63,7 +94,8 @@ class _PedidoDialogItems(ComponentMixin):
             nova_observacao = dialog.get_observacao()
             if nova_observacao != self.observacao:
                 self.observacao = nova_observacao
-                self._marcar_como_modificado()  # NOVO: Marca como modificado
+                marcar_observacao(self.btn_observacao, self.observacao)
+                self._marcar_como_modificado()
 
     def _processar_produto(self, produto):
         """Solicita quantidade e valor unitário de compra do produto."""
@@ -304,6 +336,7 @@ class _PedidoDialogItems(ComponentMixin):
         self.label_desconto.setText(formatar_moeda(self.valor_desconto))
         self.label_frete.setText(formatar_moeda(self.valor_frete))
         self.label_total.setText(formatar_moeda(total))
+        self.label_contagem.setText(texto_contagem(self.produtos_selecionados))
 
         # NOVO: Atualiza indicador visual de modificações
         self._atualizar_indicador_modificacoes()

@@ -18,12 +18,13 @@ def test_dialogos_e_botoes_na_area_util(tmp_path, escala):
         "PYTHONPATH": str(root),
     }
     script = r"""
-from PyQt6.QtCore import QRect
+from PyQt6.QtCore import QPoint, QRect
 from PyQt6.QtWidgets import QApplication, QPushButton, QScrollArea, QWidget
 from mainerp.core.paths import preparar_ambiente
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
 from mainerp.ui.dialogs.restore_backup_dialog import RestoreBackupDialog
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
+from mainerp.ui.dialogs.condicional_dialog import CondicionalDialog
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
 from mainerp.ui.views.cliente_view import ClienteDialog, ClienteView
 from mainerp.ui.styles import aplicar_tema
@@ -54,12 +55,19 @@ for tema in ("light", "dark"):
     pai = QWidget()
     pai.showMaximized()
     app.processEvents()
-    for classe in (ClienteDialog, FornecedorDialog, RestoreBackupDialog, ProdutoVendaDialog, PedidoDialog):
+    for classe in (ClienteDialog, FornecedorDialog, RestoreBackupDialog, ProdutoVendaDialog, CondicionalDialog, PedidoDialog):
         dialogo = classe(parent=pai)
         dialogo.show()
         app.processEvents()
         area = dialogo.screen().availableGeometry()
-        assert area.contains(dialogo.frameGeometry()), (tema, classe.__name__, area, dialogo.frameGeometry())
+        if classe in (ProdutoVendaDialog, CondicionalDialog, PedidoDialog):
+            # Abrem maximizados: no Windows a moldura tem bordas invisíveis fora
+            # da área útil; o que precisa caber é a área interna da janela.
+            assert dialogo.isMaximized(), (tema, classe.__name__)
+            interna = QRect(dialogo.mapToGlobal(QPoint(0, 0)), dialogo.size())
+            assert area.contains(interna), (tema, classe.__name__, area, interna)
+        else:
+            assert area.contains(dialogo.frameGeometry()), (tema, classe.__name__, area, dialogo.frameGeometry())
         for botao in dialogo.findChildren(QPushButton):
             if botao.isVisible() and botao.text():
                 ret = QRect(botao.mapToGlobal(botao.rect().topLeft()), botao.size())

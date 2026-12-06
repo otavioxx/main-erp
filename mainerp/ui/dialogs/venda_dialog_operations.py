@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
+from mainerp.data.models.cliente import Cliente
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
@@ -21,6 +22,13 @@ from mainerp.domain.utils.helpers import (
 )
 from mainerp.domain.utils.venda_utils import VendaUtils, VendaValidator
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
+from mainerp.ui.dialogs.movimento_comum import (
+    buscar_por_codigo,
+    marcar_observacao,
+    mostrar_aviso_pessoa,
+    mostrar_pessoa,
+    texto_contagem,
+)
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
 from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
@@ -87,10 +95,30 @@ class _VendaDialogOperations(ComponentMixin):
         if dialog.exec():
             cliente = dialog.get_cliente_selecionado()
             if cliente:
-                self.cliente_selecionado = cliente
-                self.label_cliente.setText(cliente.nome)
-                self._marcar_como_modificado()
-                self._verificar_habilitar_finalizacao()
+                self._definir_cliente(cliente)
+
+    def _buscar_cliente_pelo_codigo(self):
+        """Enter no código do cliente: seleciona o cliente ativo com o código."""
+        texto = self.linha_cliente.codigo.text()
+        atual = self.cliente_selecionado
+        if not texto.strip():
+            return
+        cliente, aviso = buscar_por_codigo(texto, Cliente.buscar_por_id, "Cliente")
+        if cliente is None:
+            mostrar_aviso_pessoa(
+                self.linha_cliente, aviso, atual.id if atual is not None else None
+            )
+            return
+        self._definir_cliente(cliente)
+        self.entry_codigo.setFocus()
+
+    def _definir_cliente(self, cliente: Cliente, modificado: bool = True) -> None:
+        """Cliente da venda: código, nome e documento na linha do cliente."""
+        self.cliente_selecionado = cliente
+        mostrar_pessoa(self.linha_cliente, cliente.id, cliente.nome, cliente.cpf_cnpj)
+        if modificado:
+            self._marcar_como_modificado()
+        self._verificar_habilitar_finalizacao()
 
     def _selecionar_produto(self):
         """F3 - Adicionar produto"""
@@ -107,6 +135,7 @@ class _VendaDialogOperations(ComponentMixin):
             nova_observacao = dialog.get_observacao()
             if nova_observacao != self.observacao:
                 self.observacao = nova_observacao
+                marcar_observacao(self.btn_observacao, self.observacao)
                 self._marcar_como_modificado()
 
     def _calcular_estoque_disponivel(self, produto) -> int:
@@ -296,6 +325,7 @@ class _VendaDialogOperations(ComponentMixin):
         self.label_subtotal.setText(formatar_moeda(total_produtos))
         self.label_desconto_aplicado.setText(formatar_moeda(self.desconto_total))
         self.label_total_final.setText(formatar_moeda(total_venda))
+        self.label_contagem.setText(texto_contagem(self.produtos_selecionados))
 
         self._atualizar_indicador_modificacoes()
 

@@ -9,6 +9,7 @@ from mainerp.domain.utils.helpers import (
     formatar_moeda,
 )
 from mainerp.domain.utils.pedido_utils import PedidoUtils
+from mainerp.ui.dialogs.movimento_comum import marcar_observacao
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 
 __all__ = ["_PedidoDialogPersistence"]
@@ -190,12 +191,12 @@ class _PedidoDialogPersistence(ComponentMixin):
 
         fornecedor = Fornecedor.buscar_por_id(self.pedido_editando.fornecedor_id)
         if fornecedor:
-            self.fornecedor_selecionado = fornecedor
-            self.label_fornecedor.setText(fornecedor.nome)
+            self._definir_fornecedor(fornecedor, modificado=False)
 
         # Carregar dados
         if self.pedido_editando.observacao:
             self.observacao = self.pedido_editando.observacao
+            marcar_observacao(self.btn_observacao, self.observacao)
 
         self.valor_frete = self.pedido_editando.valor_frete or 0.0
         self.valor_desconto = self.pedido_editando.desconto or 0.0
