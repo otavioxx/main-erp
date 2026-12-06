@@ -178,19 +178,12 @@ class ClienteDialog(QDialog):
         self.observacao_edit.setPlaceholderText(
             "Informações adicionais sobre o cliente..."
         )
-        self.observacao_edit.setMaximumHeight(80)
+        # Sem altura máxima: o campo ocupa o quadro, sem deixar espaço vazio.
+        self.observacao_edit.setMinimumHeight(80)
         obs_layout.addWidget(self.observacao_edit)
 
         grupo_obs.setLayout(obs_layout)
         conteudo_layout.addWidget(grupo_obs)
-
-        # Status
-        status_layout = QHBoxLayout()
-        self.ativo_checkbox = QCheckBox("Cliente ativo")
-        self.ativo_checkbox.setChecked(self.cliente.ativo)
-        status_layout.addWidget(self.ativo_checkbox)
-        status_layout.addStretch()
-        conteudo_layout.addLayout(status_layout)
 
         # Botões
         buttons = QDialogButtonBox(
@@ -335,7 +328,8 @@ class ClienteDialog(QDialog):
         self.cliente.telefone = self.telefone_edit.text().strip()
         self.cliente.email = self.email_edit.text().strip()
         self.cliente.observacao = self.observacao_edit.toPlainText().strip()
-        self.cliente.ativo = self.ativo_checkbox.isChecked()
+        # A situação (ativo/inativo) não é editada aqui: muda pelo botão
+        # Inativar/Reativar da listagem e é preservada ao salvar.
         return self.cliente
 
     def accept(self):
@@ -344,18 +338,15 @@ class ClienteDialog(QDialog):
             self.get_data().conferir()
         except DadoInvalido as erro:
             QMessageBox.warning(self, "Dados do cliente", str(erro))
-            if erro.campo == "ativo":
-                self.ativo_checkbox.setChecked(True)
-                self.ativo_checkbox.setFocus()
-                return
             campo = {
                 "nome": self.nome_edit,
                 "cpf_cnpj": self.cpf_cnpj_edit,
                 "email": self.email_edit,
                 "telefone": self.telefone_edit,
-            }[erro.campo]
-            campo.setFocus()
-            campo.selectAll()
+            }.get(erro.campo)
+            if campo is not None:
+                campo.setFocus()
+                campo.selectAll()
             return
         super().accept()
 
@@ -376,7 +367,6 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             acoes=[
                 Acao(self.btn_novo, "plus", "Ctrl+N"),
                 Acao(self.btn_editar, "pencil", "Ctrl+E", "Editar cliente"),
-            acao_padrao=self.btn_editar,
             ],
             destrutivas=[
                 Acao(
@@ -386,6 +376,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
                     "Inativar cliente",
                 )
             ],
+            acao_padrao=self.btn_editar,
         )
         acompanhar_selecao(self.tabela_clientes, self._atualizar_acoes)
         adicionar_busca_especifica(

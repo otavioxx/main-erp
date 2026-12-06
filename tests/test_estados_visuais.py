@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QWidget,
 )
 
@@ -108,6 +109,37 @@ def test_campo_desativado_muda_borda_e_fundo(
     assert _cor(campo, 0, campo.height() // 2) == cores.border
     assert _cor(campo, 8, campo.height() // 2) == cores.surface_disabled
     janela.close()
+
+
+@pytest.mark.parametrize("tema,cores", TEMAS)
+def test_aba_ativa_em_ficha_se_liga_ao_conteudo(
+    app: QApplication, tema: str, cores: CoresTema
+) -> None:
+    aplicar_tema(app, tema)
+    abas = QTabWidget()
+    abas.addTab(QWidget(), "Parcelas")
+    abas.addTab(QWidget(), "Vales")
+    abas.resize(300, 200)
+    _mostrar(app, abas)
+    barra = abas.tabBar()
+    assert barra is not None
+    ativa = barra.tabRect(0)
+    inativa = barra.tabRect(1)
+    imagem = abas.grab().toImage()
+
+    def cor(x: int, y: int) -> str:
+        return QColor(imagem.pixel(x, y)).name().upper()
+
+    meio = ativa.center().x()
+    # A ativa tem o topo azul e o fundo do conteúdo, sem linha entre as duas.
+    assert cor(meio, ativa.top()) == cores.focus
+    assert cor(meio, ativa.bottom()) == cores.surface
+    assert cor(meio, ativa.bottom() + 1) == cores.surface
+    assert cor(meio, ativa.bottom() + 20) == cores.surface
+    # A inativa fica atrás, com fundo próprio e a borda do quadro embaixo.
+    assert cor(inativa.left() + 4, inativa.center().y()) == cores.surface_alt
+    assert cor(inativa.center().x(), inativa.bottom()) == cores.border
+    abas.close()
 
 
 @pytest.mark.parametrize("tema,cores", TEMAS)

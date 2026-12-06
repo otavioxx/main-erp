@@ -369,36 +369,46 @@ class ConstrutorEstilos:
         """
 
     def _estilo_tabs(self) -> str:
-        """Estilos para abas"""
+        """Abas em ficha: a ativa se liga ao quadro do conteúdo, a inativa fica atrás.
+
+        A barra e as páginas são transparentes para seguir o fundo de quem contém
+        as abas (um quadro ou a janela), sem a faixa do fundo da janela.
+        """
         return f"""
         QTabWidget::pane {{
             border: {self.dimensoes.borda}px solid {self.cores.border_primary};
             border-radius: {self.dimensoes.raio}px;
             background-color: {self.cores.background_secondary};
-            margin: 4px;
+            top: -{self.dimensoes.borda}px;
+        }}
+
+        QTabBar,
+        QTabWidget > QStackedWidget,
+        QTabWidget > QStackedWidget > QWidget {{
+            background-color: transparent;
         }}
 
         QTabBar::tab {{
-            background-color: transparent;
+            background-color: {self.cores.background_tertiary};
             color: {self.cores.text_secondary};
-            padding: 8px 16px;
+            padding: 6px 14px;
             margin-right: 2px;
-            border: none;
-            border-radius: {self.dimensoes.raio}px;
-            border-bottom: 2px solid transparent;
+            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+            border-radius: 0;
             font-weight: 400;
             font-size: {self.fonte.tamanho_base}px;
         }}
 
         QTabBar::tab:selected {{
-            color: {self.cores.tokens.accent_text};
-            border-bottom: 2px solid {self.cores.accent_primary};
-            font-weight: 500;
+            background-color: {self.cores.background_secondary};
+            color: {self.cores.text_primary};
+            border-top: 2px solid {self.cores.border_focus};
+            border-bottom: {self.dimensoes.borda}px solid {self.cores.background_secondary};
+            font-weight: 600;
         }}
 
-        QTabBar::tab:hover {{
+        QTabBar::tab:hover:!selected {{
             color: {self.cores.text_primary};
-            background-color: {self.cores.background_tertiary};
         }}
         """
 
@@ -467,16 +477,6 @@ class ConstrutorEstilos:
                 stop: 1 {self.cores.tokens.surface_disabled}
             );
         }}
-        """
-
-    def _estilo_scrollbars(self) -> str:
-        """Estilos para barras de rolagem - versão melhorada"""
-        return f"""
-        /* Estilo geral para todas as barras de rolagem */
-        QScrollBar {{
-            background-color: {self.cores.background_secondary};
-            border: none;
-            margin: 0px;
 
         /* Foco do teclado: borda de 2 px no azul de foco; marcada, na cor do
            texto principal, porque o preenchimento já é azul. O miolo perde 2 px
@@ -489,6 +489,16 @@ class ConstrutorEstilos:
         QCheckBox::indicator:checked:focus, QRadioButton::indicator:checked:focus {{
             border: 2px solid {self.cores.text_primary};
         }}
+        """
+
+    def _estilo_scrollbars(self) -> str:
+        """Estilos para barras de rolagem - versão melhorada"""
+        return f"""
+        /* Estilo geral para todas as barras de rolagem */
+        QScrollBar {{
+            background-color: {self.cores.background_secondary};
+            border: none;
+            margin: 0px;
             padding: 0px;
         }}
 
@@ -670,6 +680,14 @@ class ConstrutorEstilos:
             border-top: {self.dimensoes.borda}px solid {self.cores.tokens.nav_indicator};
             border-right: {self.dimensoes.borda}px solid {self.cores.tokens.nav_indicator};
             border-bottom: {self.dimensoes.borda}px solid {self.cores.tokens.nav_indicator};
+            /* O foco genérico dos botões vem depois no QSS: repor os valores da
+               navegação. */
+            border-left: 3px solid transparent;
+            padding: 5px 12px;
+        }}
+
+        QPushButton[class="nav-button"]:checked:focus {{
+            border-left: 3px solid {self.cores.tokens.nav_indicator};
         }}
 
         QPushButton[class="nav-button"]:pressed {{
@@ -680,14 +698,6 @@ class ConstrutorEstilos:
         QStatusBar[class="main-statusbar"] {{
             background-color: {self.cores.background_primary};
             border-top: {self.dimensoes.borda}px solid {self.cores.border_primary};
-            /* O foco genérico dos botões vem depois no QSS: repor os valores da
-               navegação. */
-            border-left: 3px solid transparent;
-            padding: 5px 12px;
-        }}
-
-        QPushButton[class="nav-button"]:checked:focus {{
-            border-left: 3px solid {self.cores.tokens.nav_indicator};
             font-size: 11px;
             color: {self.cores.text_secondary};
             padding: 2px 5px;
@@ -924,6 +934,10 @@ class ConstrutorEstilos:
             background-color: {self.cores.tokens.danger_bg};
             color: {self.cores.tokens.danger_text};
         }}
+        /* Aviso de "Modificações não salvas" nos diálogos de venda, condicional e pedido */
+        QLabel[class="warning"] {{
+            color: {self.cores.tokens.warning_text};
+        }}
         QLabel[estiloVisual="faixa-aviso"] {{
             border-color: {self.cores.tokens.warning_border};
             background-color: {self.cores.tokens.warning_bg};
@@ -934,10 +948,6 @@ class ConstrutorEstilos:
             background-color: transparent;
         }}
         QScrollArea[estiloVisual="config-page-scroll"]::viewport {{
-        /* Aviso de "Modificações não salvas" nos diálogos de venda, condicional e pedido */
-        QLabel[class="warning"] {{
-            color: {self.cores.tokens.warning_text};
-        }}
             background-color: {self.cores.background_primary};
         }}
         QLabel[class="config-section-title"] {{
