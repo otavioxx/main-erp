@@ -44,14 +44,10 @@ __all__ = ["_PedidoDialogItems"]
 class _PedidoDialogItems(EntradaRapidaMixin):
     ROTULO_CAMPO = "Custo unit."
     ROTULO_VALOR = "custo unitário"
+    CHAVE_PRECO = "valor_compra"
 
     def _valor_sugerido(self, produto: Produto) -> float:
         return produto.preco_custo
-
-    def _complemento_produto(self, produto: Produto) -> str:
-        return (
-            f"custo {formatar_moeda(produto.preco_custo)} · estoque: {produto.estoque}"
-        )
 
     def _incluir_item_rapido(
         self, produto: Produto, quantidade: int, valor: float
@@ -68,6 +64,7 @@ class _PedidoDialogItems(EntradaRapidaMixin):
             fornecedor = dialog.get_fornecedor_selecionado()
             if fornecedor:
                 self._definir_fornecedor(fornecedor)
+                self.entry_codigo.setFocus()
 
     def _buscar_fornecedor_pelo_codigo(self):
         """Enter no código: seleciona o fornecedor ativo com o código."""

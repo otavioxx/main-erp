@@ -119,3 +119,23 @@ def test_documento_e_observacao(app: QApplication) -> None:
     assert botao.toolTip() == "entregar sexta"
     marcar_observacao(botao, "")
     assert botao.text() == "Observação (F4)"
+
+
+@pytest.mark.parametrize(
+    ("criar", "linha"),
+    [
+        (ProdutoVendaDialog, "linha_cliente"),
+        (CondicionalDialog, "linha_cliente"),
+        (PedidoDialog, "linha_fornecedor"),
+    ],
+)
+def test_abre_no_codigo_do_cliente_ou_fornecedor(
+    app: QApplication, criar: type[QDialog], linha: str
+) -> None:
+    dialogo = criar()
+    dialogo.show()
+    dialogo.activateWindow()
+    app.processEvents()
+    assert app.focusWidget() is getattr(dialogo, linha).codigo
+    dialogo.close()
+    dialogo.deleteLater()

@@ -46,6 +46,8 @@ class CondicionalDialog(
         maximizar(self)
         self._configurar_comportamento_enter()
         self._carregar_dados()
+        # Abre no código do cliente: Enter seleciona, Tab vai à devolução.
+        self.linha_cliente.codigo.setFocus()
 
     def closeEvent(self, event):
         """NOVIDADE: Pergunta se deseja salvar antes de fechar"""

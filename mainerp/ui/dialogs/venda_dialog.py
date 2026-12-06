@@ -43,6 +43,8 @@ class ProdutoVendaDialog(
         self._init_ui()
         self._configurar_comportamento_enter()
         maximizar(self)
+        # Abre no código do cliente; o Enter seleciona e passa ao produto.
+        self.linha_cliente.codigo.setFocus()
 
     def closeEvent(self, event):
         """NOVIDADE: Pergunta se deseja salvar antes de fechar"""

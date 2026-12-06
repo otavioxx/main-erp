@@ -96,6 +96,7 @@ class _VendaDialogOperations(ComponentMixin):
             cliente = dialog.get_cliente_selecionado()
             if cliente:
                 self._definir_cliente(cliente)
+                self.entry_codigo.setFocus()
 
     def _buscar_cliente_pelo_codigo(self):
         """Enter no código do cliente: seleciona o cliente ativo com o código."""
@@ -137,6 +138,10 @@ class _VendaDialogOperations(ComponentMixin):
                 self.observacao = nova_observacao
                 marcar_observacao(self.btn_observacao, self.observacao)
                 self._marcar_como_modificado()
+
+    def _reserva_ignorada(self) -> int | None:
+        """Condicional sendo convertida, cuja reserva não conta contra a venda."""
+        return self.condicional_origem_id
 
     def _calcular_estoque_disponivel(self, produto) -> int:
         """Estoque livre, sem contar a reserva da condicional sendo convertida."""

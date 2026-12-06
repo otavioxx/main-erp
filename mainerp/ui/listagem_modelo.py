@@ -515,7 +515,9 @@ def definir_ativacao(botao: QPushButton, ativo: bool | None, nome: str) -> None:
     botao.setEnabled(ativo is not None)
 
 
-def _ligar_acao_padrao(tabela: QTableWidget, botao: QPushButton) -> None:
+def ligar_acao_padrao(tabela: QTableWidget, botao: QPushButton) -> None:
+    """Enter e duplo clique na tabela acionam o botão, se houver linha."""
+
     def executar() -> None:
         if botao.isEnabled() and linha_selecionada(tabela) is not None:
             botao.click()
@@ -575,7 +577,7 @@ def configurar_modelo(
 
     view.setFocusProxy(tabela)
     if acao_padrao is not None:
-        _ligar_acao_padrao(tabela, acao_padrao)
+        ligar_acao_padrao(tabela, acao_padrao)
 
     shortcut_busca = QShortcut(QKeySequence("Ctrl+F"), view)
     shortcut_busca.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)

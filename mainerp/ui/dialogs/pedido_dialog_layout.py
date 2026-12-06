@@ -14,6 +14,7 @@ from mainerp.ui.dialogs.movimento_comum import (
     criar_linha_pessoa,
     criar_rodape,
 )
+from mainerp.ui.listagem_modelo import ligar_acao_padrao
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
@@ -55,12 +56,14 @@ class _PedidoDialogLayout(ComponentMixin):
         """Barra com as ações dos itens e a tabela, que ocupa o espaço livre."""
         self.barra_itens = criar_barra_itens()
         self.barra_itens.adicionar.clicked.connect(self._selecionar_produto)
+        self.barra_itens.alterar.clicked.connect(self._alterar_quantidade)
         self.barra_itens.remover.clicked.connect(self._remover_produto)
         self.barra_itens.observacao.clicked.connect(self._abrir_observacao)
         self.btn_observacao = self.barra_itens.observacao
         layout.addWidget(self.barra_itens.barra)
 
         self._criar_tabela_produtos()
+        ligar_acao_padrao(self.tabela_produtos, self.barra_itens.alterar)
         layout.addWidget(self.tabela_produtos, 1)
 
     def _criar_tabela_produtos(self):

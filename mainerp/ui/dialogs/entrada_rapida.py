@@ -3,7 +3,9 @@
 A linha tem "Código ou EAN", Qtde e o valor unitário (preço na venda e na
 condicional, custo no pedido). Enter no código busca o produto e passa à
 quantidade; Enter na quantidade passa ao valor; Enter no valor inclui o item e
-volta ao código. O produto encontrado, ou o aviso, aparece ao lado dos campos.
+volta ao código. A descrição do produto encontrado, ou o aviso, aparece ao
+lado dos campos. Também altera a quantidade do item selecionado (Enter ou duplo
+clique na tabela).
 """
 
 from dataclasses import dataclass
@@ -20,8 +22,13 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos_localizado
-from mainerp.domain.utils.helpers import formatar_moeda
+from mainerp.domain.utils.helpers import calcular_subtotal
 from mainerp.ui.dialogs.movimento_comum import repolir
+from mainerp.ui.dialogs.quantidade_dialog import (
+    MAXIMO_QUANTIDADE,
+    confirmar_estoque,
+    solicitar_quantidade,
+)
 from mainerp.ui.listagem_modelo import criar_barra
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 
@@ -45,6 +52,7 @@ class EntradaRapida:
     codigo: QLineEdit
     quantidade: QLineEdit
     valor: QLineEdit
+    rotulo_valor: QLabel
     info: QLabel
 
 
@@ -65,7 +73,8 @@ def criar_entrada_rapida(rotulo_valor: str) -> EntradaRapida:
     quantidade.setFixedWidth(60)
     layout.addWidget(quantidade)
 
-    layout.addWidget(QLabel(f"{rotulo_valor}:"))
+    rotulo = QLabel(f"{rotulo_valor}:")
+    layout.addWidget(rotulo)
     valor = QLineEdit()
     valor.setPlaceholderText("R$ 0,00")
     valor.setFixedWidth(110)
@@ -74,7 +83,7 @@ def criar_entrada_rapida(rotulo_valor: str) -> EntradaRapida:
     info = QLabel("")
     info.setProperty("class", "muted")
     layout.addWidget(info, 1)
-    return EntradaRapida(barra, codigo, quantidade, valor, info)
+    return EntradaRapida(barra, codigo, quantidade, valor, rotulo, info)
 
 
 def buscar_produto_por_texto(texto: str) -> tuple[Produto | None, str]:
@@ -101,7 +110,8 @@ def buscar_produto_por_texto(texto: str) -> tuple[Produto | None, str]:
     return produto, ""
 
 
-def _descrever(produto: Produto) -> str:
+def descrever_produto(produto: Produto) -> str:
+    """Nome, cor e tamanho: "BLUSA - AZUL - M"."""
     partes = [produto.nome, produto.cor, produto.tamanho]
     return " - ".join(p for p in partes if p)
 
@@ -115,10 +125,12 @@ class EntradaRapidaMixin(ComponentMixin):
 
     ROTULO_CAMPO = "Valor unit."
     ROTULO_VALOR = "valor unitário"
+    CHAVE_PRECO = "preco"
 
     def _criar_frame_entrada_rapida(self, layout) -> None:
         """Linha de entrada rápida, ligada ao fluxo do Enter."""
         entrada = criar_entrada_rapida(self.ROTULO_CAMPO)
+        self.entrada_rapida = entrada
         self.entry_codigo = entrada.codigo
         self.entry_quantidade = entrada.quantidade
         self.entry_valor = entrada.valor
@@ -141,15 +153,15 @@ class EntradaRapidaMixin(ComponentMixin):
         """Atenção sobre o produto, na cor de aviso; não impede incluir."""
         return ""
 
-    def _complemento_produto(self, produto: Produto) -> str:
-        """Texto extra depois do nome, como o estoque disponível."""
-        return ""
-
     def _incluir_item_rapido(
         self, produto: Produto, quantidade: int, valor: float
     ) -> bool:
         """Inclui o item; ``False`` mantém os campos para correção."""
         raise NotImplementedError
+
+    def _confirmar_aumento(self, produto_id: int, extra: int, atual: int) -> bool:
+        """Confere o aumento da quantidade de um item (no pedido, sempre pode)."""
+        return True
 
     # ---------- Informação ao lado dos campos
 
@@ -164,16 +176,13 @@ class EntradaRapidaMixin(ComponentMixin):
         self.entry_valor.clear()
 
     def _exibir_produto_encontrado(self, produto: Produto) -> None:
-        """Mostra o produto, com o complemento ou a atenção."""
+        """Mostra só a descrição do produto, ou a atenção sobre ele."""
         aviso = self._aviso_produto(produto)
         if aviso:
-            self._mostrar_info_produto(f"{_descrever(produto)}: {aviso}", aviso=True)
+            texto = f"{descrever_produto(produto)}: {aviso}"
+            self._mostrar_info_produto(texto, aviso=True)
             return
-        complemento = self._complemento_produto(produto)
-        texto = _descrever(produto)
-        if complemento:
-            texto += f" ({complemento})"
-        self._mostrar_info_produto(texto)
+        self._mostrar_info_produto(descrever_produto(produto))
 
     def _buscar_e_validar_produto(self, codigo_texto: str) -> Produto | None:
         """Busca o produto e mostra o resultado; ``None`` se não encontrar."""
@@ -288,12 +297,34 @@ class EntradaRapidaMixin(ComponentMixin):
         self._mostrar_info_produto("")
         self.entry_codigo.setFocus()
 
+    # ---------- Quantidade do item selecionado
+
+    def _alterar_quantidade(self) -> None:
+        """Alterar qtde (Enter ou duplo clique): nova quantidade do item."""
+        linha = self.tabela_produtos.currentRow()
+        if not 0 <= linha < len(self.produtos_selecionados):
+            QMessageBox.warning(self, "Seleção", "Selecione um item.")
+            return
+        item = self.produtos_selecionados[linha]
+        atual = int(item["quantidade"])
+        nova = solicitar_quantidade(self, item["nome"], MAXIMO_QUANTIDADE, valor=atual)
+        if nova is None or nova == atual:
+            return
+        if nova > atual and not self._confirmar_aumento(
+            int(item["id"]), nova - atual, atual
+        ):
+            return
+        item["quantidade"] = nova
+        item["subtotal"] = calcular_subtotal(item[self.CHAVE_PRECO], nova)
+        self._atualizar_tabela()
+        self.tabela_produtos.selectRow(linha)
+        self._marcar_como_modificado()
+
     def _configurar_comportamento_enter(self) -> None:
         """Nenhum botão padrão: o Enter fica com os campos."""
         for botao in self.findChildren(QPushButton):
             botao.setAutoDefault(False)
             botao.setDefault(False)
-        self.entry_codigo.setFocus()
 
 
 class EntradaRapidaSaidaMixin(EntradaRapidaMixin):
@@ -312,9 +343,17 @@ class EntradaRapidaSaidaMixin(EntradaRapidaMixin):
             return "sem estoque disponível"
         return ""
 
-    def _complemento_produto(self, produto: Produto) -> str:
-        disponivel = self._calcular_estoque_disponivel(produto)
-        return f"{formatar_moeda(produto.preco_venda)} · disponível: {disponivel}"
+    def _confirmar_aumento(self, produto_id: int, extra: int, atual: int) -> bool:
+        produto = Produto.buscar_por_id(produto_id)
+        if produto is None:
+            return False
+        return confirmar_estoque(
+            self,
+            produto,
+            extra,
+            ja_selecionada=atual,
+            ignorar_condicional_id=self._reserva_ignorada(),
+        )
 
     def _incluir_item_rapido(
         self, produto: Produto, quantidade: int, valor: float

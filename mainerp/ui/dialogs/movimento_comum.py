@@ -160,15 +160,21 @@ def buscar_por_codigo(
 class BarraItens:
     barra: QFrame
     adicionar: QPushButton
+    alterar: QPushButton
     remover: QPushButton
     observacao: QPushButton
 
 
 def criar_barra_itens() -> BarraItens:
-    """Adicionar (F3), Remover (Delete) e, à direita, Observação (F4)."""
+    """Adicionar (F3), Alterar qtde (Enter), Remover (Delete) e Observação (F4)."""
     barra = criar_barra("barra_itens")
     layout = QHBoxLayout(barra)
     adicionar = _botao_acao("Adicionar (F3)", "plus", "Buscar e adicionar produto (F3)")
+    alterar = _botao_acao(
+        "Alterar qtde (Enter)",
+        "pencil",
+        "Alterar a quantidade do item selecionado (Enter ou duplo clique)",
+    )
     remover = _botao_acao(
         "Remover (Delete)",
         "trash-2",
@@ -180,11 +186,12 @@ def criar_barra_itens() -> BarraItens:
     separador.setProperty("class", "separador-acoes")
     separador.setFixedSize(1, 22)
     layout.addWidget(adicionar)
+    layout.addWidget(alterar)
     layout.addWidget(separador)
     layout.addWidget(remover)
     layout.addStretch()
     layout.addWidget(observacao)
-    return BarraItens(barra, adicionar, remover, observacao)
+    return BarraItens(barra, adicionar, alterar, remover, observacao)
 
 
 def marcar_observacao(botao: QPushButton, observacao: str) -> None:

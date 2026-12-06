@@ -89,6 +89,7 @@ class _CondicionalDialogOperations(ComponentMixin):
             cliente = dialog.get_cliente_selecionado()
             if cliente:
                 self._definir_cliente(cliente)
+                self.date_devolucao.setFocus()
 
     def _buscar_cliente_pelo_codigo(self):
         """Enter no código do cliente: seleciona o cliente ativo com o código."""
@@ -130,6 +131,10 @@ class _CondicionalDialogOperations(ComponentMixin):
                 self.observacao = nova_observacao
                 marcar_observacao(self.btn_observacao, self.observacao)
                 self._marcar_como_modificado()
+
+    def _reserva_ignorada(self) -> int | None:
+        """Na edição, a própria reserva não conta contra a condicional."""
+        return getattr(self.condicional_id, "id", self.condicional_id)
 
     def _calcular_estoque_disponivel(self, produto) -> int:
         """Estoque livre de outras condicionais; na edição, ignora a própria reserva."""
