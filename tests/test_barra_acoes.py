@@ -309,6 +309,42 @@ def test_chave_alfabetica_ignora_acentos_e_caixa(app):
         "ana",
         "Bruno",
         "ÉRICA",
+def test_clique_na_barra_nao_tira_o_foco_da_grade(app, monkeypatch):
+    pedidos = [
+        (10, 1, "2026-01-10", None, 100.0, 0.0, "", "pendente", 0.0, "Fornecedor")
+    ]
+    monkeypatch.setattr(
+        pedido_view.Pedido, "buscar_para_listagem", lambda *_args: pedidos
+    )
+    view = pedido_view.PedidoView()
+    view.show()
+    view.activateWindow()
+    app.processEvents()
+    botoes = (
+        view.btn_novo_pedido,
+        view.btn_editar,
+        view.btn_receber,
+        view.btn_cancelar,
+        view.btn_imprimir,
+        view.btn_exportar,
+    )
+    assert all(b.focusPolicy() == Qt.FocusPolicy.TabFocus for b in botoes)
+    tabela = view.tabela_pedidos
+    tabela.setFocus()
+    app.processEvents()
+    view.btn_editar.clicked.disconnect()
+    clicado = []
+    view.btn_editar.clicked.connect(lambda: clicado.append(True))
+
+    QTest.mouseClick(view.btn_editar, Qt.MouseButton.LeftButton)  # type: ignore[reportCallIssue]
+    app.processEvents()
+
+    assert clicado == [True]
+    assert tabela.hasFocus()
+    view.close()
+    view.deleteLater()
+
+
         "ZECA",
     ]
     assert TextoTableWidgetItem("ÁGUA") < TextoTableWidgetItem("BOLA")

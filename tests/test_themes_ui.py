@@ -317,6 +317,11 @@ for widget in (botao, campo, combo, abas, tabela, barra):
 janela.resize(500, 600)
 janela.show()
 app.processEvents()
+# O botão abre com o foco e mostraria o anel; a borda normal é medida sem foco.
+assert botao.hasFocus()
+assert botao.grab().toImage().pixelColor(0, 0) == QColor(cores.focus)
+botao.clearFocus()
+app.processEvents()
 
 for widget, cor in ((botao, cores.info_border), (campo, cores.border_input),
                     (combo, cores.border_input), (tabela, cores.border)):

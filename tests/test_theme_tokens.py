@@ -127,6 +127,28 @@ def test_contraste_dos_pares_de_texto_previstos(cores):
             assert contraste(texto, fundo) >= 4.5, (texto, fundo)
 
 
+@pytest.mark.parametrize("cores", [CLARO, ESCURO], ids=["claro", "escuro"])
+def test_contraste_dos_estados_que_nao_sao_texto(cores):
+    """Indicadores de foco, seleção e marcação: pelo menos 3:1 (WCAG 1.4.11)."""
+    # Anel de foco dos botões e borda de foco das caixas, sobre o que os cerca.
+    for fundo in (
+        cores.background_window,
+        cores.surface,
+        cores.info_bg,
+        cores.danger_bg,
+        cores.hover_bg,
+    ):
+        assert contraste(cores.focus, fundo) >= 3, (cores.focus, fundo)
+    # No primário (e na caixa marcada) o anel usa a cor do texto principal.
+    for fundo in (cores.background_window, cores.surface):
+        assert contraste(cores.text_primary, fundo) >= 3, (cores.text_primary, fundo)
+    # Linha selecionada: borda de foco contra a seleção e as linhas vizinhas.
+    for fundo in (cores.selection_bg, cores.surface, cores.surface_alt):
+        assert contraste(cores.focus, fundo) >= 3, (cores.focus, fundo)
+    # Aba ativa e caixa marcada (borda no azul de foco).
+    assert contraste(cores.focus, cores.surface) >= 3
+
+
 def test_tokens_sao_imutaveis_e_tema_invalido_e_recusado():
     assert cores_do_tema("light") is CLARO
     assert cores_do_tema("dark") is ESCURO

@@ -152,11 +152,27 @@ class ConstrutorEstilos:
         }}
 
         QPushButton:disabled, QPushButton[class="danger"]:disabled,
-        QPushButton[class="warning"]:disabled, QPushButton[class="primary"]:disabled,
-        QPushButton[class="secondary"]:disabled, QPushButton[class="nav-button"]:disabled {{
+        QPushButton[class="primary"]:disabled, QPushButton[class="secondary"]:disabled, QPushButton[class="nav-button"]:disabled {{
             background-color: {self.cores.tokens.surface_disabled};
             color: {self.cores.text_disabled};
             border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+        }}
+
+        /* Foco do teclado: anel de 2 px no azul de foco. O preenchimento perde
+           1 px para o botão não mudar de tamanho. No primário, que já é azul, o
+           anel usa a cor do texto principal. */
+        QPushButton:focus, QPushButton[class="secondary"]:focus,
+        QPushButton[class="danger"]:focus {{
+            border: 2px solid {self.cores.border_focus};
+            padding: 3px 11px;
+        }}
+        QPushButton[class="primary"]:focus {{
+            border: 2px solid {self.cores.text_primary};
+            padding: 3px 11px;
+        }}
+        QPushButton[class="icone"]:focus, QPushButton[class="icone_campo"]:focus {{
+            border: 2px solid {self.cores.border_focus};
+            padding: 0px;
         }}
         """
 
@@ -262,6 +278,10 @@ class ConstrutorEstilos:
         QTableWidget::item:selected {{
             background-color: {self.cores.selection_bg};
             color: {self.cores.selection_text};
+            /* O fundo da seleção tem pouco contraste com a linha comum; a borda
+               no azul de foco marca a linha (5:1 a 7:1). */
+            border-top: {self.dimensoes.borda}px solid {self.cores.border_focus};
+            border-bottom: {self.dimensoes.borda}px solid {self.cores.border_focus};
         }}
 
         /* HOVER: Destaca toda a linha quando o mouse passa sobre qualquer célula */
@@ -333,6 +353,14 @@ class ConstrutorEstilos:
             background-color: {self.cores.hover_bg};
         }}
 
+        /* Desativado: mesmo visual do botão desativado */
+        QLineEdit:disabled, QTextEdit:disabled, QSpinBox:disabled,
+        QDoubleSpinBox:disabled, QComboBox:disabled {{
+            background-color: {self.cores.tokens.surface_disabled};
+            color: {self.cores.text_disabled};
+            border-color: {self.cores.border_primary};
+        }}
+
         QSpinBox::up-button, QSpinBox::down-button,
         QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{
             width: 0px;
@@ -391,8 +419,7 @@ class ConstrutorEstilos:
             background-color: {self.cores.tokens.surface};
         }}
 
-        QCheckBox::indicator:hover, QRadioButton::indicator:hover,
-        QCheckBox:focus::indicator, QRadioButton:focus::indicator {{
+        QCheckBox::indicator:hover, QRadioButton::indicator:hover {{
             border-color: {self.cores.border_focus};
         }}
 
@@ -408,7 +435,7 @@ class ConstrutorEstilos:
 
         QCheckBox::indicator:checked, QRadioButton::indicator:checked {{
             background-color: {self.cores.accent_primary};
-            border: {self.dimensoes.borda}px solid {self.cores.accent_primary};
+            border: {self.dimensoes.borda}px solid {self.cores.border_focus};
         }}
 
         /* Visto branco (button_semantic_text) para distinguir da opção única */
@@ -450,6 +477,18 @@ class ConstrutorEstilos:
             background-color: {self.cores.background_secondary};
             border: none;
             margin: 0px;
+
+        /* Foco do teclado: borda de 2 px no azul de foco; marcada, na cor do
+           texto principal, porque o preenchimento já é azul. O miolo perde 2 px
+           para o indicador manter 18 px e não empurrar o texto. */
+        QCheckBox::indicator:focus, QRadioButton::indicator:focus {{
+            width: 14px;
+            height: 14px;
+            border: 2px solid {self.cores.border_focus};
+        }}
+        QCheckBox::indicator:checked:focus, QRadioButton::indicator:checked:focus {{
+            border: 2px solid {self.cores.text_primary};
+        }}
             padding: 0px;
         }}
 
@@ -641,6 +680,14 @@ class ConstrutorEstilos:
         QStatusBar[class="main-statusbar"] {{
             background-color: {self.cores.background_primary};
             border-top: {self.dimensoes.borda}px solid {self.cores.border_primary};
+            /* O foco genérico dos botões vem depois no QSS: repor os valores da
+               navegação. */
+            border-left: 3px solid transparent;
+            padding: 5px 12px;
+        }}
+
+        QPushButton[class="nav-button"]:checked:focus {{
+            border-left: 3px solid {self.cores.tokens.nav_indicator};
             font-size: 11px;
             color: {self.cores.text_secondary};
             padding: 2px 5px;
@@ -887,6 +934,10 @@ class ConstrutorEstilos:
             background-color: transparent;
         }}
         QScrollArea[estiloVisual="config-page-scroll"]::viewport {{
+        /* Aviso de "Modificações não salvas" nos diálogos de venda, condicional e pedido */
+        QLabel[class="warning"] {{
+            color: {self.cores.tokens.warning_text};
+        }}
             background-color: {self.cores.background_primary};
         }}
         QLabel[class="config-section-title"] {{
@@ -934,10 +985,6 @@ class ConstrutorEstilos:
 
     def construir_stylesheet(self) -> str:
         """Constrói o stylesheet completo"""
-        /* Aviso de "Modificações não salvas" nos diálogos de venda, condicional e pedido */
-        QLabel[class="warning"] {{
-            color: {self.cores.tokens.warning_text};
-        }}
         return "".join(
             [
                 self._estilo_widget_base(),

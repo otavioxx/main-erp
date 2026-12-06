@@ -373,6 +373,9 @@ def _preparar_acao(
     botao.setProperty("icone_listagem", acao.icone)
     _atualizar_icone_botao(botao, acao.icone)
     botao.setIconSize(QSize(16, 16))
+    # Foco só pelo Tab: o clique não tira o foco da grade (setas, Enter e Delete
+    # continuam valendo) nem deixa o anel de foco no botão.
+    botao.setFocusPolicy(Qt.FocusPolicy.TabFocus)
     dica = acao.dica or botao.text()
     if not acao.atalho:
         botao.setToolTip(dica)
