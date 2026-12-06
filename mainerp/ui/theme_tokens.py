@@ -44,7 +44,6 @@ class CoresTema:
     info_text: str
     info_bg: str
     info_border: str
-    button_success_bg: str = "#1E7B34"
     button_danger_bg: str = "#B3261E"
     button_semantic_text: str = "#FFFFFF"
 

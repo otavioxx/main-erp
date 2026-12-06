@@ -26,6 +26,7 @@ from mainerp.ui.dialogs.quantidade_dialog import (
     nome_com_variacao,
     solicitar_quantidade,
 )
+from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 
 __all__ = ["_PedidoDialogItems"]
@@ -241,6 +242,7 @@ class _PedidoDialogItems(ComponentMixin):
         botoes = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        configurar_botoes_formulario(botoes, "Aplicar")
         botoes.accepted.connect(dialog.accept)
         botoes.rejected.connect(dialog.reject)
         layout.addWidget(botoes)

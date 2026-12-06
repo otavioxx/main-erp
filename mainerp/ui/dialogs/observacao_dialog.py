@@ -70,16 +70,17 @@ class ObservacaoDialog(QDialog):
 
         btn_layout.addStretch()
 
-        btn_cancelar = QPushButton("Cancelar")
-        btn_cancelar.setProperty("class", "secondary")
-        btn_cancelar.clicked.connect(self.reject)
-        btn_layout.addWidget(btn_cancelar)
-
+        # Padrão dos diálogos: confirmar à esquerda de Cancelar.
         btn_confirmar = QPushButton("Confirmar")
         btn_confirmar.setProperty("class", "primary")
         btn_confirmar.clicked.connect(self._confirmar)
         btn_confirmar.setDefault(True)
         btn_layout.addWidget(btn_confirmar)
+
+        btn_cancelar = QPushButton("Cancelar")
+        btn_cancelar.setProperty("class", "secondary")
+        btn_cancelar.clicked.connect(self.reject)
+        btn_layout.addWidget(btn_cancelar)
 
         layout.addLayout(btn_layout)
         self.setLayout(layout)

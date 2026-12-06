@@ -250,7 +250,8 @@ class _PedidoDialogLayout(ComponentMixin):
         buttons_layout.addWidget(self.btn_finalizar)
 
         self.btn_frete_desconto = QPushButton("F10 - Frete e Desconto")
-        self.btn_frete_desconto.setProperty("class", "warning")
+        # Ação do fluxo, não aviso: neutro como as outras (amarelo é só atenção).
+        self.btn_frete_desconto.setProperty("class", "secondary")
         self.btn_frete_desconto.setAutoDefault(False)
         self.btn_frete_desconto.clicked.connect(self._definir_frete_desconto)
         buttons_layout.addWidget(self.btn_frete_desconto)

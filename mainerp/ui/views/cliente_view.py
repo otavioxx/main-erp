@@ -195,7 +195,7 @@ class ClienteDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        confirmar = configurar_botoes_formulario(buttons)
+        confirmar = configurar_botoes_formulario(buttons, "Salvar")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

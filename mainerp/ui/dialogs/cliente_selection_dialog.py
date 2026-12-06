@@ -20,6 +20,7 @@ from mainerp.data.models.cliente import Cliente
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
+from mainerp.ui.formulario import configurar_botoes_formulario
 from mainerp.ui.listagem_modelo import (
     EstadoFiltros,
     acompanhar_selecao,
@@ -151,6 +152,7 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        configurar_botoes_formulario(buttons, "Selecionar")
         buttons.accepted.connect(self.accept_selection)
         buttons.rejected.connect(self.reject)
 

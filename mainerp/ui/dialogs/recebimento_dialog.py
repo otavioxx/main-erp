@@ -199,7 +199,7 @@ class RecebimentoDialog(QDialog):
         button_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        configurar_botoes_formulario(button_box)
+        configurar_botoes_formulario(button_box, "Receber")
         button_box.accepted.connect(self._verificar_e_aceitar)
         button_box.rejected.connect(self.reject)
 

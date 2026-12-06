@@ -66,7 +66,6 @@ class TotalRegistros(QLabel):
 def _atualizar_icone_botao(widget: QPushButton, nome: str) -> None:
     cores = cores_ativas()
     cor = {
-        "success": cores.button_semantic_text,
         "danger": cores.danger_text,
         "primary": cores.button_semantic_text,
         "warning": cores.warning_text,

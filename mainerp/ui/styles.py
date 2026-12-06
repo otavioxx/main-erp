@@ -36,8 +36,6 @@ class CoresPaleta:
         self.border_primary = tokens.border
         self.border_secondary = tokens.border_input
         self.border_focus = tokens.focus
-        self.success = tokens.button_success_bg
-        self.success_border = tokens.button_success_bg
         self.warning = tokens.warning_bg
         self.warning_border = tokens.warning_border
         self.danger = tokens.button_danger_bg
@@ -135,21 +133,12 @@ class ConstrutorEstilos:
             padding: 0px;
         }}
 
-        QPushButton[class="success"] {{
-            background-color: {self.cores.success};
-            border-color: {self.cores.success_border};
-            color: {self.cores.tokens.button_semantic_text};
-        }}
-
         QPushButton[class="danger"] {{
             background-color: {self.cores.tokens.danger_bg};
             border-color: {self.cores.tokens.danger_border};
             color: {self.cores.tokens.danger_text};
         }}
 
-        QPushButton[class="success"]:hover, QPushButton[class="success"]:pressed {{
-            background-color: {self.cores.success};
-        }}
         QPushButton[class="danger"]:hover, QPushButton[class="danger"]:pressed {{
             background-color: {self.cores.tokens.danger_bg};
             border-color: {self.cores.tokens.danger_text};
@@ -174,8 +163,7 @@ class ConstrutorEstilos:
             background-color: {self.cores.accent_hover};
         }}
 
-        QPushButton:disabled,
-        QPushButton[class="success"]:disabled, QPushButton[class="danger"]:disabled,
+        QPushButton:disabled, QPushButton[class="danger"]:disabled,
         QPushButton[class="warning"]:disabled, QPushButton[class="primary"]:disabled,
         QPushButton[class="secondary"]:disabled, QPushButton[class="nav-button"]:disabled {{
             background-color: {self.cores.tokens.surface_disabled};

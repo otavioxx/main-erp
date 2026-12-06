@@ -576,8 +576,10 @@ class ConfigView(QWidget):
         self.btn_salvar.setIcon(icone("check", cores_ativas().button_semantic_text))
         self.btn_salvar.setIconSize(QSize(16, 16))
         self.btn_salvar.clicked.connect(self.salvar_configuracoes)
-        layout.addWidget(self.btn_descartar)
+        # Padrão dos diálogos: confirmar à esquerda de Descartar.
         layout.addWidget(self.btn_salvar)
+        layout.addWidget(self.btn_descartar)
+        self.setTabOrder(self.btn_salvar, self.btn_descartar)
         self.barra_salvar.setVisible(False)
         return self.barra_salvar
 
