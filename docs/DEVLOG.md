@@ -2,6 +2,13 @@
 
 ## 2026-12-06
 
+### Publicação da release 0.17.0
+
+- PR #90 integrado (`d907323`); tag anotada `v0.17.0` criada sobre esse commit. O workflow Release passou em todos os passos e publicou a 0.17.0 como `latest`.
+- Conferência: `conferir_release` local e o workflow "Conferir release" executado manualmente aprovaram a `latest` v0.17.0.
+- Atualização online: instalação isolada da 0.16.0 (`git archive v0.16.0`, Python 3.15, `MAINERP_DATA` de teste) com cópia do banco real de 2026-12-01 (esquema 4; o backup de 2026-12-06 usado na comparação não estava mais disponível). O launcher baixou, verificou e instalou a 0.17.0; aberta pelo launcher, criou `.ok`, `pre_migracao_v4_para_v8` e o backup automático; banco no esquema 8 com integridade e chaves estrangeiras OK, mesmo número de linhas, nenhum erro no log; `sistema\icon.ico` trocado pelo ícone novo.
+- Instalação nova pelo instalador publicado: `MainERP-Instalador-0.17.0.pyz` baixado da release (SHA-256 igual ao `instalador.sha256`), executado em pasta isolada sobre o banco já migrado. Instalou o launcher novo (idêntico ao da tag) e a 0.17.0; aberta por ele, criou `.ok`, sem erros no log, e o banco ficou idêntico. As pastas dos testes, com as cópias dos dados, foram apagadas.
+
 ### Preparação da release 0.17.0
 
 - Versão 0.17.0 (MINOR): PRs #79 a #87 desde a 0.16.0 — telas de abertura e janela de atualização novas, venda e conversão de condicional numa única transação, padronização visual, de botões e de colunas, diálogos de venda, condicional e pedido com entrada por EAN, "Alterar qtde" e modo Retirar, setas nas tabelas, ícone novo. Sem migração: o banco continua no esquema 8, e a 0.16.0 continua abrindo o banco (o rollback do launcher segue possível).
