@@ -15,6 +15,7 @@ As alterações são organizadas nas categorias:
 
 ### Alterado
 
+- Os atalhos da área de trabalho e do menu Iniciar passam a se chamar "Pluma" em vez de "MainERP". Os atalhos antigos são substituídos ao executar o instalador atualizado; o item fixado na barra de tarefas não é alterado.
 - Novo ícone do Pluma: a pluma clara sobre um quadrado azul-escuro, nas mesmas cores da tela de abertura. O ícone passa a ter todos os tamanhos usados pelo Windows (de 16 a 256 px) e fica nítido na barra de tarefas. Ao abrir, o Pluma também atualiza o ícone dos atalhos da área de trabalho e do menu Iniciar quando ele muda numa atualização, sem precisar reinstalar (em alguns computadores, o Windows só mostra o ícone novo depois de reiniciar a sessão).
 
 ### Corrigido

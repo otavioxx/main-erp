@@ -11,7 +11,7 @@ O nome do produto é PLUMA; pastas, variáveis e pacotes mantêm o identificador
 ```
 %LOCALAPPDATA%\MainERP\
   sistema\                  <- launcher, runtime e releases
-    MainERP.lnk             atalho de reserva
+    Pluma.lnk               atalho de reserva
     runtime\                Python + bibliotecas (venv principal)
     runtimes\<versão>\      ambiente Python de cada atualização (versões antigas usam runtime\)
     launcher.pyw            o atalho aponta SEMPRE para ele
@@ -44,7 +44,7 @@ relatórios ficam em `dados\`.
    temporários. O arquivo baixado permanece e pode ser apagado manualmente depois. O ZIP
    `MainERP-<versão>.zip` é somente para atualização.
 3. Abra o PLUMA pelo atalho (Área de Trabalho ou Menu Iniciar). Há também uma cópia em
-   `%LOCALAPPDATA%\MainERP\sistema\MainERP.lnk`.
+   `%LOCALAPPDATA%\MainERP\sistema\Pluma.lnk`.
 4. Em uma instalação nova, restaure seu backup pela tela de Configurações; o sistema reinicia
    sozinho. A instalação não apaga uma pasta `dados\` que já exista.
 5. Se estiver migrando do executável antigo (PyInstaller), confira a restauração e os dados no
@@ -76,7 +76,9 @@ dúvida sobre o local dos dados, interrompa e procure suporte.
 
 ### Atalhos
 
-Os atalhos novos identificam o PLUMA para o Windows e usam o ícone da aplicação. Para corrigir
+Os atalhos se chamam "Pluma", identificam o PLUMA para o Windows e usam o ícone da aplicação.
+Ao reinstalar, o instalador remove os atalhos antigos chamados "MainERP" que abrem o mesmo
+launcher; atalhos com esse nome que abrem outro programa são mantidos. Para corrigir
 os atalhos de uma instalação existente, feche o sistema, execute novamente o instalador
 atualizado e desafixe e fixe novamente o programa na barra de tarefas. O instalador preserva a
 pasta de dados. Uma atualização automática de código, por si só, não substitui o instalador

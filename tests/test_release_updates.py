@@ -146,6 +146,28 @@ def test_installer_uses_same_windows_identity_as_application(instalador, monkeyp
     assert comando[comando.index("-File") + 1].endswith("criar_atalhos.ps1")
 
 
+def _criar_atalho(caminho: Path, alvo: Path, argumentos: str) -> None:
+    """Cria um atalho .lnk simples, como os de instaladores anteriores."""
+    subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            "$l=(New-Object -ComObject WScript.Shell).CreateShortcut($env:ATALHO);"
+            "$l.TargetPath=$env:ALVO; $l.Arguments=$env:ARGUMENTOS; $l.Save()",
+        ],
+        check=True,
+        capture_output=True,
+        env={
+            **os.environ,
+            "ATALHO": str(caminho),
+            "ALVO": str(alvo),
+            "ARGUMENTOS": argumentos,
+        },
+    )
+    assert caminho.exists()
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Requer Windows Shell")
 def test_windows_shortcut_has_identity_icon_and_launcher(tmp_path):
     pasta = tmp_path / "pasta com espaço e 'aspas'"
@@ -178,8 +200,15 @@ def test_windows_shortcut_has_identity_icon_and_launcher(tmp_path):
         "-Destinos",
         str(pasta),
     ]
+    # Atalhos com o nome antigo: o do mesmo launcher sai, o de outro programa fica.
+    antigo_do_launcher = pasta / "MainERP.lnk"
+    antigo_de_outro = sistema / "MainERP.lnk"
+    _criar_atalho(antigo_do_launcher, alvo, f'"{launcher}"')
+    _criar_atalho(antigo_de_outro, alvo, f'"{sistema / "outro.pyw"}"')
     for _ in range(2):
         subprocess.run(args, check=True, capture_output=True)
+    assert not antigo_do_launcher.exists()
+    assert antigo_de_outro.exists()
     verificar = (
         "$ErrorActionPreference='Stop';"
         "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
@@ -196,7 +225,7 @@ def test_windows_shortcut_has_identity_icon_and_launcher(tmp_path):
             check=True,
             capture_output=True,
             encoding="utf-8",
-            env={**os.environ, "MAINERP_TEST_SHORTCUT": str(diretorio / "MainERP.lnk")},
+            env={**os.environ, "MAINERP_TEST_SHORTCUT": str(diretorio / "Pluma.lnk")},
         )
         propriedades = json.loads(resultado.stdout)
         assert propriedades["target"] == str(alvo)

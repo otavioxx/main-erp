@@ -2,6 +2,14 @@
 
 ## 2026-12-06
 
+### Atalhos com o nome Pluma
+
+- Pedido do usuário: o instalador criava os atalhos (área de trabalho, menu Iniciar e `sistema\`) como `MainERP.lnk`. `criar_atalhos.ps1` passou a criar `Pluma.lnk`.
+- Sem limpeza, quem reinstalasse ficaria com dois atalhos. O script remove o `MainERP.lnk` da mesma pasta somente se os argumentos dele forem o mesmo launcher (comparação sem diferenciar maiúsculas); atalhos com esse nome que abrem outro programa, como o do antigo executável PyInstaller, são mantidos.
+- O identificador do Windows (`OTCTecnology.MainERP`) não mudou, para não separar o programa fixado na barra de tarefas nem o agrupamento das janelas. A pasta `%LOCALAPPDATA%\MainERP` e os demais identificadores técnicos continuam com `MainERP`.
+- Só vale para quem executar o instalador atualizado: atualizações automáticas não recriam atalhos. `docs/instalacao_e_atualizacao.md` atualizado.
+- Teste do atalho real (`test_windows_shortcut_has_identity_icon_and_launcher`) passou a conferir `Pluma.lnk` e a remoção do atalho antigo do mesmo launcher, com a preservação do que abre outro programa (falharia com o script anterior, que recriava o `MainERP.lnk`).
+
 ### Kit de identidade e novo ícone
 
 - Pedido do usuário: criar os materiais visuais da marca numa pasta do projeto e escolher um novo ícone. Seis propostas de ícone (folha comparativa em 192 px e na barra de tarefas clara e escura em 48 a 16 px); escolhida a A, pluma clara no ladrilho azul-escuro da tela de abertura. O `icon.ico` anterior tinha só 48 px.
