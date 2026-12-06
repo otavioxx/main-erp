@@ -2,6 +2,14 @@
 
 ## 2026-12-06
 
+### Avisos do Pylance e do Ruff no launcher e no relatório de produtos
+
+- `instalador/launcher.pyw` tinha 6 erros do Pylance e 6 avisos S110 (`try`/`except`/`pass`) que só aparecem com o arquivo aberto no editor: o `ruff check .` lê apenas arquivos `.py`, então o launcher não passa pelo Ruff do projeto nem do CI.
+- Pylance: `_desenhar_progresso` sai se o canvas e os itens ainda não existem; `mostrar` usa a janela por variável local depois de `_criar`; a leitura da saída do `pip` usa `processo.stdout or ()`. Os três casos só estreitam o tipo, sem mudar o fluxo.
+- S110: os seis pontos (eco do log no console, caixa de mensagem já registrada no log, fechamento da janela e as três funções de progresso, chamadas muitas vezes durante a atualização) passaram a `contextlib.suppress(Exception)`, com o motivo em comentário. Mesmo comportamento: a falha continua sem interromper a atualização e sem encher o log.
+- `print_produto.py`: `LinhaProduto.codigo` é `int` e `Produto.id` é `int | None`; o gerador filtra `produto.id is not None` (produtos lidos do banco sempre têm id), sem mudar o relatório.
+- O launcher é fixo nas instalações: a mudança só chega aos clientes pelo instalador. Validação: Ruff no launcher, Pyright `basic` (3.10) sem erros nos dois arquivos e 137 testes do launcher, da atualização e do relatório de produtos aprovados.
+
 ### Configurações: página única com índice e busca
 
 - Pedido do usuário: a tela Configurações precisa de outra organização, porque recebe cada vez mais opções. Três protótipos com os cartões reais, nos dois temas: (A) lista lateral com uma página por categoria, (B) abas e (C) página única com índice e busca. Escolhidas a C e a divisão em cinco seções: Empresa (empresa e logo), Produtos e estoque (produtos, estoque e preços; o cartão Produtos veio do PR #93 e entrou na seção ao atualizar a branch), Clientes e vendas (clientes e devoluções), Aparência e Backup.

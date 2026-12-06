@@ -146,21 +146,19 @@ def log(msg):
     except OSError:
         pass
     if sys.stdout:
-        try:
+        # O próprio log não tem onde registrar a falha de escrita no console.
+        with contextlib.suppress(Exception):
             print(linha)
-        except Exception:
-            pass
 
 
 def mensagem(titulo, texto, erro=True):
     """Caixa de mensagem do Windows (pythonw não tem console)."""
     log(f"[{titulo}] {texto}")
-    try:
+    # A mensagem já foi registrada no log; sem a caixa, não há mais o que fazer.
+    with contextlib.suppress(Exception):
         import ctypes
 
         ctypes.windll.user32.MessageBoxW(0, texto, titulo, 0x10 if erro else 0x40)
-    except Exception:
-        pass
 
 
 def _rgb(cor):
@@ -285,6 +283,12 @@ class Aviso:
         self._desenhar_progresso()
 
     def _desenhar_progresso(self):
+        if (
+            self.canvas is None
+            or self._trilho is None
+            or self._texto_percentual is None
+        ):
+            return
         preenchido = round(BARRA_LARGURA * self.percentual / 100)
         self.canvas.coords(
             self._trilho, self._barra_x + preenchido, BARRA_TOPO,
@@ -304,7 +308,9 @@ class Aviso:
         try:
             if self.root is None:
                 self._criar()
-            self.root.update()
+            root = self.root
+            if root is not None:
+                root.update()
         except Exception:
             self._desativar()
 
@@ -334,11 +340,10 @@ class Aviso:
             self._desativar()
 
     def fechar(self):
-        try:
+        # Falhar ao destruir a janela não pode interromper a atualização.
+        with contextlib.suppress(Exception):
             if self.root is not None:
                 self.root.destroy()
-        except Exception:
-            pass
         self.root = None
 
 
@@ -352,35 +357,33 @@ def progresso_ativo():
     return aviso is not None and getattr(aviso, "root", None) is not None
 
 
+# A janela é só informativa: as três funções abaixo são chamadas muitas vezes
+# durante a atualização, e uma falha nela não pode interromper nem encher o log.
+
+
 def informar_progresso(percentual):
     """Informa o andamento real (0 a 100) à janela de atualização, se houver."""
     aviso = _aviso_progresso
     if aviso is None:
         return
-    try:
+    with contextlib.suppress(Exception):
         aviso.progresso(percentual)
-    except Exception:
-        pass
 
 
 def reiniciar_progresso():
     aviso = _aviso_progresso
     if aviso is None:
         return
-    try:
+    with contextlib.suppress(Exception):
         aviso.reiniciar_progresso()
-    except Exception:
-        pass
 
 
 def manter_janela_ativa():
     aviso = _aviso_progresso
     if aviso is None:
         return
-    try:
+    with contextlib.suppress(Exception):
         aviso.atualizar_janela()
-    except Exception:
-        pass
 
 
 def chave_versao(versao):
@@ -687,7 +690,8 @@ def instalar_dependencias_com_progresso(python, req):
 
     def ler_saida():
         try:
-            for linha in processo.stdout:
+            # stdout=PIPE garante o fluxo; "or ()" só estreita o tipo.
+            for linha in processo.stdout or ():
                 fila.put(linha)
         finally:
             fila.put(None)

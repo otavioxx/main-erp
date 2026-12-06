@@ -129,6 +129,8 @@ def buscar_dados_relatorio_produtos(
             * int(produto.estoque or 0),
         )
         for produto in produtos
+        # Produtos lidos do banco sempre têm id; a condição só estreita o tipo.
+        if produto.id is not None
     )
     direcao = "decrescente" if decrescente else "crescente"
     return DadosRelatorioProdutos(
