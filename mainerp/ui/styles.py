@@ -291,11 +291,6 @@ class ConstrutorEstilos:
             background-color: {self.cores.selection_bg};
         }}
 
-        /* Estilo específico para células inativas com hover */
-        QTableWidget::item[class="inativo"]:hover {{
-            background-color: {self.cores.tokens.danger_bg};
-        }}
-
         QHeaderView::section {{
             background-color: {self.cores.tokens.table_header};
             color: {self.cores.text_secondary};
@@ -946,27 +941,6 @@ class ConstrutorEstilos:
         }}
         QFrame[estiloVisual="separador"] {{
             color: {self.cores.border_primary};
-        }}
-
-        /* Estilos para status de cadastros */
-        QTableWidgetItem[class="inativo"] {{
-            background-color: {self.cores.tokens.danger_bg};
-            color: {self.cores.tokens.danger_text};
-        }}
-
-        QTableWidgetItem[class="pendente"] {{
-            background-color: {self.cores.tokens.warning_bg};
-            color: {self.cores.tokens.warning_text};
-        }}
-
-        QTableWidgetItem[class="concluido"] {{
-            background-color: {self.cores.tokens.success_bg};
-            color: {self.cores.tokens.success_text};
-        }}
-
-        QTableWidgetItem[class="novo"] {{
-            background-color: {self.cores.tokens.info_bg};
-            color: {self.cores.tokens.info_text};
         }}
         """
 

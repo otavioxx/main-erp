@@ -3,7 +3,6 @@
 from datetime import date, datetime, timedelta
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QTableWidgetItem,
 )
@@ -17,10 +16,16 @@ from mainerp.domain.utils.helpers import (
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import atualizar_limpar_filtros
 from mainerp.ui.mixins.component_mixin import ComponentMixin
-from mainerp.ui.styles import cores_ativas
 from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
-__all__ = ["_CondicionalViewFilters"]
+__all__ = ["_CondicionalViewFilters", "texto_status_condicional"]
+
+
+def texto_status_condicional(condicional: Condicional | None, status: object) -> str:
+    """Texto da coluna Status; a condicional ativa com devolução atrasada é "Vencida"."""
+    if condicional is not None and condicional.esta_vencida():
+        return "Vencida"
+    return str(status or "").capitalize()
 
 
 class _CondicionalViewFilters(ComponentMixin):
@@ -167,7 +172,7 @@ class _CondicionalViewFilters(ComponentMixin):
             itens_item = NumericTableWidgetItem(str(itens_count))
             itens_item.setData(Qt.ItemDataRole.UserRole, itens_count)  # Valor numérico
             itens_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.tabela_condicionais.setItem(row, 4, itens_item)
+            self.tabela_condicionais.setItem(row, 5, itens_item)
 
             # CORREÇÃO: Desconto usando NumericTableWidgetItem com valor numérico
             desconto_valor = (
@@ -180,7 +185,7 @@ class _CondicionalViewFilters(ComponentMixin):
             desconto_item.setTextAlignment(
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
-            self.tabela_condicionais.setItem(row, 5, desconto_item)
+            self.tabela_condicionais.setItem(row, 6, desconto_item)
 
             # CORREÇÃO: Valor total usando NumericTableWidgetItem com valor numérico
             condicional_obj = Condicional.buscar_por_id(condicional[0])
@@ -196,50 +201,20 @@ class _CondicionalViewFilters(ComponentMixin):
             total_item.setTextAlignment(
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
-            self.tabela_condicionais.setItem(row, 6, total_item)
+            self.tabela_condicionais.setItem(row, 7, total_item)
 
-            # Aplicar cores baseadas no status
-            self._aplicar_estilo_linha(row, condicional_obj)
+            # Status por texto (sem cor): a ativa atrasada aparece como "Vencida".
+            status_item = QTableWidgetItem(
+                texto_status_condicional(condicional_obj, condicional[4])
+            )
+            status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.tabela_condicionais.setItem(row, 4, status_item)
 
         # CORREÇÃO: Reabilitar ordenação após preenchimento
         self.tabela_condicionais.setSortingEnabled(True)
 
         # CORREÇÃO: Ordenar por ID em ordem decrescente por padrão
         self.tabela_condicionais.sortItems(0, Qt.SortOrder.DescendingOrder)
-
-    def _aplicar_estilo_linha(self, row, condicional):
-        """Aplica cores específicas baseadas no status da condicional"""
-        if not condicional:
-            return
-
-        # Para condicionais devolvidas - linha toda laranja
-        if condicional.status == "devolvida":
-            cor_laranja = QColor(cores_ativas().warning_text)  # Laranja
-            for col in range(self.tabela_condicionais.columnCount()):
-                item = self.tabela_condicionais.item(row, col)
-                if item:
-                    item.setForeground(cor_laranja)
-
-        # Para condicionais convertidas - linha toda verde
-        elif condicional.status == "convertida":
-            cor_verde = QColor(cores_ativas().success_text)  # Verde
-            for col in range(self.tabela_condicionais.columnCount()):
-                item = self.tabela_condicionais.item(row, col)
-                if item:
-                    item.setForeground(cor_verde)
-
-        # Para condicionais ativas e vencidas - APENAS a coluna de data prevista em vermelho
-        elif condicional.status == "ativa" and condicional.esta_vencida():
-            cor_vermelha = QColor(cores_ativas().danger_text)  # Vermelho
-
-            # Aplicar vermelho apenas na coluna 3 (Prev. Devolução)
-            item_data_prevista = self.tabela_condicionais.item(row, 3)
-            if item_data_prevista:
-                item_data_prevista.setForeground(cor_vermelha)
-                # Opcional: deixar o texto em negrito para maior destaque
-                font = item_data_prevista.font()
-                font.setBold(True)
-                item_data_prevista.setFont(font)
 
     def _converter_data(self, data_str) -> date | None:
         """Converte string DD/MM/AAAA para objeto date"""

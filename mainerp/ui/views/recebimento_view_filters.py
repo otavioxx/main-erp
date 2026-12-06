@@ -4,7 +4,6 @@ import logging
 from datetime import datetime
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QBrush, QColor
 from PyQt6.QtWidgets import (
     QMessageBox,
     QTableWidgetItem,
@@ -20,13 +19,23 @@ from mainerp.domain.utils.helpers import (
 from mainerp.domain.utils.recebimento_utils import filtrar_recebimentos
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, marcar_campo_invalido
 from mainerp.ui.mixins.component_mixin import ComponentMixin
-from mainerp.ui.styles import cores_ativas
 from mainerp.ui.table_items import NumericTableWidgetItem
 
 logger = logging.getLogger(__name__)
 
 
 __all__ = ["_RecebimentoViewFilters"]
+
+
+def _vencida(data_vencimento: str | None) -> bool:
+    """Indica se o vencimento (AAAA-MM-DD) já passou."""
+    if not data_vencimento:
+        return False
+    try:
+        data = datetime.strptime(data_vencimento, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        return False
+    return data < datetime.now().date()
 
 
 class _RecebimentoViewFilters(ComponentMixin):
@@ -180,19 +189,15 @@ class _RecebimentoViewFilters(ComponentMixin):
         )
         self.tabela_duplicatas.setItem(row, 5, valor_item)
 
-        # 6. Status (coluna 2)
+        # 6. Status (coluna 2), por texto e sem cor: a aberta atrasada é "Vencido".
         status_text = status.capitalize()
         if status == "pago" and forma_pagamento:
             status_text = f"{status_text} ({forma_pagamento})"
+        elif status == "aberto" and _vencida(data_vencimento):
+            status_text = "Vencido"
 
         status_item = QTableWidgetItem(status_text)
         status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        if status == "pago":
-            status_item.setForeground(QBrush(QColor(cores_ativas().success_text)))
-        elif status == "aberto":
-            status_item.setForeground(QBrush(QColor(cores_ativas().warning_text)))
-
         self.tabela_duplicatas.setItem(row, 2, status_item)
 
         # 7. Vencimento (coluna 6)
@@ -203,19 +208,6 @@ class _RecebimentoViewFilters(ComponentMixin):
         )
         venc_item = QTableWidgetItem(vencimento)
         venc_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        # Aplicar cor se vencida
-        if status == "aberto" and data_vencimento:
-            try:
-                data_venc = datetime.strptime(data_vencimento, "%Y-%m-%d").date()
-                if data_venc < datetime.now().date():
-                    venc_item.setForeground(QBrush(QColor(cores_ativas().danger_text)))
-                    font = venc_item.font()
-                    font.setBold(True)
-                    venc_item.setFont(font)
-            except (ValueError, TypeError):
-                pass
-
         self.tabela_duplicatas.setItem(row, 6, venc_item)
 
         # 8. Pagamento (coluna 7)
