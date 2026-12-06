@@ -2,6 +2,15 @@
 
 ## 2026-12-06
 
+### Kit de identidade e novo ícone
+
+- Pedido do usuário: criar os materiais visuais da marca numa pasta do projeto e escolher um novo ícone. Seis propostas de ícone (folha comparativa em 192 px e na barra de tarefas clara e escura em 48 a 16 px); escolhida a A, pluma clara no ladrilho azul-escuro da tela de abertura. O `icon.ico` anterior tinha só 48 px.
+- Pasta `marca/` (escolha do usuário) com `gerar_marca.py`, que gera 44 arquivos: `icone/` (SVG, PNG de 16 a 1024 e `icon.ico` com 9 tamanhos, cada um renderizado no próprio tamanho e gravado pelo Pillow com `append_images`), `simbolo/`, `logotipo/` (horizontal e vertical, claro, escuro e mono), `banners/` (GitHub, README, instalador e redes) e `papelaria/` (assinatura em PNG e HTML, cabeçalho e rodapé A4, cartão digital). Guia em `marca/README.md`.
+- O gerador lê as cores de `ABERTURA`/`CLARO` e reaproveita `SIMBOLO_SVG` de `splash_pluma.py`, para não haver cópia do desenho. Texto dos logotipos e banners em Source Sans 3 (OFL, já no projeto) convertido em contorno (`QPainterPath.addText`); a Segoe UI não foi usada porque a licença não permite redistribuir os contornos.
+- Papelaria com campos entre colchetes; o único contato preenchido é o e-mail de suporte que o aplicativo já mostra. A `QGuiApplication` precisa ficar referenciada até o fim (apagá-la derrubava o processo ao carregar a fonte).
+- `icon.ico` da raiz substituído pelo novo. O instalador copia o ícone para `sistema\icon.ico` só na instalação: a janela e a barra de tarefas mudam com a atualização (o aplicativo lê o ícone da release). Para os atalhos, a pedido do usuário ("forçar o sistema a aplicar novos ícones quando trocados"), `mainerp/core/icone_instalado.py`: ao abrir (depois da checagem de instância única), `sincronizar_icone_instalado` compara o `icon.ico` da release com `sistema\icon.ico` e, se diferente, grava um temporário e faz `os.replace`, depois chama `SHChangeNotify(SHCNE_ASSOCCHANGED)` para o Explorer recarregar os ícones. Só age na estrutura instalada (`sistemaeleases\<versão>` com `launcher.pyw`); falhas vão para o log e não impedem a abertura. Ficou no aplicativo, e não no launcher, porque o launcher só é copiado pelo instalador e não chegaria às instalações existentes; nenhum código do instalador ou do launcher mudou. Num rollback, o ícone volta ao da versão em uso. Testes em `tests/test_icone_instalado.py`.
+- `marca/` não entra no pacote (`criar_release.py` lista os arquivos da raiz explicitamente).
+
 ### Anel de foco da opção marcada no tema escuro
 
 - Relato do usuário: na forma de pagamento, as opções marcadas ficavam com borda branca. Era o anel de foco de `indicator:checked:focus`, que usava `text_primary` (escolhido porque no tema claro o azul de foco é igual ao preenchimento); no escuro, `text_primary` é quase branco.

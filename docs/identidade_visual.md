@@ -367,6 +367,14 @@ A validação das telas nos dois temas, em Windows a 100% (2026-12-05), fixou:
   - Nomes fixos: Qtde, Preço de custo, Preço de venda, Custo unit., Preço unit., Total,
     Desconto, Recebido em, Devolução prevista.
 
+**Marca e ícone** (2026-12-06): o kit de identidade fica em `marca/` (guia em
+`marca/README.md`), criado por `marca/gerar_marca.py` a partir dos tokens `ABERTURA` e
+`CLARO` e do desenho da pluma de `splash_pluma.py`. O ícone do aplicativo é a pluma clara
+sobre o ladrilho azul-escuro em gradiente, de cantos retos (opção escolhida pelo usuário
+entre seis propostas); o `icon.ico` da raiz é cópia de `marca/icone/icon.ico`, com 16 a
+256 px. O nome nos logotipos usa Source Sans 3 Bold convertida em contorno; nas telas, a
+fonte continua sendo a Segoe UI.
+
 As telas de abertura (splash e janela de atualização) são a exceção à estrutura plana,
 aprovada em 2026-12-05: fundo em gradiente diagonal, do quase preto (canto inferior
 esquerdo) ao azul (canto superior direito); símbolo em gradiente azul ao lado do nome
