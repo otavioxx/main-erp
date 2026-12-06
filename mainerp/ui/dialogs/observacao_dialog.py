@@ -47,6 +47,7 @@ class ObservacaoDialog(QDialog):
 
         # Campo de texto
         self.text_observacao = QTextEdit()
+        self.text_observacao.setTabChangesFocus(True)
         self.text_observacao.setPlaceholderText(
             "Digite aqui observações sobre a venda...\n\n"
             "Exemplos:\n"

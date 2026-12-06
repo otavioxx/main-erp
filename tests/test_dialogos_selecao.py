@@ -9,6 +9,7 @@ from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
+    QLabel,
     QMessageBox,
     QPushButton,
     QTableWidget,
@@ -211,7 +212,7 @@ def test_selecionar_produto_tem_filtros_da_tela(
     ],
     ids=["cliente", "fornecedor", "produto"],
 )
-def test_f1_cadastra_e_outras_teclas_seguem_para_o_dialogo(
+def test_ctrl_n_e_f1_cadastram_e_outras_teclas_seguem_para_o_dialogo(
     app: QApplication,
     monkeypatch: pytest.MonkeyPatch,
     modulo: ModuleType,
@@ -228,11 +229,17 @@ def test_f1_cadastra_e_outras_teclas_seguem_para_o_dialogo(
     monkeypatch.setattr(tipo, "reject", lambda self: chamadas.append("fechar"))
     dialogo = tipo()
 
-    def tecla(codigo: Qt.Key) -> QKeyEvent:
-        return QKeyEvent(QEvent.Type.KeyPress, codigo, Qt.KeyboardModifier.NoModifier)
+    def tecla(
+        codigo: Qt.Key,
+        modificador: Qt.KeyboardModifier = Qt.KeyboardModifier.NoModifier,
+    ) -> QKeyEvent:
+        return QKeyEvent(QEvent.Type.KeyPress, codigo, modificador)
 
-    dialogo.keyPressEvent(tecla(Qt.Key.Key_F1))
+    dialogo.keyPressEvent(tecla(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier))
     assert chamadas == ["cadastrar"]
+    dialogo.keyPressEvent(tecla(Qt.Key.Key_F1))
+    assert chamadas == ["cadastrar", "cadastrar"]
     dialogo.keyPressEvent(tecla(Qt.Key.Key_Escape))
-    assert chamadas == ["cadastrar", "fechar"]
+    assert chamadas == ["cadastrar", "cadastrar", "fechar"]
+    assert any("Ctrl+N" in rotulo.text() for rotulo in dialogo.findChildren(QLabel))
     dialogo.deleteLater()

@@ -1,6 +1,6 @@
 # dialogs/cliente_selection_dialog.py - VERSÃO MELHORADA COM DIMENSIONAMENTO INTELIGENTE
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtGui import QKeyEvent, QKeySequence
 from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -94,7 +94,7 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         header_layout.addWidget(titulo)
         header_layout.addStretch()
 
-        ajuda_label = QLabel("Pressione F1 para cadastrar novo cliente")
+        ajuda_label = QLabel("Ctrl+N ou F1 - Novo cliente")
         ajuda_label.setProperty("estiloVisual", "ajuda")
         header_layout.addWidget(ajuda_label)
 
@@ -111,6 +111,8 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
 
         # Configurar tabela
         self.tabela = QTableWidget()
+        # Tab passa ao próximo controle (as setas movem a seleção)
+        self.tabela.setTabKeyNavigation(False)
         self.tabela.setColumnCount(4)
         self.tabela.setHorizontalHeaderLabels(
             ["Código", "Nome", "CPF/CNPJ", "Telefone"]
@@ -168,7 +170,9 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
 
     def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura o evento de tecla pressionada"""
-        if event is not None and event.key() == Qt.Key.Key_F1:
+        if event is not None and (
+            event.key() == Qt.Key.Key_F1 or event.matches(QKeySequence.StandardKey.New)
+        ):
             self.cadastrar_novo_cliente()
         else:
             super().keyPressEvent(event)

@@ -73,6 +73,7 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
                     "Inativar fornecedor",
                 )
             ],
+            acao_padrao=self.btn_editar,
         )
         acompanhar_selecao(self.tabela_fornecedores, self._atualizar_acoes)
         adicionar_busca_especifica(

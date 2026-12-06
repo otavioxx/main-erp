@@ -29,6 +29,9 @@ def configurar_interacao_listagem(tabela: QTableWidget, *, ordenar: bool) -> Non
     tabela.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     tabela.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
     tabela.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+    # A seleção é por linha: o Tab passa ao próximo controle em vez de andar
+    # entre as células (as setas continuam movendo a seleção).
+    tabela.setTabKeyNavigation(False)
     tabela.setAlternatingRowColors(True)
     tabela.setSortingEnabled(ordenar)
 

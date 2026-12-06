@@ -60,6 +60,7 @@ class RecebimentoView(
                     "Relatório de recebimentos",
                 )
             ],
+            acao_padrao=self.btn_receber,
         )
         acompanhar_selecao(self.tabela_duplicatas, self._atualizar_acoes)
         self.estado_filtros = EstadoFiltros(

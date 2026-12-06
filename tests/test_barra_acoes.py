@@ -61,7 +61,7 @@ def _listagem(extra: QWidget | None = None):
     return view, tabela, busca, grupo, botoes
 
 
-def _configurar(view, tabela, busca, botoes):
+def _configurar(view, tabela, busca, botoes, acao_padrao=None):
     configurar_modelo(
         view,
         tabela,
@@ -75,6 +75,7 @@ def _configurar(view, tabela, busca, botoes):
             Acao(botoes["Imprimir"], "printer", "Ctrl+P"),
             Acao(botoes["Relatório"], "file-text"),
         ],
+        acao_padrao=acao_padrao,
     )
 
 
@@ -189,6 +190,8 @@ def test_clientes_habilitam_acoes_e_alternam_ativacao(app, monkeypatch):
     chamadas = []
     monkeypatch.setattr(view, "_inativar_cliente", lambda: chamadas.append("inativar"))
     monkeypatch.setattr(view, "_reativar_cliente", lambda: chamadas.append("reativar"))
+    view.btn_editar.clicked.disconnect()
+    view.btn_editar.clicked.connect(lambda: chamadas.append("editar"))
     tabela = view.tabela_clientes
     linhas = {
         texto_celula(tabela, linha, 0): linha for linha in range(tabela.rowCount())
@@ -199,6 +202,11 @@ def test_clientes_habilitam_acoes_e_alternam_ativacao(app, monkeypatch):
 
     _selecionar(app, tabela, linhas["1"])
     assert view.btn_editar.isEnabled()
+    view.show()
+    view.activateWindow()
+    tabela.setFocus()
+    app.processEvents()
+    QTest.keyClick(tabela, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
     assert view.btn_ativacao.text() == "Inativar"
     view.btn_ativacao.click()
 
@@ -206,7 +214,7 @@ def test_clientes_habilitam_acoes_e_alternam_ativacao(app, monkeypatch):
     assert view.btn_ativacao.text() == "Reativar"
     assert view.btn_ativacao.property("class") == "secondary"
     view.btn_ativacao.click()
-    assert chamadas == ["inativar", "reativar"]
+    assert chamadas == ["editar", "inativar", "reativar"]
 
     clientes.clear()
     view._carregar_clientes()
@@ -214,6 +222,7 @@ def test_clientes_habilitam_acoes_e_alternam_ativacao(app, monkeypatch):
     assert tabela.rowCount() == 0
     assert not view.btn_editar.isEnabled()
     assert not view.btn_ativacao.isEnabled()
+    view.close()
     view.deleteLater()
 
 
@@ -300,15 +309,6 @@ def test_pedidos_habilitam_acoes_conforme_status(app, monkeypatch):
     view.deleteLater()
 
 
-def test_chave_alfabetica_ignora_acentos_e_caixa(app):
-    from mainerp.ui.table_items import TextoTableWidgetItem, chave_alfabetica
-
-    nomes = ["ZECA", "ÉRICA", "ana", "ÁLVARO", "Bruno"]
-    assert sorted(nomes, key=chave_alfabetica) == [
-        "ÁLVARO",
-        "ana",
-        "Bruno",
-        "ÉRICA",
 def test_clique_na_barra_nao_tira_o_foco_da_grade(app, monkeypatch):
     pedidos = [
         (10, 1, "2026-01-10", None, 100.0, 0.0, "", "pendente", 0.0, "Fornecedor")
@@ -345,6 +345,46 @@ def test_clique_na_barra_nao_tira_o_foco_da_grade(app, monkeypatch):
     view.deleteLater()
 
 
+def test_enter_e_duplo_clique_acionam_a_acao_padrao(app):
+    view, tabela, busca, _grupo, botoes = _listagem()
+    _configurar(view, tabela, busca, botoes, acao_padrao=botoes["Editar"])
+    acionado: list[bool] = []
+    botoes["Editar"].clicked.connect(lambda: acionado.append(True))
+    view.show()
+    view.activateWindow()
+    app.processEvents()
+    assert view.focusProxy() is tabela
+    tabela.setFocus()
+    tabela.selectRow(0)
+    app.processEvents()
+
+    QTest.keyClick(tabela, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
+    QTest.keyClick(tabela, Qt.Key.Key_Enter)  # type: ignore[reportCallIssue]
+    modelo = tabela.model()
+    assert modelo is not None
+    tabela.doubleClicked.emit(modelo.index(0, 0))
+    assert acionado == [True, True, True]
+
+    # Sem linha selecionada ou com a ação desativada, nada acontece.
+    botoes["Editar"].setEnabled(False)
+    QTest.keyClick(tabela, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
+    botoes["Editar"].setEnabled(True)
+    tabela.clearSelection()
+    QTest.keyClick(tabela, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
+    assert acionado == [True, True, True]
+    view.close()
+    view.deleteLater()
+
+
+def test_chave_alfabetica_ignora_acentos_e_caixa(app):
+    from mainerp.ui.table_items import TextoTableWidgetItem, chave_alfabetica
+
+    nomes = ["ZECA", "ÉRICA", "ana", "ÁLVARO", "Bruno"]
+    assert sorted(nomes, key=chave_alfabetica) == [
+        "ÁLVARO",
+        "ana",
+        "Bruno",
+        "ÉRICA",
         "ZECA",
     ]
     assert TextoTableWidgetItem("ÁGUA") < TextoTableWidgetItem("BOLA")

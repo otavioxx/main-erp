@@ -3,7 +3,7 @@ Dialog de Seleção de Fornecedores - Padronizado com sistema de estilos
 """
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtGui import QKeyEvent, QKeySequence
 from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -114,7 +114,7 @@ class FornecedorSelectionDialog(
         header_layout.addWidget(titulo)
         header_layout.addStretch()
 
-        ajuda_label = QLabel("F1 - Novo fornecedor")
+        ajuda_label = QLabel("Ctrl+N ou F1 - Novo fornecedor")
         ajuda_label.setProperty("class", "muted")
         header_layout.addWidget(ajuda_label)
 
@@ -133,6 +133,8 @@ class FornecedorSelectionDialog(
     def _criar_tabela(self, layout):
         """Cria tabela de fornecedores"""
         self.tabela_fornecedores = QTableWidget()
+        # Tab passa ao próximo controle (as setas movem a seleção)
+        self.tabela_fornecedores.setTabKeyNavigation(False)
         self.tabela_fornecedores.setColumnCount(4)
         self.tabela_fornecedores.setHorizontalHeaderLabels(
             ["Código", "Nome", "CNPJ", "Telefone"]
@@ -189,7 +191,10 @@ class FornecedorSelectionDialog(
 
     def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura F1 para novo fornecedor"""
-        if event is not None and event.key() == Qt.Key.Key_F1:
+        if event is not None and (
+            event.key() == Qt.Key.Key_F1
+            or event.matches(QKeySequence.StandardKey.New)
+        ):
             self._cadastrar_novo_fornecedor()
         else:
             super().keyPressEvent(event)

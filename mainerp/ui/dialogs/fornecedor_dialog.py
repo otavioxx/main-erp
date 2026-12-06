@@ -133,6 +133,7 @@ class FornecedorDialog(QDialog):
 
         obs_layout.addWidget(QLabel("Condições comerciais, prazos, observações:"))
         self.observacao_edit = QTextEdit(self.fornecedor.observacao)
+        self.observacao_edit.setTabChangesFocus(True)
         self.observacao_edit.setPlaceholderText(
             "Ex: Prazo de entrega 15 dias, pagamento 30/60/90, \ncontato: Sr. Carlos - (11) 99999-9999"
         )

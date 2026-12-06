@@ -107,6 +107,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             saidas=[
                 Acao(self.btn_exportar, "file-text", "Ctrl+P", "Relatório de produtos")
             ],
+            acao_padrao=self.btn_editar,
         )
         acompanhar_selecao(self.tabela_produtos, self._atualizar_acoes)
         self.estado_filtros = EstadoFiltros(

@@ -174,6 +174,7 @@ class ClienteDialog(QDialog):
         obs_layout = QVBoxLayout()
 
         self.observacao_edit = QTextEdit(self.cliente.observacao or "")
+        self.observacao_edit.setTabChangesFocus(True)
         self.observacao_edit.setPlaceholderText(
             "Informações adicionais sobre o cliente..."
         )
@@ -375,6 +376,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             acoes=[
                 Acao(self.btn_novo, "plus", "Ctrl+N"),
                 Acao(self.btn_editar, "pencil", "Ctrl+E", "Editar cliente"),
+            acao_padrao=self.btn_editar,
             ],
             destrutivas=[
                 Acao(

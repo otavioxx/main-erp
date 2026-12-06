@@ -119,6 +119,8 @@ class _PedidoDialogLayout(ComponentMixin):
     def _criar_tabela_produtos(self):
         """Configura tabela de produtos - VERSÃO COM ALTURA FIXA"""
         self.tabela_produtos = QTableWidget()
+        # Tab passa ao próximo controle (as setas movem a seleção)
+        self.tabela_produtos.setTabKeyNavigation(False)
         self.tabela_produtos.setColumnCount(8)
         self.tabela_produtos.setHorizontalHeaderLabels(
             [
