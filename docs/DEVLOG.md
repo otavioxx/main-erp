@@ -2,6 +2,14 @@
 
 ## 2026-12-06
 
+### Configurações: página única com índice e busca
+
+- Pedido do usuário: a tela Configurações precisa de outra organização, porque recebe cada vez mais opções. Três protótipos com os cartões reais, nos dois temas: (A) lista lateral com uma página por categoria, (B) abas e (C) página única com índice e busca. Escolhidas a C e a divisão em cinco seções: Empresa (empresa e logo), Produtos e estoque (produtos, estoque e preços; o cartão Produtos veio do PR #93 e entrou na seção ao atualizar a branch), Clientes e vendas (clientes e devoluções), Aparência e Backup.
+- `config_view.py`: as duas colunas deram lugar a uma coluna com no máximo 880 px (linhas de ajuda muito longas em telas largas), com títulos `config-section-title` (QSS que já existia). As seções são declaradas em `initUI` por `_adicionar_secao(título, ícone, *cartões)`; um cartão novo entra só nessa chamada. Os métodos `_criar_cartao_*`, o estado salvo e a barra de salvar não mudaram.
+- Índice (`QListWidget`): largura medida pelo nome mais longo, igual à do campo de busca, e altura dos itens pela fonte, para caber em 125% e 150%. Clicar rola até o título da seção; a rolagem marca a seção que está no topo (no fim da página, a última). A flag `_sincronizando` evita que um lado corrija o outro.
+- Busca: compara as palavras com o texto dos rótulos e botões do cartão e com o nome da seção, sem acentos nem maiúsculas (`chave_alfabetica`, já usada na ordenação). Mostra só os cartões com todas as palavras; seção sem cartões some do índice; sem resultado, mostra "Nenhuma configuração encontrada.". Esconder um cartão não muda os campos, então as alterações nele continuam valendo ao salvar.
+- Testes novos em `tests/test_config_view.py`: ordem das seções e largura do índice, rolagem nos dois sentidos, busca (com acento, maiúsculas, duas palavras e nome da seção), cartões da mesma seção separados, sem resultado e limpar, e salvar alteração de cartão escondido. Os testes da tela passaram também com `QT_SCALE_FACTOR` 1,25 e 1,5.
+
 ### Cor e tamanho obrigatórios por configuração
 
 - Pedido do usuário: obrigatoriedade de Cor e Tamanho opcional, configurada em Configurações. Padrão: os dois exigidos, como antes (preserva o comportamento de quem já usa).

@@ -21,6 +21,7 @@ As alterações são organizadas nas categorias:
 ### Alterado
 
 - O banco de dados é atualizado na primeira abertura desta versão, com um backup automático antes. Depois disso, as versões anteriores do aplicativo não abrem o banco atualizado nem os backups feitos nesta versão.
+- Nova organização da tela Configurações: os cartões ficam numa coluna só, agrupados nas seções Empresa, Produtos e estoque, Clientes e vendas, Aparência e Backup. À esquerda, um índice leva direto a cada seção e acompanha a rolagem, e o campo "Buscar configuração" mostra só os cartões com as palavras digitadas (sem diferença de acentos ou maiúsculas). Os cartões escondidos pela busca não perdem as alterações, e a barra "Há alterações não salvas" continua salvando tudo de uma vez.
 
 ## [0.17.0] - 2026-12-06
 

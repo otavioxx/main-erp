@@ -1,15 +1,21 @@
 # \erp\views\config_view.py
 """Tela Configurações: empresa, logo, backup, aparência e devoluções.
 
+Os cartões ficam numa página só, agrupados em seções. À esquerda, um índice
+leva a cada seção (e acompanha a rolagem) e uma busca mostra só os cartões que
+têm as palavras digitadas.
+
 Os campos ficam sempre editáveis. Qualquer alteração mostra a barra
 "Há alterações não salvas", que salva ou descarta tudo de uma vez.
 """
 
 import re
+from dataclasses import dataclass
 
 from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QSize, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QImage, QPixmap
 from PyQt6.QtWidgets import (
+    QAbstractButton,
     QApplication,
     QButtonGroup,
     QCheckBox,
@@ -19,10 +25,14 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPushButton,
     QRadioButton,
     QScrollArea,
+    QScrollBar,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -38,6 +48,7 @@ from mainerp.domain.utils.helpers import (
     SelectAllDoubleSpinBox,
     SelectAllLineEdit,
     SelectAllSpinBox,
+    chave_alfabetica,
 )
 from mainerp.ui.dialogs.backup_dialog import (
     BackupConfig,
@@ -166,6 +177,27 @@ def perguntar_saida(pai: QWidget) -> str:
     return "cancelar"
 
 
+# Largura máxima da coluna de cartões: em telas largas, linhas de texto muito
+# compridas ficam difíceis de ler.
+LARGURA_MAXIMA_CARTOES = 880
+# Distância, em pixels, para considerar que a rolagem chegou a uma seção.
+FOLGA_SECAO = 8
+
+
+@dataclass
+class _Secao:
+    titulo: QLabel
+    cartoes: tuple[QFrame, ...]
+    item: QListWidgetItem
+
+
+def _texto_pesquisavel(cartao: QWidget) -> str:
+    """Textos de rótulos e botões do cartão, sem acentos e em minúsculas."""
+    textos = [rotulo.text() for rotulo in cartao.findChildren(QLabel)]
+    textos += [botao.text() for botao in cartao.findChildren(QAbstractButton)]
+    return chave_alfabetica(" ".join(textos))
+
+
 class ConfigView(QWidget):
     empresa_alterada = pyqtSignal(str)
 
@@ -190,38 +222,162 @@ class ConfigView(QWidget):
         titulo.setProperty("class", "title")
         layout.addWidget(titulo)
 
+        corpo = QHBoxLayout()
+        corpo.setSpacing(16)
+        lateral = QVBoxLayout()
+        lateral.setSpacing(8)
+        self.busca = QLineEdit()
+        self.busca.setPlaceholderText("Buscar configuração")
+        self.busca.setClearButtonEnabled(True)
+        self.busca.addAction(
+            icone("search", cores_ativas().text_secondary),
+            QLineEdit.ActionPosition.LeadingPosition,
+        )
+        self.busca.textChanged.connect(self._filtrar)
+        lateral.addWidget(self.busca)
+        self.indice = QListWidget()
+        self.indice.setIconSize(QSize(18, 18))
+        self.indice.currentRowChanged.connect(self._ir_para_secao)
+        lateral.addWidget(self.indice, 1)
+        corpo.addLayout(lateral)
+
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setProperty("estiloVisual", "config-page-scroll")
-
         conteudo = QWidget()
-        colunas = QHBoxLayout(conteudo)
-        colunas.setContentsMargins(0, 0, 0, 0)
-        colunas.setSpacing(16)
+        conteudo.setMaximumWidth(LARGURA_MAXIMA_CARTOES)
+        self._coluna = QVBoxLayout(conteudo)
+        self._coluna.setContentsMargins(0, 0, 8, 0)
+        self._coluna.setSpacing(12)
 
-        esquerda = QVBoxLayout()
-        esquerda.setSpacing(16)
-        esquerda.addWidget(self._criar_cartao_empresa())
-        esquerda.addWidget(self._criar_cartao_logo())
-        esquerda.addStretch()
-
-        direita = QVBoxLayout()
-        direita.setSpacing(16)
-        direita.addWidget(self._criar_cartao_backup())
-        direita.addWidget(self._criar_cartao_aparencia())
-        direita.addWidget(self._criar_cartao_devolucoes())
-        direita.addWidget(self._criar_cartao_produtos())
-        direita.addWidget(self._criar_cartao_estoque())
-        direita.addWidget(self._criar_cartao_precos())
-        direita.addWidget(self._criar_cartao_clientes())
-        direita.addStretch()
-
-        colunas.addLayout(esquerda, 1)
-        colunas.addLayout(direita, 1)
+        self._secoes: list[_Secao] = []
+        # Evita que índice e rolagem fiquem se corrigindo um ao outro.
+        self._sincronizando = False
+        self._adicionar_secao(
+            "Empresa",
+            "building-2",
+            self._criar_cartao_empresa(),
+            self._criar_cartao_logo(),
+        )
+        self._adicionar_secao(
+            "Produtos e estoque",
+            "package",
+            self._criar_cartao_produtos(),
+            self._criar_cartao_estoque(),
+            self._criar_cartao_precos(),
+        )
+        self._adicionar_secao(
+            "Clientes e vendas",
+            "users",
+            self._criar_cartao_clientes(),
+            self._criar_cartao_devolucoes(),
+        )
+        self._adicionar_secao("Aparência", "settings", self._criar_cartao_aparencia())
+        self._adicionar_secao(
+            "Backup", "hard-drive-download", self._criar_cartao_backup()
+        )
+        self.sem_resultado = self._criar_ajuda("Nenhuma configuração encontrada.")
+        self.sem_resultado.setVisible(False)
+        self._coluna.addWidget(self.sem_resultado)
+        self._coluna.addStretch()
 
         self.scroll_area.setWidget(conteudo)
-        layout.addWidget(self.scroll_area, 1)
+        barra = self._barra_rolagem()
+        if barra is not None:
+            barra.valueChanged.connect(self._sincronizar_indice)
+        corpo.addWidget(self.scroll_area, 1)
+        layout.addLayout(corpo, 1)
         layout.addWidget(self._criar_barra_salvar())
+
+        # Largura do índice pelo nome mais longo, para caber em qualquer escala.
+        self.indice.ensurePolished()
+        metricas = self.indice.fontMetrics()
+        largura = max(
+            metricas.horizontalAdvance(secao.item.text()) for secao in self._secoes
+        )
+        largura += self.indice.iconSize().width() + 56  # ícone, recuos e bordas
+        self.indice.setFixedWidth(largura)
+        # Itens altos o bastante para o clique, como os botões da navegação.
+        altura = metricas.height() + 2 * DIMENSOES.espacamento + 2
+        for secao in self._secoes:
+            secao.item.setSizeHint(QSize(largura - 8, altura))
+        self.indice.setSpacing(1)
+        self.busca.setFixedWidth(largura)
+        self.indice.setCurrentRow(0)
+
+    # ========== ÍNDICE E BUSCA ==========
+
+    def _adicionar_secao(self, titulo: str, icone_nome: str, *cartoes: QFrame) -> None:
+        if self._secoes:
+            self._coluna.addSpacing(8)
+        rotulo = QLabel(titulo)
+        rotulo.setProperty("class", "config-section-title")
+        self._coluna.addWidget(rotulo)
+        for cartao in cartoes:
+            self._coluna.addWidget(cartao)
+        item = QListWidgetItem(icone(icone_nome, cores_ativas().accent), titulo)
+        self.indice.addItem(item)
+        self._secoes.append(_Secao(rotulo, cartoes, item))
+
+    def _barra_rolagem(self) -> QScrollBar | None:
+        return self.scroll_area.verticalScrollBar()
+
+    def _ir_para_secao(self, linha: int) -> None:
+        """Rola a página até a seção escolhida no índice."""
+        barra = self._barra_rolagem()
+        if self._sincronizando or linha < 0 or barra is None:
+            return
+        self._sincronizando = True
+        try:
+            barra.setValue(self._secoes[linha].titulo.y())
+        finally:
+            self._sincronizando = False
+
+    def _sincronizar_indice(self, valor: int) -> None:
+        """Marca no índice a seção que está no topo da página."""
+        barra = self._barra_rolagem()
+        visiveis = [
+            linha
+            for linha, secao in enumerate(self._secoes)
+            if not secao.item.isHidden()
+        ]
+        if self._sincronizando or barra is None or not visiveis:
+            return
+        atual = visiveis[0]
+        for linha in visiveis:
+            if self._secoes[linha].titulo.y() <= valor + FOLGA_SECAO:
+                atual = linha
+        # No fim da página, a última seção pode ser curta demais para chegar ao
+        # topo; ela fica marcada assim mesmo.
+        if 0 < barra.maximum() <= valor:
+            atual = visiveis[-1]
+        self._sincronizando = True
+        try:
+            self.indice.setCurrentRow(atual)
+        finally:
+            self._sincronizando = False
+
+    def _filtrar(self, texto: str) -> None:
+        """Mostra só os cartões que têm todas as palavras buscadas."""
+        palavras = chave_alfabetica(texto).split()
+        encontrou = False
+        for secao in self._secoes:
+            nome = chave_alfabetica(secao.titulo.text())
+            quantos = 0
+            for cartao in secao.cartoes:
+                alvo = f"{nome} {_texto_pesquisavel(cartao)}"
+                mostrar = all(palavra in alvo for palavra in palavras)
+                cartao.setVisible(mostrar)
+                quantos += mostrar
+            secao.titulo.setVisible(quantos > 0)
+            secao.item.setHidden(quantos == 0)
+            encontrou = encontrou or quantos > 0
+        self.sem_resultado.setVisible(not encontrou)
+        self._coluna.activate()
+        barra = self._barra_rolagem()
+        if barra is not None:
+            barra.setValue(0)
+        self._sincronizar_indice(0)
 
     def _criar_cartao(self, titulo, icone_nome, descricao=None):
         cartao = QFrame()
