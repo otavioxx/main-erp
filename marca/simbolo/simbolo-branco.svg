@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+
+    <g transform="translate(22 18) scale(1.35)">
+        <defs>
+            <linearGradient id="plumaBranca" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#FFFFFF"/>
+                <stop offset="52%" stop-color="#E3F0FD"/>
+                <stop offset="100%" stop-color="#BFDDFB"/>
+            </linearGradient>
+        </defs>
+        <g fill="url(#plumaBranca)">
+            <path d="M16 105 C31 52 78 18 151 5 C143 36 126 58 101 73 C76 89 47 99 16 105 Z"/>
+            <path d="M16 105 C47 91 82 77 111 56 C103 88 77 112 42 126 C30 132 20 140 12 151 C12 135 13 119 16 105 Z"/>
+        </g>
+        <path
+            d="M17 105 C52 91 92 72 133 31"
+            fill="none"
+            stroke="#1565A8"
+            stroke-width="3.5"
+            stroke-linecap="round"
+            opacity=".9"
+        />
+    </g>
+
+</svg>
