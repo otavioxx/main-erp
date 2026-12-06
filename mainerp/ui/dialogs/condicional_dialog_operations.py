@@ -22,6 +22,13 @@ from mainerp.domain.utils.helpers import (
     formatar_moeda,
 )
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
+from mainerp.ui.dialogs.movimento_comum import (
+    buscar_por_codigo,
+    marcar_observacao,
+    mostrar_aviso_pessoa,
+    mostrar_pessoa,
+    texto_contagem,
+)
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
@@ -81,10 +88,31 @@ class _CondicionalDialogOperations(ComponentMixin):
         if dialog.exec():
             cliente = dialog.get_cliente_selecionado()
             if cliente:
-                self.cliente_selecionado = cliente
-                self.label_cliente.setText(cliente.nome)
-                self._marcar_como_modificado()
-                self._verificar_habilitar_salvamento()
+                self._definir_cliente(cliente)
+                self.date_devolucao.setFocus()
+
+    def _buscar_cliente_pelo_codigo(self):
+        """Enter no código do cliente: seleciona o cliente ativo com o código."""
+        texto = self.linha_cliente.codigo.text()
+        atual = self.cliente_selecionado
+        if not texto.strip():
+            return
+        cliente, aviso = buscar_por_codigo(texto, Cliente.buscar_por_id, "Cliente")
+        if cliente is None:
+            mostrar_aviso_pessoa(
+                self.linha_cliente, aviso, atual.id if atual is not None else None
+            )
+            return
+        self._definir_cliente(cliente)
+        self.date_devolucao.setFocus()
+
+    def _definir_cliente(self, cliente: Cliente, modificado: bool = True) -> None:
+        """Cliente da condicional: código, nome e documento na linha do cliente."""
+        self.cliente_selecionado = cliente
+        mostrar_pessoa(self.linha_cliente, cliente.id, cliente.nome, cliente.cpf_cnpj)
+        if modificado:
+            self._marcar_como_modificado()
+        self._verificar_habilitar_salvamento()
 
     def _selecionar_produto(self):
         """F3 - Adicionar produto"""
@@ -101,7 +129,12 @@ class _CondicionalDialogOperations(ComponentMixin):
             nova_observacao = dialog.get_observacao()
             if nova_observacao != self.observacao:
                 self.observacao = nova_observacao
+                marcar_observacao(self.btn_observacao, self.observacao)
                 self._marcar_como_modificado()
+
+    def _reserva_ignorada(self) -> int | None:
+        """Na edição, a própria reserva não conta contra a condicional."""
+        return getattr(self.condicional_id, "id", self.condicional_id)
 
     def _calcular_estoque_disponivel(self, produto) -> int:
         """Estoque livre de outras condicionais; na edição, ignora a própria reserva."""
@@ -296,6 +329,7 @@ class _CondicionalDialogOperations(ComponentMixin):
         self.label_subtotal.setText(formatar_moeda(total_produtos))
         self.label_desconto_aplicado.setText(formatar_moeda(self.desconto_total))
         self.label_total_final.setText(formatar_moeda(total_condicional))
+        self.label_contagem.setText(texto_contagem(self.produtos_selecionados))
 
         self._atualizar_indicador_modificacoes()
 
@@ -380,11 +414,9 @@ class _CondicionalDialogOperations(ComponentMixin):
                 condicional = Condicional.buscar_por_id(condicional_id)
                 if condicional:
                     self.data_condicional = condicional.data_condicional
-                    self.cliente_selecionado = Cliente.buscar_por_id(
-                        condicional.cliente_id
-                    )
-                    if self.cliente_selecionado:
-                        self.label_cliente.setText(self.cliente_selecionado.nome)
+                    cliente = Cliente.buscar_por_id(condicional.cliente_id)
+                    if cliente:
+                        self._definir_cliente(cliente, modificado=False)
 
                     if condicional.data_prevista_devolucao:
                         data_str = condicional.data_prevista_devolucao.strftime(
@@ -398,6 +430,7 @@ class _CondicionalDialogOperations(ComponentMixin):
                         self.date_devolucao.setText(data_padrao.strftime("%d/%m/%Y"))
 
                     self.observacao = condicional.observacao or ""
+                    marcar_observacao(self.btn_observacao, self.observacao)
                     self.desconto_total = condicional.desconto or 0.0
 
                     for item in condicional.itens:
@@ -413,6 +446,7 @@ class _CondicionalDialogOperations(ComponentMixin):
 
                     self._atualizar_tabela()
                     self._modificacoes_nao_salvas = False
+                    self._atualizar_indicador_modificacoes()
             except Exception as e:
                 registrar_excecao(
                     __name__,

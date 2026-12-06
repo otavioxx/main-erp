@@ -1,13 +1,9 @@
-"""
-Dialog de Condicional - Versão com Frame de Entrada Rápida - LAYOUT AJUSTADO
-Com suporte a redimensionamento inteligente via DialogSizeMixin
-"""
+"""Diálogo de condicional com entrada rápida; abre maximizado sobre o sistema."""
 
 from datetime import datetime
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
-    QApplication,
     QDialog,
     QMessageBox,
 )
@@ -17,7 +13,7 @@ from mainerp.data.models.cliente import Cliente
 from mainerp.domain.utils.helpers import (
     aplicar_maiuscula_formulario,
 )
-from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
+from mainerp.ui.dialogs.movimento_comum import maximizar
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .condicional_dialog_entry import _CondicionalDialogQuickEntry
@@ -29,7 +25,6 @@ class CondicionalDialog(
     _CondicionalDialogLayout,
     _CondicionalDialogQuickEntry,
     _CondicionalDialogOperations,
-    DialogSizeMixin,
     TableScrollNavigationMixin,
     QDialog,
 ):
@@ -45,25 +40,14 @@ class CondicionalDialog(
         self.cliente_selecionado: Cliente | None = None
         self.desconto_total = 0.0
         self.observacao = ""
-        self._primeira_exibicao = True
         self._modificacoes_nao_salvas = False
         self._init_ui()
         aplicar_maiuscula_formulario(self)
-        self._configurar_tamanho_dialog()
+        maximizar(self)
         self._configurar_comportamento_enter()
         self._carregar_dados()
-
-    def showEvent(self, event):
-        """Chamado quando a janela é exibida - garante centralização"""
-        super().showEvent(event)
-
-        # Na primeira exibição, centralizar a janela
-        if self._primeira_exibicao:
-            self._primeira_exibicao = False
-            # Usar QApplication para forçar processamento de eventos
-            QApplication.processEvents()
-            # Agora centralizar
-            self._center_on_screen()
+        # Abre no código do cliente: Enter seleciona, Tab vai à devolução.
+        self.linha_cliente.codigo.setFocus()
 
     def closeEvent(self, event):
         """NOVIDADE: Pergunta se deseja salvar antes de fechar"""
@@ -116,17 +100,6 @@ class CondicionalDialog(
         """Marca que houve modificações não salvas"""
         self._modificacoes_nao_salvas = True
         self._atualizar_indicador_modificacoes()
-
-    def _configurar_tamanho_dialog(self):
-        """Configura o tamanho inteligente do diálogo usando o mixin"""
-        self.setup_dialog_size(
-            min_width=700,  # Largura mínima adequada para a tabela
-            min_height=500,  # Altura mínima para ter espaço suficiente
-            default_width_percent=0.95,  # 85% da tela
-            default_height_percent=0.85,  # 90% da tela (aumentado para tabela maior)
-            max_width_percent=0.85,  # Máximo 95% da tela
-            max_height_percent=0.90,  # Máximo 95% da tela (aumentado)
-        )
 
     # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
 

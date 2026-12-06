@@ -6,14 +6,13 @@ E verificação de modificações não salvas
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
-    QApplication,
     QDialog,
     QMessageBox,
 )
 
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.cliente import Cliente
-from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
+from mainerp.ui.dialogs.movimento_comum import maximizar
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .venda_dialog_entry import _VendaDialogQuickEntry
@@ -25,11 +24,10 @@ class ProdutoVendaDialog(
     _VendaDialogLayout,
     _VendaDialogQuickEntry,
     _VendaDialogOperations,
-    DialogSizeMixin,
     TableScrollNavigationMixin,
     QDialog,
 ):
-    """Dialog para criação de vendas com frame de entrada rápida e redimensionamento inteligente"""
+    """Venda com entrada rápida; abre maximizada sobre o sistema."""
 
     venda_realizada = pyqtSignal()
     venda_crediario_realizada = pyqtSignal(int)
@@ -41,23 +39,12 @@ class ProdutoVendaDialog(
         self.condicional_origem_id: int | None = None
         self.desconto_total = 0.0
         self.observacao = ""
-        self._primeira_exibicao = True
         self._modificacoes_nao_salvas = False
         self._init_ui()
         self._configurar_comportamento_enter()
-        self._configurar_tamanho_dialog()
-
-    def showEvent(self, event):
-        """Chamado quando a janela é exibida - garante centralização"""
-        super().showEvent(event)
-
-        # Na primeira exibição, centralizar a janela
-        if self._primeira_exibicao:
-            self._primeira_exibicao = False
-            # Usar QApplication para forçar processamento de eventos
-            QApplication.processEvents()
-            # Agora centralizar
-            self._center_on_screen()
+        maximizar(self)
+        # Abre no código do cliente; o Enter seleciona e passa ao produto.
+        self.linha_cliente.codigo.setFocus()
 
     def closeEvent(self, event):
         """NOVIDADE: Pergunta se deseja salvar antes de fechar"""
@@ -111,18 +98,11 @@ class ProdutoVendaDialog(
         self._modificacoes_nao_salvas = True
         self._atualizar_indicador_modificacoes()
 
-    def _configurar_tamanho_dialog(self):
-        """Configura o tamanho inteligente do diálogo usando o mixin"""
-        self.setup_dialog_size(
-            min_width=700,  # Largura mínima adequada para a tabela
-            min_height=500,  # Altura mínima para ter espaço suficiente
-            default_width_percent=0.95,  # 85% da tela
-            default_height_percent=0.85,  # 90% da tela (aumentado para tabela maior)
-            max_width_percent=0.85,  # Máximo 95% da tela
-            max_height_percent=0.90,  # Máximo 95% da tela (aumentado)
-        )
-
     # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+
+    def definir_cliente(self, cliente: Cliente) -> None:
+        """Cliente da venda definido de fora (conversão de condicional)."""
+        self._definir_cliente(cliente, modificado=False)
 
     def selecionar_cliente(self):
         """Método público para compatibilidade"""

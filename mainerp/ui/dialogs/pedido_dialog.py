@@ -1,12 +1,10 @@
-"""
-Dialog de Pedido - Modificado para incluir desconto e campos Cor, Tamanho, Referência - CORRIGIDO
-Com suporte a redimensionamento inteligente via DialogSizeMixin
-E verificação de modificações não salvas
+"""Diálogo de pedido de compra; abre maximizado sobre o sistema.
+
+Pergunta antes de fechar quando há modificações não salvas.
 """
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
-    QApplication,
     QDialog,
     QMessageBox,
 )
@@ -15,7 +13,7 @@ from mainerp.core.app_logging import registrar_excecao
 from mainerp.domain.utils.helpers import (
     aplicar_maiuscula_formulario,
 )
-from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
+from mainerp.ui.dialogs.movimento_comum import maximizar
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .pedido_dialog_items import _PedidoDialogItems
@@ -27,7 +25,6 @@ class PedidoDialog(
     _PedidoDialogLayout,
     _PedidoDialogItems,
     _PedidoDialogPersistence,
-    DialogSizeMixin,
     TableScrollNavigationMixin,
     QDialog,
 ):
@@ -43,24 +40,12 @@ class PedidoDialog(
         self.valor_desconto = 0.0
         self.pedido_editando = pedido
         self.observacao = ""
-        self._primeira_exibicao = True
-        self._modificacoes_nao_salvas = False  # NOVO: controle de modificações
+        self._modificacoes_nao_salvas = False
         self._init_ui()
         aplicar_maiuscula_formulario(self)
-        self._configurar_tamanho_dialog()
+        maximizar(self)
         self._carregar_dados_existentes()
-
-    def showEvent(self, event):
-        """Chamado quando a janela é exibida - garante centralização"""
-        super().showEvent(event)
-
-        # Na primeira exibição, centralizar a janela
-        if self._primeira_exibicao:
-            self._primeira_exibicao = False
-            # Usar QApplication para forçar processamento de eventos
-            QApplication.processEvents()
-            # Agora centralizar
-            self._center_on_screen()
+        self.linha_fornecedor.codigo.setFocus()
 
     def closeEvent(self, event):
         """NOVIDADE: Pergunta se deseja salvar antes de fechar"""
@@ -112,17 +97,6 @@ class PedidoDialog(
         """Marca que houve modificações não salvas"""
         self._modificacoes_nao_salvas = True
         self._atualizar_indicador_modificacoes()
-
-    def _configurar_tamanho_dialog(self):
-        """Configura o tamanho inteligente do diálogo usando o mixin"""
-        self.setup_dialog_size(
-            min_width=700,  # Largura mínima adequada para a tabela
-            min_height=500,  # Altura mínima para ter espaço suficiente
-            default_width_percent=0.95,  # 85% da tela
-            default_height_percent=0.80,  # 90% da tela
-            max_width_percent=0.85,  # Máximo 95% da tela
-            max_height_percent=0.85,  # Máximo 95% da tela
-        )
 
     # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
 

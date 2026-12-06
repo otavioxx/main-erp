@@ -909,6 +909,29 @@ class ConstrutorEstilos:
             background-color: {self.cores.border_secondary};
             border: none;
         }}
+        /* Alternador Incluir | Retirar da condicional; no Retirar, a linha de
+           entrada ganha a borda vermelha */
+        QFrame[class="barra-listagem"][modo="retirar"] {{
+            border-color: {self.cores.tokens.danger_border};
+        }}
+        QPushButton[class="segmento"] {{
+            background-color: {self.cores.background_tertiary};
+            color: {self.cores.text_secondary};
+            border: {self.dimensoes.borda}px solid {self.cores.border_primary};
+            border-radius: 0px;
+            padding: 4px 12px;
+        }}
+        QPushButton[class="segmento"]:checked {{
+            background-color: {self.cores.accent_primary};
+            color: {self.cores.tokens.button_semantic_text};
+            border-color: {self.cores.accent_primary};
+            font-weight: 600;
+        }}
+        QPushButton[class="segmento"][modo="retirar"]:checked {{
+            background-color: {self.cores.tokens.danger_bg};
+            color: {self.cores.tokens.danger_text};
+            border-color: {self.cores.tokens.danger_border};
+        }}
         QLineEdit[class="error"], QLineEdit[class="error"]:focus {{
             border: {self.dimensoes.borda}px solid {self.cores.tokens.danger_text};
             background-color: {self.cores.tokens.danger_bg};

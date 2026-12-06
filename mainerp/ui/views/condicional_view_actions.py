@@ -126,8 +126,7 @@ class _CondicionalViewActions(ComponentMixin):
 
                 cliente = Cliente.buscar_por_id(condicional.cliente_id)
                 if cliente:
-                    dialog.cliente_selecionado = cliente
-                    dialog.label_cliente.setText(cliente.nome)
+                    dialog.definir_cliente(cliente)
 
                 # Adicionar produtos da condicional
                 from mainerp.data.models.produto import Produto

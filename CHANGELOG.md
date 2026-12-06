@@ -13,7 +13,16 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- Venda, condicional e pedido: o cliente (ou o fornecedor) pode ser escolhido digitando o código e teclando Enter; a lupa ao lado (F2) continua abrindo a busca. Código inexistente, inválido ou de cadastro inativo mostra um aviso e mantém o cliente já escolhido. As janelas abrem com o cursor nesse campo.
+- Entrada rápida de produtos aceita o código de barras (EAN), além do código do produto, e passa a existir também no pedido, com o custo unitário. Ao lado dos campos aparece a descrição do produto encontrado; avisos (produto não encontrado, inativo, sem preço ou sem estoque) ficam na cor de atenção. Produto inativo não entra mais pelo código.
+- Botão "Alterar qtde" nos itens de venda, condicional e pedido, também pelo Enter ou duplo clique no item, conferindo o estoque disponível na venda e na condicional.
+- Modo Retirar na condicional (F6 ou o botão Retirar): digitando o código ou o EAN e a quantidade, as peças saem da condicional, e o item é removido ao chegar a zero. O modo continua ligado até teclar F6 de novo ou clicar em Incluir; enquanto isso, a linha fica com borda vermelha e sem o campo de preço.
+
 ### Alterado
+
+- Novo desenho das janelas de venda, condicional e pedido: abrem maximizadas sobre o sistema, sem o título grande; a devolução prevista da condicional fica na linha do cliente; as ações dos itens ficam numa barra acima da tabela, com a observação à direita marcada com ✓ quando preenchida; e o rodapé, numa linha só, mostra a quantidade de itens e de peças, os totais e os botões de confirmar e cancelar juntos à direita.
 
 - Cadastro de cliente: a caixa "Cliente ativo" saiu do formulário, como já acontecia no de fornecedores; o cliente passa a ser inativado ou reativado só pelo botão Inativar/Reativar da tela Clientes, e salvar o cadastro mantém a situação. O campo Observações ocupa o espaço livre. As abas Parcelas e Vales ganharam aparência de ficha: a aba aberta fica destacada, ligada à tabela, com uma linha azul em cima, e sem a faixa escura que aparecia atrás das abas. A mesma aparência vale para as abas da janela Sobre.
 - Navegação pelo teclado nas listagens e janelas: ao abrir uma tela pela barra lateral, o cursor já fica na tabela, e os atalhos (Ctrl+N, Ctrl+F, Delete etc.) funcionam sem precisar clicar nela; Enter ou duplo clique na linha abre a edição (em Recebimentos, o recebimento da parcela); o Tab passa da tabela e do campo Observação para o próximo campo, em vez de ficar preso neles (as setas continuam movendo a seleção); e nas janelas Selecionar Cliente, Fornecedor e Produto, Ctrl+N também cadastra um novo registro, como nas listagens (F1 continua funcionando).

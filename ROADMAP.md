@@ -162,6 +162,7 @@ está no [CHANGELOG](CHANGELOG.md); os guias estão no
 - [x] Corrigir o carregamento do ícone nos diálogos que usam caminho relativo.
 - [x] Validar contraste dos estados visíveis (foco, seleção, desativado e hover) nos dois temas.
 - [x] Conferir navegação por teclado e atalhos nas listagens e diálogos principais.
+- [x] Redesenhar os diálogos de venda, condicional e pedido: janelas maximizadas, código do cliente e do fornecedor, entrada rápida com EAN (também no pedido), alterar quantidade e modo Retirar na condicional.
 - [x] Relatórios com identidade própria para impressão: seguem o padrão de `docs/relatorios.md` (tons de cinza, aprovado na C2), e não os tokens de cor das telas.
 
 **Pronto quando:** telas e relatórios estiverem consistentes nos dois temas e a navegação principal estiver validada.

@@ -367,72 +367,54 @@ class Produto(BaseModel):
             for data, quantidade, valor_centavos in resultados
         ]
 
-    @staticmethod
-    def buscar_todos(apenas_ativos=True):
-        query = """
-            SELECT p.id, p.nome, p.preco_custo_centavos,
-                   p.preco_venda_centavos, p.estoque, p.fornecedor_id, p.ativo,
-                   p.tamanho, p.cor, p.ea, p.referencia, f.nome
-            FROM produtos p
-            LEFT JOIN fornecedores f ON p.fornecedor_id = f.id
-        """
-        if apenas_ativos:
-            query += " WHERE p.ativo = 1"
-        query += " ORDER BY p.nome"
+    _CONSULTA = """
+        SELECT p.id, p.nome, p.preco_custo_centavos,
+               p.preco_venda_centavos, p.estoque, p.fornecedor_id, p.ativo,
+               p.tamanho, p.cor, p.ea, p.referencia, f.nome
+        FROM produtos p
+        LEFT JOIN fornecedores f ON p.fornecedor_id = f.id
+    """
 
-        resultados = Produto.executar_query(query)
+    @staticmethod
+    def _de_linha(row) -> "Produto":
+        """Produto de uma linha de ``_CONSULTA``."""
+        # Trata campos que podem não existir em DBs antigos
+        return Produto(
+            id=row[0],
+            nome=row[1],
+            preco_custo=float(de_centavos(row[2])),
+            preco_venda=float(de_centavos(row[3])),
+            estoque=row[4],
+            fornecedor_id=row[5],
+            ativo=row[6],
+            tamanho=row[7] if len(row) > 7 else "",
+            cor=row[8] if len(row) > 8 else "",
+            ea=row[9] if len(row) > 9 else "",
+            referencia=row[10] if len(row) > 10 else "",
+            fornecedor_nome=row[11] if len(row) > 11 and row[11] else "Nenhum",
+        )
+
+    @staticmethod
+    def _consultar(filtro: str = "", parametros: tuple = ()) -> list["Produto"]:
+        resultados = Produto.executar_query(Produto._CONSULTA + filtro, parametros)
         if not isinstance(resultados, list):
             raise TypeError("A consulta de produtos não retornou uma lista.")
-        produtos = []
-        for row in resultados:
-            # Trata campos que podem não existir em DBs antigos
-            produto = Produto(
-                id=row[0],
-                nome=row[1],
-                preco_custo=float(de_centavos(row[2])),
-                preco_venda=float(de_centavos(row[3])),
-                estoque=row[4],
-                fornecedor_id=row[5],
-                ativo=row[6],
-                tamanho=row[7] if len(row) > 7 else "",
-                cor=row[8] if len(row) > 8 else "",
-                ea=row[9] if len(row) > 9 else "",
-                referencia=row[10] if len(row) > 10 else "",
-                fornecedor_nome=row[11] if len(row) > 11 and row[11] else "Nenhum",
-            )
-            produtos.append(produto)
+        return [Produto._de_linha(row) for row in resultados]
 
-        return produtos
+    @staticmethod
+    def buscar_todos(apenas_ativos=True):
+        filtro = " WHERE p.ativo = 1" if apenas_ativos else ""
+        return Produto._consultar(filtro + " ORDER BY p.nome")
 
     @staticmethod
     def buscar_por_id(produto_id):
-        query = """
-            SELECT p.id, p.nome, p.preco_custo_centavos,
-                   p.preco_venda_centavos, p.estoque, p.fornecedor_id, p.ativo,
-                   p.tamanho, p.cor, p.ea, p.referencia, f.nome
-            FROM produtos p
-            LEFT JOIN fornecedores f ON p.fornecedor_id = f.id
-            WHERE p.id = ?
-        """
+        produtos = Produto._consultar(" WHERE p.id = ?", (produto_id,))
+        return produtos[0] if produtos else None
 
-        resultados = Produto.executar_query(query, (produto_id,))
-        if not isinstance(resultados, list):
-            raise TypeError("A consulta por produto não retornou uma lista.")
-        if resultados:
-            row = resultados[0]
-            produto = Produto(
-                id=row[0],
-                nome=row[1],
-                preco_custo=float(de_centavos(row[2])),
-                preco_venda=float(de_centavos(row[3])),
-                estoque=row[4],
-                fornecedor_id=row[5],
-                ativo=row[6],
-                tamanho=row[7] if len(row) > 7 else "",
-                cor=row[8] if len(row) > 8 else "",
-                ea=row[9] if len(row) > 9 else "",
-                referencia=row[10] if len(row) > 10 else "",
-                fornecedor_nome=row[11] if len(row) > 11 and row[11] else "Nenhum",
-            )
-            return produto
-        return None
+    @staticmethod
+    def buscar_por_ea(ea: str) -> list["Produto"]:
+        """Produtos com o código de barras (EAN), ativos ou não, pelo código."""
+        ea = ea.strip()
+        if not ea:
+            return []
+        return Produto._consultar(" WHERE TRIM(p.ea) = ? ORDER BY p.id", (ea,))

@@ -3,7 +3,7 @@
 import re
 from collections.abc import Sequence
 
-from PyQt6.QtCore import QEvent, QObject, Qt
+from PyQt6.QtCore import QEvent, QObject, QSize, Qt
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import (
     QAbstractSpinBox,
@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
     QDialogButtonBox,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QWidget,
 )
 
@@ -71,6 +72,27 @@ class NavegacaoEnter(QObject):
 SEPARADORES_DATA = "/-. "
 _DATA_ISO = re.compile(r"\s*(\d{4})-(\d{2})-(\d{2})\s*")
 _DATA_ANO_CURTO = re.compile(r"(\d{2}/\d{2}/)(\d{2})")
+
+
+class BotaoCampo(QPushButton):
+    """Botão quadrado com a altura do campo ao lado.
+
+    A altura vem do layout (política vertical expansível, na linha do campo); a
+    largura é a altura que o campo pede.
+    """
+
+    def __init__(self, campo: QWidget) -> None:
+        super().__init__()
+        self._campo = campo
+        self.setProperty("class", "icone_campo")
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+
+    def sizeHint(self) -> QSize:
+        lado = max(self._campo.sizeHint().height(), self._campo.minimumHeight())
+        return QSize(lado, super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self.sizeHint().width(), 0)
 
 
 def configurar_botoes_formulario(

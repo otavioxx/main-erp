@@ -1,11 +1,7 @@
 """Componentes de PedidoDialog."""
 
-from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
-    QFrame,
-    QGroupBox,
-    QHBoxLayout,
     QHeaderView,
     QLabel,
     QPushButton,
@@ -13,6 +9,12 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.ui.dialogs.movimento_comum import (
+    criar_barra_itens,
+    criar_linha_pessoa,
+    criar_rodape,
+)
+from mainerp.ui.listagem_modelo import ligar_acao_padrao
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
@@ -25,96 +27,44 @@ __all__ = ["_PedidoDialogLayout"]
 
 class _PedidoDialogLayout(ComponentMixin):
     def _init_ui(self):
-        """Inicializa interface otimizada"""
-        self.setWindowTitle("Pedido")
+        """Fornecedor, entrada rápida, ações dos itens, tabela e rodapé."""
+        self.setWindowTitle("Novo Pedido")
 
         layout = QVBoxLayout()
-        layout.setSpacing(12)
+        layout.setSpacing(8)
         layout.setContentsMargins(12, 12, 12, 12)
 
-        # Header
-        self._criar_header(layout)
-
-        # Fornecedor
         self._criar_secao_fornecedor(layout)
-
-        # Produtos
+        self._criar_frame_entrada_rapida(layout)
         self._criar_secao_produtos(layout)
-
-        # Resumo
-        self._criar_resumo_financeiro(layout)
-
-        # Botões
-        self._criar_botoes(layout)
+        self._criar_rodape(layout)
 
         self.setLayout(layout)
         self._configurar_atalhos()
 
-    def _criar_header(self, layout):
-        """Cria cabeçalho"""
-        header_frame = QFrame()
-        header_layout = QHBoxLayout(header_frame)
-        header_layout.setContentsMargins(0, 0, 0, 0)
-
-        titulo = QLabel("Pedido")
-        titulo.setProperty("class", "title")
-        header_layout.addWidget(titulo)
-        header_layout.addStretch()
-
-        # NOVO: Indicador de modificações não salvas
-        self.label_modificacoes = QLabel("")
-        self.label_modificacoes.setProperty("class", "warning")
-        self.label_modificacoes.setVisible(False)
-        header_layout.addWidget(self.label_modificacoes)
-
-        layout.addWidget(header_frame)
-
     def _criar_secao_fornecedor(self, layout):
-        """Cria seção do fornecedor"""
-        grupo_fornecedor = QGroupBox("Fornecedor")
-
-        fornecedor_layout = QVBoxLayout()
-        fornecedor_layout.setContentsMargins(8, 12, 8, 12)
-
-        # Header com atalho
-        fornecedor_header = QHBoxLayout()
-        fornecedor_header.addWidget(QLabel("Fornecedor selecionado:"))
-
-        fornecedor_atalho = QLabel("F2 - Selecionar")
-        fornecedor_atalho.setProperty("class", "muted")
-        fornecedor_header.addWidget(fornecedor_atalho)
-        fornecedor_header.addStretch()
-        fornecedor_layout.addLayout(fornecedor_header)
-
-        self.label_fornecedor = QLabel("Não selecionado")
-        fornecedor_layout.addWidget(self.label_fornecedor)
-
-        grupo_fornecedor.setLayout(fornecedor_layout)
-        layout.addWidget(grupo_fornecedor)
+        """Código (Enter seleciona), lupa (F2), nome e CNPJ do fornecedor."""
+        self.linha_fornecedor = criar_linha_pessoa("Fornecedor")
+        self.label_fornecedor = self.linha_fornecedor.nome
+        self.linha_fornecedor.lupa.clicked.connect(self._selecionar_fornecedor)
+        self.linha_fornecedor.codigo.returnPressed.connect(
+            self._buscar_fornecedor_pelo_codigo
+        )
+        layout.addWidget(self.linha_fornecedor.barra)
 
     def _criar_secao_produtos(self, layout):
-        """Cria seção dos produtos"""
-        grupo_produtos = QGroupBox("Produtos do Pedido")
+        """Barra com as ações dos itens e a tabela, que ocupa o espaço livre."""
+        self.barra_itens = criar_barra_itens()
+        self.barra_itens.adicionar.clicked.connect(self._selecionar_produto)
+        self.barra_itens.alterar.clicked.connect(self._alterar_quantidade)
+        self.barra_itens.remover.clicked.connect(self._remover_produto)
+        self.barra_itens.observacao.clicked.connect(self._abrir_observacao)
+        self.btn_observacao = self.barra_itens.observacao
+        layout.addWidget(self.barra_itens.barra)
 
-        produtos_layout = QVBoxLayout()
-        produtos_layout.setContentsMargins(8, 12, 8, 12)
-
-        # Header com atalhos
-        produtos_header = QHBoxLayout()
-        produtos_header.addWidget(QLabel("Itens:"))
-
-        produto_atalho = QLabel("F3 - Adicionar | F4 - Observação | Delete - Remover")
-        produto_atalho.setProperty("class", "muted")
-        produtos_header.addWidget(produto_atalho)
-        produtos_header.addStretch()
-        produtos_layout.addLayout(produtos_header)
-
-        # Tabela
         self._criar_tabela_produtos()
-        produtos_layout.addWidget(self.tabela_produtos)
-
-        grupo_produtos.setLayout(produtos_layout)
-        layout.addWidget(grupo_produtos)
+        ligar_acao_padrao(self.tabela_produtos, self.barra_itens.alterar)
+        layout.addWidget(self.tabela_produtos, 1)
 
     def _criar_tabela_produtos(self):
         """Configura tabela de produtos - VERSÃO COM ALTURA FIXA"""
@@ -178,69 +128,13 @@ class _PedidoDialogLayout(ComponentMixin):
             auto_select_first=True,  # Seleciona primeira linha automaticamente
         )
 
-    def _criar_resumo_financeiro(self, layout):
-        """Cria resumo financeiro ATUALIZADO com desconto"""
-        grupo_resumo = QGroupBox("Resumo Financeiro")
-
-        resumo_layout = QHBoxLayout()
-        resumo_layout.setContentsMargins(12, 12, 12, 12)
-        resumo_layout.setSpacing(20)
-        # Rótulo ao lado do valor, numa linha: sobra altura para a tabela de itens
-        # (em 150% no Windows ela mostrava só quatro linhas).
-
-        # Subtotal
-        subtotal_layout = QHBoxLayout()
-        subtotal_label = QLabel("Subtotal:")
-        subtotal_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        subtotal_layout.addWidget(subtotal_label)
-
-        self.label_subtotal = QLabel("R$ 0,00")
-        self.label_subtotal.setAlignment(Qt.AlignmentFlag.AlignRight)
-        subtotal_layout.addWidget(self.label_subtotal)
-        # Resumo à direita, sob as colunas de valor da tabela
-        resumo_layout.addStretch()
-        resumo_layout.addLayout(subtotal_layout)
-
-        # Desconto - NOVO
-        desconto_layout = QHBoxLayout()
-        desconto_label = QLabel("Desconto:")
-        desconto_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        desconto_layout.addWidget(desconto_label)
-
-        self.label_desconto = QLabel("R$ 0,00")
-        self.label_desconto.setAlignment(Qt.AlignmentFlag.AlignRight)
-        desconto_layout.addWidget(self.label_desconto)
-        resumo_layout.addLayout(desconto_layout)
-
-        # Frete
-        frete_layout = QHBoxLayout()
-        frete_label = QLabel("Frete:")
-        frete_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        frete_layout.addWidget(frete_label)
-
-        self.label_frete = QLabel("R$ 0,00")
-        self.label_frete.setAlignment(Qt.AlignmentFlag.AlignRight)
-        frete_layout.addWidget(self.label_frete)
-        resumo_layout.addLayout(frete_layout)
-
-        # Total
-        total_layout = QHBoxLayout()
-        total_label = QLabel("Total:")
-        total_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        total_layout.addWidget(total_label)
-
-        self.label_total = QLabel("R$ 0,00")
-        self.label_total.setProperty("class", "valor-total")
-        self.label_total.setAlignment(Qt.AlignmentFlag.AlignRight)
-        total_layout.addWidget(self.label_total)
-        resumo_layout.addLayout(total_layout)
-
-        grupo_resumo.setLayout(resumo_layout)
-        layout.addWidget(grupo_resumo)
-
-    def _criar_botoes(self, layout):
-        """Cria botões de ação"""
-        buttons_layout = QHBoxLayout()
+    def _criar_rodape(self, layout):
+        """F10 e aviso à esquerda; contagem, totais, F5 e Cancelar à direita."""
+        self.btn_frete_desconto = QPushButton("F10 - Frete e Desconto")
+        # Ação do fluxo, não aviso: neutro como as outras (amarelo é só atenção).
+        self.btn_frete_desconto.setProperty("class", "secondary")
+        self.btn_frete_desconto.setAutoDefault(False)
+        self.btn_frete_desconto.clicked.connect(self._definir_frete_desconto)
 
         self.btn_finalizar = QPushButton("F5 - Salvar Pedido")
         self.btn_finalizar.setProperty("class", "primary")
@@ -249,26 +143,30 @@ class _PedidoDialogLayout(ComponentMixin):
         # Evitar que Enter acione o botão
         self.btn_finalizar.setAutoDefault(False)
         self.btn_finalizar.setDefault(False)
-        buttons_layout.addWidget(self.btn_finalizar)
-
-        self.btn_frete_desconto = QPushButton("F10 - Frete e Desconto")
-        # Ação do fluxo, não aviso: neutro como as outras (amarelo é só atenção).
-        self.btn_frete_desconto.setProperty("class", "secondary")
-        self.btn_frete_desconto.setAutoDefault(False)
-        self.btn_frete_desconto.clicked.connect(self._definir_frete_desconto)
-        buttons_layout.addWidget(self.btn_frete_desconto)
-
-        buttons_layout.addStretch()
 
         btn_cancelar = QPushButton("Cancelar")
         btn_cancelar.setProperty("class", "secondary")
         btn_cancelar.setAutoDefault(False)
-        btn_cancelar.clicked.connect(
-            self._cancelar_pedido
-        )  # Alterado para método próprio
-        buttons_layout.addWidget(btn_cancelar)
+        btn_cancelar.clicked.connect(self._cancelar_pedido)
 
-        layout.addLayout(buttons_layout)
+        self.label_subtotal = QLabel("R$ 0,00")
+        self.label_desconto = QLabel("R$ 0,00")
+        self.label_frete = QLabel("R$ 0,00")
+        self.label_total = QLabel("R$ 0,00")
+        rodape = criar_rodape(
+            self.btn_frete_desconto,
+            [
+                ("Subtotal:", self.label_subtotal),
+                ("Desconto:", self.label_desconto),
+                ("Frete:", self.label_frete),
+            ],
+            self.label_total,
+            self.btn_finalizar,
+            btn_cancelar,
+        )
+        self.label_modificacoes = rodape.modificacoes
+        self.label_contagem = rodape.contagem
+        layout.addWidget(rodape.widget)
 
     def _configurar_atalhos(self):
         """Configura atalhos de teclado"""

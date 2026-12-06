@@ -63,7 +63,8 @@ class TotalRegistros(QLabel):
         self._modelo.modelReset.disconnect(self.atualizar)
 
 
-def _atualizar_icone_botao(widget: QPushButton, nome: str) -> None:
+def aplicar_icone_botao(widget: QPushButton, nome: str) -> None:
+    """Ícone Lucide na cor da classe do botão (vermelho no destrutivo)."""
     cores = cores_ativas()
     cor = {
         "danger": cores.danger_text,
@@ -82,7 +83,7 @@ def atualizar_icones_listagens() -> None:
         nome = widget.property("icone_listagem")
         if not isinstance(widget, QPushButton) or not isinstance(nome, str):
             continue
-        _atualizar_icone_botao(widget, nome)
+        aplicar_icone_botao(widget, nome)
 
 
 @dataclass(frozen=True)
@@ -371,7 +372,7 @@ def _preparar_acao(
     botao = acao.botao
     botao.setProperty("class", classe)
     botao.setProperty("icone_listagem", acao.icone)
-    _atualizar_icone_botao(botao, acao.icone)
+    aplicar_icone_botao(botao, acao.icone)
     botao.setIconSize(QSize(16, 16))
     # Foco só pelo Tab: o clique não tira o foco da grade (setas, Enter e Delete
     # continuam valendo) nem deixa o anel de foco no botão.
@@ -507,14 +508,16 @@ def definir_ativacao(botao: QPushButton, ativo: bool | None, nome: str) -> None:
             style.unpolish(botao)
             style.polish(botao)
     botao.setProperty("icone_listagem", nome_icone)
-    _atualizar_icone_botao(botao, nome_icone)
+    aplicar_icone_botao(botao, nome_icone)
     botao.setToolTip(
         f"Reativar {nome}" if reativar else f"Inativar {nome} ({ATALHO_DESTRUTIVO})"
     )
     botao.setEnabled(ativo is not None)
 
 
-def _ligar_acao_padrao(tabela: QTableWidget, botao: QPushButton) -> None:
+def ligar_acao_padrao(tabela: QTableWidget, botao: QPushButton) -> None:
+    """Enter e duplo clique na tabela acionam o botão, se houver linha."""
+
     def executar() -> None:
         if botao.isEnabled() and linha_selecionada(tabela) is not None:
             botao.click()
@@ -574,7 +577,7 @@ def configurar_modelo(
 
     view.setFocusProxy(tabela)
     if acao_padrao is not None:
-        _ligar_acao_padrao(tabela, acao_padrao)
+        ligar_acao_padrao(tabela, acao_padrao)
 
     shortcut_busca = QShortcut(QKeySequence("Ctrl+F"), view)
     shortcut_busca.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
