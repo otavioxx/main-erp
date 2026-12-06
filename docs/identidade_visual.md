@@ -312,10 +312,27 @@ A validação das telas nos dois temas, em Windows a 100% (2026-12-05), fixou:
 - **Opção única:** indicador redondo (raio de 8 px, a única exceção ao raio zero no QSS),
   com ponto central em `button_semantic_text` sobre o acento quando marcado.
 - **Títulos:** o título grande à esquerda só aparece em janelas grandes (listagens,
-  Configurações, Venda, Condicional, Pedido, Restaurar backup), na cor `text_primary`.
-  Diálogos pequenos, como os filtros dos relatórios, usam só o título da janela.
-- **Resumo financeiro** (Venda, Condicional, Pedido): fica à direita, sob as colunas de
-  valor da tabela.
+  Configurações, Restaurar backup), na cor `text_primary`. Diálogos pequenos, como os
+  filtros dos relatórios, e os diálogos de movimento usam só o título da janela.
+- **Diálogos de movimento** (Venda, Condicional, Pedido; `movimento_comum.py` e
+  `entrada_rapida.py`), aprovados em 2026-12-05:
+  - Abrem maximizados (mínimo de 700 × 500 ao restaurar), com o foco no código do
+    cliente (fornecedor no pedido).
+  - Linha do cliente ou fornecedor: código (Enter seleciona), lupa quadrada (F2) logo
+    depois, nome em negrito e CPF/CNPJ em `muted`; código inválido, inexistente ou
+    inativo mostra o aviso em `warning` no lugar do documento e mantém a seleção. Na
+    condicional, "Devolução prevista" fica à direita da mesma linha.
+  - Entrada rápida: "Código ou EAN" (8 dígitos ou mais é EAN), Qtde e Preço unit.
+    (Custo unit. no pedido); ao lado, só a descrição do produto em `muted`, ou o aviso
+    em `warning`.
+  - Barra dos itens: Adicionar (F3), Alterar qtde (Enter ou duplo clique), Remover
+    (Delete, `danger`) e, à direita, Observação (F4), com ✓ quando preenchida.
+  - Rodapé numa linha: F10 e "Modificações não salvas" à esquerda; contagem de itens e
+    peças, Subtotal, Desconto (e Frete), Total (`valor-total`), F5 e Cancelar à
+    direita.
+  - Condicional: alternador Incluir | Retirar (F6), botões `segmento`; no Retirar, o
+    segmento ativo usa `danger_bg`/`danger_text`, a linha de entrada ganha a borda
+    `danger_border` e o preço some.
 - **Margens:** Configurações usa a mesma margem de 12 px das listagens.
 - **Coluna principal das grades:** ocupa o espaço livre com largura mínima
   (`ajustar_coluna_principal` em `tabela.py`); nas listas de produtos, Cor e Fornecedor
