@@ -17,13 +17,15 @@ class Config:
 
     # Constantes da aplicação
     APP_NAME = "PLUMA"
-    APP_VERSION = "0.16.0"
+    APP_VERSION = "0.17.0"
     DEBUG_MODE = False
     PRAZO_DEVOLUCAO_PADRAO = 30
     PRAZO_DEVOLUCAO_MINIMO = 1
     PRAZO_DEVOLUCAO_MAXIMO = 365
     # Campos do cliente que podem ser exigidos em Configurações (o nome sempre é).
     CAMPOS_OBRIGATORIOS_CLIENTE = ("cpf_cnpj", "email", "telefone")
+    # Campos do produto que podem ser exigidos em Configurações (o nome sempre é).
+    CAMPOS_OBRIGATORIOS_PRODUTO = ("cor", "tamanho")
     MARKUP_MINIMO_MAXIMO = 9999.99
 
     def __init__(self, config_file: str | None = None):
@@ -169,25 +171,65 @@ class Config:
             "pricing", "minimum_markup", valor, "markup mínimo"
         )
 
-    def obter_campos_obrigatorios_cliente(self) -> frozenset[str]:
-        """Campos opcionais do cliente marcados como obrigatórios (padrão: nenhum)."""
-        valor = self.get("customers.required_fields", [])
+    def _obter_campos_obrigatorios(
+        self,
+        secao: str,
+        permitidos: tuple[str, ...],
+        padrao: tuple[str, ...],
+        nome: str,
+    ) -> frozenset[str]:
+        """Campos marcados como obrigatórios; valor inválido volta ao padrão."""
+        valor = self.get(f"{secao}.required_fields", list(padrao))
         if not isinstance(valor, list) or not all(
-            campo in self.CAMPOS_OBRIGATORIOS_CLIENTE for campo in valor
+            campo in permitidos for campo in valor
         ):
             logger.warning(
-                "Campos obrigatórios de cliente inválidos %r; nenhum exigido.", valor
+                "Campos obrigatórios de %s inválidos %r; usando o padrão %r.",
+                nome,
+                valor,
+                padrao,
             )
-            return frozenset()
+            return frozenset(padrao)
         return frozenset(valor)
 
-    def salvar_campos_obrigatorios_cliente(self, campos: Iterable[str]) -> bool:
+    def _salvar_campos_obrigatorios(
+        self,
+        secao: str,
+        permitidos: tuple[str, ...],
+        campos: Iterable[str],
+        nome: str,
+    ) -> bool:
         escolhidos = set(campos)
-        if not escolhidos <= set(self.CAMPOS_OBRIGATORIOS_CLIENTE):
+        if not escolhidos <= set(permitidos):
             raise ValueError(f"Campos obrigatórios inválidos: {sorted(escolhidos)!r}")
-        lista = [c for c in self.CAMPOS_OBRIGATORIOS_CLIENTE if c in escolhidos]
+        lista = [c for c in permitidos if c in escolhidos]
         return self._salvar_preferencia(
-            "customers", "required_fields", lista, "campos obrigatórios de cliente"
+            secao, "required_fields", lista, f"campos obrigatórios de {nome}"
+        )
+
+    def obter_campos_obrigatorios_cliente(self) -> frozenset[str]:
+        """Campos opcionais do cliente marcados como obrigatórios (padrão: nenhum)."""
+        return self._obter_campos_obrigatorios(
+            "customers", self.CAMPOS_OBRIGATORIOS_CLIENTE, (), "cliente"
+        )
+
+    def salvar_campos_obrigatorios_cliente(self, campos: Iterable[str]) -> bool:
+        return self._salvar_campos_obrigatorios(
+            "customers", self.CAMPOS_OBRIGATORIOS_CLIENTE, campos, "cliente"
+        )
+
+    def obter_campos_obrigatorios_produto(self) -> frozenset[str]:
+        """Campos do produto exigidos no cadastro (padrão: cor e tamanho)."""
+        return self._obter_campos_obrigatorios(
+            "products",
+            self.CAMPOS_OBRIGATORIOS_PRODUTO,
+            self.CAMPOS_OBRIGATORIOS_PRODUTO,
+            "produto",
+        )
+
+    def salvar_campos_obrigatorios_produto(self, campos: Iterable[str]) -> bool:
+        return self._salvar_campos_obrigatorios(
+            "products", self.CAMPOS_OBRIGATORIOS_PRODUTO, campos, "produto"
         )
 
     def _salvar_preferencia(

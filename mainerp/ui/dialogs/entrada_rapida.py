@@ -98,9 +98,6 @@ def buscar_produto_por_texto(texto: str) -> tuple[Produto | None, str]:
             return None, f"Nenhum produto com o EAN {texto}"
         if not ativos:
             return None, f"Produto do EAN {texto} está inativo"
-        if len(ativos) > 1:
-            codigos = ", ".join(str(p.id) for p in ativos)
-            return None, f"EAN {texto} em mais de um produto ({codigos}); use o código"
         return ativos[0], ""
     produto = Produto.buscar_por_id(int(texto))
     if produto is None:

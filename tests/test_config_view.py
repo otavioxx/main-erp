@@ -12,8 +12,10 @@ from PyQt6.QtCore import QBuffer, QByteArray, QEvent, QIODevice
 from PyQt6.QtGui import QColor, QImage, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
+    QLabel,
     QLineEdit,
     QMessageBox,
+    QScrollBar,
     QStackedWidget,
     QWidget,
 )
@@ -530,6 +532,26 @@ def test_campos_obrigatorios_de_clientes(ambiente: Ambiente) -> None:
     ]
 
 
+def test_campos_obrigatorios_de_produtos(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    checks = tela.produto_obrigatorio_checks
+    assert list(checks) == ["cor", "tamanho"]
+    # Padrão: cor e tamanho exigidos, como antes da opção.
+    assert all(check.isChecked() for check in checks.values())
+
+    checks["cor"].setChecked(False)
+    assert tela.barra_salvar.isVisible()
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_campos_obrigatorios_produto() == {"tamanho"}
+    assert ambiente.config.obter_campos_obrigatorios_cliente() == frozenset()
+
+    outra = _tela(ambiente)
+    assert [c.isChecked() for c in outra.produto_obrigatorio_checks.values()] == [
+        False,
+        True,
+    ]
+
+
 def test_markup_minimo(ambiente: Ambiente) -> None:
     tela = _tela(ambiente)
     assert not tela.markup_minimo_check.isChecked()
@@ -661,3 +683,129 @@ def test_logo_que_mudou_depois_de_escolhido_nao_e_salvo(
     assert ambiente.salvos == []
     assert ambiente.empresa.logo is None
     assert tela.barra_salvar.isVisible()
+
+
+# ========== ÍNDICE E BUSCA ==========
+
+
+def _itens_do_indice(tela: ConfigView, so_visiveis: bool = False) -> list[str]:
+    itens = [tela.indice.item(linha) for linha in range(tela.indice.count())]
+    return [
+        item.text()
+        for item in itens
+        if item is not None and not (so_visiveis and item.isHidden())
+    ]
+
+
+def _barra(tela: ConfigView) -> QScrollBar:
+    barra = tela.scroll_area.verticalScrollBar()
+    assert barra is not None
+    return barra
+
+
+def test_indice_lista_as_secoes_na_ordem_da_pagina(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+
+    assert _itens_do_indice(tela) == [
+        "Empresa",
+        "Produtos e estoque",
+        "Clientes e vendas",
+        "Aparência",
+        "Backup",
+    ]
+    titulos = [
+        rotulo
+        for rotulo in tela.findChildren(QLabel)
+        if rotulo.property("class") == "config-section-title"
+    ]
+    assert [rotulo.text() for rotulo in titulos] == _itens_do_indice(tela)
+    alturas = [rotulo.y() for rotulo in titulos]
+    assert alturas == sorted(alturas)
+    assert tela.indice.currentRow() == 0
+    # O nome mais longo cabe inteiro no índice.
+    metricas = tela.indice.fontMetrics()
+    assert tela.indice.width() > metricas.horizontalAdvance("Produtos e estoque")
+
+
+def test_indice_rola_ate_a_secao_e_acompanha_a_rolagem(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    barra = _barra(tela)
+    assert barra.maximum() > 0
+
+    tela.indice.setCurrentRow(2)
+    ambiente.app.processEvents()
+    assert barra.value() == min(tela._secoes[2].titulo.y(), barra.maximum())
+    assert tela.indice.currentRow() == 2
+
+    barra.setValue(0)
+    assert tela.indice.currentRow() == 0
+    barra.setValue(tela._secoes[1].titulo.y())
+    assert tela.indice.currentRow() == 1
+    barra.setValue(barra.maximum())
+    assert tela.indice.currentRow() == tela.indice.count() - 1
+
+
+@pytest.mark.parametrize(
+    ("busca", "secoes"),
+    [
+        ("markup", ["Produtos e estoque"]),
+        ("APARENCIA", ["Aparência"]),  # sem acento e em maiúsculas
+        ("backup", ["Backup"]),
+        ("campos obrigatórios", ["Produtos e estoque", "Clientes e vendas"]),
+        ("tamanho", ["Produtos e estoque"]),
+        ("prazo dias", ["Clientes e vendas"]),
+    ],
+)
+def test_busca_mostra_so_os_cartoes_encontrados(
+    ambiente: Ambiente, busca: str, secoes: list[str]
+) -> None:
+    tela = _tela(ambiente)
+
+    tela.busca.setText(busca)
+
+    assert _itens_do_indice(tela, so_visiveis=True) == secoes
+    for secao in tela._secoes:
+        mostrada = secao.item.text() in secoes
+        assert secao.titulo.isVisibleTo(tela) is mostrada
+        assert any(c.isVisibleTo(tela) for c in secao.cartoes) is mostrada
+    assert not tela.sem_resultado.isVisibleTo(tela)
+    assert _barra(tela).value() == 0
+    assert tela.indice.currentItem() is not None
+    assert tela.indice.currentRow() == _itens_do_indice(tela).index(secoes[0])
+
+
+def test_busca_separa_os_cartoes_da_mesma_secao(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+
+    tela.busca.setText("estoque negativo")
+
+    assert tela.estoque_negativo_check.isVisibleTo(tela)
+    assert not tela.markup_minimo_check.isVisibleTo(tela)
+
+
+def test_busca_sem_resultado_e_limpar_mostra_tudo(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+
+    tela.busca.setText("xyzw")
+    assert tela.sem_resultado.isVisibleTo(tela)
+    assert _itens_do_indice(tela, so_visiveis=True) == []
+
+    tela.busca.clear()
+    assert not tela.sem_resultado.isVisibleTo(tela)
+    assert _itens_do_indice(tela, so_visiveis=True) == _itens_do_indice(tela)
+    assert all(
+        cartao.isVisibleTo(tela) for secao in tela._secoes for cartao in secao.cartoes
+    )
+
+
+def test_alteracao_em_cartao_escondido_pela_busca_continua_valendo(
+    ambiente: Ambiente,
+) -> None:
+    tela = _tela(ambiente)
+    tela.prazo_devolucao_spin.setValue(12)
+
+    tela.busca.setText("markup")
+    assert not tela.prazo_devolucao_spin.isVisibleTo(tela)
+    assert tela.barra_salvar.isVisible()
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_prazo_devolucao() == 12
