@@ -162,9 +162,9 @@ def test_botoes_mostram_o_texto_inteiro(ambiente: Ambiente) -> None:
     ):
         assert botao.width() >= botao.sizeHint().width(), botao.text()
     assert tela.btn_backup.property("class") == "primary"
-    assert tela.btn_restore.property("class") == "warning"
+    assert tela.btn_restore.property("class") == "secondary"
     assert tela.btn_salvar.property("class") == "primary"
-    assert tela.btn_remover_logo.property("class") == "danger"
+    assert tela.btn_remover_logo.property("class") == "secondary"
     for campo in (tela.cnpj_edit, tela.telefone_edit):
         largura_texto = campo.fontMetrics().horizontalAdvance(campo.text())
         assert campo.width() > largura_texto

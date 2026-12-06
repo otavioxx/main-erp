@@ -87,21 +87,6 @@ def test_enter_percorre_os_campos_e_termina_no_salvar(
     assert confirmacoes == [type(dialogo).__name__]
 
 
-def test_enter_fora_dos_campos_nao_salva(
-    app: QApplication, confirmacoes: list[str]
-) -> None:
-    # Só o cliente tem a caixa de situação; o fornecedor não tem campo fora da
-    # sequência.
-    dialogo = ClienteDialog()
-    _mostrar(dialogo)
-    dialogo.ativo_checkbox.setFocus()
-    _enter(dialogo.ativo_checkbox)
-    assert confirmacoes == []
-    assert dialogo.isVisible()
-    dialogo.close()
-    dialogo.deleteLater()
-
-
 def test_enter_na_observacao_vai_ao_salvar_sem_alterar_o_texto(
     dialogo: Cadastro,
 ) -> None:

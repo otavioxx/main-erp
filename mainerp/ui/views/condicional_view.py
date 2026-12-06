@@ -72,6 +72,7 @@ class CondicionalView(
                 Acao(self.btn_imprimir, "printer", "Ctrl+P", "Imprimir condicional"),
                 Acao(self.btn_exportar, "file-text", dica="Relatório de condicionais"),
             ],
+            acao_padrao=self.btn_editar_condicional,
         )
         acompanhar_selecao(self.tabela_condicionais, self._atualizar_acoes)
         adicionar_busca_especifica(

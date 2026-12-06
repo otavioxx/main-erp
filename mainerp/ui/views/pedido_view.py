@@ -85,6 +85,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
                 Acao(self.btn_imprimir, "printer", "Ctrl+P", "Imprimir pedido"),
                 Acao(self.btn_exportar, "file-text", dica="Relatório de pedidos"),
             ],
+            acao_padrao=self.btn_editar,
         )
         acompanhar_selecao(self.tabela_pedidos, self._atualizar_acoes)
         adicionar_busca_especifica(
@@ -161,7 +162,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         filtro_layout.addWidget(self.busca_fornecedor)
 
         # ComboBox de status (após busca de fornecedor)
-        filtro_layout.addWidget(QLabel("Status:"))
+        filtro_layout.addWidget(QLabel("Situação:"))
 
         self.combo_status = QComboBox()
         self.combo_status.addItems(["Todos", "Pendentes", "Recebidos", "Cancelados"])
@@ -253,11 +254,11 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         self.tabela_pedidos.setColumnCount(8)  # AUMENTADO para incluir desconto
         self.tabela_pedidos.setHorizontalHeaderLabels(
             [
-                "ID",
+                "Nº",
+                "Data",
                 "Fornecedor",
-                "Data Pedido",
-                "Status",
-                "Recebimento",
+                "Situação",
+                "Recebido em",
                 "Desconto",
                 "Frete",
                 "Total",
@@ -268,17 +269,17 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         header = self.tabela_pedidos.horizontalHeader()
         if header is not None:
             header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-            header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # ID
-            header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Fornecedor
-            header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)  # Data
-            header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Status
-            header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Recebimento
+            header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # Nº
+            header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)  # Data
+            header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)  # Fornecedor
+            header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Situação
+            header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Recebido em
             header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # Desconto
             header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)  # Frete
             header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)  # Total
 
         # LARGURAS AJUSTADAS para incluir desconto
-        larguras = [50, 150, 100, 90, 100, 80, 70, 80]
+        larguras = [50, 100, 0, 90, 100, 80, 70, 80]
         for i, largura in enumerate(larguras):
             if largura > 0:  # Aplica apenas larguras positivas
                 self.tabela_pedidos.setColumnWidth(i, largura)
@@ -488,14 +489,14 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
                 if len(pedido) > 9 and pedido[9]
                 else "Fornecedor não informado"
             )
-            self.tabela_pedidos.setItem(row, 1, QTableWidgetItem(fornecedor_nome))
+            self.tabela_pedidos.setItem(row, 2, QTableWidgetItem(fornecedor_nome))
 
             # Data Pedido
             data_pedido = QTableWidgetItem(
                 formatar_data(pedido[2], "%Y-%m-%d", "%d/%m/%Y")
             )
             data_pedido.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.tabela_pedidos.setItem(row, 2, data_pedido)
+            self.tabela_pedidos.setItem(row, 1, data_pedido)
 
             # Status com cores - índice 7
             self._preencher_status(row, pedido[7])

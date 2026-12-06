@@ -101,8 +101,8 @@ def test_historico_de_entradas_mostra_compras_recebidas_no_dialogo(database):
     assert quantidade_item is not None and valor_item is not None
     cabecalho_quantidade = tabela.horizontalHeaderItem(1)
     assert cabecalho_quantidade is not None
-    assert cabecalho_quantidade.text() == "Quant."
-    assert cabecalho_valor.text() == "Custo R$"
+    assert cabecalho_quantidade.text() == "Qtde"
+    assert cabecalho_valor.text() == "Custo unit."
     assert data_item.text() == "05/01/2026"
     assert quantidade_item.text() == "3"
     assert valor_item.text() == "R$ 10,00"

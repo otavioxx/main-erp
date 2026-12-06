@@ -13,14 +13,14 @@ CASES = [
         ClienteView,
         "_carregar_clientes",
         "tabela_clientes",
-        ["ID", "Nome", "CPF/CNPJ", "Endereço", "Telefone", "Email", "Observação"],
+        ["Código", "Nome", "CPF/CNPJ", "Endereço", "Telefone", "E-mail", "Observação"],
         [50, 200, 130, 250, 110, 200, 200],
     ),
     (
         FornecedorView,
         "_carregar_fornecedores",
         "tabela_fornecedores",
-        ["ID", "Nome", "CNPJ", "Telefone", "Email", "Observação"],
+        ["Código", "Nome", "CNPJ", "Telefone", "E-mail", "Observação"],
         [50, None, 130, 110, 250, 350],
     ),
 ]

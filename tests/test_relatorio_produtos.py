@@ -97,7 +97,7 @@ def test_ordem_por_nome_ignora_acentos_e_maiusculas(modelo: None) -> None:
         "Óculos",
         "Zíper",
     ]
-    assert dados.ordem == "Nome (crescente)"
+    assert dados.ordem == "Descrição (crescente)"
 
 
 def test_ordem_por_preco_e_ordem_invalida(modelo: None) -> None:

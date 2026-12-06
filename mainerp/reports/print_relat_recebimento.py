@@ -179,10 +179,10 @@ def desenhar_relatorio_recebimentos(
     )
     linhas = [
         [
+            parcela.vencimento,
+            parcela.cliente,
             str(parcela.venda),
             parcela.parcela,
-            parcela.cliente,
-            parcela.vencimento,
             moeda_centavos(parcela.valor_centavos),
             parcela.situacao,
             (parcela.pagamento or "-") if parcela.situacao == PAGA else "",
@@ -193,8 +193,8 @@ def desenhar_relatorio_recebimentos(
     total = (
         [
             "",
-            "",
             "Total",
+            "",
             "",
             moeda_centavos(dados.valor_centavos),
             "",
@@ -217,19 +217,19 @@ def desenhar_relatorio_recebimentos(
         modelo.tabela(
             "Parcelas",
             [
+                "Vencimento",
+                "Cliente",
                 "Venda",
                 "Parcela",
-                "Cliente",
-                "Vencimento",
                 "Valor",
                 "Situação",
                 "Pagamento",
                 "Forma",
             ],
             linhas,
-            [12, 13, 68, 18, 21, 16, 18, 24],
-            direita=(0, 4),
-            centro=(1, 3, 5, 6),
+            [18, 68, 12, 13, 21, 16, 18, 24],
+            direita=(2, 4),
+            centro=(0, 3, 5, 6),
             total=total,
             vazio="Nenhuma parcela encontrada para os filtros aplicados.",
         ),

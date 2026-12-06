@@ -22,7 +22,7 @@ __all__ = ["_CondicionalViewFilters", "texto_status_condicional"]
 
 
 def texto_status_condicional(condicional: Condicional | None, status: object) -> str:
-    """Texto da coluna Status; a condicional ativa com devolução atrasada é "Vencida"."""
+    """Texto da coluna Situação; a condicional ativa com devolução atrasada é "Vencida"."""
     if condicional is not None and condicional.esta_vencida():
         return "Vencida"
     return str(status or "").capitalize()
@@ -134,7 +134,7 @@ class _CondicionalViewFilters(ComponentMixin):
                 if len(condicional) > 7 and condicional[7]
                 else "Cliente não informado"
             )
-            self.tabela_condicionais.setItem(row, 1, QTableWidgetItem(cliente_nome))
+            self.tabela_condicionais.setItem(row, 2, QTableWidgetItem(cliente_nome))
 
             # Data
             data = condicional[2]
@@ -148,7 +148,7 @@ class _CondicionalViewFilters(ComponentMixin):
                     data_str = str(data)
             data_item = QTableWidgetItem(data_str)
             data_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.tabela_condicionais.setItem(row, 2, data_item)
+            self.tabela_condicionais.setItem(row, 1, data_item)
 
             # Data prevista devolução
             data_prevista = condicional[3]
@@ -203,7 +203,7 @@ class _CondicionalViewFilters(ComponentMixin):
             )
             self.tabela_condicionais.setItem(row, 7, total_item)
 
-            # Status por texto (sem cor): a ativa atrasada aparece como "Vencida".
+            # Situação por texto (sem cor): a ativa atrasada aparece como "Vencida".
             status_item = QTableWidgetItem(
                 texto_status_condicional(condicional_obj, condicional[4])
             )

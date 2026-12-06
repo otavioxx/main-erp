@@ -122,10 +122,10 @@ def test_dialogo_de_pedido_usa_valor_de_compra_sem_preco_de_venda(
     dialogo.adicionar_produto(Produto(id=10, nome="Produto"), 12.5, 2)
 
     assert dialogo.tabela_produtos.columnCount() == 8
-    cabecalho = dialogo.tabela_produtos.horizontalHeaderItem(5)
+    cabecalho = dialogo.tabela_produtos.horizontalHeaderItem(6)
     assert cabecalho is not None
-    assert cabecalho.text() == "Valor de Compra"
-    for coluna, texto in ((5, "R$ 12,50"), (6, "2"), (7, "R$ 25,00")):
+    assert cabecalho.text() == "Custo unit."
+    for coluna, texto in ((5, "2"), (6, "R$ 12,50"), (7, "R$ 25,00")):
         item = dialogo.tabela_produtos.item(0, coluna)
         assert item is not None
         assert item.text() == texto

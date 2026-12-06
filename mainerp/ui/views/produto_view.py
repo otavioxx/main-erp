@@ -107,6 +107,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             saidas=[
                 Acao(self.btn_exportar, "file-text", "Ctrl+P", "Relatório de produtos")
             ],
+            acao_padrao=self.btn_editar,
         )
         acompanhar_selecao(self.tabela_produtos, self._atualizar_acoes)
         self.estado_filtros = EstadoFiltros(
@@ -188,9 +189,9 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         filtro_layout.addStretch()
 
         # Botões de busca específica
-        btn_id = QPushButton("ID (F3)")
+        btn_id = QPushButton("Código (F3)")
         btn_id.setProperty("class", "secondary")
-        btn_id.setToolTip("Buscar por ID do produto")
+        btn_id.setToolTip("Buscar pelo código do produto")
         btn_id.clicked.connect(self._buscar_por_id)
         filtro_layout.addWidget(btn_id)
 
@@ -269,8 +270,8 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 "Cor",
                 "Tamanho",
                 "Referência",
-                "Preço Custo",
-                "Preço Venda",
+                "Preço de custo",
+                "Preço de venda",
                 "Estoque",
                 "Fornecedor",
             ]
@@ -590,8 +591,10 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
     # ========== MÉTODOS DE BUSCA ESPECÍFICA ==========
 
     def _buscar_por_id(self):
-        """Abre diálogo para buscar por ID (F3)"""
-        dialog = BuscaEspecificaDialog("Buscar por ID", "Digite o ID do produto...")
+        """Abre diálogo para buscar pelo código (F3)"""
+        dialog = BuscaEspecificaDialog(
+            "Buscar produto por código", "Digite o código do produto..."
+        )
 
         if dialog.exec():
             id_busca = dialog.get_valor()

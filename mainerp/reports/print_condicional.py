@@ -149,7 +149,7 @@ def desenhar_comprovante_condicional(
                 "Cor",
                 "Tamanho",
                 "Qtde",
-                "Preço unitário",
+                "Preço unit.",
                 "Total",
             ],
             [

@@ -352,9 +352,12 @@ class MainWindow(QMainWindow):
         elif current_view == self.pedido_view:
             self.pedido_view.carregar_dados()
 
-        # Ao abrir a tela, a seleção vai para a primeira linha da grade.
+        # Ao abrir a tela, a seleção vai para a primeira linha da grade, e a
+        # grade recebe o foco (focusProxy das listagens) para os atalhos valerem.
         if current_view is not None:
             selecionar_topo(current_view)
+            if current_view.focusProxy() is not None:
+                current_view.setFocus()
 
     def configurar_maiuscula_global(self):
         """Aplica conversão automática para maiúscula em toda a aplicação"""

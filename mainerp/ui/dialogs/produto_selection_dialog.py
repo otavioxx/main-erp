@@ -3,7 +3,7 @@ Dialog de Seleção de Produtos - Otimizado com correções de ordenação e fil
 """
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtGui import QKeyEvent, QKeySequence
 from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -72,10 +72,10 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         aplicar_maiuscula_formulario(self)
         for texto, atalho, titulo, placeholder, executar in (
             (
-                "ID",
+                "Código",
                 "F3",
-                "Buscar por ID",
-                "Digite o ID do produto...",
+                "Buscar produto por código",
+                "Digite o código do produto...",
                 self._buscar_por_id,
             ),
             (
@@ -138,7 +138,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         header_layout.addWidget(titulo)
         header_layout.addStretch()
 
-        ajuda_label = QLabel("F1 - Novo produto")
+        ajuda_label = QLabel("Ctrl+N ou F1 - Novo produto")
         ajuda_label.setProperty("class", "muted")
         header_layout.addWidget(ajuda_label)
 
@@ -168,6 +168,8 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
     def _criar_tabela(self, layout):
         """Cria tabela de produtos - VERSÃO COM ALTURA FIXA"""
         self.tabela_produtos = QTableWidget()
+        # Tab passa ao próximo controle (as setas movem a seleção)
+        self.tabela_produtos.setTabKeyNavigation(False)
         self.tabela_produtos.setColumnCount(8)  # Aumentado de 5 para 8
         self.tabela_produtos.setHorizontalHeaderLabels(
             [
@@ -176,7 +178,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
                 "Cor",
                 "Tamanho",
                 "Referência",
-                "Preço Venda",
+                "Preço de venda",
                 "Estoque",
                 "Fornecedor",
             ]
@@ -252,7 +254,10 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
 
     def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura F1 para novo produto"""
-        if event is not None and event.key() == Qt.Key.Key_F1:
+        if event is not None and (
+            event.key() == Qt.Key.Key_F1
+            or event.matches(QKeySequence.StandardKey.New)
+        ):
             self._cadastrar_novo_produto()
         else:
             super().keyPressEvent(event)

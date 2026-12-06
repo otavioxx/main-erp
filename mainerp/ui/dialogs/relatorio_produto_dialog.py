@@ -80,9 +80,9 @@ class RelatorioProdutoDialog(QDialog):
 
         self.combo_ordenar = QComboBox()
         self.combo_ordenar.addItems(
-            ["ID", "Nome", "Estoque", "Preço de Venda", "Preço de Custo"]
+            ["Código", "Descrição", "Estoque", "Preço de venda", "Preço de custo"]
         )
-        self.combo_ordenar.setCurrentText("ID")
+        self.combo_ordenar.setCurrentText("Código")
         self.combo_ordenar.setMaximumWidth(150)
         ordenar_layout.addWidget(self.combo_ordenar)
 
@@ -172,11 +172,11 @@ class RelatorioProdutoDialog(QDialog):
     def _obter_ordenacao(self):
         """Retorna a ordenação selecionada"""
         campo_map = {
-            "ID": "id",
-            "Nome": "nome",
+            "Código": "id",
+            "Descrição": "nome",
             "Estoque": "estoque",
-            "Preço de Venda": "preco_venda",
-            "Preço de Custo": "preco_custo",
+            "Preço de venda": "preco_venda",
+            "Preço de custo": "preco_custo",
         }
 
         campo = campo_map.get(self.combo_ordenar.currentText(), "id")

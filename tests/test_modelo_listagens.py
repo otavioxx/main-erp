@@ -56,6 +56,9 @@ for indice, (view, tabela_nome, busca_nome, novo_nome) in enumerate(views):
     janela.activateWindow()
     app.processEvents()
     tabela = getattr(view, tabela_nome)
+    # Ao abrir a tela o foco vai para a grade, e o Tab sai dela.
+    assert tabela.hasFocus(), tabela_nome
+    assert not tabela.tabKeyNavigation(), tabela_nome
     rodape = view.findChild(QLabel, "total_registros")
     assert rodape is not None
     for quantidade in (3, 1, 0):

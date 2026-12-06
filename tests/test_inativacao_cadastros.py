@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QCheckBox, QMessageBox
+from PyQt6.QtWidgets import QApplication, QCheckBox
 
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.database import Database
@@ -155,24 +155,24 @@ def test_falha_na_verificacao_impede_inativar(
     assert _ativo(banco, "clientes")
 
 
-def test_dialogo_do_cliente_remarca_ativo(
-    banco: Database, app: QApplication, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("ativo", [True, False])
+def test_dialogo_do_cliente_preserva_a_situacao(
+    banco: Database, app: QApplication, ativo: bool
 ) -> None:
-    avisos: list[str] = []
-
-    def aviso(*args: object) -> QMessageBox.StandardButton:
-        avisos.append(str(args[2]))
-        return QMessageBox.StandardButton.Ok
-
-    monkeypatch.setattr(QMessageBox, "warning", aviso)
+    """Sem a caixa de situação, salvar o cadastro mantém ativo ou inativo."""
+    # Com pendência, o cliente ativo continua podendo ser editado.
     _executar(banco, *PENDENCIAS_CLIENTE["condicional"][0])
+    _executar(banco, f"UPDATE clientes SET ativo = {int(ativo)} WHERE id = 1")
     dialogo = ClienteDialog(cliente=_cliente())
+    assert not dialogo.findChildren(QCheckBox)
     dialogo.show()
-    dialogo.ativo_checkbox.setChecked(False)
+    dialogo.observacao_edit.setPlainText("Alterado")
     dialogo.accept()
-    assert "1 condicional(is) em aberto" in avisos[-1]
-    assert dialogo.ativo_checkbox.isChecked()
-    assert dialogo.result() != ClienteDialog.DialogCode.Accepted
+    assert dialogo.result() == ClienteDialog.DialogCode.Accepted
+    cliente = dialogo.get_data()
+    assert cliente.ativo is ativo
+    cliente.salvar()
+    assert _ativo(banco, "clientes") is ativo
     dialogo.close()
     dialogo.deleteLater()
     app.processEvents()

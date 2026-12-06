@@ -68,7 +68,6 @@ def _atualizar_icone_botao(widget: QPushButton, nome: str) -> None:
     cor = {
         "danger": cores.danger_text,
         "primary": cores.button_semantic_text,
-        "warning": cores.warning_text,
     }.get(widget.property("class"), cores.text_primary)
     widget.setIcon(icone(nome, cor))
 
@@ -374,6 +373,9 @@ def _preparar_acao(
     botao.setProperty("icone_listagem", acao.icone)
     _atualizar_icone_botao(botao, acao.icone)
     botao.setIconSize(QSize(16, 16))
+    # Foco só pelo Tab: o clique não tira o foco da grade (setas, Enter e Delete
+    # continuam valendo) nem deixa o anel de foco no botão.
+    botao.setFocusPolicy(Qt.FocusPolicy.TabFocus)
     dica = acao.dica or botao.text()
     if not acao.atalho:
         botao.setToolTip(dica)
@@ -512,6 +514,18 @@ def definir_ativacao(botao: QPushButton, ativo: bool | None, nome: str) -> None:
     botao.setEnabled(ativo is not None)
 
 
+def _ligar_acao_padrao(tabela: QTableWidget, botao: QPushButton) -> None:
+    def executar() -> None:
+        if botao.isEnabled() and linha_selecionada(tabela) is not None:
+            botao.click()
+
+    tabela.doubleClicked.connect(lambda _indice: executar())
+    for tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+        atalho = QShortcut(QKeySequence(tecla), tabela)
+        atalho.setContext(Qt.ShortcutContext.WidgetShortcut)
+        atalho.activated.connect(executar)
+
+
 def configurar_modelo(
     view: QWidget,
     tabela: QTableWidget,
@@ -519,12 +533,16 @@ def configurar_modelo(
     acoes: Sequence[Acao] = (),
     destrutivas: Sequence[Acao] = (),
     saidas: Sequence[Acao] = (),
+    acao_padrao: QPushButton | None = None,
 ) -> None:
     """Monta a barra Ações no padrão e configura atalhos e contagem da tabela.
 
     Ordem: ``acoes`` (a primeira é a principal, em azul; as demais são neutras),
     separador, ``destrutivas`` (vermelhas), espaço e ``saidas`` (impressões e
     relatórios, neutras). A pesquisa fica no campo de busca, com Ctrl+F.
+    ``acao_padrao`` (em geral Editar) é acionada por Enter e duplo clique na
+    grade, quando está disponível para a linha. A grade é o foco da tela
+    (``setFocusProxy``), para os atalhos valerem ao abri-la.
     """
     grupo_acoes = view.findChild(QFrame, NOME_BARRA_ACOES)
     if grupo_acoes is None:
@@ -553,6 +571,10 @@ def configurar_modelo(
         for acao in saidas:
             _preparar_acao(view, tabela, acao, "secondary")
             layout_acoes.addWidget(acao.botao)
+
+    view.setFocusProxy(tabela)
+    if acao_padrao is not None:
+        _ligar_acao_padrao(tabela, acao_padrao)
 
     shortcut_busca = QShortcut(QKeySequence("Ctrl+F"), view)
     shortcut_busca.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)

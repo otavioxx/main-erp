@@ -130,10 +130,10 @@ def desenhar_comprovante_pedido(
                 "Descrição",
                 "Cor",
                 "Tamanho",
-                "Ref.",
+                "Referência",
                 "Qtde",
-                "Valor de compra",
-                "Subtotal",
+                "Custo unit.",
+                "Total",
             ],
             [
                 [

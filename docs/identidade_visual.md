@@ -61,7 +61,7 @@ encontrar, a de baixo para agir. "Limpar filtros" só fica ativo quando algum fi
 difere do estado de abertura (`EstadoFiltros`). O campo de busca procura só pelo nome
 (do registro, do cliente ou do fornecedor), sem diferenciar acentos e maiúsculas. Buscas
 exatas ficam em botões com atalho antes de "Limpar filtros" (`adicionar_busca_especifica`):
-Código (F3) e CPF/CNPJ ou CNPJ (F4) em Clientes e Fornecedores; ID, EAN e Referência
+Código (F3) e CPF/CNPJ ou CNPJ (F4) em Clientes e Fornecedores; Código, EAN e Referência
 (F3 a F5) e listas de Cor e Tamanho em Produtos; número (F3) em Vendas, Pedidos, Condicionais e Devoluções. A busca
 por número limpa nome, status e período, para incluir registros de qualquer data. Nos
 cadastros, a caixa "Mostrar inativos (F11)" fica na barra de filtros. Os diálogos
@@ -79,6 +79,7 @@ na mesma ordem, com ícones Lucide e texto:
 1. **Ação principal** (azul, `primary`): a primeira, em geral "Novo …". Só uma por tela.
 2. **Ações do fluxo** (neutras, `secondary`): Editar, Receber, Converter, Devolver etc.
 3. Separador e **ação destrutiva** (`danger`, vermelho leve): Excluir, Cancelar ou Inativar.
+   Reativar volta a ser neutro.
 4. Espaço e **saídas** (neutras): Imprimir (documento do registro selecionado, ícone
    de impressora) e Relatório (ícone de documento). A pesquisa fica no campo de busca
    (Ctrl+F), sem botão na barra.
@@ -95,9 +96,22 @@ handlers mantêm as próprias validações.
 Os atalhos locais são Ctrl+F para pesquisa, Ctrl+N para inclusão, Ctrl+E para edição,
 Ctrl+P para impressão do documento ou relatório principal e Delete para a ação
 destrutiva, quando disponíveis. Delete só age com a grade em foco e enquanto o botão
-está no modo destrutivo, para não reativar nem agir ao apagar texto nos filtros.
+está no modo destrutivo, para não reativar nem agir ao apagar texto nos filtros. Os
+botões da barra recebem foco só pelo Tab (`TabFocus`): o clique não tira o foco da grade.
 Os atalhos atuam somente na listagem ativa; F11 e os atalhos de busca específicos de
-Produtos permanecem disponíveis. A barra de status mostra empresa, a assinatura
+Produtos permanecem disponíveis.
+
+Navegação por teclado: ao abrir uma listagem pela barra lateral, o foco vai para a grade
+(a tela usa a grade como `focusProxy`), e os atalhos funcionam sem clicar nela. Enter e
+duplo clique na grade acionam a ação padrão da tela (`acao_padrao` de
+`configurar_modelo`), só com linha selecionada e o botão habilitado: Editar em Clientes,
+Fornecedores, Produtos, Pedidos e Condicionais, e Receber em Recebimentos; Vendas e
+Devoluções não têm ação padrão. As setas movem a seleção e o Tab sai da grade para o
+próximo controle (`setTabKeyNavigation(False)`), também nas grades de itens de venda,
+condicional e pedido e nos diálogos de seleção. Nos campos de Observação (cadastros e
+diálogo de observação), o Tab passa ao próximo campo em vez de inserir tabulação
+(`setTabChangesFocus(True)`). Nos diálogos Selecionar Cliente, Fornecedor e Produto,
+Ctrl+N e F1 abrem o cadastro, Enter seleciona e Esc fecha. A barra de status mostra empresa, a assinatura
 "© OTC Technology - Pluma" e a situação do backup; a versão fica na barra lateral, abaixo
 de Sobre. O nome da empresa é atualizado ao salvar as configurações.
 
@@ -208,7 +222,7 @@ Splash e janela de atualização usam `ABERTURA` (`CoresAbertura`), igual nos do
 
 Botões neutros (padrão e `secondary`) usam fundo `info_bg`, borda `info_border` e texto `text_primary`, com `selection_bg` sob o mouse, para não parecerem desabilitados. O botão desabilitado é plano (`surface_disabled`, borda `border`, texto `text_disabled`). Botões de perigo (`danger`) não são sólidos: fundo `danger_bg`, borda `danger_border`, texto e ícone `danger_text`; `button_danger_bg` deixou de ser usado nos botões. Botões só com ícone (navegação e zoom do visualizador de PDF) usam a classe `icone`: as cores do botão neutro, quadrados com a altura dos botões com texto e o nome da ação na dica.
 
-Não há botão verde: a antiga classe `success` e o token `button_success_bg` foram removidos (2026-12-05); o verde fica para mensagens e estados de sucesso (`success_text`, `success_bg`, `success_border`).
+Não há botão verde nem amarelo: as antigas classes `success` e `warning` de botão e o token `button_success_bg` foram removidos (2026-12-05); o verde e o amarelo ficam para mensagens e estados (`success_*`, `warning_*`), como a faixa de aviso e o aviso de alterações não salvas.
 
 ## 3. Regras de utilização
 
@@ -216,7 +230,10 @@ Não há botão verde: a antiga classe `success` e o token `button_success_bg` f
 2. Toda cor deve ser referenciada por um token de `CoresPaleta`.
 3. O azul de acento não deve ser utilizado indiscriminadamente como decoração.
 4. Cores semânticas devem representar estados reais do sistema.
-5. Botões de exclusão devem utilizar o padrão de perigo.
+5. `danger` só em ações que apagam, cancelam, inativam ou substituem dados: Excluir,
+   Cancelar pedido, Inativar e "Restaurar este backup". Um botão que só abre uma janela
+   é neutro, mesmo que a ação final seja perigosa ("Restaurar…" em Configurações), e
+   ações reversíveis na hora também ("Remover" o logotipo).
 6. Botões dos diálogos (padrão aprovado em 2026-12-05):
    - o confirmar usa `primary` (azul) em todos os diálogos, inclusive Finalizar Venda e
      Receber; ações destrutivas mantêm `danger`;
@@ -225,13 +242,34 @@ Não há botão verde: a antiga classe `success` e o token `button_success_bg` f
    - o confirmar tem o verbo da ação, não "OK": Salvar (cadastros), Selecionar
      (seleções), Confirmar (pagamento, observação), Receber, Buscar, Aplicar, Gerar
      Relatório, Registrar devolução;
-   - ações do fluxo (como F10 - Aplicar Desconto) são neutras (`secondary`); amarelo
-     (`warning`) só para atenção;
+   - ações do fluxo (como F10 - Aplicar Desconto) são neutras (`secondary`);
    - diálogos com `QDialogButtonBox` usam `configurar_botoes_formulario`
      (`mainerp/ui/formulario.py`), que aplica as classes e os textos; um teste
      (`tests/test_botoes_dialogos.py`) confere o padrão.
-7. Estados desabilitados devem preservar legibilidade e contraste.
-8. A linha selecionada deve manter contraste adequado entre fundo e texto.
+7. Estados desabilitados devem preservar legibilidade e contraste. Botões, campos e
+   listas desativados usam `surface_disabled`, texto `text_disabled` e borda `border`
+   (o fundo comum dos campos já é da mesma cor: a diferença está no texto e na borda).
+8. A linha selecionada deve manter contraste adequado entre fundo e texto, e se
+   distinguir das linhas vizinhas: além do fundo `selection_bg`, tem borda de 1 px em
+   `focus` em cima e embaixo.
+   Estados validados nos dois temas (2026-12-05; `test_contraste_dos_estados_que_nao_sao_texto`
+   e `tests/test_estados_visuais.py`):
+   - **Foco:** campos com borda `focus`; botões com anel de 2 px em `focus` (no
+     primário, em `text_primary`), com o preenchimento reduzido em 1 px para não mudar
+     de tamanho; caixas e opções com borda de 2 px (marcadas, em `text_primary`), com o
+     miolo de 14 px. O Qt não distingue foco de teclado e de mouse; por isso os botões
+     da barra de ações não pegam foco no clique.
+   - **Marcação e aba ativa:** borda da caixa marcada e borda superior da aba ativa em
+     `focus` (no escuro, `accent` tinha 2,71:1 sobre o fundo).
+   - **Abas em ficha:** a aba ativa tem o fundo do conteúdo (`surface`), texto
+     `text_primary` em semibold e se liga ao quadro sem linha entre os dois; as
+     inativas ficam atrás, em `surface_alt` com texto `text_secondary` e a borda do
+     quadro embaixo. A barra e as páginas são transparentes, para seguir o fundo de
+     quem contém as abas (quadro do cadastro de cliente ou janela Sobre).
+   - **Indicadores que não são texto** (foco, seleção, marcação): pelo menos 3:1 contra
+     o que os cerca; textos, 4,5:1.
+   - **Sob o mouse:** destaque sutil (`hover_bg`, cerca de 1,2:1), aceito porque não
+     carrega informação.
 9. O tema claro deve ser utilizado por padrão em novas instalações.
 10. A preferência de tema deve ser persistida nas configurações.
 
@@ -286,14 +324,31 @@ A validação das telas nos dois temas, em Windows a 100% (2026-12-05), fixou:
 - **Visualizador de PDF:** o fundo em volta das páginas usa o token `border` do tema,
   cinza no claro e escuro no escuro. Os botões só com ícone (classe `icone`) são
   quadrados com a altura dos campos e botões da barra.
-- **Situação do cadastro:** o fornecedor é inativado ou reativado só pelo botão da
-  listagem; o formulário não tem caixa de situação.
+- **Situação do cadastro:** cliente e fornecedor são inativados ou reativados só pelo
+  botão da listagem; os formulários não têm caixa de situação, e salvar mantém a
+  situação gravada. A Observação ocupa o espaço livre do quadro.
 - **Tabelas sem cores indicativas** (2026-12-05): status, atraso e valores aparecem
   como texto, sem cor nem negrito. O atraso entra no status: "Vencido" em Recebimentos
   (duplicata aberta com vencimento passado) e "Vencida" na coluna Status de Condicionais
   (ativa com devolução prevista passada). A única exceção são os cadastros inativos
   (clientes, fornecedores e produtos, com "Mostrar inativos"), que seguem em vermelho
   (`danger_text`; em clientes e fornecedores, com fundo `danger_bg`).
+- **Colunas das tabelas** (2026-12-05), nas telas e nos PDFs:
+  - Cabeçalhos com maiúscula só na primeira palavra ("Preço de venda", "Devolução
+    prevista", "E-mail").
+  - Identificador: "Código" nos cadastros (produtos, clientes, fornecedores) e "Nº" nos
+    movimentos (vendas, condicionais, pedidos, devoluções, parcelas).
+  - Situação do registro: "Situação" (não "Status"), também nos filtros.
+  - Produtos: Código, Descrição, Cor e Tamanho são as primeiras colunas, nessa ordem,
+    em toda tabela que lista produtos; as demais vêm depois.
+  - Itens de venda, condicional, pedido e devolução: depois de Tamanho, Referência (onde
+    existe), Qtde, Preço unit. (no pedido, Custo unit.) e Total; "Subtotal" fica só
+    para a soma do rodapé. Valores alinhados à direita.
+  - Listagens de movimentos: Nº, Data (em Recebimentos, Vencimento) e Cliente ou
+    Fornecedor primeiro; o PDF de recebimentos, que não tem Nº, começa por Vencimento e
+    Cliente.
+  - Nomes fixos: Qtde, Preço de custo, Preço de venda, Custo unit., Preço unit., Total,
+    Desconto, Recebido em, Devolução prevista.
 
 As telas de abertura (splash e janela de atualização) são a exceção à estrutura plana,
 aprovada em 2026-12-05: fundo em gradiente diagonal, do quase preto (canto inferior

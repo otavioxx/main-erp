@@ -141,13 +141,13 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
         container_layout.setContentsMargins(0, 0, 0, 0)
         self.tabela = QTableWidget(0, 6)
         self.tabela.setHorizontalHeaderLabels(
-            ["ID", "Data", "Venda", "Cliente", "Valor", "Ressarcimento"]
+            ["Nº", "Data", "Cliente", "Venda", "Valor", "Ressarcimento"]
         )
         cabecalho = self.tabela.horizontalHeader()
         if cabecalho is not None:
             cabecalho.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-            cabecalho.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        for coluna, largura in ((0, 60), (1, 100), (2, 70), (4, 110), (5, 130)):
+            cabecalho.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        for coluna, largura in ((0, 60), (1, 100), (3, 70), (4, 110), (5, 130)):
             self.tabela.setColumnWidth(coluna, largura)
         vertical = self.tabela.verticalHeader()
         if vertical is not None:
@@ -221,13 +221,13 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
             celulas = [
                 item_id,
                 QTableWidgetItem(formatar_data(str(data or "")[:10])),
-                QTableWidgetItem(str(venda_id)),
                 QTableWidgetItem(cliente or "Cliente não informado"),
+                QTableWidgetItem(str(venda_id)),
                 QTableWidgetItem(formatar_moeda(float(de_centavos(valor or 0)))),
                 QTableWidgetItem(forma or "-"),
             ]
             for coluna, celula in enumerate(celulas):
-                if coluna != 3:
+                if coluna != 2:
                     celula.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.tabela.setItem(indice, coluna, celula)
 
