@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from instalador import criar_release
-from publicacao import conferir_release
+from publicacao import conferir_pacote, conferir_release
 
 VERSAO = criar_release.ler_versao()
 TAG = f"v{VERSAO}"
@@ -229,6 +229,56 @@ def test_zip_com_outra_versao_e_recusado(
 
     with pytest.raises(ValueError, match="release.json indica '0.9.0'"):
         conferir_release.conferir_artefatos(VERSAO, arquivos, _chave_publica_b64(chave))
+
+
+def test_icone_incluido_na_main_depois_da_release_nao_e_exigido(
+    chave: Ed25519PrivateKey,
+    pacotes_release: Mapping[str, bytes],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    arquivos = _artefatos(chave, pacotes_release)
+    monkeypatch.setattr(
+        criar_release, "ICONES", (*criar_release.ICONES, "icone-novo.svg")
+    )
+
+    conferir_release.conferir_artefatos(VERSAO, arquivos, _chave_publica_b64(chave))
+
+    # Ao gerar um pacote novo, a lista do projeto continua sendo exigida.
+    with pytest.raises(ValueError, match=r"icone-novo\.svg"):
+        conferir_pacote.conferir_zip(arquivos[ZIP], VERSAO)
+
+
+def _instalador_com(codigo: str) -> bytes:
+    saida = io.BytesIO()
+    with zipfile.ZipFile(saida, "w") as pyz:
+        pyz.writestr("instalador/criar_release.py", codigo)
+    return saida.getvalue()
+
+
+def test_icone_da_lista_da_propria_release_e_exigido(
+    pacotes_release: Mapping[str, bytes],
+) -> None:
+    pyz = _instalador_com('ICONES = ("so-na-release.svg",)\nFONTES = ("a.ttf",)\n')
+    exigidos = conferir_pacote.icones_e_fontes_do_instalador(pyz, VERSAO)
+
+    assert exigidos == {"so-na-release.svg", "a.ttf"}
+    with pytest.raises(ValueError, match=r"so-na-release\.svg"):
+        conferir_pacote.conferir_zip(pacotes_release[ZIP], VERSAO, exigidos)
+
+
+@pytest.mark.parametrize(
+    ("codigo", "mensagem"),
+    [
+        ('ICONES = ("a.svg",)\n', "ausente"),
+        ('ICONES = listar()\nFONTES = ("a.ttf",)\n', "não foi possível ler"),
+        ("ICONES = (\n", "não foi possível ler"),
+    ],
+)
+def test_instalador_sem_lista_de_icones_valida_e_recusado(
+    codigo: str, mensagem: str
+) -> None:
+    with pytest.raises(ValueError, match=mensagem):
+        conferir_pacote.icones_e_fontes_do_instalador(_instalador_com(codigo), VERSAO)
 
 
 def test_sem_releases_publicadas_nao_ha_o_que_conferir(

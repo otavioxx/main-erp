@@ -107,7 +107,11 @@ def conferir_artefatos(
         raise ValueError("O SHA-256 do instalador.sha256 não confere com o .pyz.")
 
     try:
-        conferir_pacote.conferir_zip(arquivos[zip_nome], versao)
+        # A main pode ter ícones mais novos que a release: vale a lista da própria release.
+        icones_e_fontes = conferir_pacote.icones_e_fontes_do_instalador(
+            arquivos[pyz_nome], versao
+        )
+        conferir_pacote.conferir_zip(arquivos[zip_nome], versao, icones_e_fontes)
         conferir_pacote.conferir_pyz(arquivos[pyz_nome], versao, arquivos[zip_nome])
     except (KeyError, UnicodeDecodeError, json.JSONDecodeError) as erro:
         raise ValueError(f"Pacote da release inválido: {erro}.") from erro
