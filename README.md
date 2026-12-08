@@ -1,8 +1,18 @@
+![Pluma: gestão simples para lojas e pequenos comércios](marca/banners/readme-cabecalho-1280x320.png)
+
 # PLUMA
+
+[**Baixar a versão mais recente**](https://github.com/otavioxx/main-erp/releases/latest) ·
+[Instalação](#instalação) · [Telas](#telas) · [Novidades](CHANGELOG.md)
 
 Sistema de gestão desktop para pequenas empresas, com vendas, condicionais, pedidos de
 compra, recebimentos, estoque e relatórios em PDF. Desenvolvido em Python, PyQt6 e SQLite
 para Windows 10 e 11.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/apresentacao/telas/vendas-escuro.png">
+  <img alt="Tela de vendas do Pluma" src="docs/apresentacao/telas/vendas.png">
+</picture>
 
 O nome do produto é **PLUMA**. `MainERP` permanece como identificador técnico em caminhos,
 variáveis de ambiente e nomes de pacotes, como `%LOCALAPPDATA%\MainERP` e `MAINERP_DATA`.
@@ -12,6 +22,7 @@ A versão publicada é definida por `APP_VERSION` em `mainerp/core/config.py`.
 
 - Registro de vendas à vista ou parceladas, recebimentos e movimentações de estoque.
 - Controle de condicionais e pedidos de compra.
+- Devoluções com ressarcimento ou vale-troca.
 - Relatórios e comprovantes em PDF, com visualizador e impressão dentro do sistema.
 - Backups automáticos e manuais, com validação e fluxo de restauração.
 - Temas claro e escuro, com preferência persistida.
@@ -21,6 +32,19 @@ A versão publicada é definida por `APP_VERSION` em `mainerp/core/config.py`.
 O PLUMA foi projetado para uso offline em um único computador. O banco SQLite usa WAL.
 Código e dados ficam separados; atualizações preservam a pasta de dados, embora uma nova
 versão possa executar migrações do banco.
+
+## Telas
+
+| Nova venda | Condicionais |
+|---|---|
+| ![Nova venda, com itens e total](docs/apresentacao/telas/nova-venda.png) | ![Lista de condicionais ativas e vencidas](docs/apresentacao/telas/condicionais.png) |
+| **Recebimentos** | **Produtos** |
+| ![Parcelas em aberto e vencidas](docs/apresentacao/telas/recebimentos.png) | ![Lista de produtos com filtros e estoque](docs/apresentacao/telas/produtos.png) |
+| **Pedidos de compra** | **Relatórios em PDF** |
+| ![Pedidos pendentes, recebidos e cancelados](docs/apresentacao/telas/pedidos.png) | ![Relatório de vendas no visualizador](docs/apresentacao/telas/relatorio-pdf.png) |
+
+Veja [todas as telas](docs/apresentacao/README.md). Os dados das imagens são fictícios, e
+elas podem mostrar recursos que ainda vão sair na próxima versão.
 
 ## Instalação
 
