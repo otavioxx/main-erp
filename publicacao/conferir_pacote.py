@@ -116,8 +116,42 @@ def _secao_changelog(changelog: str, versao: str) -> list[str]:
     return itens
 
 
-def conferir_zip(dados: bytes, versao: str) -> list[str]:
-    """Confere o ZIP de atualização; devolve os nomes dos arquivos do aplicativo."""
+def icones_e_fontes_do_instalador(pyz_dados: bytes, versao: str) -> set[str]:
+    """Lê ``ICONES`` e ``FONTES`` do ``criar_release.py`` que vai no instalador.
+
+    O código do pacote não é executado: só as listas literais são lidas.
+    """
+    nome_pacote = f"MainERP-Instalador-{versao}.pyz"
+    with _abrir(pyz_dados, nome_pacote) as pyz:
+        codigo = pyz.read("instalador/criar_release.py").decode("utf-8")
+    listas: dict[str, set[str]] = {}
+    try:
+        for no in ast.parse(codigo).body:
+            if not isinstance(no, ast.Assign):
+                continue
+            for alvo in no.targets:
+                if isinstance(alvo, ast.Name) and alvo.id in {"ICONES", "FONTES"}:
+                    listas[alvo.id] = set(ast.literal_eval(no.value))
+    except (SyntaxError, TypeError, ValueError) as erro:
+        raise ValueError(
+            f"{nome_pacote}: não foi possível ler a lista de ícones e fontes."
+        ) from erro
+    if not listas.get("ICONES") or not listas.get("FONTES"):
+        raise ValueError(f"{nome_pacote}: lista de ícones ou fontes ausente.")
+    return listas["ICONES"] | listas["FONTES"]
+
+
+def conferir_zip(
+    dados: bytes, versao: str, icones_e_fontes: Iterable[str] | None = None
+) -> list[str]:
+    """Confere o ZIP de atualização; devolve os nomes dos arquivos do aplicativo.
+
+    ``icones_e_fontes`` são os arquivos exigidos além dos ícones citados no código. O
+    padrão é a lista deste projeto, que só vale para pacotes gerados por ele: uma
+    release já publicada deve ser conferida com a lista dela.
+    """
+    if icones_e_fontes is None:
+        icones_e_fontes = (*criar_release.ICONES, *criar_release.FONTES)
     nome_pacote = f"MainERP-{versao}.zip"
     with _abrir(dados, nome_pacote) as pacote:
         nomes = pacote.namelist()
@@ -173,9 +207,7 @@ def conferir_zip(dados: bytes, versao: str) -> list[str]:
 
         arquivos = {PurePosixPath(n).name for n in nomes}
         icones = set(re.findall(r"""["']([\w-]+\.svg)["']""", codigo_total))
-        faltam = sorted(
-            icones.union(criar_release.ICONES, criar_release.FONTES) - arquivos
-        )
+        faltam = sorted(icones.union(icones_e_fontes) - arquivos)
         if faltam:
             raise ValueError(f"{nome_pacote}: ícones ou fontes ausentes: {faltam}.")
         return [n for n in nomes if n != "release.json"]

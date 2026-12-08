@@ -1,5 +1,13 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-08
+
+### Alarme falso do workflow "Conferir release"
+
+- A conferência diária falhou em 06, 07 e 08/12 com "ícones ou fontes ausentes: ['tag.svg']" na 0.17.0. A release está íntegra: `conferir_zip` exigia a lista `ICONES` da `main`, e o `tag.svg` entrou nela no PR #93, depois da publicação.
+- `conferir_release` passou a usar a lista do `criar_release.py` que vai no instalador da própria release (`icones_e_fontes_do_instalador`, leitura por `ast`, sem executar o código do pacote). Ao gerar pacotes (pull requests e workflow de release), `conferir_zip` continua exigindo a lista do projeto.
+- Testes: ícone novo na `main` não reprova a release publicada, ícone da lista da própria release é exigido e instalador sem lista válida é recusado. Validação: Ruff, Pyright (3.10) e 57 testes de `test_conferir_release.py` e `test_conferir_pacote.py`; a `latest` v0.17.0 real, antes recusada pelo código da `main`, foi aprovada.
+
 ## 2026-12-06
 
 ### Movimentações de estoque e ajuste com motivo (Produtos e estoque, item 4)

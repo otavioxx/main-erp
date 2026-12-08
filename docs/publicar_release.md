@@ -191,8 +191,9 @@ commits antigos e publicações feitas por fora (pela página do GitHub ou por `
   quando uma release é publicada ou alterada fora do workflow de release. Confere se a
   `latest` é a maior versão estável, se a tag está na `main` e se os seis artefatos têm
   SHA-256, versão, conteúdo e assinatura Ed25519 válidos (`publicacao/conferir_release.py`,
-  que reaproveita as conferências de `publicacao/conferir_pacote.py`). Uma falha
-  gera e-mail do GitHub. Pode ser executado manualmente em Actions > Conferir release.
+  que reaproveita as conferências de `publicacao/conferir_pacote.py`). Os ícones e as
+  fontes exigidos são os da lista que vai no instalador da própria release, não os da
+  `main`. Uma falha gera e-mail do GitHub. Pode ser executado manualmente em Actions > Conferir release.
 
 Limites: o evento de release usa o workflow do commit da tag; em tags antigas, sem esse
 workflow, só a execução diária detecta o problema. O GitHub desativa workflows agendados de
