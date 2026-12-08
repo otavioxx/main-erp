@@ -22,6 +22,8 @@ este índice direciona para os procedimentos completos.
 
 ## Referência visual e histórico
 
+- [Telas do Pluma](apresentacao/README.md): imagens das telas com dados fictícios e como
+  refazê-las.
 - [Identidade visual](identidade_visual.md): princípios, interface, paleta, implementação
   e validação.
 - [Marca](../marca/README.md): ícone, símbolo, logotipos, banners e papelaria, com as

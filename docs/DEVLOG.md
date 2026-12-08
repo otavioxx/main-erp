@@ -2,6 +2,14 @@
 
 ## 2026-12-08
 
+### Apresentação do sistema no GitHub
+
+- Pedido do usuário: banco fictício com dados em todas as telas, capturas das telas principais e apresentação do sistema no GitHub.
+- `docs/apresentacao/gerar_banco_demo.py`: cria o banco pelos modelos do aplicativo (venda, condicional, pedido, devolução, vale, ajuste e recebimento), em ordem cronológica nos últimos 120 dias, para estoque, saldos e parcelas ficarem coerentes; só as datas que os modelos gravam como "hoje" são ajustadas por SQL. Semente fixa; confere integridade e chaves estrangeiras no fim. Recusa pasta que já tenha `erp.db`.
+- O repositório é público: nenhum dado veio do banco real. CPFs e CNPJs têm dígito verificador inválido de propósito (gravados por SQL, já que os modelos os recusam) e os e-mails usam `example.com`.
+- `docs/apresentacao/capturar_telas.py`: 14 PNGs da janela real (12 em 1366x768 e 2 do cadastro de produto) em `telas/`; só aceita o banco com a empresa LOJA MODELO.
+- README: banner da marca, links rápidos, tela de vendas conforme o tema do GitHub (`<picture>`) e grade com seis telas; galeria completa em `docs/apresentacao/README.md`. A pasta não entra no pacote de instalação.
+
 ### Alarme falso do workflow "Conferir release"
 
 - A conferência diária falhou em 06, 07 e 08/12 com "ícones ou fontes ausentes: ['tag.svg']" na 0.17.0. A release está íntegra: `conferir_zip` exigia a lista `ICONES` da `main`, e o `tag.svg` entrou nela no PR #93, depois da publicação.
