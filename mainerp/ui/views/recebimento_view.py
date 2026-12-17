@@ -91,7 +91,7 @@ class RecebimentoView(
             self._loaded = True
         super().showEvent(event)
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def selecionar_cliente(self):
         """Método público para compatibilidade"""

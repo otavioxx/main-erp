@@ -475,7 +475,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
             self._mostrar_erro("Erro ao carregar produtos", str(e))
 
     def _filtrar_produtos(self):
-        """CORREÇÃO: Filtra produtos por texto de busca - sempre usa dados originais"""
+        """Filtra produtos por texto de busca - sempre usa dados originais"""
         self._busca_especifica_ativa = False
         atualizar_limpar_filtros(self)
         texto_busca = self.busca_edit.text().lower().strip()
@@ -483,11 +483,11 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         # Salvar estado atual antes de filtrar
         self._salvar_estado_selecao()
 
-        # CORREÇÃO: Sempre trabalhar com os dados originais
+        # Sempre trabalhar com os dados originais
         if texto_busca:
             dados_filtrados = [
                 p
-                for p in self.dados  # CORREÇÃO: sempre usar self.dados original
+                for p in self.dados  # sempre usar self.dados original
                 if self._produto_corresponde_busca(p, texto_busca)
             ]
         else:
@@ -525,9 +525,9 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         return chave_alfabetica(texto_busca) in chave_alfabetica(produto.nome)
 
     def _preencher_tabela_produtos(self, produtos):
-        """CORREÇÃO: Preenche a tabela com ordenação numérica correta"""
+        """Preenche a tabela com ordenação numérica correta"""
 
-        # CORREÇÃO: Desabilitar ordenação durante preenchimento
+        # Desabilitar ordenação durante preenchimento
         self.tabela_produtos.setSortingEnabled(False)
 
         # Cores para produtos inativos
@@ -536,7 +536,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         for row, produto in enumerate(produtos):
             dados = ProdutoUtils.formatar_item_produto(produto)
 
-            # CORREÇÃO: ID usando NumericTableWidgetItem para ordenação numérica
+            # ID usando NumericTableWidgetItem para ordenação numérica
             item_id = NumericTableWidgetItem(dados["id"])
             item_id.setData(
                 Qt.ItemDataRole.UserRole, produto.id
@@ -573,7 +573,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 item_ref.setForeground(cor_texto_inativo)
             self.tabela_produtos.setItem(row, 4, item_ref)
 
-            # CORREÇÃO: Preço Custo usando NumericTableWidgetItem
+            # Preço Custo usando NumericTableWidgetItem
             item_custo = NumericTableWidgetItem(dados["preco_custo"])
             item_custo.setData(
                 Qt.ItemDataRole.UserRole, produto.preco_custo
@@ -585,7 +585,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 item_custo.setForeground(cor_texto_inativo)
             self.tabela_produtos.setItem(row, 5, item_custo)
 
-            # CORREÇÃO: Preço Venda usando NumericTableWidgetItem
+            # Preço Venda usando NumericTableWidgetItem
             item_venda = NumericTableWidgetItem(dados["preco_venda"])
             item_venda.setData(
                 Qt.ItemDataRole.UserRole, produto.preco_venda
@@ -597,7 +597,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 item_venda.setForeground(cor_texto_inativo)
             self.tabela_produtos.setItem(row, 6, item_venda)
 
-            # CORREÇÃO: Estoque usando NumericTableWidgetItem
+            # Estoque usando NumericTableWidgetItem
             item_estoque = NumericTableWidgetItem(dados["estoque"])
             item_estoque.setData(
                 Qt.ItemDataRole.UserRole, produto.estoque
@@ -613,7 +613,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
                 item_fornecedor.setForeground(cor_texto_inativo)
             self.tabela_produtos.setItem(row, 8, item_fornecedor)
 
-        # CORREÇÃO: Reabilitar ordenação após preenchimento
+        # Reabilitar ordenação após preenchimento
         self.tabela_produtos.setSortingEnabled(True)
 
     def _limpar_filtros(self):
@@ -937,7 +937,7 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         """Mostra mensagem de sucesso"""
         QMessageBox.information(self, "Sucesso", mensagem)
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def carregar_dados(self):
         """Método público para compatibilidade com código existente"""

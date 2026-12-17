@@ -841,7 +841,7 @@ class ProdutoDialog(QDialog):
 
         super().reject()
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def init_ui(self):
         """Método público para compatibilidade"""

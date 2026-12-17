@@ -133,7 +133,7 @@ class CondicionalView(
             self.btn_excluir,
         )
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def selecionar_cliente(self):
         """Método público para compatibilidade com código existente"""
@@ -174,7 +174,7 @@ class CondicionalView(
         except Exception:
             logger.exception("Erro ao limpar pasta de relatórios")
 
-    # ========== PROPRIEDADES PARA COMPATIBILIDADE ==========
+    # ========== PROPRIEDADES ==========
 
     @property
     def init_ui(self):

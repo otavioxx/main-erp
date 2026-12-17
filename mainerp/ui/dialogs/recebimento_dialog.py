@@ -318,7 +318,7 @@ class RecebimentoDialog(QDialog):
         return botao_pressionado == btn_confirmar
 
     def _get_nome_cliente(self):
-        """Obtém nome do cliente - MÉTODO CORRIGIDO"""
+        """Obtém nome do cliente"""
         try:
             # Verificar se é duplicata paga (15 campos) ou aberta (9 campos)
             is_paga = len(self.duplicata) == 15
@@ -369,7 +369,7 @@ class RecebimentoDialog(QDialog):
 
         return (self.valor_recebido_input.value(), data_recebimento, forma)
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def init_ui(self):
         """Método público para compatibilidade"""

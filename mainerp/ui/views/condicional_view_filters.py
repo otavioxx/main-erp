@@ -49,7 +49,7 @@ class _CondicionalViewFilters(ComponentMixin):
             self._mostrar_erro("Erro ao carregar condicionais", str(e))
 
     def _filtrar_condicionais(self):
-        """CORREÇÃO: Filtra condicionais por data, status e cliente - sempre usa dados originais"""
+        """Filtra condicionais por data, status e cliente - sempre usa dados originais"""
         self._busca_especifica_ativa = False
         atualizar_limpar_filtros(self)
         data_inicio_str = self.data_inicio.text().strip()
@@ -70,7 +70,7 @@ class _CondicionalViewFilters(ComponentMixin):
         else:
             marcar_campo_invalido(self.data_fim, None)
 
-        # CORREÇÃO: Aplicar filtros sempre nos dados originais
+        # Aplicar filtros sempre nos dados originais
         dados_filtrados = self.dados.copy()  # Partir sempre dos dados originais
 
         # Filtro por status
@@ -102,7 +102,7 @@ class _CondicionalViewFilters(ComponentMixin):
             except ValueError:
                 pass
 
-        # Filtro por nome do cliente na busca local - CORREÇÃO AQUI
+        # Filtro por nome do cliente na busca local
         if cliente_nome:
             dados_filtrados = [
                 c
@@ -115,13 +115,13 @@ class _CondicionalViewFilters(ComponentMixin):
         self._preencher_tabela_condicionais(dados_filtrados)
 
     def _preencher_tabela_condicionais(self, condicionais):
-        """CORREÇÃO: Preenche a tabela com ordenação numérica correta"""
+        """Preenche a tabela com ordenação numérica correta"""
 
-        # CORREÇÃO: Desabilitar ordenação durante preenchimento
+        # Desabilitar ordenação durante preenchimento
         self.tabela_condicionais.setSortingEnabled(False)
 
         for row, condicional in enumerate(condicionais):
-            # CORREÇÃO: ID usando NumericTableWidgetItem para ordenação numérica
+            # ID usando NumericTableWidgetItem para ordenação numérica
             item_id = NumericTableWidgetItem(str(condicional[0]))
             item_id.setData(
                 Qt.ItemDataRole.UserRole, condicional[0]
@@ -168,14 +168,14 @@ class _CondicionalViewFilters(ComponentMixin):
             dp_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_condicionais.setItem(row, 3, dp_item)
 
-            # CORREÇÃO: Quantidade de itens usando NumericTableWidgetItem
+            # Quantidade de itens usando NumericTableWidgetItem
             itens_count = condicional[8] if len(condicional) > 8 else 0
             itens_item = NumericTableWidgetItem(str(itens_count))
             itens_item.setData(Qt.ItemDataRole.UserRole, itens_count)  # Valor numérico
             itens_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_condicionais.setItem(row, 5, itens_item)
 
-            # CORREÇÃO: Desconto usando NumericTableWidgetItem com valor numérico
+            # Desconto usando NumericTableWidgetItem com valor numérico
             desconto_valor = (
                 float(condicional[6]) if len(condicional) > 6 and condicional[6] else 0
             )
@@ -188,7 +188,7 @@ class _CondicionalViewFilters(ComponentMixin):
             )
             self.tabela_condicionais.setItem(row, 6, desconto_item)
 
-            # CORREÇÃO: Valor total usando NumericTableWidgetItem com valor numérico
+            # Valor total usando NumericTableWidgetItem com valor numérico
             condicional_obj = Condicional.buscar_por_id(condicional[0])
             if condicional_obj:
                 total = condicional_obj.calcular_total()  # Já aplica o desconto
@@ -211,10 +211,10 @@ class _CondicionalViewFilters(ComponentMixin):
             status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_condicionais.setItem(row, 4, status_item)
 
-        # CORREÇÃO: Reabilitar ordenação após preenchimento
+        # Reabilitar ordenação após preenchimento
         self.tabela_condicionais.setSortingEnabled(True)
 
-        # CORREÇÃO: Ordenar por ID em ordem decrescente por padrão
+        # Ordenar por ID em ordem decrescente por padrão
         self.tabela_condicionais.sortItems(0, Qt.SortOrder.DescendingOrder)
 
     def _parse_data(self, val) -> date | None:

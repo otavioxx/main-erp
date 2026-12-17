@@ -342,7 +342,7 @@ class FornecedorSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDi
         """Retorna fornecedor selecionado"""
         return self.fornecedor_selecionado
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def init_ui(self):
         """Método público para compatibilidade"""

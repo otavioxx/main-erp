@@ -99,7 +99,7 @@ class CondicionalDialog(
         self._modificacoes_nao_salvas = True
         self._atualizar_indicador_modificacoes()
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def init_ui(self):
         """Método legado - redirecionado para _init_ui"""

@@ -208,7 +208,6 @@ class PagamentoDialog(QDialog):
         self.entrada_input.valueChanged.connect(self._calcular_parcela)
         self.vale_input.valueChanged.connect(self._atualizar_campos)
 
-        # AGORA SIM PODE CHAMAR O MÉTODO
         self._atualizar_campos()
 
         # Centralizar a janela ao abrir
@@ -365,7 +364,7 @@ class PagamentoDialog(QDialog):
 
         parcelas = self.parcelas_spinner.value() if crediario else 1
 
-        # MODIFICADO: Converter string de data para objeto date
+        # Converter string de data para objeto date
         data_vencimento = None
         if crediario:
             data_texto = self.data_vencimento.text().strip()

@@ -336,7 +336,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             self._mostrar_erro("Erro ao carregar vendas", str(e))
 
     def _filtrar_vendas(self):
-        """CORREÇÃO: Filtra vendas - recarrega do banco apenas quando necessário"""
+        """Filtra vendas - recarrega do banco apenas quando necessário"""
         self._busca_especifica_ativa = False
         atualizar_limpar_filtros(self)
         data_inicio_str = self.data_inicio.text().strip()
@@ -405,13 +405,13 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         self.tabela_vendas.setFocus()
 
     def _preencher_tabela_vendas(self, vendas):
-        """CORREÇÃO: Preenche a tabela com ordenação numérica correta"""
+        """Preenche a tabela com ordenação numérica correta"""
 
-        # CORREÇÃO: Desabilitar ordenação durante preenchimento
+        # Desabilitar ordenação durante preenchimento
         self.tabela_vendas.setSortingEnabled(False)
 
         for row, venda in enumerate(vendas):
-            # CORREÇÃO: ID usando NumericTableWidgetItem para ordenação numérica
+            # ID usando NumericTableWidgetItem para ordenação numérica
             item_id = NumericTableWidgetItem(str(venda[0]))
             item_id.setData(
                 Qt.ItemDataRole.UserRole, venda[0]
@@ -439,7 +439,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             pagamento_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_vendas.setItem(row, 3, pagamento_item)
 
-            # CORREÇÃO: Desconto usando NumericTableWidgetItem com valor numérico
+            # Desconto usando NumericTableWidgetItem com valor numérico
             desconto_valor = float(venda[7]) if venda[7] else 0
             desconto_item = NumericTableWidgetItem(formatar_moeda(desconto_valor))
             desconto_item.setData(
@@ -450,7 +450,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             )
             self.tabela_vendas.setItem(row, 4, desconto_item)
 
-            # CORREÇÃO: Total usando NumericTableWidgetItem com valor numérico
+            # Total usando NumericTableWidgetItem com valor numérico
             total_valor = float(venda[3]) if venda[3] else 0
             total_item = NumericTableWidgetItem(formatar_moeda(total_valor))
             total_item.setData(
@@ -461,10 +461,10 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             )
             self.tabela_vendas.setItem(row, 5, total_item)
 
-        # CORREÇÃO: Reabilitar ordenação após preenchimento
+        # Reabilitar ordenação após preenchimento
         self.tabela_vendas.setSortingEnabled(True)
 
-        # CORREÇÃO: Ordenar por ID em ordem decrescente por padrão
+        # Ordenar por ID em ordem decrescente por padrão
         self.tabela_vendas.sortItems(0, Qt.SortOrder.DescendingOrder)
 
     def _limpar_filtros(self):
@@ -689,7 +689,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         """Mostra mensagem de sucesso"""
         QMessageBox.information(self, "Sucesso", mensagem)
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def carregar_vendas(self, data_inicio_str=None, data_fim_str=None, cliente_id=None):
         """Método público para compatibilidade com código existente"""

@@ -98,7 +98,7 @@ class ProdutoVendaDialog(
         self._modificacoes_nao_salvas = True
         self._atualizar_indicador_modificacoes()
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def definir_cliente(self, cliente: Cliente) -> None:
         """Cliente da venda definido de fora (conversão de condicional)."""

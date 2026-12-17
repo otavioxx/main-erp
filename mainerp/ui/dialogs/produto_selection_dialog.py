@@ -68,7 +68,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         super().__init__(parent)
         self.produto_selecionado = None
         self.produtos: list[Produto] = []
-        self.produtos_atualmente_exibidos = []  # NOVO: guarda produtos exibidos atualmente
+        self.produtos_atualmente_exibidos = []  # guarda produtos exibidos atualmente
         self._busca_especifica_ativa = False
         self._init_ui()
 
@@ -299,12 +299,12 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         self._filtrar_produtos()
 
     def _mostrar_produtos(self, produtos):
-        """CORREÇÃO: Exibe produtos na tabela com ordenação numérica correta"""
+        """Exibe produtos na tabela com ordenação numérica correta"""
 
-        # CORREÇÃO: Guarda os produtos atualmente exibidos
+        # Guarda os produtos atualmente exibidos
         self.produtos_atualmente_exibidos = produtos
 
-        # CORREÇÃO: Desabilitar ordenação durante preenchimento
+        # Desabilitar ordenação durante preenchimento
         self.tabela_produtos.setSortingEnabled(False)
 
         self.tabela_produtos.setRowCount(len(produtos))
@@ -312,7 +312,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         for row, produto in enumerate(produtos):
             dados = ProdutoUtils.formatar_item_produto(produto, incluir_fornecedor=True)
 
-            # CORREÇÃO: ID usando NumericTableWidgetItem para ordenação numérica
+            # ID usando NumericTableWidgetItem para ordenação numérica
             item_id = NumericTableWidgetItem(dados["id"])
             item_id.setData(
                 Qt.ItemDataRole.UserRole, produto.id
@@ -339,7 +339,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             item_ref.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_produtos.setItem(row, 4, item_ref)
 
-            # CORREÇÃO: Preço Venda usando NumericTableWidgetItem para ordenação por valor
+            # Preço Venda usando NumericTableWidgetItem para ordenação por valor
             item_preco = NumericTableWidgetItem(dados["preco_venda"])
             item_preco.setData(
                 Qt.ItemDataRole.UserRole, produto.preco_venda
@@ -349,7 +349,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             )
             self.tabela_produtos.setItem(row, 5, item_preco)
 
-            # CORREÇÃO: Estoque usando NumericTableWidgetItem para ordenação numérica
+            # Estoque usando NumericTableWidgetItem para ordenação numérica
             item_estoque = NumericTableWidgetItem(dados["estoque"])
             item_estoque.setData(
                 Qt.ItemDataRole.UserRole, produto.estoque
@@ -361,7 +361,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             item_fornecedor = QTableWidgetItem(dados["fornecedor"])
             self.tabela_produtos.setItem(row, 7, item_fornecedor)
 
-        # CORREÇÃO: Reabilitar ordenação após preenchimento
+        # Reabilitar ordenação após preenchimento
         self.tabela_produtos.setSortingEnabled(True)
 
         # Ordem padrão: alfabética pelo nome
@@ -427,18 +427,18 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         self.tabela_produtos.setFocus()
 
     def _selecionar_produto(self):
-        """CORREÇÃO: Seleciona produto atual usando produtos_atualmente_exibidos"""
+        """Seleciona produto atual usando produtos_atualmente_exibidos"""
         row = self.tabela_produtos.currentRow()
         if row == -1:
             QMessageBox.warning(self, "Seleção", "Selecione um produto")
             return
 
-        # CORREÇÃO: Verifica se a linha existe na tabela
+        # Verifica se a linha existe na tabela
         if row >= self.tabela_produtos.rowCount():
             QMessageBox.warning(self, "Erro", "Linha selecionada não é mais válida")
             return
 
-        # CORREÇÃO: Agora pega o ID da célula na linha atual
+        # Agora pega o ID da célula na linha atual
         item_id = self.tabela_produtos.item(row, 0)
         if not item_id:
             QMessageBox.warning(self, "Erro", "Não foi possível obter o ID do produto")
@@ -450,7 +450,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             QMessageBox.warning(self, "Erro", "ID do produto inválido")
             return
 
-        # CORREÇÃO: Procura nos produtos atualmente exibidos, não na lista original
+        # Procura nos produtos atualmente exibidos, não na lista original
         # Isso garante que o produto correto seja encontrado mesmo após filtro/ordenação
         self.produto_selecionado = next(
             (p for p in self.produtos_atualmente_exibidos if p.id == produto_id), None
@@ -468,10 +468,10 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
             QMessageBox.warning(self, "Erro", f"Produto ID {produto_id} não encontrado")
 
     def _selecionar_e_fechar(self, index):
-        """CORREÇÃO: Seleciona ao duplo clique usando produtos_atualmente_exibidos"""
+        """Seleciona ao duplo clique usando produtos_atualmente_exibidos"""
         row = index.row()
 
-        # CORREÇÃO: Verifica se a linha é válida
+        # Verifica se a linha é válida
         if row >= self.tabela_produtos.rowCount():
             return
 
@@ -484,7 +484,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         except ValueError:
             return
 
-        # CORREÇÃO: Procura nos produtos atualmente exibidos
+        # Procura nos produtos atualmente exibidos
         self.produto_selecionado = next(
             (p for p in self.produtos_atualmente_exibidos if p.id == produto_id), None
         )
@@ -502,7 +502,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         """Retorna produto selecionado"""
         return self.produto_selecionado
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def init_ui(self):
         """Método público para compatibilidade"""

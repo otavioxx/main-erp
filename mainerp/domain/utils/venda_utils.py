@@ -467,7 +467,7 @@ class VendaUtils:
         total = cls.calculator.aplicar_desconto(subtotal, desconto)
         return subtotal, total
 
-    # ========== MÉTODOS NOVOS DE CONVENIÊNCIA ==========
+    # ========== MÉTODOS DE CONVENIÊNCIA ==========
 
     @classmethod
     def validar_quantidade(

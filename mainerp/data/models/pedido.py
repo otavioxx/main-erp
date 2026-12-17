@@ -38,7 +38,7 @@ class Pedido(BaseModel):
 
     @classmethod
     def buscar_por_id(cls, id):
-        """MÉTODO CORRIGIDO: Query explícita para garantir ordem correta dos campos"""
+        """Query explícita para garantir ordem correta dos campos"""
         try:
             # Query explícita com nomes dos campos para evitar problemas de ordem
             query = """
@@ -79,7 +79,7 @@ class Pedido(BaseModel):
 
     @classmethod
     def buscar_todos(cls, status=None):
-        """MÉTODO CORRIGIDO: Query explícita para garantir ordem correta dos campos"""
+        """Query explícita para garantir ordem correta dos campos"""
         try:
             # Query explícita com nomes dos campos
             query = """
