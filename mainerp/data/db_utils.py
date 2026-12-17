@@ -139,47 +139,6 @@ class DatabaseManager:
             return False
 
     @staticmethod
-    def get_database_info(db_path):
-        """Obtém informações sobre o banco de dados"""
-        if not os.path.exists(db_path):
-            return None
-
-        try:
-            conn = sqlite3.connect(db_path)
-            cursor = conn.cursor()
-
-            # Informações gerais
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
-            tables = cursor.fetchall()
-
-            # Contar registros em algumas tabelas principais
-            info = {
-                "path": db_path,
-                "size_mb": os.path.getsize(db_path) / (1024 * 1024),
-                "modified": datetime.fromtimestamp(os.path.getmtime(db_path)),
-                "tables_count": len(tables),
-                "tables": [table[0] for table in tables],
-                "record_counts": {},
-            }
-
-            # Contar registros em tabelas importantes
-            important_tables = ["clientes", "produtos", "vendas", "duplicatas"]
-            for table in important_tables:
-                try:
-                    cursor.execute(f"SELECT COUNT(*) FROM {table}")
-                    count = cursor.fetchone()[0]
-                    info["record_counts"][table] = count
-                except sqlite3.Error:
-                    info["record_counts"][table] = 0
-
-            conn.close()
-            return info
-
-        except Exception:
-            logger.exception("Erro ao obter informações do banco")
-            return None
-
-    @staticmethod
     def list_backups(backup_folder):
         """Lista todos os backups disponíveis"""
         if not os.path.exists(backup_folder):
