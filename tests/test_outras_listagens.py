@@ -266,6 +266,7 @@ def test_produtos_preserva_sinal_de_ordenacao_e_menu(listagem):
 def test_condicionais_convertem_datas_do_filtro():
     from datetime import date, datetime
 
+    from mainerp.domain.utils.helpers import converter_data_string
     from mainerp.ui.views.condicional_view_filters import _CondicionalViewFilters
 
     filtros = _CondicionalViewFilters()
@@ -274,5 +275,5 @@ def test_condicionais_convertem_datas_do_filtro():
     assert filtros._parse_data("2026-03-04") == date(2026, 3, 4)
     assert filtros._parse_data("04/03/2026") is None
     assert filtros._parse_data(None) is None
-    assert filtros._converter_data("04/03/2026") == date(2026, 3, 4)
-    assert filtros._converter_data("2026-03-04") is None
+    assert converter_data_string("04/03/2026", "%d/%m/%Y") == date(2026, 3, 4)
+    assert converter_data_string("2026-03-04", "%d/%m/%Y") is None

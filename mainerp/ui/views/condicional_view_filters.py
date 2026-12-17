@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.condicional import Condicional
 from mainerp.domain.utils.helpers import (
+    converter_data_string,
     formatar_moeda,
     validar_data,
 )
@@ -87,8 +88,8 @@ class _CondicionalViewFilters(ComponentMixin):
         # Filtro por data
         if data_inicio_str and data_fim_str:
             try:
-                data_ini = self._converter_data(data_inicio_str)
-                data_fim = self._converter_data(data_fim_str)
+                data_ini = converter_data_string(data_inicio_str, "%d/%m/%Y")
+                data_fim = converter_data_string(data_fim_str, "%d/%m/%Y")
 
                 dados_filtrados = [
                     c
@@ -215,13 +216,6 @@ class _CondicionalViewFilters(ComponentMixin):
 
         # CORREÇÃO: Ordenar por ID em ordem decrescente por padrão
         self.tabela_condicionais.sortItems(0, Qt.SortOrder.DescendingOrder)
-
-    def _converter_data(self, data_str) -> date | None:
-        """Converte string DD/MM/AAAA para objeto date"""
-        try:
-            return datetime.strptime(data_str, "%d/%m/%Y").date()
-        except ValueError:
-            return None
 
     def _parse_data(self, val) -> date | None:
         """Parse de data genérico para diferentes formatos"""

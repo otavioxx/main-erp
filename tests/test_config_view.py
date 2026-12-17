@@ -842,7 +842,15 @@ def test_alteracao_em_cartao_escondido_pela_busca_continua_valendo(
     assert ambiente.config.obter_prazo_devolucao() == 12
 
 
-@pytest.mark.parametrize("texto", ["(11) 98765-4321", "01310-100", "", None, "abc"])
-def test_somente_digitos_igual_a_apenas_digitos(texto: str | None) -> None:
-    """Caracterização (F-011): as duas funções de dígitos dão o mesmo resultado."""
-    assert ConfigView._somente_digitos(texto) == apenas_digitos(texto)
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("(11) 98765-4321", "11987654321"),
+        ("01310-100", "01310100"),
+        ("", ""),
+        (None, ""),
+        ("abc", ""),
+    ],
+)
+def test_apenas_digitos(texto: str | None, esperado: str) -> None:
+    assert apenas_digitos(texto) == esperado

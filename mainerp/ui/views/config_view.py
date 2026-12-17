@@ -9,7 +9,6 @@ Os campos ficam sempre editáveis. Qualquer alteração mostra a barra
 "Há alterações não salvas", que salva ou descarta tudo de uma vez.
 """
 
-import re
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QSize, Qt, QUrl, pyqtSignal
@@ -66,6 +65,7 @@ from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
 from mainerp.ui.dialogs.restore_backup_dialog import RestoreBackupDialog
 from mainerp.ui.formulario import ajustar_recuo_campo_numerico
 from mainerp.ui.icones import icone
+from mainerp.ui.listagem_modelo import apenas_digitos
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.theme_tokens import DIMENSOES
 
@@ -839,14 +839,14 @@ class ConfigView(QWidget):
         estado: dict[str, object] = {
             "nome": self.nome_edit.text().strip(),
             "cnpj": normalizar_documento(self.cnpj_edit.text()),
-            "telefone": self._somente_digitos(self.telefone_edit.text()),
+            "telefone": apenas_digitos(self.telefone_edit.text()),
             "email": self.email_edit.text().strip(),
             "uf": self.uf_combo.currentData() or "",
             "logo": self.logo_path or ("removido" if self._logo_removido else ""),
         }
         for chave, campo in self._campos_endereco().items():
             estado[chave] = campo.text().strip()
-        estado["cep"] = self._somente_digitos(self.cep_edit.text())
+        estado["cep"] = apenas_digitos(self.cep_edit.text())
         return estado
 
     def _estado_atual(self) -> dict[str, object]:
@@ -991,10 +991,6 @@ class ConfigView(QWidget):
         self._atualizar_barra()
 
     # ========== SALVAR ==========
-
-    @staticmethod
-    def _somente_digitos(valor):
-        return re.sub(r"\D", "", valor or "")
 
     def _salvar_empresa(self, logo: bytes | None):
         """Grava a empresa; ``logo`` são os bytes de um logo novo, se houver."""
