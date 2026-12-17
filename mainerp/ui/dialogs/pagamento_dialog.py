@@ -22,13 +22,14 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.duplicata import PRAZO_ENTRE_PARCELAS
 from mainerp.data.models.vale_troca import FORMA_VALE, ValeTroca
 from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import (
-    SelectAllDoubleSpinBox,
-    configurar_digitacao_numerica,
-    formatar_moeda,
-)
+from mainerp.domain.utils.helpers import formatar_moeda
 from mainerp.domain.utils.venda_utils import VendaCalculator, VendaValidator
-from mainerp.ui.formulario import CampoData, configurar_botoes_formulario
+from mainerp.ui.formulario import (
+    CampoData,
+    SelectAllDoubleSpinBox,
+    configurar_botoes_formulario,
+    configurar_digitacao_numerica,
+)
 from mainerp.ui.theme_tokens import DIMENSOES
 
 

@@ -21,9 +21,9 @@ from PyQt6.QtWidgets import (
 
 from mainerp.core.config import obter_config
 from mainerp.data.automatic_backup import BackupAutomatico
-from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.backup_dialog import BackupDialog
 from mainerp.ui.dialogs.sobre_atualizacoes_dialog import SobreAtualizacoesDialog
+from mainerp.ui.formulario import aplicar_maiuscula_formulario
 from mainerp.ui.icones import icone
 from mainerp.ui.listagem_modelo import selecionar_topo
 from mainerp.ui.splash_pluma import pixmap_simbolo_navegacao

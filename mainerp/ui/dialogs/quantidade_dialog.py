@@ -12,7 +12,8 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.produto import Produto
-from mainerp.domain.utils.helpers import configurar_digitacao_numerica, formatar_data
+from mainerp.domain.utils.helpers import formatar_data
+from mainerp.ui.formulario import configurar_digitacao_numerica
 from mainerp.ui.theme_tokens import DIMENSOES
 
 JANELA_FIXA = (

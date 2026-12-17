@@ -42,13 +42,7 @@ from mainerp.data.models.opcao_produto import (
 )
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import (
-    SelectAllDoubleSpinBox,
-    SelectAllLineEdit,
-    aplicar_maiuscula_formulario,
-    formatar_data,
-    formatar_moeda,
-)
+from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
 from mainerp.domain.utils.produto_utils import (
     calcular_markup,
     centavos_por_markup,
@@ -60,7 +54,10 @@ from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
 from mainerp.ui.formulario import (
     BotaoCampo,
     NavegacaoEnter,
+    SelectAllDoubleSpinBox,
+    SelectAllLineEdit,
     ajustar_recuo_campo_numerico,
+    aplicar_maiuscula_formulario,
     configurar_botoes_formulario,
 )
 from mainerp.ui.icones import icone

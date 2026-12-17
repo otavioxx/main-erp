@@ -23,14 +23,12 @@ from mainerp.data.models.movimentacao_estoque import (
     calcular_ajuste,
 )
 from mainerp.data.models.produto import Produto
-from mainerp.domain.utils.helpers import (
-    SelectAllLineEdit,
-    SelectAllSpinBox,
-    aplicar_maiuscula_widget,
-)
 from mainerp.ui.formulario import (
     NavegacaoEnter,
+    SelectAllLineEdit,
+    SelectAllSpinBox,
     ajustar_recuo_campo_numerico,
+    aplicar_maiuscula_widget,
     configurar_botoes_formulario,
 )
 

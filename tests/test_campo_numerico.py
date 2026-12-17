@@ -17,12 +17,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from mainerp.domain.utils.helpers import (
+from mainerp.ui.dialogs.quantidade_dialog import digitar_valor_no_dialogo
+from mainerp.ui.formulario import (
     SelectAllDoubleSpinBox,
     SelectAllSpinBox,
     configurar_digitacao_numerica,
 )
-from mainerp.ui.dialogs.quantidade_dialog import digitar_valor_no_dialogo
 
 
 @pytest.fixture

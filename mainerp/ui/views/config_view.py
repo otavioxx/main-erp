@@ -49,12 +49,7 @@ from mainerp.data.models.opcao_produto import (
 )
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento, normalizar_documento
-from mainerp.domain.utils.helpers import (
-    SelectAllDoubleSpinBox,
-    SelectAllLineEdit,
-    SelectAllSpinBox,
-    chave_alfabetica,
-)
+from mainerp.domain.utils.helpers import chave_alfabetica
 from mainerp.ui.dialogs.backup_dialog import (
     BackupConfig,
     BackupDialog,
@@ -63,7 +58,12 @@ from mainerp.ui.dialogs.backup_dialog import (
 )
 from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
 from mainerp.ui.dialogs.restore_backup_dialog import RestoreBackupDialog
-from mainerp.ui.formulario import ajustar_recuo_campo_numerico
+from mainerp.ui.formulario import (
+    SelectAllDoubleSpinBox,
+    SelectAllLineEdit,
+    SelectAllSpinBox,
+    ajustar_recuo_campo_numerico,
+)
 from mainerp.ui.icones import icone
 from mainerp.ui.listagem_modelo import apenas_digitos
 from mainerp.ui.styles import cores_ativas

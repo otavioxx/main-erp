@@ -4,19 +4,207 @@ import re
 from collections.abc import Sequence
 
 from PyQt6.QtCore import QEvent, QObject, QSize, Qt
-from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
 from PyQt6.QtWidgets import (
     QAbstractSpinBox,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
+    QDoubleSpinBox,
     QLineEdit,
     QPushButton,
     QSizePolicy,
+    QSpinBox,
+    QTextEdit,
     QWidget,
 )
 
-from mainerp.domain.utils.helpers import SelectAllLineEdit, validar_data
+from mainerp.domain.utils.helpers import validar_data
 from mainerp.ui.theme_tokens import DIMENSOES
+
+# ============================================================================
+# WIDGETS BÁSICOS (sem conversão para maiúscula)
+# ============================================================================
+
+
+class _DigitacaoNumerica(QObject):
+    """Filtro de eventos que seleciona todo o valor ao entrar no campo numérico.
+
+    O clique que dá o foco posiciona o cursor depois do evento de foco e
+    desfaria a seleção; por isso o valor é selecionado de novo ao soltar o botão
+    desse clique. Os cliques seguintes posicionam o cursor normalmente.
+    """
+
+    def __init__(self, campo: QAbstractSpinBox) -> None:
+        super().__init__(campo)
+        self._campo = campo
+        self._selecionar_no_clique = False
+
+    def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:
+        if isinstance(a1, QFocusEvent) and a1.type() == QEvent.Type.FocusIn:
+            self._campo.selectAll()
+            self._selecionar_no_clique = a1.reason() == Qt.FocusReason.MouseFocusReason
+        elif (
+            a1 is not None
+            and a1.type() == QEvent.Type.MouseButtonRelease
+            and self._selecionar_no_clique
+        ):
+            self._selecionar_no_clique = False
+            self._campo.selectAll()
+        return False
+
+
+def configurar_digitacao_numerica(campo: QAbstractSpinBox) -> None:
+    """Faz o campo numérico aceitar o valor somente pela digitação.
+
+    Passo zero: a roda do mouse, as setas, PgUp/PgDn e o menu de contexto não
+    alteram mais o valor (as setas do controle já ficam ocultas pelo tema). O
+    valor inteiro é selecionado ao entrar no campo, por teclado ou clique.
+    Serve também para os campos criados pelo ``QInputDialog``; nesses, chame
+    depois de configurar o diálogo, porque ``setIntStep``/``setDoubleStep``
+    redefinem o passo.
+    """
+    if isinstance(campo, (QSpinBox, QDoubleSpinBox)):
+        campo.setSingleStep(0)
+    if campo.property("digitacaoNumerica"):
+        return
+    campo.setProperty("digitacaoNumerica", True)
+    filtro = _DigitacaoNumerica(campo)
+    campo.installEventFilter(filtro)
+    # lineEdit() é protegido: o PyQt recusa a chamada nos campos criados pelo
+    # Qt, como os do QInputDialog.
+    editor = campo.findChild(QLineEdit)
+    if editor is not None:
+        editor.installEventFilter(filtro)
+
+
+class SelectAllDoubleSpinBox(QDoubleSpinBox):
+    """QDoubleSpinBox preenchido só pela digitação, que seleciona tudo ao entrar"""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        configurar_digitacao_numerica(self)
+
+
+class SelectAllLineEdit(QLineEdit):
+    """QLineEdit que seleciona todo o conteúdo ao receber foco (teclado ou clique)"""
+
+    _selecionar_no_clique = False
+
+    def focusInEvent(self, a0: QFocusEvent | None) -> None:
+        super().focusInEvent(a0)
+        self.selectAll()
+        # O clique que deu o foco posiciona o cursor depois deste evento e
+        # desfaria a seleção; mousePressEvent seleciona de novo.
+        self._selecionar_no_clique = (
+            a0 is not None and a0.reason() == Qt.FocusReason.MouseFocusReason
+        )
+
+    def mousePressEvent(self, a0: QMouseEvent | None) -> None:
+        super().mousePressEvent(a0)
+        if self._selecionar_no_clique:
+            self._selecionar_no_clique = False
+            self.selectAll()
+
+
+class SelectAllSpinBox(QSpinBox):
+    """QSpinBox preenchido só pela digitação, que seleciona tudo ao entrar"""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        configurar_digitacao_numerica(self)
+
+
+# ============================================================================
+# WIDGETS COM CONVERSÃO AUTOMÁTICA PARA MAIÚSCULA
+# ============================================================================
+
+
+class UpperCaseSelectAllLineEdit(SelectAllLineEdit):
+    """QLineEdit que seleciona tudo no foco E converte para maiúscula e remove quebras de linha"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.textChanged.connect(self._converter_maiuscula)
+
+    def _converter_maiuscula(self):
+        cursor_pos = self.cursorPosition()
+        texto_atual = self.text()
+        # Remove quebras de linha e converte para maiúscula
+        texto_processado = texto_atual.replace("\n", " ").replace("\r", " ").upper()
+
+        if texto_atual != texto_processado:
+            self.blockSignals(True)
+            self.setText(texto_processado)
+            self.setCursorPosition(cursor_pos)
+            self.blockSignals(False)
+
+
+# ============================================================================
+# FUNÇÕES DE CONVENIÊNCIA PARA APLICAR MAIÚSCULA EM WIDGETS EXISTENTES
+# ============================================================================
+
+
+def aplicar_maiuscula_widget(widget):
+    """
+    Aplica conversão automática para maiúscula e remoção de quebras de linha em um widget existente
+    Útil para widgets que já estão criados e você não quer trocar o tipo
+    """
+    if isinstance(widget, QLineEdit):
+        widget.textChanged.connect(lambda: _converter_texto_maiuscula(widget))
+    elif isinstance(widget, QTextEdit):
+        widget.textChanged.connect(lambda: _converter_texto_maiuscula_textedit(widget))
+    elif isinstance(widget, QComboBox) and widget.isEditable():
+        line_edit = widget.lineEdit()
+        if line_edit is not None:
+            line_edit.textChanged.connect(lambda: _converter_texto_maiuscula(line_edit))
+
+
+def _converter_texto_maiuscula(line_edit):
+    """Função auxiliar para converter texto em QLineEdit para maiúscula e remover quebras de linha"""
+    cursor_pos = line_edit.cursorPosition()
+    texto_atual = line_edit.text()
+    # Remove quebras de linha e converte para maiúscula
+    texto_processado = texto_atual.replace("\n", " ").replace("\r", " ").upper()
+
+    if texto_atual != texto_processado:
+        line_edit.blockSignals(True)
+        line_edit.setText(texto_processado)
+        line_edit.setCursorPosition(cursor_pos)
+        line_edit.blockSignals(False)
+
+
+def _converter_texto_maiuscula_textedit(text_edit):
+    """Função auxiliar para converter texto em QTextEdit para maiúscula e remover quebras de linha"""
+    cursor = text_edit.textCursor()
+    posicao = cursor.position()
+    texto_atual = text_edit.toPlainText()
+    # Remove quebras de linha e converte para maiúscula
+    texto_processado = texto_atual.replace("\n", " ").replace("\r", " ").upper()
+
+    if texto_atual != texto_processado:
+        text_edit.blockSignals(True)
+        text_edit.setPlainText(texto_processado)
+        cursor.setPosition(min(posicao, len(texto_processado)))
+        text_edit.setTextCursor(cursor)
+        text_edit.blockSignals(False)
+
+
+def aplicar_maiuscula_formulario(form_widget):
+    """
+    Aplica conversão automática para maiúscula e remoção de quebras de linha
+    em todos os campos de texto de um formulário
+    """
+    for child in form_widget.findChildren(QLineEdit):
+        aplicar_maiuscula_widget(child)
+
+    for child in form_widget.findChildren(QTextEdit):
+        aplicar_maiuscula_widget(child)
+
+    for child in form_widget.findChildren(QComboBox):
+        if child.isEditable():
+            aplicar_maiuscula_widget(child)
+
 
 DICA_DATA_INVALIDA = "Data inválida. Use DD/MM/AAAA."
 TECLAS_ENTER = (Qt.Key.Key_Return, Qt.Key.Key_Enter)

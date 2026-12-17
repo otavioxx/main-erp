@@ -10,10 +10,8 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
-from mainerp.domain.utils.helpers import (
-    aplicar_maiuscula_formulario,
-)
 from mainerp.ui.dialogs.movimento_comum import maximizar
+from mainerp.ui.formulario import aplicar_maiuscula_formulario
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .pedido_dialog_items import _PedidoDialogItems

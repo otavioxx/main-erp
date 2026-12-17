@@ -20,10 +20,12 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.produto import Produto
-from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.domain.utils.produto_utils import ProdutoUtils
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
-from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.formulario import (
+    aplicar_maiuscula_formulario,
+    configurar_botoes_formulario,
+)
 from mainerp.ui.listagem_modelo import (
     TODAS_AS_CORES,
     TODOS_OS_TAMANHOS,

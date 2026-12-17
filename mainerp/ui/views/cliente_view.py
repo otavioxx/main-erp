@@ -28,13 +28,13 @@ from mainerp.data.models.vale_troca import ValeTroca
 from mainerp.data.money import de_centavos
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
-from mainerp.domain.utils.helpers import (
-    aplicar_maiuscula_formulario,
-    formatar_data,
-    formatar_moeda,
-)
+from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
-from mainerp.ui.formulario import NavegacaoEnter, configurar_botoes_formulario
+from mainerp.ui.formulario import (
+    NavegacaoEnter,
+    aplicar_maiuscula_formulario,
+    configurar_botoes_formulario,
+)
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
     NOME_BARRA_ACOES,

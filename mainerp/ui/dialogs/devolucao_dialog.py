@@ -30,16 +30,12 @@ from mainerp.data.models.devolucao import (
 )
 from mainerp.data.money import moeda_centavos
 from mainerp.domain.utils.devolucao_utils import dias_desde_venda
-from mainerp.domain.utils.helpers import (
-    aplicar_maiuscula_widget,
-    formatar_data,
-    formatar_moeda,
-)
+from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
 from mainerp.ui.dialogs.quantidade_dialog import (
     nome_com_variacao,
     solicitar_quantidade,
 )
-from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.formulario import aplicar_maiuscula_widget, configurar_botoes_formulario
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import definir_estado_visual
 from mainerp.ui.tabela import (

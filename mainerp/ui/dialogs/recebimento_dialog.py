@@ -23,14 +23,11 @@ from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.cliente import Cliente
 from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import (
-    SelectAllDoubleSpinBox,
-    aplicar_maiuscula_formulario,
-    formatar_data,
-    formatar_moeda,
-)
+from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
 from mainerp.ui.formulario import (
     CampoData,
+    SelectAllDoubleSpinBox,
+    aplicar_maiuscula_formulario,
     configurar_botoes_formulario,
 )
 from mainerp.ui.styles import definir_estado_visual

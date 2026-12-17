@@ -8,13 +8,14 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QLineEdit, QVBoxLayout, QWidget
 
-from mainerp.domain.utils.helpers import SelectAllLineEdit, UpperCaseSelectAllLineEdit
 from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
 from mainerp.ui.dialogs.relatorio_condicional_dialog import RelatorioCondicionalDialog
 from mainerp.ui.dialogs.relatorio_venda_dialog import RelatorioVendaDialog
 from mainerp.ui.formulario import (
     DICA_DATA_INVALIDA,
     CampoData,
+    SelectAllLineEdit,
+    UpperCaseSelectAllLineEdit,
     formatar_data_digitada,
 )
 

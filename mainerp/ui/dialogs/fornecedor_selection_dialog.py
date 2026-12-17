@@ -22,9 +22,11 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
-from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
-from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.formulario import (
+    aplicar_maiuscula_formulario,
+    configurar_botoes_formulario,
+)
 from mainerp.ui.listagem_modelo import (
     EstadoFiltros,
     acompanhar_selecao,
