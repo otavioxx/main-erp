@@ -1,5 +1,3 @@
-import sqlite3
-import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -16,30 +14,6 @@ class DatabaseUtils:
             if query.strip().upper().startswith("SELECT"):
                 return cursor.fetchall()
             return cursor.lastrowid
-
-    @staticmethod
-    def executar_com_retry(
-        query: str,
-        params: Sequence[Any] | None = None,
-        max_tentativas: int = 3,
-    ) -> Any:
-        """Executa uma query com retry em caso de database locked"""
-        tentativa = 0
-        while tentativa < max_tentativas:
-            try:
-                with obter_database().transacao() as cursor:
-                    cursor.execute(query, params or ())
-                    if query.strip().upper().startswith("SELECT"):
-                        return cursor.fetchall()
-                    return cursor.lastrowid
-
-            except sqlite3.OperationalError as e:
-                if "database is locked" in str(e) and tentativa < max_tentativas - 1:
-                    tentativa += 1
-                    time.sleep(0.1 * tentativa)
-                    continue
-                else:
-                    raise
 
     @staticmethod
     def buscar_itens_pedido(pedido_id) -> list[tuple]:

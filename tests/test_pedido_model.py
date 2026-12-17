@@ -66,30 +66,22 @@ def test_buscar_para_listagem_omite_filtros_opcionais(database):
     assert [pedido[0] for pedido in pedidos] == [3, 2, 5, 4, 1]
 
 
-def test_salvar_e_carregar_pedido_usa_valores_em_centavos(database):
-    pedido = pedido_model.Pedido(
-        fornecedor_id=1,
-        valor_total=10.015,
-        valor_frete=1.025,
-        desconto=0.335,
-    )
+def test_buscar_pedido_converte_centavos_em_reais(database):
+    with database.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO pedidos (id, fornecedor_id, data_pedido, valor_total_centavos,
+                valor_frete_centavos, desconto_centavos, status)
+            VALUES (6, 1, '2026-05-01', 1002, 103, 34, 'pendente')
+            """
+        )
 
-    pedido.salvar()
-    carregado = pedido_model.Pedido.buscar_por_id(pedido.id)
+    carregado = pedido_model.Pedido.buscar_por_id(6)
 
     assert carregado is not None
     assert carregado.valor_total == 10.02
     assert carregado.valor_frete == 1.03
     assert carregado.desconto == 0.34
-    with database.transacao() as cursor:
-        cursor.execute(
-            """
-            SELECT valor_total_centavos, valor_frete_centavos, desconto_centavos
-            FROM pedidos WHERE id = ?
-            """,
-            (pedido.id,),
-        )
-        assert cursor.fetchone() == (1002, 103, 34)
 
 
 def test_obter_itens_e_calcular_totais_usa_centavos(database):

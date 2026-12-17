@@ -31,20 +31,3 @@ def test_executar_query_reutiliza_a_conexao_e_respeita_transacao_externa(
     assert (
         database_utils.DatabaseUtils.executar_query("SELECT valor FROM registros") == []
     )
-
-
-def test_executar_com_retry_persiste_resultado_no_gerenciador_compartilhado(
-    shared_database,
-):
-    database_utils.DatabaseUtils.executar_query(
-        "CREATE TABLE registros (id INTEGER PRIMARY KEY, valor TEXT)"
-    )
-
-    registro_id = database_utils.DatabaseUtils.executar_com_retry(
-        "INSERT INTO registros (valor) VALUES (?)", ("salvo",)
-    )
-
-    assert registro_id == 1
-    assert database_utils.DatabaseUtils.executar_query(
-        "SELECT valor FROM registros WHERE id = ?", (registro_id,)
-    ) == [("salvo",)]

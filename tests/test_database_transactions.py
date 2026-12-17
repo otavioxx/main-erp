@@ -143,9 +143,13 @@ def test_pedido_e_condicional_usam_transacoes_compartilhadas(monkeypatch, tmp_pa
                 ("Produto", 1000, 2000, 2),
             )
 
-        pedido = pedido_model.Pedido(fornecedor_id=1, valor_total=10)
-        assert pedido.salvar() == pedido.id
-        pedido_encontrado = pedido_model.Pedido.buscar_por_id(pedido.id)
+        with database.transacao() as cursor:
+            cursor.execute(
+                "INSERT INTO pedidos (fornecedor_id, data_pedido, valor_total_centavos) "
+                "VALUES (1, '2026-05-01', 1000)"
+            )
+            pedido_id = cursor.lastrowid
+        pedido_encontrado = pedido_model.Pedido.buscar_por_id(pedido_id)
         assert pedido_encontrado is not None
         assert pedido_encontrado.fornecedor_id == 1
 

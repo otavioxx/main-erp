@@ -36,58 +36,6 @@ class Pedido(BaseModel):
         self.observacao = observacao
         self.status = status
 
-    def salvar(self):
-        database = obter_database()
-        total_centavos = para_centavos(self.valor_total)
-        frete_centavos = para_centavos(self.valor_frete)
-        desconto_centavos = para_centavos(self.desconto)
-        self.valor_total = float(de_centavos(total_centavos))
-        self.valor_frete = float(de_centavos(frete_centavos))
-        self.desconto = float(de_centavos(desconto_centavos))
-        with database.transacao() as cursor:
-            if self.id:
-                query = """
-                    UPDATE pedidos
-                    SET fornecedor_id=?, data_pedido=?, data_recebimento=?,
-                        valor_total_centavos=?, valor_frete_centavos=?,
-                        desconto_centavos=?, observacao=?, status=?
-                    WHERE id=?
-                """
-                params = (
-                    self.fornecedor_id,
-                    self.data_pedido,
-                    self.data_recebimento,
-                    total_centavos,
-                    frete_centavos,
-                    desconto_centavos,
-                    self.observacao,
-                    self.status,
-                    self.id,
-                )
-            else:
-                query = """
-                    INSERT INTO pedidos
-                    (fornecedor_id, data_pedido, data_recebimento, valor_total_centavos,
-                     valor_frete_centavos, desconto_centavos, observacao, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """
-                params = (
-                    self.fornecedor_id,
-                    self.data_pedido,
-                    self.data_recebimento,
-                    total_centavos,
-                    frete_centavos,
-                    desconto_centavos,
-                    self.observacao,
-                    self.status,
-                )
-
-            cursor.execute(query, params)
-            if not self.id:
-                self.id = cursor.lastrowid
-
-            return self.id
-
     @classmethod
     def buscar_por_id(cls, id):
         """MÉTODO CORRIGIDO: Query explícita para garantir ordem correta dos campos"""
