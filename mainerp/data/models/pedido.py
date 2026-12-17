@@ -240,13 +240,6 @@ class Pedido(BaseModel):
             logger.exception("Erro ao buscar pedidos para listagem")
             return []
 
-    def marcar_como_recebido(self):
-        if not isinstance(self.id, int):
-            raise ValueError("Pedido precisa estar salvo para ser recebido.")
-        PedidoUtils.receber_pedido(self.id)
-        self.status = "recebido"
-        self.data_recebimento = datetime.now().date()
-
     def cancelar(self):
         if not isinstance(self.id, int):
             raise ValueError("Pedido precisa estar salvo para ser cancelado.")

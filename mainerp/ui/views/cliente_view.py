@@ -853,22 +853,6 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         """Método público para compatibilidade com código existente"""
         self._filtrar_clientes()
 
-    def novo_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._novo_cliente()
-
-    def editar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._editar_cliente()
-
-    def inativar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._inativar_cliente()
-
-    def reativar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._reativar_cliente()
-
     def toggle_mostrar_inativos(self):
         """Alterna a caixa Mostrar inativos (atalho F11)."""
         self.chk_inativos.toggle()

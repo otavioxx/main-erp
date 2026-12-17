@@ -4,7 +4,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from mainerp.data.models.condicional import Condicional
 from mainerp.domain.utils.helpers import (
     criar_pasta_se_nao_existir,
     validar_data,
@@ -136,91 +135,23 @@ class CondicionalView(
 
     # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
 
-    def carregar_condicionais(self):
-        """Método público para compatibilidade com código existente"""
-        self._carregar_condicionais()
-
-    def filtrar_condicionais(self):
-        """Método público para compatibilidade com código existente"""
-        self._filtrar_condicionais()
-
-    def limpar_filtros(self):
-        """Método público para compatibilidade com código existente"""
-        self._limpar_filtros()
-
     def selecionar_cliente(self):
         """Método público para compatibilidade com código existente"""
         self._selecionar_cliente()
-
-    def abrir_nova_condicional(self):
-        """Método público para compatibilidade com código existente"""
-        self._abrir_nova_condicional()
-
-    def get_condicional_selecionada(self):
-        """Método público para compatibilidade com código existente"""
-        return self._get_condicional_selecionada()
-
-    def editar_condicional(self):
-        """Método público para compatibilidade com código existente"""
-        self._editar_condicional()
-
-    def converter_em_venda(self):
-        """Método público para compatibilidade com código existente"""
-        self._converter_em_venda()
 
     def marcar_como_devolvida(self):
         """Método público para compatibilidade com código existente"""
         self._marcar_como_devolvida()
 
-    def excluir_condicional(self):
-        """Método público para compatibilidade com código existente"""
-        self._excluir_condicional()
-
-    def exportar_condicionais(self):
-        """Método público para compatibilidade com código existente"""
-        self._exportar_condicionais()
-
-    def imprimir_condicional(self):
-        """Método público para compatibilidade com código existente"""
-        self._imprimir_condicional()
-
     def atualizar_tabela(self):
         """Método público para atualizar a tabela de condicionais"""
         self._carregar_condicionais()
-
-    def get_condicional_by_row(self, row):
-        """Obtém a condicional pelo índice da linha na tabela"""
-        try:
-            condicional_id_item = self.tabela_condicionais.item(row, 0)
-            if condicional_id_item is None:
-                return None
-
-            condicional_id = int(condicional_id_item.text())
-            return Condicional.buscar_por_id(condicional_id)
-        except (ValueError, AttributeError):
-            return None
 
     # ========== MÉTODOS UTILITÁRIOS LEGADOS ==========
 
     def validar_data(self, data_str):
         """Método de compatibilidade - usa a função utilitária"""
         return validar_data(data_str)
-
-    def converter_data(self, data_str):
-        """Método de compatibilidade"""
-        return self._converter_data(data_str)
-
-    def aplicar_estilo_linha(self, row, condicional):
-        """Método de compatibilidade"""
-        self._aplicar_estilo_linha(row, condicional)
-
-    def get_nome_cliente(self, cliente_id):
-        """Método público para compatibilidade"""
-        return self._get_nome_cliente(cliente_id)
-
-    def criar_pasta_relatorios(self):
-        """Método de compatibilidade - usa helper"""
-        criar_pasta_se_nao_existir("relatorios")
 
     def limpar_pasta_relatorios(self):
         """Limpa todos os arquivos da pasta de relatórios"""

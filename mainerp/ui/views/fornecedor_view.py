@@ -510,26 +510,6 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
         """Método público para compatibilidade com código existente"""
         self._carregar_fornecedores()
 
-    def filtrar_fornecedores(self):
-        """Método público para compatibilidade com código existente"""
-        self._filtrar_fornecedores()
-
-    def novo_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._novo_fornecedor()
-
-    def editar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._editar_fornecedor()
-
-    def inativar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._inativar_fornecedor()
-
-    def reativar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._reativar_fornecedor()
-
     def toggle_mostrar_inativos(self):
         """Alterna a caixa Mostrar inativos (atalho F11)."""
         self.chk_inativos.toggle()

@@ -943,30 +943,6 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         """Método público para compatibilidade com código existente"""
         self._carregar_produtos()
 
-    def filtrar_produtos(self):
-        """Método público para compatibilidade com código existente"""
-        self._filtrar_produtos()
-
-    def novo_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._novo_produto()
-
-    def editar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._editar_produto()
-
-    def inativar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._inativar_produto()
-
-    def reativar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._reativar_produto()
-
-    def exportar_produtos(self):
-        """Método público para compatibilidade com código existente"""
-        self._exportar_produtos()
-
     def toggle_mostrar_inativos(self):
         """Alterna a caixa Mostrar inativos (atalho F11)."""
         self.chk_inativos.toggle()

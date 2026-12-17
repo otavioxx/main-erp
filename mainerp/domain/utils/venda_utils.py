@@ -28,20 +28,6 @@ class VendaValidator:
         return True, ""
 
     @staticmethod
-    def validar_produto_para_venda(produto) -> tuple[bool, str]:
-        """Valida se produto pode ser vendido"""
-        if not produto:
-            return False, "Produto não encontrado"
-
-        if produto.preco_venda <= 0:
-            return False, f"Produto '{produto.nome}' possui preço de venda 0"
-
-        if produto.estoque <= 0:
-            return False, f"Produto '{produto.nome}' está sem estoque"
-
-        return True, ""
-
-    @staticmethod
     def validar_quantidade_disponivel(
         quantidade: int, estoque_atual: int, quantidade_ja_selecionada: int = 0
     ) -> tuple[bool, str]:
@@ -378,53 +364,6 @@ class VendaRepository:
         )
         return bool(resultado)
 
-    @staticmethod
-    def obter_resumo_periodo(data_inicio: str, data_fim: str) -> dict[str, Any]:
-        """Obtém resumo de vendas por período"""
-        try:
-            # Converter datas
-            data_inicio_obj = converter_data_string(data_inicio, "%d/%m/%Y")
-            data_fim_obj = converter_data_string(data_fim, "%d/%m/%Y")
-
-            if not data_inicio_obj or not data_fim_obj:
-                return {}
-
-            data_inicio_db = data_inicio_obj.strftime("%Y-%m-%d")
-            data_fim_db = data_fim_obj.strftime("%Y-%m-%d")
-
-            query = """
-                SELECT
-                    COUNT(*) as total_vendas,
-                    COALESCE(SUM(total_centavos), 0) as valor_total_centavos,
-                    COALESCE(SUM(desconto_centavos), 0) as total_desconto_centavos,
-                    COALESCE(SUM(CASE WHEN forma_pagamento = 'Dinheiro' THEN total_centavos ELSE 0 END), 0) as total_dinheiro_centavos,
-                    COALESCE(SUM(CASE WHEN forma_pagamento = 'Cartão' THEN total_centavos ELSE 0 END), 0) as total_cartao_centavos,
-                    COALESCE(SUM(CASE WHEN forma_pagamento = 'Pix' THEN total_centavos ELSE 0 END), 0) as total_pix_centavos,
-                    COALESCE(SUM(CASE WHEN forma_pagamento = 'Crediario' THEN total_centavos ELSE 0 END), 0) as total_crediario_centavos
-                FROM vendas
-                WHERE data_venda BETWEEN ? AND ? AND status IN ('concluida', 'parcelada')
-            """
-            resultado = DatabaseUtils.executar_query(
-                query, (data_inicio_db, data_fim_db)
-            )
-
-            if resultado:
-                dados = resultado[0]
-                return {
-                    "total_vendas": dados[0],
-                    "valor_total": float(de_centavos(dados[1])),
-                    "total_desconto": float(de_centavos(dados[2])),
-                    "total_dinheiro": float(de_centavos(dados[3])),
-                    "total_cartao": float(de_centavos(dados[4])),
-                    "total_pix": float(de_centavos(dados[5])),
-                    "total_crediario": float(de_centavos(dados[6])),
-                }
-
-            return {}
-
-        except Exception as e:
-            raise ErroERP(f"Erro ao obter resumo do período: {e!s}") from e
-
 
 class VendaEstoqueManager:
     """Gerenciador de estoque para operações de venda"""
@@ -528,39 +467,7 @@ class VendaUtils:
         total = cls.calculator.aplicar_desconto(subtotal, desconto)
         return subtotal, total
 
-    @classmethod
-    def buscar_itens_venda_completo(cls, venda_id: int) -> list[tuple]:
-        """Busca itens da venda - método principal para compatibilidade"""
-        return cls.repository.buscar_itens_venda_detalhados(venda_id)
-
-    @classmethod
-    def obter_resumo_vendas_por_periodo(
-        cls, data_inicio: str, data_fim: str
-    ) -> dict[str, Any]:
-        """Obtém resumo por período - método principal para compatibilidade"""
-        return cls.repository.obter_resumo_periodo(data_inicio, data_fim)
-
-    @classmethod
-    def obter_produtos_mais_vendidos(cls, limite: int = 10) -> list[tuple]:
-        """Obtém produtos mais vendidos"""
-        query = """
-            SELECT p.id, p.nome, SUM(iv.quantidade) as total_vendido
-            FROM itens_venda iv
-            JOIN produtos p ON iv.produto_id = p.id
-            JOIN vendas v ON iv.venda_id = v.id
-            WHERE v.status IN ('concluida', 'parcelada')
-            GROUP BY p.id, p.nome
-            ORDER BY total_vendido DESC
-            LIMIT ?
-        """
-        return DatabaseUtils.executar_query(query, (limite,))
-
     # ========== MÉTODOS NOVOS DE CONVENIÊNCIA ==========
-
-    @classmethod
-    def validar_produto_venda(cls, produto) -> tuple[bool, str]:
-        """Valida produto para venda"""
-        return cls.validator.validar_produto_para_venda(produto)
 
     @classmethod
     def validar_quantidade(
@@ -586,11 +493,6 @@ class VendaUtils:
         if not valido:
             return valido, erro
         return cls.verificar_estoque_disponivel(produtos, condicional_origem_id)
-
-    @classmethod
-    def calcular_subtotal_item(cls, preco: float, quantidade: int) -> float:
-        """Calcula subtotal de um item"""
-        return cls.calculator.calcular_subtotal_produto(preco, quantidade)
 
     @classmethod
     def aplicar_desconto_total(cls, subtotal: float, desconto: float) -> float:

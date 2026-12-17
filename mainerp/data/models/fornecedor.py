@@ -205,37 +205,3 @@ class Fornecedor(BaseModel):
                 row[0], row[1], cnpj, row[3], row[4], row[5], row[6], ativo
             )
         return None
-
-    @classmethod
-    def buscar_inativos(cls):
-        query = "SELECT * FROM fornecedores WHERE ativo = 0 ORDER BY nome"
-        resultados = cls.executar_query(query)
-        if not isinstance(resultados, list):
-            raise TypeError(
-                "A consulta de fornecedores inativos não retornou uma lista."
-            )
-        fornecedores = []
-        for row in resultados:
-            cnpj = row[2] if row[2] is not None else ""
-            fornecedor = Fornecedor(
-                row[0], row[1], cnpj, row[3], row[4], row[5], row[6], False
-            )
-            fornecedores.append(fornecedor)
-
-        return fornecedores
-
-    @classmethod
-    def buscar_por_cnpj(cls, cnpj):
-        query = "SELECT * FROM fornecedores WHERE cnpj = ?"
-        resultado = cls.executar_query(query, (cnpj,))
-
-        if not isinstance(resultado, list):
-            raise TypeError("A consulta por CNPJ não retornou uma lista.")
-        if resultado:
-            row = resultado[0]
-            cnpj_val = row[2] if row[2] is not None else ""
-            ativo = bool(row[7]) if len(row) > 7 else True
-            return Fornecedor(
-                row[0], row[1], cnpj_val, row[3], row[4], row[5], row[6], ativo
-            )
-        return None

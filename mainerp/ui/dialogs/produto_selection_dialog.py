@@ -506,30 +506,6 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         """Método público para compatibilidade"""
         self._init_ui()
 
-    def cadastrar_novo_produto(self):
-        """Método público para compatibilidade"""
-        self._cadastrar_novo_produto()
-
-    def selecionar_novo_produto(self, produto_id):
-        """Método público para compatibilidade"""
-        self._selecionar_novo_produto(produto_id)
-
-    def carregar_produtos(self):
-        """Método público para compatibilidade"""
-        self._carregar_produtos()
-
-    def mostrar_produtos(self, produtos):
-        """Método público para compatibilidade"""
-        self._mostrar_produtos(produtos)
-
-    def filtrar_produtos(self):
-        """Método público para compatibilidade"""
-        self._filtrar_produtos()
-
     def selecionar_produto(self):
         """Método público para compatibilidade"""
         self._selecionar_produto()
-
-    def selecionar_e_fechar(self, index):
-        """Método público para compatibilidade"""
-        self._selecionar_e_fechar(index)

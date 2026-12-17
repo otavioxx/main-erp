@@ -285,41 +285,6 @@ class Venda(BaseModel):
 
     # ========== MÉTODOS DE CONSULTA ==========
 
-    def get_itens(self) -> list[tuple]:
-        """Obtém itens da venda"""
-        from mainerp.domain.utils.venda_utils import VendaUtils
-
-        return VendaUtils.buscar_itens_venda_completo(self._obter_id())
-
-    def get_parcelas(self) -> list[tuple]:
-        """Obtém parcelas da venda"""
-        query = """
-            SELECT id, venda_id, cliente_id, numero_parcela,
-                   valor_parcela_centavos, data_vencimento, data_pagamento, status
-            FROM duplicatas
-            WHERE venda_id = ?
-            ORDER BY numero_parcela
-        """
-        return [
-            (*parcela[:4], float(de_centavos(parcela[4])), *parcela[5:])
-            for parcela in DatabaseUtils.executar_query(query, (self._obter_id(),))
-        ]
-
-    def get_cliente(self):
-        """Obtém cliente da venda"""
-        if not self.cliente_id:
-            return None
-
-        try:
-            from mainerp.data.models.cliente import Cliente
-
-            return Cliente.buscar_por_id(self.cliente_id)
-        except ImportError:
-            # Fallback se modelo Cliente não estiver disponível
-            query = "SELECT * FROM clientes WHERE id = ?"
-            resultado = DatabaseUtils.executar_query(query, (self.cliente_id,))
-            return resultado[0] if resultado else None
-
     def tem_parcelas_pagas(self) -> bool:
         """Verifica se tem parcelas pagas"""
         from mainerp.domain.utils.venda_utils import VendaUtils
@@ -374,14 +339,6 @@ class Venda(BaseModel):
             )
 
         return True, ""
-
-    def calcular_total_com_desconto(self) -> float:
-        """Calcula total considerando desconto"""
-        from mainerp.domain.utils.venda_utils import VendaUtils
-
-        return VendaUtils.aplicar_desconto_total(
-            self.total + self.desconto, self.desconto
-        )
 
     # ========== MÉTODOS DE CLASSE ==========
 
@@ -466,24 +423,6 @@ class Venda(BaseModel):
             valor_financiado=float(de_centavos(dados[10])),
         )
 
-    @classmethod
-    def buscar_por_periodo(
-        cls, data_inicio: str, data_fim: str, cliente_id: int | None = None
-    ) -> list[tuple]:
-        """Busca vendas por período (retorna tuplas para compatibilidade)"""
-        from mainerp.domain.utils.venda_utils import VendaUtils
-
-        return VendaUtils.filtrar_vendas(data_inicio, data_fim, cliente_id)
-
-    @classmethod
-    def obter_estatisticas_periodo(
-        cls, data_inicio: str, data_fim: str
-    ) -> dict[str, Any]:
-        """Obtém estatísticas de vendas por período"""
-        from mainerp.domain.utils.venda_utils import VendaUtils
-
-        return VendaUtils.obter_resumo_vendas_por_periodo(data_inicio, data_fim)
-
     def registrar(
         self,
         itens: Sequence[Mapping[str, Any]],
@@ -535,22 +474,6 @@ class Venda(BaseModel):
         return venda_id
 
     # ========== MÉTODOS AUXILIARES ==========
-
-    def to_dict(self) -> dict[str, Any]:
-        """Converte venda para dicionário"""
-        return {
-            "id": self.id,
-            "cliente_id": self.cliente_id,
-            "data_venda": self.data_venda.isoformat()
-            if hasattr(self.data_venda, "isoformat")
-            else str(self.data_venda),
-            "total": self.total,
-            "forma_pagamento": self.forma_pagamento,
-            "status": self.status,
-            "parcelas": self.parcelas,
-            "desconto": self.desconto,
-            "observacao": self.observacao,
-        }
 
     def __str__(self) -> str:
         return f"Venda {self.id} - Cliente {self.cliente_id} - R$ {self.total:.2f}"

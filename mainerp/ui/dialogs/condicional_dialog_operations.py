@@ -541,13 +541,3 @@ class _CondicionalDialogOperations(ComponentMixin):
         except Exception as e:
             QMessageBox.critical(self, "Erro", f"Erro ao salvar condicional: {e!s}")
             return False
-
-    def get_dados_condicional(self):
-        """Retorna os dados da condicional para conversão em venda"""
-        return {
-            "cliente": self.cliente_selecionado,
-            "produtos": self.produtos_selecionados.copy(),
-            "data_devolucao": self._obter_data_prevista_devolucao(),
-            "observacao": self.observacao,
-            "desconto": self.desconto_total,
-        }

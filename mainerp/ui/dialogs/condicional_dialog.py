@@ -115,21 +115,9 @@ class CondicionalDialog(
         """Método público para compatibilidade"""
         self._selecionar_produto()
 
-    def abrir_observacao(self):
-        """Método público para compatibilidade"""
-        self._abrir_observacao()
-
-    def processar_produto(self, produto):
-        """Método público para compatibilidade"""
-        self._processar_produto(produto)
-
     def adicionar_produto(self, produto, quantidade):
         """Método público para compatibilidade"""
         self._adicionar_produto(produto, quantidade)
-
-    def remover_produto(self):
-        """Método público para compatibilidade"""
-        self._remover_produto()
 
     def aplicar_desconto(self):
         """Método público para compatibilidade"""
@@ -139,14 +127,6 @@ class CondicionalDialog(
         """Método público para compatibilidade"""
         self._calcular_total()
 
-    def atualizar_tabela(self):
-        """Método público para compatibilidade"""
-        self._atualizar_tabela()
-
     def carregar_dados(self):
         """Método público para compatibilidade"""
         self._carregar_dados()
-
-    def salvar_condicional(self):
-        """Método público para compatibilidade"""
-        self._salvar_condicional()

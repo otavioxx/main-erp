@@ -346,30 +346,6 @@ class FornecedorSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDi
         """Método público para compatibilidade"""
         self._init_ui()
 
-    def cadastrar_novo_fornecedor(self):
-        """Método público para compatibilidade"""
-        self._cadastrar_novo_fornecedor()
-
-    def selecionar_novo_fornecedor(self, fornecedor_id):
-        """Método público para compatibilidade"""
-        self._selecionar_novo_fornecedor(fornecedor_id)
-
-    def carregar_fornecedores(self):
-        """Método público para compatibilidade"""
-        self._carregar_fornecedores()
-
-    def mostrar_fornecedores(self, fornecedores):
-        """Método público para compatibilidade"""
-        self._mostrar_fornecedores(fornecedores)
-
-    def filtrar_fornecedores(self):
-        """Método público para compatibilidade"""
-        self._filtrar_fornecedores()
-
     def selecionar_fornecedor(self):
         """Método público para compatibilidade"""
         self._selecionar_fornecedor()
-
-    def selecionar_e_fechar(self, index):
-        """Método público para compatibilidade"""
-        self._selecionar_e_fechar(index)

@@ -698,31 +698,3 @@ class VendaView(TableScrollNavigationMixin, QWidget):
     def filtrar_vendas(self):
         """Método público para compatibilidade com código existente"""
         self._filtrar_vendas()
-
-    def limpar_filtros(self):
-        """Método público para compatibilidade com código existente"""
-        self._limpar_filtros()
-
-    def abrir_nova_venda(self):
-        """Método público para compatibilidade com código existente"""
-        self._abrir_nova_venda()
-
-    def get_venda_selecionada(self):
-        """Método público para compatibilidade com código existente"""
-        return self._get_venda_selecionada()
-
-    def excluir_venda(self):
-        """Método público para compatibilidade com código existente"""
-        self._excluir_venda()
-
-    def exportar_vendas(self):
-        """Método público para compatibilidade com código existente"""
-        self._exportar_vendas()
-
-    def imprimir_venda(self):
-        """Método público para compatibilidade com código existente"""
-        self._imprimir_venda()
-
-    def atualizar_tabela(self):
-        """Método público para compatibilidade com código existente"""
-        self._carregar_vendas()

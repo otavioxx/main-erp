@@ -27,10 +27,3 @@ class ExportUtils:
                 "Exception handled in ExportUtils.abrir_arquivo in utils/export_utils.py",
             )
             return False
-
-    @staticmethod
-    def validar_caminho(caminho: str) -> str:
-        """Valida e cria o caminho se não existir"""
-        if not os.path.exists(caminho):
-            os.makedirs(caminho)
-        return caminho

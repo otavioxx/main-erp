@@ -223,35 +223,3 @@ class TableScrollNavigationMixin:
                 item, QTableWidget.ScrollHint.PositionAtBottom
             )
         # senao: já está visível -> não faz nada
-
-    def set_scroll_sensibilidade(self, sensibilidade: int):
-        """
-        Ajusta a sensibilidade do scroll (quantas linhas por evento).
-
-        Args:
-            sensibilidade: Número de linhas (mínimo: 1)
-        """
-        self._scroll_sensibilidade = max(1, sensibilidade)
-
-    def set_scroll_auto_select(self, auto_select: bool):
-        """
-        Define se deve selecionar automaticamente a primeira linha quando não há seleção.
-
-        Args:
-            auto_select: True para ativar, False para desativar
-        """
-        self._scroll_auto_select = auto_select
-
-    def disable_scroll_navigation(self):
-        """
-        Desativa a navegação por scroll (útil temporariamente).
-        """
-        if hasattr(self, "_scroll_table"):
-            self._get_scroll_viewport().removeEventFilter(self._scroll_event_filter)
-
-    def enable_scroll_navigation(self):
-        """
-        Reativa a navegação por scroll.
-        """
-        if hasattr(self, "_scroll_table"):
-            self._get_scroll_viewport().installEventFilter(self._scroll_event_filter)

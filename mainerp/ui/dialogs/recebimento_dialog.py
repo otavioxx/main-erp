@@ -377,11 +377,3 @@ class RecebimentoDialog(QDialog):
     def init_ui(self):
         """Método público para compatibilidade"""
         self._init_ui()
-
-    def verificar_e_aceitar(self):
-        """Método público para compatibilidade"""
-        self._verificar_e_aceitar()
-
-    def get_nome_cliente(self):
-        """Método público para compatibilidade"""
-        return self._get_nome_cliente()

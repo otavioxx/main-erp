@@ -1,11 +1,10 @@
 # \erp\utils\helpers.py
 import os
-import re
 import unicodedata
 from datetime import datetime
 
 from PyQt6.QtCore import QEvent, QObject, Qt
-from PyQt6.QtGui import QFocusEvent, QMouseEvent, QValidator
+from PyQt6.QtGui import QFocusEvent, QMouseEvent
 from PyQt6.QtWidgets import (
     QAbstractSpinBox,
     QComboBox,
@@ -93,17 +92,6 @@ def criar_pasta_se_nao_existir(caminho):
     return caminho
 
 
-def limpar_mascara(texto):
-    """Remove máscaras de CNPJ, CPF, telefone"""
-    return re.sub(r"[^0-9]", "", texto)
-
-
-def aplicar_mascara_cnpj(cnpj):
-    """Aplica máscara de CNPJ"""
-    cnpj_limpo = limpar_mascara(cnpj)
-    return f"{cnpj_limpo[:2]}.{cnpj_limpo[2:5]}.{cnpj_limpo[5:8]}/{cnpj_limpo[8:12]}-{cnpj_limpo[12:]}"
-
-
 def converter_data_string(data_str, formato_origem="%Y-%m-%d"):
     """Converte string para objeto date"""
     if not data_str:
@@ -119,13 +107,6 @@ def converter_data_string(data_str, formato_origem="%Y-%m-%d"):
         return None
     except ValueError:
         return None
-
-
-class UpperCaseValidator(QValidator):
-    """Validador que converte texto para maiúscula"""
-
-    def validate(self, input_str, pos):
-        return (QValidator.State.Acceptable, input_str.upper(), pos)
 
 
 # ============================================================================
@@ -226,26 +207,6 @@ class SelectAllSpinBox(QSpinBox):
 # ============================================================================
 
 
-class UpperCaseLineEdit(QLineEdit):
-    """QLineEdit que converte automaticamente para maiúscula e remove quebras de linha"""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.textChanged.connect(self._converter_maiuscula)
-
-    def _converter_maiuscula(self):
-        cursor_pos = self.cursorPosition()
-        texto_atual = self.text()
-        # Remove quebras de linha e converte para maiúscula
-        texto_processado = texto_atual.replace("\n", " ").replace("\r", " ").upper()
-
-        if texto_atual != texto_processado:
-            self.blockSignals(True)
-            self.setText(texto_processado)
-            self.setCursorPosition(cursor_pos)
-            self.blockSignals(False)
-
-
 class UpperCaseSelectAllLineEdit(SelectAllLineEdit):
     """QLineEdit que seleciona tudo no foco E converte para maiúscula e remove quebras de linha"""
 
@@ -264,55 +225,6 @@ class UpperCaseSelectAllLineEdit(SelectAllLineEdit):
             self.setText(texto_processado)
             self.setCursorPosition(cursor_pos)
             self.blockSignals(False)
-
-
-class UpperCaseTextEdit(QTextEdit):
-    """QTextEdit que converte automaticamente para maiúscula e remove quebras de linha"""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.textChanged.connect(self._converter_maiuscula)
-
-    def _converter_maiuscula(self):
-        cursor = self.textCursor()
-        posicao = cursor.position()
-        texto_atual = self.toPlainText()
-        # Remove quebras de linha e converte para maiúscula
-        texto_processado = texto_atual.replace("\n", " ").replace("\r", " ").upper()
-
-        if texto_atual != texto_processado:
-            self.blockSignals(True)
-            self.setPlainText(texto_processado)
-            cursor.setPosition(min(posicao, len(texto_processado)))
-            self.setTextCursor(cursor)
-            self.blockSignals(False)
-
-
-class UpperCaseComboBox(QComboBox):
-    """QComboBox editável que converte entrada para maiúscula e remove quebras de linha"""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setEditable(True)
-        line_edit = self.lineEdit()
-        if line_edit is not None:
-            line_edit.textChanged.connect(self._converter_maiuscula)
-
-    def _converter_maiuscula(self):
-        line_edit = self.lineEdit()
-        if not self.isEditable() or line_edit is None:
-            return
-
-        cursor_pos = line_edit.cursorPosition()
-        texto_atual = line_edit.text()
-        # Remove quebras de linha e converte para maiúscula
-        texto_processado = texto_atual.replace("\n", " ").replace("\r", " ").upper()
-
-        if texto_atual != texto_processado:
-            line_edit.blockSignals(True)
-            line_edit.setText(texto_processado)
-            line_edit.setCursorPosition(cursor_pos)
-            line_edit.blockSignals(False)
 
 
 # ============================================================================

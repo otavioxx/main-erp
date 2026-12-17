@@ -785,46 +785,10 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         """Método público para compatibilidade"""
         self._carregar_dados(data_inicio_str, data_fim_str, fornecedor_id, status)
 
-    def get_status_selecionado(self):
-        """Método público para compatibilidade"""
-        return self._get_status_selecionado()
-
-    def filtrar_pedidos(self):
-        """Método público para compatibilidade"""
-        self._filtrar_pedidos()
-
-    def limpar_filtros(self):
-        """Método público para compatibilidade"""
-        self._limpar_filtros()
-
-    def abrir_novo_pedido(self):
-        """Método público para compatibilidade"""
-        self._abrir_novo_pedido()
-
-    def get_pedido_selecionado(self):
-        """Método público para compatibilidade"""
-        return self._get_pedido_selecionado()
-
     def receber_pedido(self):
         """Método público para compatibilidade"""
         self._receber_pedido()
 
-    def editar_pedido(self):
-        """Método público para compatibilidade"""
-        self._editar_pedido()
-
     def cancelar_pedido(self):
         """Método público para compatibilidade"""
         self._cancelar_pedido()
-
-    def exportar_pedidos(self):
-        """Método público para compatibilidade"""
-        self._exportar_pedidos()
-
-    def imprimir_pedido(self):
-        """Método público para compatibilidade"""
-        self._imprimir_pedido()
-
-    def atualizar_tabela(self):
-        """Método público para compatibilidade"""
-        self._carregar_dados()
