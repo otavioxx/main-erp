@@ -51,14 +51,16 @@ class Duplicata:
             INSERT INTO duplicatas
             (venda_id, cliente_id, numero_parcela, valor_parcela_centavos,
              data_vencimento, status)
-            VALUES (?, ?, ?, ?, date(?, '+30 days'), 'aberto')
+            VALUES (?, ?, ?, ?, ?, 'aberto')
             """,
             (
                 venda_id,
                 cliente_id,
                 proximo_numero,
                 valor_centavos,
-                data_vencimento,
+                (
+                    date.fromisoformat(str(data_vencimento)[:10]) + PRAZO_ENTRE_PARCELAS
+                ).isoformat(),
             ),
         )
 

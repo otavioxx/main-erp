@@ -1,6 +1,6 @@
 """Diálogo para seleção da forma de pagamento."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QGuiApplication, QMouseEvent
@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from mainerp.data.models.duplicata import PRAZO_ENTRE_PARCELAS
 from mainerp.data.models.vale_troca import FORMA_VALE, ValeTroca
 from mainerp.data.money import de_centavos, para_centavos
 from mainerp.domain.utils.helpers import (
@@ -177,7 +178,7 @@ class PagamentoDialog(QDialog):
         self.data_vencimento.setMaximumWidth(120)  # Metade do tamanho
 
         # Calcular data padrão (hoje + 30 dias)
-        data_padrao = datetime.now() + timedelta(days=30)
+        data_padrao = datetime.now() + PRAZO_ENTRE_PARCELAS
         self.data_vencimento.setText(data_padrao.strftime("%d/%m/%Y"))
 
         vencimento_h_layout.addWidget(self.data_vencimento)
@@ -371,7 +372,7 @@ class PagamentoDialog(QDialog):
                 data_vencimento = datetime.strptime(data_texto, "%d/%m/%Y").date()
             except ValueError:
                 # Se houver erro na conversão, usar data padrão
-                data_vencimento = (datetime.now() + timedelta(days=30)).date()
+                data_vencimento = (datetime.now() + PRAZO_ENTRE_PARCELAS).date()
 
         entrada_centavos = para_centavos(self.entrada_input.value()) if crediario else 0
         valor_financiado = (
