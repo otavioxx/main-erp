@@ -81,3 +81,8 @@ def test_helpers_de_itens_calculam_subtotal_e_desconto_em_centavos():
 )
 def test_formatar_moeda_usa_separador_de_milhar(valor: float, esperado: str) -> None:
     assert formatar_moeda(valor) == esperado
+
+
+def test_formatar_moeda_arredonda_meio_centavo_pelo_float() -> None:
+    """Caracterização (F-003): o float 2.675 é 2.67499..., e a tela mostra 2,67."""
+    assert formatar_moeda(2.675) == "R$ 2,67"

@@ -25,6 +25,7 @@ from mainerp.data.database import Database
 from mainerp.data.models import empresa as empresa_model
 from mainerp.data.models.empresa import Empresa, formatar_cep
 from mainerp.data.models.opcao_produto import Colecao, Cor, Grupo, Subgrupo, Tamanho
+from mainerp.ui.listagem_modelo import apenas_digitos
 from mainerp.ui.styles import aplicar_tema
 from mainerp.ui.views import config_view
 from mainerp.ui.views.config_view import AJUDA_ENDERECO_ANTIGO, ConfigView
@@ -839,3 +840,9 @@ def test_alteracao_em_cartao_escondido_pela_busca_continua_valendo(
     assert tela.barra_salvar.isVisible()
     assert tela.salvar_configuracoes()
     assert ambiente.config.obter_prazo_devolucao() == 12
+
+
+@pytest.mark.parametrize("texto", ["(11) 98765-4321", "01310-100", "", None, "abc"])
+def test_somente_digitos_igual_a_apenas_digitos(texto: str | None) -> None:
+    """Caracterização (F-011): as duas funções de dígitos dão o mesmo resultado."""
+    assert ConfigView._somente_digitos(texto) == apenas_digitos(texto)

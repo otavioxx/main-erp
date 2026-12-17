@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox
@@ -246,3 +248,15 @@ def test_modelo_tela_finalizacao_e_relatorio_preservam_total(
     assert relatorio.total_centavos == para_centavos(total_esperado)
     dialogo.deleteLater()
     app.processEvents()
+
+
+def test_obter_itens_com_erro_de_leitura_devolve_lista_vazia(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Caracterização (F-004): hoje um erro de leitura vira lista vazia."""
+
+    def falhar() -> Database:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(pedido_model, "obter_database", falhar)
+    assert pedido_model.Pedido(id=1).obter_itens() == []
