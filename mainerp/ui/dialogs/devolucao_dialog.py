@@ -28,7 +28,7 @@ from mainerp.data.models.devolucao import (
     ItemDevolvivel,
     SimulacaoDevolucao,
 )
-from mainerp.data.money import de_centavos
+from mainerp.data.money import moeda_centavos
 from mainerp.domain.utils.devolucao_utils import dias_desde_venda
 from mainerp.domain.utils.helpers import (
     aplicar_maiuscula_widget,
@@ -73,10 +73,6 @@ COLUNAS = (
     COLUNA_DEVOLVER,
     COLUNA_VALOR,
 ) = range(len(COLUNAS))
-
-
-def _moeda(centavos: int) -> str:
-    return formatar_moeda(float(de_centavos(centavos)))
 
 
 def _celula(texto: str, alinhamento: Qt.AlignmentFlag) -> QTableWidgetItem:
@@ -250,7 +246,7 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
                 (COLUNA_VENDIDA, str(item.quantidade_vendida), centro),
                 (COLUNA_DISPONIVEL, str(item.quantidade_disponivel), centro),
                 (COLUNA_DEVOLVER, "0", centro),
-                (COLUNA_VALOR, _moeda(0), direita),
+                (COLUNA_VALOR, moeda_centavos(0), direita),
             ):
                 self.tabela.setItem(linha, coluna, _celula(texto, alinhamento))
 
@@ -337,19 +333,19 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         for linha, item in enumerate(self.itens):
             celula = self.tabela.item(linha, COLUNA_VALOR)
             if celula is not None:
-                celula.setText(_moeda(valores.get(item.item_venda_id, 0)))
+                celula.setText(moeda_centavos(valores.get(item.item_venda_id, 0)))
         total = simulacao.valor_total_centavos if simulacao else 0
         abatido = simulacao.valor_abatido_centavos if simulacao else 0
         ressarcir = simulacao.valor_ressarcir_centavos if simulacao else 0
         vale = simulacao.valor_vale_obrigatorio_centavos if simulacao else 0
         livre = ressarcir - vale
-        self.total_label.setText(f"Total a devolver: {_moeda(total)}")
+        self.total_label.setText(f"Total a devolver: {moeda_centavos(total)}")
         resumo = (
-            f"Abatido das parcelas: {_moeda(abatido)} · "
-            f"A ressarcir: {_moeda(ressarcir)}"
+            f"Abatido das parcelas: {moeda_centavos(abatido)} · "
+            f"A ressarcir: {moeda_centavos(ressarcir)}"
         )
         if vale:
-            resumo += f" ({_moeda(vale)} em vale-troca, pago com vale)"
+            resumo += f" ({moeda_centavos(vale)} em vale-troca, pago com vale)"
         self.resumo_label.setText(aviso or resumo)
         definir_estado_visual(self.resumo_label, "erro" if aviso else None)
         for botao in self.formas.buttons():
@@ -391,20 +387,20 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         forma = self.forma_ressarcimento()
         vale = simulacao.valor_vale_obrigatorio_centavos
         livre = simulacao.valor_livre_centavos
-        linhas = [f"Valor devolvido: {_moeda(simulacao.valor_total_centavos)}"]
+        linhas = [f"Valor devolvido: {moeda_centavos(simulacao.valor_total_centavos)}"]
         if simulacao.valor_abatido_centavos:
             linhas.append(
                 "Abatido das parcelas em aberto: "
-                f"{_moeda(simulacao.valor_abatido_centavos)}"
+                f"{moeda_centavos(simulacao.valor_abatido_centavos)}"
             )
         if vale and livre and forma != Devolucao.FORMA_VALE:
             linhas.append(
-                f"A ressarcir: {_moeda(vale)} em {Devolucao.FORMA_VALE} "
-                f"(parte paga com vale) e {_moeda(livre)} em {forma}"
+                f"A ressarcir: {moeda_centavos(vale)} em {Devolucao.FORMA_VALE} "
+                f"(parte paga com vale) e {moeda_centavos(livre)} em {forma}"
             )
         elif simulacao.valor_ressarcir_centavos:
             linhas.append(
-                f"A ressarcir: {_moeda(simulacao.valor_ressarcir_centavos)} em "
+                f"A ressarcir: {moeda_centavos(simulacao.valor_ressarcir_centavos)} em "
                 f"{Devolucao.FORMA_VALE if not livre else forma}"
             )
         if simulacao.valor_ressarcir_centavos:

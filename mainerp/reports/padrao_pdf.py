@@ -13,7 +13,6 @@ import logging
 import re
 from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
@@ -39,7 +38,6 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from mainerp.data.money import para_centavos
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
 
@@ -92,18 +90,6 @@ def fontes() -> tuple[str, str]:
         logger.exception("Fonte dos relatórios indisponível; usando Helvetica")
         return FONTES_RESERVA
     return FONTE, FONTE_NEGRITO
-
-
-def moeda_centavos(centavos: int) -> str:
-    """Formato brasileiro: 123456 → "R$ 1.234,56"; negativos com sinal antes."""
-    sinal = "-" if centavos < 0 else ""
-    reais, resto = divmod(abs(int(centavos)), 100)
-    return f"{sinal}R$ {reais:,}".replace(",", ".") + f",{resto:02d}"
-
-
-def moeda(valor: Decimal | float | int | str | None) -> str:
-    """Formata um valor em reais (Decimal, float ou texto numérico)."""
-    return moeda_centavos(para_centavos(valor))
 
 
 def nome_para_arquivo(nome: str) -> str:

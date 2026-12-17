@@ -67,6 +67,13 @@ def para_centavos(valor) -> int:
     return int(quantizado * 100)
 
 
+def moeda_centavos(centavos: int) -> str:
+    """Formato brasileiro: 123456 → "R$ 1.234,56"; negativos com sinal antes."""
+    sinal = "-" if centavos < 0 else ""
+    reais, resto = divmod(abs(int(centavos)), 100)
+    return f"{sinal}R$ {reais:,}".replace(",", ".") + f",{resto:02d}"
+
+
 def de_centavos(centavos: int) -> Decimal:
     """Converte centavos inteiros para um valor Decimal em unidade monetária."""
     return (Decimal(centavos) / 100).quantize(Decimal("0.01"))

@@ -28,6 +28,7 @@ As alterações são organizadas nas categorias:
 - Os atalhos da área de trabalho e do menu Iniciar passam a se chamar "Pluma" em vez de "MainERP". Os atalhos antigos são substituídos ao executar o instalador atualizado; o item fixado na barra de tarefas não é alterado.
 - Cadastro de produto: o preço de custo e o markup ficam lado a lado, e o fornecedor ao lado da coleção, para a janela continuar cabendo na tela.
 - O estoque não é mais digitado no cadastro do produto. O botão "Ajustar estoque…" registra uma entrada, uma saída ou uma contagem, sempre com o motivo, e mostra o resultado antes de confirmar. O ajuste vale na hora, mesmo que o cadastro seja cancelado depois.
+- Valores em dinheiro aparecem nas telas igual aos relatórios em PDF: valores negativos com o sinal antes do R$ ("-R$ 25,00" em vez de "R$ -25,00") e meio centavo arredondado para cima.
 
 ## [0.17.0] - 2026-12-06
 

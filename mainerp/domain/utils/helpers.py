@@ -15,13 +15,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from mainerp.data.money import de_centavos, para_centavos
+from mainerp.data.money import de_centavos, moeda_centavos, para_centavos
 
 
 def formatar_moeda(valor):
     """Formata valor para formato monetário brasileiro ("R$ 1.234,56")."""
-    texto = f"{float(valor):,.2f}"  # 1,234.56
-    return "R$ " + texto.replace(",", "_").replace(".", ",").replace("_", ".")
+    return moeda_centavos(para_centavos(valor))
 
 
 def formatar_data(data, formato_origem="%Y-%m-%d", formato_destino="%d/%m/%Y"):

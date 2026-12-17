@@ -17,8 +17,9 @@ from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.models.empresa import Empresa
 from mainerp.data.models.vale_troca import FORMA_VALE
+from mainerp.data.money import moeda_centavos
 from mainerp.domain.utils.documentos import formatar_documento
-from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda_centavos
+from mainerp.reports.padrao_pdf import ModeloPdf, data_br
 
 logger = logging.getLogger(__name__)
 

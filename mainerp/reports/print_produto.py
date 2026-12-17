@@ -16,9 +16,9 @@ from typing import Any
 from mainerp.data.models.empresa import Empresa
 from mainerp.data.models.opcao_produto import CLASSIFICACOES
 from mainerp.data.models.produto import Produto
-from mainerp.data.money import para_centavos
+from mainerp.data.money import moeda_centavos, para_centavos
 from mainerp.domain.utils.helpers import chave_alfabetica
-from mainerp.reports.padrao_pdf import ModeloPdf, moeda_centavos
+from mainerp.reports.padrao_pdf import ModeloPdf
 
 logger = logging.getLogger(__name__)
 

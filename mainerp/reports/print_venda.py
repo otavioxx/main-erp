@@ -20,14 +20,9 @@ from mainerp.data.models.duplicata import PRAZO_ENTRE_PARCELAS, Duplicata
 from mainerp.data.models.empresa import Empresa
 from mainerp.data.models.vale_troca import ValeTroca
 from mainerp.data.models.venda import Venda
-from mainerp.data.money import para_centavos
+from mainerp.data.money import moeda_centavos, para_centavos
 from mainerp.domain.utils.venda_utils import VendaRepository
-from mainerp.reports.padrao_pdf import (
-    ModeloPdf,
-    data_br,
-    moeda_centavos,
-    nome_para_arquivo,
-)
+from mainerp.reports.padrao_pdf import ModeloPdf, data_br, nome_para_arquivo
 from mainerp.reports.print_relat_venda import (
     ROTULOS_PAGAMENTO,
     ROTULOS_SITUACAO,
