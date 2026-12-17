@@ -211,7 +211,9 @@ class Fornecedor(BaseModel):
         query = "SELECT * FROM fornecedores WHERE ativo = 0 ORDER BY nome"
         resultados = cls.executar_query(query)
         if not isinstance(resultados, list):
-            raise TypeError("A consulta de fornecedores inativos não retornou uma lista.")
+            raise TypeError(
+                "A consulta de fornecedores inativos não retornou uma lista."
+            )
         fornecedores = []
         for row in resultados:
             cnpj = row[2] if row[2] is not None else ""

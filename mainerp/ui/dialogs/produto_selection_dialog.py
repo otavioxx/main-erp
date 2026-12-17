@@ -257,8 +257,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
     def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura F1 para novo produto"""
         if event is not None and (
-            event.key() == Qt.Key.Key_F1
-            or event.matches(QKeySequence.StandardKey.New)
+            event.key() == Qt.Key.Key_F1 or event.matches(QKeySequence.StandardKey.New)
         ):
             self._cadastrar_novo_produto()
         else:
@@ -309,9 +308,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
         self.tabela_produtos.setRowCount(len(produtos))
 
         for row, produto in enumerate(produtos):
-            dados = ProdutoUtils.formatar_item_produto(
-                produto, incluir_fornecedor=True
-            )
+            dados = ProdutoUtils.formatar_item_produto(produto, incluir_fornecedor=True)
 
             # CORREÇÃO: ID usando NumericTableWidgetItem para ordenação numérica
             item_id = NumericTableWidgetItem(dados["id"])

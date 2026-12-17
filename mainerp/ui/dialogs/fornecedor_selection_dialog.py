@@ -43,9 +43,7 @@ from mainerp.ui.table_items import chave_alfabetica
 from mainerp.ui.theme_tokens import DIMENSOES
 
 
-class FornecedorSelectionDialog(
-    DialogSizeMixin, TableScrollNavigationMixin, QDialog
-):
+class FornecedorSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialog):
     """Dialog para seleção de fornecedores com F1 para novo cadastro"""
 
     def __init__(self, parent=None):
@@ -194,8 +192,7 @@ class FornecedorSelectionDialog(
     def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura F1 para novo fornecedor"""
         if event is not None and (
-            event.key() == Qt.Key.Key_F1
-            or event.matches(QKeySequence.StandardKey.New)
+            event.key() == Qt.Key.Key_F1 or event.matches(QKeySequence.StandardKey.New)
         ):
             self._cadastrar_novo_fornecedor()
         else:

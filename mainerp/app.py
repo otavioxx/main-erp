@@ -285,7 +285,10 @@ def erro_fatal(titulo, detalhe):
 def main():
     paths.preparar_ambiente()
     configurar_logging()
-    if Database.MIGRACOES[-1][0] >= 4 and os.environ.get("MAINERP_SCHEMA_PROTOCOL") != "1":
+    if (
+        Database.MIGRACOES[-1][0] >= 4
+        and os.environ.get("MAINERP_SCHEMA_PROTOCOL") != "1"
+    ):
         erro_fatal(
             "Atualize o launcher do Pluma",
             "Execute o instalador atualizado e abra o Pluma pelo atalho. "

@@ -70,13 +70,15 @@ class DatabaseManager:
                     try:
                         referencia_conn = referencia.get_connection()
                         tabelas = {
-                            row[0] for row in referencia_conn.execute(
+                            row[0]
+                            for row in referencia_conn.execute(
                                 "SELECT name FROM sqlite_master WHERE type='table' "
                                 "AND name NOT LIKE 'sqlite_%'"
                             )
                         }
                         existentes = {
-                            row[0] for row in conn.execute(
+                            row[0]
+                            for row in conn.execute(
                                 "SELECT name FROM sqlite_master WHERE type='table'"
                             )
                         }
@@ -86,23 +88,27 @@ class DatabaseManager:
                         try:
                             candidato_conn = banco.get_connection()
                             for tabela in tabelas:
-                                esperadas = set(referencia._colunas(
-                                    referencia_conn.cursor(), tabela
-                                ))
-                                atuais = set(banco._colunas(
-                                    candidato_conn.cursor(), tabela
-                                ))
+                                esperadas = set(
+                                    referencia._colunas(
+                                        referencia_conn.cursor(), tabela
+                                    )
+                                )
+                                atuais = set(
+                                    banco._colunas(candidato_conn.cursor(), tabela)
+                                )
                                 if not esperadas <= atuais:
                                     return False
                                 monetarias = sorted(
-                                    coluna for coluna in esperadas
+                                    coluna
+                                    for coluna in esperadas
                                     if coluna.endswith("_centavos")
                                 )
                                 if monetarias:
                                     tabela_sql = '"' + tabela.replace('"', '""') + '"'
                                     condicoes = " OR ".join(
-                                        'typeof("' + coluna.replace('"', '""')
-                                        + '") != \'integer\''
+                                        'typeof("'
+                                        + coluna.replace('"', '""')
+                                        + "\") != 'integer'"
                                         for coluna in monetarias
                                     )
                                     if candidato_conn.execute(
@@ -110,11 +116,16 @@ class DatabaseManager:
                                     ).fetchone():
                                         logger.warning(
                                             "Backup inválido: valor em centavos não inteiro "
-                                            "na tabela %s", tabela
+                                            "na tabela %s",
+                                            tabela,
                                         )
                                         return False
-                            if candidato_conn.execute("PRAGMA foreign_key_check").fetchone():
-                                logger.warning("Backup inválido: há referências inconsistentes")
+                            if candidato_conn.execute(
+                                "PRAGMA foreign_key_check"
+                            ).fetchone():
+                                logger.warning(
+                                    "Backup inválido: há referências inconsistentes"
+                                )
                                 return False
                             return True
                         finally:
