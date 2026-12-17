@@ -14,6 +14,7 @@ from mainerp.domain.utils.helpers import formatar_moeda
 from mainerp.domain.utils.pedido_utils import PedidoUtils
 from mainerp.reports.print_relat_pedido import buscar_dados_relatorio_pedidos
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
+from mainerp.ui.views import pedido_view
 
 
 @pytest.fixture
@@ -242,13 +243,39 @@ def test_modelo_tela_finalizacao_e_relatorio_preservam_total(
     app.processEvents()
 
 
-def test_obter_itens_com_erro_de_leitura_devolve_lista_vazia(
+def test_obter_itens_com_erro_de_leitura_levanta_o_erro(
     database: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Caracterização (F-004): hoje um erro de leitura vira lista vazia."""
+    """Erro de leitura não vira lista vazia: a edição abriria sem os itens."""
 
     def falhar() -> Database:
         raise sqlite3.OperationalError("disk I/O error")
 
     monkeypatch.setattr(pedido_model, "obter_database", falhar)
-    assert pedido_model.Pedido(id=1).obter_itens() == []
+    with pytest.raises(sqlite3.OperationalError):
+        pedido_model.Pedido(id=1).obter_itens()
+
+
+def test_editar_pedido_com_erro_de_leitura_avisa_e_nao_abre(
+    app: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def falhar(_self: pedido_model.Pedido) -> list[tuple]:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    erros: list[str] = []
+    monkeypatch.setattr(pedido_view.Pedido, "buscar_para_listagem", lambda *_a: [])
+    monkeypatch.setattr(pedido_model.Pedido, "obter_itens", falhar)
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: erros.append(args[2]))
+    monkeypatch.setattr(
+        PedidoDialog, "exec", lambda _self: pytest.fail("não deve abrir a edição")
+    )
+    view = pedido_view.PedidoView()
+    pedido = pedido_model.Pedido(id=7, fornecedor_id=1, status="pendente")
+    monkeypatch.setattr(view, "_get_pedido_selecionado", lambda: pedido)
+
+    view._editar_pedido()
+
+    assert len(erros) == 1
+    assert "pedido #7" in erros[0]
+    view.deleteLater()
+    app.processEvents()

@@ -683,7 +683,17 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             )
             return
 
-        dialog = PedidoDialog(self, pedido=pedido)
+        try:
+            dialog = PedidoDialog(self, pedido=pedido)
+        except Exception as erro:
+            # Abrir sem os itens e salvar apagaria os itens gravados.
+            logger.exception("Erro ao carregar o pedido %s para edição", pedido.id)
+            QMessageBox.critical(
+                self,
+                "Erro",
+                f"Não foi possível carregar os itens do pedido #{pedido.id}.\n{erro}",
+            )
+            return
         dialog.pedido_realizado.connect(self._carregar_dados)
         dialog.exec()
 

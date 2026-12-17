@@ -30,6 +30,10 @@ As alterações são organizadas nas categorias:
 - O estoque não é mais digitado no cadastro do produto. O botão "Ajustar estoque…" registra uma entrada, uma saída ou uma contagem, sempre com o motivo, e mostra o resultado antes de confirmar. O ajuste vale na hora, mesmo que o cadastro seja cancelado depois.
 - Valores em dinheiro aparecem nas telas igual aos relatórios em PDF: valores negativos com o sinal antes do R$ ("-R$ 25,00" em vez de "R$ -25,00") e meio centavo arredondado para cima.
 
+### Corrigido
+
+- Editar um pedido quando os itens não puderam ser lidos do banco mostra uma mensagem de erro, em vez de abrir o pedido vazio. Antes, adicionar um item e salvar apagava os itens que já estavam no pedido.
+
 ## [0.17.0] - 2026-12-06
 
 ### Adicionado

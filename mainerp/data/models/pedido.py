@@ -203,36 +203,32 @@ class Pedido(BaseModel):
 
     def obter_itens(self):
         """Retorna itens do pedido com quantidade e valor de compra."""
-        try:
-            query = """
-                SELECT
-                    ip.id,           -- 0
-                    ip.pedido_id,    -- 1
-                    ip.produto_id,   -- 2
-                    ip.quantidade,   -- 3
-                    ip.preco_custo_centavos,  -- 4
-                    ip.subtotal_centavos,     -- 5
-                    p.nome,          -- 6
-                    p.estoque        -- 7
-                FROM itens_pedido ip
-                JOIN produtos p ON ip.produto_id = p.id
-                WHERE ip.pedido_id = ?
-            """
-            with obter_database().transacao() as cursor:
-                cursor.execute(query, (self.id,))
-                results = cursor.fetchall()
-            return [
-                (
-                    *result[:4],
-                    float(de_centavos(result[4])),
-                    float(de_centavos(result[5])),
-                    *result[6:],
-                )
-                for result in results
-            ]
-        except Exception:
-            logger.exception("Erro ao obter itens do pedido %s", self.id)
-            return []
+        query = """
+            SELECT
+                ip.id,           -- 0
+                ip.pedido_id,    -- 1
+                ip.produto_id,   -- 2
+                ip.quantidade,   -- 3
+                ip.preco_custo_centavos,  -- 4
+                ip.subtotal_centavos,     -- 5
+                p.nome,          -- 6
+                p.estoque        -- 7
+            FROM itens_pedido ip
+            JOIN produtos p ON ip.produto_id = p.id
+            WHERE ip.pedido_id = ?
+        """
+        with obter_database().transacao() as cursor:
+            cursor.execute(query, (self.id,))
+            results = cursor.fetchall()
+        return [
+            (
+                *result[:4],
+                float(de_centavos(result[4])),
+                float(de_centavos(result[5])),
+                *result[6:],
+            )
+            for result in results
+        ]
 
     def calcular_subtotal_produtos(self):
         """Calcula o subtotal apenas dos produtos (sem frete e desconto)"""
