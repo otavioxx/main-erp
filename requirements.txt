@@ -1,8 +1,6 @@
 PyQt6>=6.6,<6.13
 PyQt6-Pdf>=6.140,<6.141
 reportlab>=4.0,<5
-pytz
-psutil>=5.9
 cryptography>=44,<47
 pywin32>=306; sys_platform == "win32"
 pillow>=13.0,<14
