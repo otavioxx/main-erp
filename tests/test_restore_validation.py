@@ -504,3 +504,35 @@ def test_rejeita_backup_do_esquema_5_sem_tabela_de_devolucoes(tmp_path):
     banco.close_connection()
 
     assert not DatabaseManager._verify_database(arquivo)
+
+
+def test_informacoes_de_backup_db_e_zip_validos(tmp_path):
+    """Caracterização (F-010): conteúdo devolvido para .db e .zip válidos."""
+    banco = tmp_path / "erp.db"
+    database = Database(str(banco))
+    with database.transacao() as cursor:
+        cursor.execute("INSERT INTO clientes (nome) VALUES ('Ana')")
+    database.close_connection()
+    arquivo_zip = tmp_path / "backup.zip"
+    with zipfile.ZipFile(arquivo_zip, "w") as zipf:
+        zipf.write(banco, "erp.db")
+    versao = Database.MIGRACOES[-1][0]
+
+    info_db = VerifyBackupThread(str(banco))._get_db_info()
+    assert info_db["type"] == "db"
+    assert info_db["is_valid"] is True
+    assert info_db["path"] == str(banco)
+    assert info_db["size_mb"] == banco.stat().st_size / (1024 * 1024)
+    assert info_db["modified"] == datetime.fromtimestamp(banco.stat().st_mtime)
+    assert info_db["schema_version"] == versao
+    assert "clientes" in info_db["tables"]
+    assert info_db["tables_count"] == len(info_db["tables"])
+    assert info_db["record_counts"]["clientes"] == 1
+    assert set(info_db["record_counts"]) == set(info_db["tables"])
+
+    info_zip = VerifyBackupThread(str(arquivo_zip))._get_zip_info()
+    assert info_zip["is_valid"] is True
+    assert info_zip["db_name"] == "erp.db"
+    assert info_zip["schema_version"] == versao
+    assert info_zip["tables"] == info_db["tables"]
+    assert info_zip["record_counts"] == info_db["record_counts"]
