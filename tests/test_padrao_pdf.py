@@ -11,9 +11,9 @@ from PyQt6.QtPdf import QPdfDocument
 from PyQt6.QtWidgets import QApplication
 
 from mainerp.data.money import moeda_centavos
-from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
+from mainerp.domain.utils.helpers import data_br, formatar_moeda
 from mainerp.reports import padrao_pdf
-from mainerp.reports.padrao_pdf import ModeloPdf, data_br
+from mainerp.reports.padrao_pdf import ModeloPdf
 
 
 @pytest.fixture
@@ -214,25 +214,3 @@ def test_cabecalho_tolera_dados_ausentes_ou_extremos(
     paginas = len(textos)
     assert paginas == 1
     assert "Página 1 de 1" in textos[0]
-
-
-@pytest.mark.parametrize(
-    "valor",
-    [
-        "2026-11-20",
-        date(2026, 1, 2),
-        datetime(2026, 1, 2, 3, 4),
-        "20/11/2026",
-        "abc",
-        "",
-        None,
-    ],
-)
-def test_formatar_data_e_data_br_concordam(valor: object) -> None:
-    """Caracterização (F-011): a tela e o PDF mostram a mesma data."""
-    assert formatar_data(valor) == data_br(valor)
-
-
-def test_formatar_data_nao_converte_texto_com_hora() -> None:
-    """Caracterização (F-011): texto com hora volta como veio na tela."""
-    assert formatar_data("2026-11-20 14:30:00") == "2026-11-20 14:30:00"

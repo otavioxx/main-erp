@@ -28,7 +28,7 @@ from mainerp.data.models.vale_troca import ValeTroca
 from mainerp.data.money import de_centavos
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
-from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
+from mainerp.domain.utils.helpers import data_br, formatar_moeda
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
 from mainerp.ui.formulario import (
     NavegacaoEnter,
@@ -241,7 +241,7 @@ class ClienteDialog(QDialog):
                     (
                         str(venda_id),
                         str(numero),
-                        formatar_data(vencimento),
+                        data_br(vencimento),
                         formatar_moeda(valor),
                     )
                     for _id, venda_id, _cliente, numero, valor, vencimento, *_ in (
@@ -259,7 +259,7 @@ class ClienteDialog(QDialog):
                 [
                     (
                         str(vale_id),
-                        formatar_data(emissao),
+                        data_br(emissao),
                         str(venda_id),
                         formatar_moeda(float(de_centavos(saldo))),
                     )

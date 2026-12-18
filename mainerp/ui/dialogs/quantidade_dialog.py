@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.data.models.produto import Produto
-from mainerp.domain.utils.helpers import formatar_data
+from mainerp.domain.utils.helpers import data_br
 from mainerp.ui.formulario import configurar_digitacao_numerica
 from mainerp.ui.theme_tokens import DIMENSOES
 
@@ -118,7 +118,7 @@ def mensagem_sem_estoque(
         detalhes = [f"cliente {cliente}"] if cliente else []
         if prevista:
             atraso = ", atrasada" if str(prevista) < hoje else ""
-            detalhes.append(f"devolução prevista em {formatar_data(prevista)}{atraso}")
+            detalhes.append(f"devolução prevista em {data_br(prevista)}{atraso}")
         complemento = f" ({', '.join(detalhes)})" if detalhes else ""
         linhas.append(f"• {unidades} na condicional #{condicional_id}{complemento}")
     restantes = len(reservas) - MAXIMO_RESERVAS_LISTADAS

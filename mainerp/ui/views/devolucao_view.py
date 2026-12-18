@@ -21,7 +21,7 @@ from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.money import de_centavos
-from mainerp.domain.utils.helpers import formatar_data, formatar_moeda, validar_data
+from mainerp.domain.utils.helpers import data_br, formatar_moeda, validar_data
 from mainerp.reports.print_devolucao import PrintDevolucao
 from mainerp.reports.print_relat_devolucao import PrintRelatDevolucao
 from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
@@ -220,7 +220,7 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
             item_id.setData(Qt.ItemDataRole.UserRole, devolucao_id)
             celulas = [
                 item_id,
-                QTableWidgetItem(formatar_data(str(data or "")[:10])),
+                QTableWidgetItem(data_br(str(data or "")[:10])),
                 QTableWidgetItem(cliente or "Cliente não informado"),
                 QTableWidgetItem(str(venda_id)),
                 QTableWidgetItem(formatar_moeda(float(de_centavos(valor or 0)))),

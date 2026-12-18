@@ -1,7 +1,7 @@
 # \erp\utils\helpers.py
 import os
 import unicodedata
-from datetime import datetime
+from datetime import date, datetime
 
 from mainerp.data.money import de_centavos, moeda_centavos, para_centavos
 
@@ -11,22 +11,20 @@ def formatar_moeda(valor):
     return moeda_centavos(para_centavos(valor))
 
 
-def formatar_data(data, formato_origem="%Y-%m-%d", formato_destino="%d/%m/%Y"):
-    """Formata data entre diferentes formatos"""
-    if data is None:
+def data_br(valor: object) -> str:
+    """Data no formato dd/mm/aaaa a partir de date, datetime ou texto ISO.
+
+    Texto em outro formato volta como veio; ``None`` vira texto vazio.
+    """
+    if valor is None:
         return ""
-
-    if hasattr(data, "strftime"):
-        return data.strftime(formato_destino)
-
-    if isinstance(data, str):
-        try:
-            data_obj = datetime.strptime(data, formato_origem)
-            return data_obj.strftime(formato_destino)
-        except ValueError:
-            return data
-
-    return str(data)
+    if isinstance(valor, date | datetime):
+        return valor.strftime("%d/%m/%Y")
+    texto = str(valor).strip()
+    try:
+        return datetime.strptime(texto[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+    except ValueError:
+        return texto
 
 
 def chave_alfabetica(texto: str | None) -> str:

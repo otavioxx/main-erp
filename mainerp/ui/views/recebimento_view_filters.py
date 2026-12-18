@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.duplicata import Duplicata
 from mainerp.domain.utils.helpers import (
-    formatar_data,
+    data_br,
     formatar_moeda,
     validar_data,
 )
@@ -201,21 +201,13 @@ class _RecebimentoViewFilters(ComponentMixin):
         self.tabela_duplicatas.setItem(row, 6, status_item)
 
         # 7. Vencimento (coluna 1)
-        vencimento = (
-            formatar_data(data_vencimento, "%Y-%m-%d", "%d/%m/%Y")
-            if data_vencimento
-            else "N/A"
-        )
+        vencimento = data_br(data_vencimento) if data_vencimento else "N/A"
         venc_item = QTableWidgetItem(vencimento)
         venc_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         self.tabela_duplicatas.setItem(row, 1, venc_item)
 
         # 8. Pagamento (coluna 7)
-        pagamento = (
-            formatar_data(data_pagamento, "%Y-%m-%d", "%d/%m/%Y")
-            if data_pagamento
-            else "N/A"
-        )
+        pagamento = data_br(data_pagamento) if data_pagamento else "N/A"
         pag_item = QTableWidgetItem(pagamento)
         pag_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         self.tabela_duplicatas.setItem(row, 7, pag_item)

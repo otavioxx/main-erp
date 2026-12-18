@@ -23,7 +23,7 @@ from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.cliente import Cliente
 from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
+from mainerp.domain.utils.helpers import data_br, formatar_moeda
 from mainerp.ui.formulario import (
     CampoData,
     SelectAllDoubleSpinBox,
@@ -91,7 +91,7 @@ class RecebimentoDialog(QDialog):
         info_items = [
             f"Cliente: {self._get_nome_cliente()}",
             f"Parcela: {self.duplicata[3]}",
-            f"Vencimento: {formatar_data(self.duplicata[5])}",
+            f"Vencimento: {data_br(self.duplicata[5])}",
             f"Valor Original: {formatar_moeda(self.valor_original)}",
         ]
 

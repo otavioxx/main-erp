@@ -16,8 +16,9 @@ from mainerp.data.models.cliente import Cliente
 from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.models.empresa import Empresa
 from mainerp.data.money import moeda_centavos
+from mainerp.domain.utils.helpers import data_br
 from mainerp.domain.utils.venda_utils import VendaRepository
-from mainerp.reports.padrao_pdf import ModeloPdf, data_br
+from mainerp.reports.padrao_pdf import ModeloPdf
 
 logger = logging.getLogger(__name__)
 

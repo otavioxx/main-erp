@@ -30,7 +30,7 @@ from mainerp.data.models.devolucao import (
 )
 from mainerp.data.money import moeda_centavos
 from mainerp.domain.utils.devolucao_utils import dias_desde_venda
-from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
+from mainerp.domain.utils.helpers import data_br, formatar_moeda
 from mainerp.ui.dialogs.quantidade_dialog import (
     nome_com_variacao,
     solicitar_quantidade,
@@ -112,7 +112,7 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
         info_layout.setSpacing(24)
         for texto in (
             f"Cliente: {self.nome_cliente or 'Não informado'}",
-            f"Data: {formatar_data(str(self.venda.data_venda)[:10])}",
+            f"Data: {data_br(str(self.venda.data_venda)[:10])}",
             f"Pagamento: {self.venda.forma_pagamento}",
             f"Total: {formatar_moeda(self.venda.total)}",
         ):

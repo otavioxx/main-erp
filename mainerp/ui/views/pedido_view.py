@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.pedido import Pedido
 from mainerp.domain.utils.helpers import (
     criar_pasta_se_nao_existir,
-    formatar_data,
+    data_br,
     formatar_moeda,
     validar_data,
 )
@@ -491,9 +491,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             self.tabela_pedidos.setItem(row, 2, QTableWidgetItem(fornecedor_nome))
 
             # Data Pedido
-            data_pedido = QTableWidgetItem(
-                formatar_data(pedido[2], "%Y-%m-%d", "%d/%m/%Y")
-            )
+            data_pedido = QTableWidgetItem(data_br(pedido[2]))
             data_pedido.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_pedidos.setItem(row, 1, data_pedido)
 
@@ -501,9 +499,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             self._preencher_status(row, pedido[7])
 
             # Data Recebimento - índice 3
-            data_recebimento = (
-                formatar_data(pedido[3], "%Y-%m-%d", "%d/%m/%Y") if pedido[3] else "-"
-            )
+            data_recebimento = data_br(pedido[3]) if pedido[3] else "-"
             data_recebimento_item = QTableWidgetItem(data_recebimento)
             data_recebimento_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_pedidos.setItem(row, 4, data_recebimento_item)

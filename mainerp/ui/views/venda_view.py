@@ -24,7 +24,7 @@ from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.venda import Venda
 from mainerp.domain.utils.helpers import (
     criar_pasta_se_nao_existir,
-    formatar_data,
+    data_br,
     formatar_moeda,
     validar_data,
 )
@@ -428,9 +428,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             self.tabela_vendas.setItem(row, 2, QTableWidgetItem(cliente_nome))
 
             # Data
-            data_item = QTableWidgetItem(
-                formatar_data(venda[2], "%Y-%m-%d", "%d/%m/%Y")
-            )
+            data_item = QTableWidgetItem(data_br(venda[2]))
             data_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_vendas.setItem(row, 1, data_item)
 
@@ -595,7 +593,7 @@ class VendaView(TableScrollNavigationMixin, QWidget):
             self,
             "Confirmar Exclusão",
             f"Tem certeza que deseja excluir a venda #{venda.id}?\n"
-            f"Data: {formatar_data(venda.data_venda)}\n"
+            f"Data: {data_br(venda.data_venda)}\n"
             f"Total: {formatar_moeda(venda.total)}\n\n"
             f"{aviso_entrada}"
             "Esta ação não pode ser desfeita!",

@@ -15,8 +15,8 @@ from mainerp.data.models.devolucao import Devolucao
 from mainerp.data.models.empresa import Empresa
 from mainerp.data.models.vale_troca import FORMA_VALE
 from mainerp.data.money import moeda_centavos
-from mainerp.domain.utils.helpers import chave_alfabetica
-from mainerp.reports.padrao_pdf import ModeloPdf, data_br, descrever_periodo
+from mainerp.domain.utils.helpers import chave_alfabetica, data_br
+from mainerp.reports.padrao_pdf import ModeloPdf, descrever_periodo
 
 logger = logging.getLogger(__name__)
 

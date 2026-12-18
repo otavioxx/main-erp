@@ -42,7 +42,7 @@ from mainerp.data.models.opcao_produto import (
 )
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import formatar_data, formatar_moeda
+from mainerp.domain.utils.helpers import data_br, formatar_moeda
 from mainerp.domain.utils.produto_utils import (
     calcular_markup,
     centavos_por_markup,
@@ -439,7 +439,7 @@ class ProdutoDialog(QDialog):
         for linha, mov in enumerate(movimentacoes):
             data, _, hora = mov.data_hora.partition(" ")
             celulas = (
-                (formatar_data(data), f"{formatar_data(data)} {hora}", None),
+                (data_br(data), f"{data_br(data)} {hora}", None),
                 (mov.tipo, TIPOS.get(mov.tipo, ""), Qt.AlignmentFlag.AlignCenter),
                 (f"{mov.quantidade:+d}", "", direita),
                 (str(mov.saldo), "", direita),
@@ -475,7 +475,7 @@ class ProdutoDialog(QDialog):
             )
             for linha, entrada in enumerate(reversed(entradas)):
                 valores = (
-                    formatar_data(entrada["data"]),
+                    data_br(entrada["data"]),
                     str(entrada["quantidade"]),
                     formatar_moeda(entrada["valor_unitario"]),
                 )

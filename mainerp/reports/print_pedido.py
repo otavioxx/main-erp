@@ -15,7 +15,8 @@ from mainerp.data.models.empresa import Empresa
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.data.models.pedido import Pedido
 from mainerp.data.money import moeda_centavos, para_centavos
-from mainerp.reports.padrao_pdf import ModeloPdf, data_br
+from mainerp.domain.utils.helpers import data_br
+from mainerp.reports.padrao_pdf import ModeloPdf
 from mainerp.reports.print_relat_pedido import ROTULOS_SITUACAO, SEM_FORNECEDOR
 
 logger = logging.getLogger(__name__)

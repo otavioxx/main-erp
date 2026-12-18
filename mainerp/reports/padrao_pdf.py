@@ -12,7 +12,7 @@ import io
 import logging
 import re
 from collections.abc import Callable, Iterable, Sequence
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
@@ -96,22 +96,6 @@ def nome_para_arquivo(nome: str) -> str:
     """Trecho de nome de arquivo: sem caracteres inválidos, espaços como "_", até 50."""
     nome_limpo = re.sub(r'[<>:"/\\|?*]', "", nome)
     return re.sub(r"\s+", "_", nome_limpo.strip())[:50]
-
-
-def data_br(valor: object) -> str:
-    """Data no formato dd/mm/aaaa a partir de date, datetime ou texto ISO.
-
-    Texto em outro formato volta como veio; ``None`` vira texto vazio.
-    """
-    if valor is None:
-        return ""
-    if isinstance(valor, date | datetime):
-        return valor.strftime("%d/%m/%Y")
-    texto = str(valor).strip()
-    try:
-        return datetime.strptime(texto[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
-    except ValueError:
-        return texto
 
 
 def descrever_periodo(data_inicio: str | None, data_fim: str | None) -> str:
