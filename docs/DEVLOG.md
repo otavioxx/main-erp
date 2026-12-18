@@ -7,6 +7,7 @@
 - Auditoria registrada em `UNTANGLE.md` (constatações F-001 a F-016, decisões D-001 a D-005). Antes de mexer, três regras foram quebradas de propósito (estoque negativo, arredondamento, prazo de 30 dias) e a suíte pegou as três.
 - Removidos 86 métodos "para compatibilidade/legado" sem chamador e o código sem uso confirmado por vulture e busca textual em todo o repositório, inclusive o que ficou órfão depois. Métodos usados só por testes ficaram.
 - Pedidos são gravados só por `PedidoUtils`: `Pedido.salvar` (só testes, sem conferir o status) e `DatabaseUtils.executar_com_retry` saíram.
+- Uma só `executar_query`, a de `DatabaseUtils`: a cópia em `BaseModel` saiu e os modelos chamam a de `DatabaseUtils`. Os testes que trocavam o banco só em `base_model` passam a trocá-lo também em `database_utils`.
 - Dependências: `psutil` (sem import) e `pytz` (só em `data_hora_brasilia`, sem chamador) saíram do `requirements.txt`. Os runtimes novos não os instalam; os de versões anteriores não mudam. Importação de todos os módulos com os dois bloqueados: ok.
 - `PRAZO_ENTRE_PARCELAS` é a única fonte dos 30 dias (antes também `'+30 days'` no SQL e `timedelta(days=30)` no pagamento).
 - Verificação de backup: `get_database_info` saiu; contava tabelas que `_completar_informacoes_banco` sobrescrevia.
