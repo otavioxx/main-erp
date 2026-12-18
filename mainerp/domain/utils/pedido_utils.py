@@ -9,7 +9,7 @@ from mainerp.data.models.movimentacao_estoque import (
     ENTRADA_PEDIDO,
     MovimentacaoEstoque,
 )
-from mainerp.data.money import de_centavos, para_centavos
+from mainerp.data.money import de_centavos, moeda_centavos, para_centavos
 from mainerp.domain.utils.helpers import converter_data_string
 
 logger = logging.getLogger(__name__)
@@ -119,6 +119,9 @@ class PedidoUtils:
         subtotal_centavos = sum(item[3] for item in itens_normalizados)
         frete_centavos = para_centavos(valor_frete)
         desconto_centavos = para_centavos(desconto)
+        PedidoUtils.conferir_frete_desconto(
+            subtotal_centavos, frete_centavos, desconto_centavos
+        )
         total_centavos = PedidoUtils.calcular_total_pedido_centavos(
             subtotal_centavos, frete_centavos, desconto_centavos
         )
@@ -296,6 +299,22 @@ class PedidoUtils:
         return f"Pedido com status '{status}' não pode ser alterado."
 
     @staticmethod
+    def conferir_frete_desconto(subtotal: int, frete: int, desconto: int) -> None:
+        """Lança ``ValueError`` se o frete ou o desconto (em centavos) não valer.
+
+        O desconto é sobre os produtos: acima do subtotal, consumiria o frete.
+        """
+        if frete < 0:
+            raise ValueError("O frete não pode ser negativo.")
+        if desconto < 0:
+            raise ValueError("O desconto não pode ser negativo.")
+        if desconto > subtotal:
+            raise ValueError(
+                f"O desconto ({moeda_centavos(desconto)}) não pode ser maior que o "
+                f"subtotal dos produtos ({moeda_centavos(subtotal)})."
+            )
+
+    @staticmethod
     def calcular_total_pedido_centavos(
         subtotal: int, frete: int = 0, desconto: int = 0
     ) -> int:
@@ -346,6 +365,9 @@ class PedidoUtils:
 
             subtotal_centavos = sum(item[3] for item in itens_normalizados)
             frete_centavos = para_centavos(valor_frete)
+            PedidoUtils.conferir_frete_desconto(
+                subtotal_centavos, frete_centavos, desconto_centavos
+            )
             total_centavos = PedidoUtils.calcular_total_pedido_centavos(
                 subtotal_centavos, frete_centavos, desconto_centavos
             )

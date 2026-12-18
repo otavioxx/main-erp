@@ -1,5 +1,21 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-18
+
+### Desconto do pedido acima do subtotal
+
+- O desconto só era conferido ao ser digitado (F10). Com itens removidos ou alterados depois, passava do subtotal, consumia o frete e o `max(0, ...)` do total escondia a diferença.
+- `PedidoUtils.conferir_frete_desconto` (frete e desconto não negativos, desconto até o subtotal) vale em `criar_pedido` e `atualizar_pedido`, inclusive para o desconto preservado, e a tela a usa antes da confirmação. O cálculo do total não mudou. Pedidos já gravados não são alterados; um pendente com desconto acima do subtotal só precisa ser corrigido ao ser editado. Sem migração.
+- `_finalizar_pedido` devolve se gravou: em "Salvar" ao cancelar ou fechar, a janela fechava mesmo com o salvamento recusado e o pedido digitado se perdia.
+- `_cancelar_condicional` tinha o mesmo defeito: agora só fecha se `_salvar_condicional` gravou. O fechamento pelo X da condicional já conferia.
+- Testes em `test_pedido_utils_money.py`, `test_pedido_model.py` e `test_dialogos_movimento.py`.
+
+### Conversão de condicional com preço e desconto combinados
+
+- `_converter_em_venda` incluía os itens pelo `Produto` do cadastro: a venda usava o preço atual, ignorava `desconto_centavos` e descartava sem aviso o item com preço zerado no cadastro, encerrando a condicional do mesmo jeito. O total divergia do mostrado na confirmação.
+- A venda passa a receber o preço de cada item e o desconto da condicional; o cadastro do produto não muda. Itens que não entram (falta de estoque ou preço zero na condicional) são listados em um aviso antes de a venda abrir. O usuário ainda pode alterar preços, itens e desconto na venda. Sem migração.
+- Testes em `test_venda_atomica.py`: preço do cadastro maior e zerado, desconto, e aviso dos itens que ficaram de fora.
+
 ## 2026-12-17
 
 ### Limpeza de mainerp/ (auditoria e etapas aprovadas)

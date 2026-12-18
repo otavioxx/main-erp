@@ -66,8 +66,8 @@ class _CondicionalDialogOperations(ComponentMixin):
 
             if reply == QMessageBox.StandardButton.Save:
                 try:
-                    self._salvar_condicional()
-                    self.reject()
+                    if self._salvar_condicional():
+                        self.reject()
                 except Exception as e:
                     registrar_excecao(
                         __name__,

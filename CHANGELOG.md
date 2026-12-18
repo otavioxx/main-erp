@@ -32,6 +32,9 @@ As alterações são organizadas nas categorias:
 
 ### Corrigido
 
+- Pedido: o desconto não pode mais ficar maior que o subtotal dos produtos quando itens são removidos ou alterados depois de aplicá-lo. Antes, a diferença era abatida do frete e o total podia chegar a zero. Ao confirmar, o Pluma avisa e pede para ajustar o desconto.
+- Pedido e condicional: ao cancelar a janela e escolher Salvar, o que não pôde ser salvo continua aberto para correção. Antes, a janela fechava e o que foi digitado se perdia. No pedido, isso também acontecia ao fechar pelo X.
+- Converter uma condicional em venda mantém os preços e o desconto combinados na condicional. Antes, a venda abria com o preço atual do cadastro e sem o desconto. Se algum item não puder entrar na venda, o Pluma avisa quais são.
 - Editar um pedido quando os itens não puderam ser lidos do banco mostra uma mensagem de erro, em vez de abrir o pedido vazio. Antes, adicionar um item e salvar apagava os itens que já estavam no pedido.
 
 ## [0.17.0] - 2026-12-06

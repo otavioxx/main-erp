@@ -6,11 +6,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
+from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox, QWidget
 
 from mainerp.core.exceptions import ErroERP
 from mainerp.data.database import Database
 from mainerp.data.models.cliente import Cliente
+from mainerp.data.models.condicional import Condicional
 from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.models.produto import Produto
 from mainerp.data.models.vale_troca import ValeTroca
@@ -18,6 +19,7 @@ from mainerp.data.models.venda import FormaPagamento, Venda
 from mainerp.domain.utils.venda_utils import VendaUtils
 from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
+from mainerp.ui.views.condicional_view_actions import _CondicionalViewActions
 
 MODULOS = (
     "mainerp.data.database_utils",
@@ -264,3 +266,106 @@ def test_tela_mostra_o_erro_e_nao_grava_nada(
     assert venda.result() != QDialog.DialogCode.Accepted
     venda.deleteLater()
     app.processEvents()
+
+
+# ---------- Conversão pela tela de condicionais ----------
+
+
+class _TelaCondicionais(_CondicionalViewActions, QWidget):
+    """Só o necessário da tela para converter a condicional 7."""
+
+    def _get_condicional_selecionada(self) -> Condicional | None:
+        return Condicional.buscar_por_id(7)
+
+    def _get_nome_cliente(self, _cliente_id: int) -> str:
+        return "MARIA"
+
+    def _carregar_condicionais(self) -> None:
+        pass
+
+    def _mostrar_sucesso(self, _mensagem: str) -> None:
+        pass
+
+    def _mostrar_erro(self, titulo: str, mensagem: str) -> None:
+        raise AssertionError(f"{titulo}: {mensagem}")
+
+
+def _converter(
+    monkeypatch: pytest.MonkeyPatch, *, finalizar: bool
+) -> tuple[list[int], str, list[str]]:
+    """Converte a condicional 7: produtos e total ao abrir a venda, e avisos."""
+    abertas: list[tuple[list[int], str]] = []
+    avisos: list[str] = []
+
+    def abrir(dialogo: ProdutoVendaDialog) -> int:
+        produtos = [item["id"] for item in dialogo.produtos_selecionados]
+        abertas.append((produtos, dialogo.label_total_final.text()))
+        return int(finalizar and dialogo._finalizar_venda())
+
+    def pagar_com_pix(dialogo: PagamentoDialog) -> int:
+        dialogo.rb_pix.setChecked(True)
+        dialogo._validar_e_aceitar()
+        return dialogo.result()
+
+    monkeypatch.setattr(ProdutoVendaDialog, "exec", abrir)
+    monkeypatch.setattr(PagamentoDialog, "exec", pagar_com_pix)
+    monkeypatch.setattr(QMessageBox, "information", lambda *_args: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: avisos.append(a[2]))
+    monkeypatch.setattr(QMessageBox, "critical", lambda *a: avisos.append(a[2]))
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *_args: QMessageBox.StandardButton.Yes
+    )
+    tela = _TelaCondicionais()
+    tela._converter_em_venda()
+    assert len(abertas) == 1
+    return *abertas[0], avisos
+
+
+@pytest.mark.parametrize("preco_cadastro", [1500, 0])
+def test_conversao_mantem_preco_e_desconto_da_condicional(
+    banco: Database,
+    app: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+    preco_cadastro: int,
+) -> None:
+    with banco.transacao() as cursor:
+        cursor.execute(
+            "UPDATE produtos SET preco_venda_centavos = ? WHERE id = 1",
+            (preco_cadastro,),
+        )
+        cursor.execute("UPDATE condicionais SET desconto_centavos = 300 WHERE id = 7")
+
+    _produtos, total, avisos = _converter(monkeypatch, finalizar=True)
+
+    assert not avisos
+    assert total == "R$ 17,00"
+    conexao = banco.get_connection()
+    assert conexao.execute(
+        "SELECT total_centavos, desconto_centavos FROM vendas WHERE id <> 100"
+    ).fetchall() == [(1700, 300)]
+    assert conexao.execute(
+        "SELECT quantidade, preco_unitario_centavos FROM itens_venda"
+    ).fetchall() == [(2, 1000)]
+    assert _estado(banco)["condicional"] == [("convertida",)]
+    # O preço do cadastro não muda.
+    assert conexao.execute(
+        "SELECT preco_venda_centavos FROM produtos WHERE id = 1"
+    ).fetchone() == (preco_cadastro,)
+
+
+def test_conversao_avisa_os_itens_que_nao_entraram(
+    banco: Database, app: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with banco.transacao() as cursor:
+        cursor.execute(
+            "INSERT INTO itens_condicional (condicional_id, produto_id, "
+            "quantidade, preco_unitario_centavos) VALUES (7, 2, 1, 0)"
+        )
+
+    produtos, _total, avisos = _converter(monkeypatch, finalizar=False)
+
+    assert produtos == [1]
+    assert len(avisos) == 1
+    assert "SHORT" in avisos[0]
+    assert "CAMISA" not in avisos[0]
+    assert _estado(banco)["condicional"] == [("ativa",)]

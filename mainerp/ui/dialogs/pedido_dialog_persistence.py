@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
+from mainerp.data.money import para_centavos
 from mainerp.domain.utils.helpers import (
     formatar_moeda,
 )
@@ -38,9 +39,9 @@ class _PedidoDialogPersistence(ComponentMixin):
             if reply == QMessageBox.StandardButton.Save:
                 # Tenta finalizar
                 try:
+                    # Se salvou, a própria finalização fecha a janela; se não,
+                    # o pedido continua aberto para correção.
                     self._finalizar_pedido()
-                    # Se salvou com sucesso, fecha a janela
-                    self.reject()
                 except Exception as e:
                     # Se houver erro ao salvar, não fecha
                     registrar_excecao(
@@ -59,21 +60,34 @@ class _PedidoDialogPersistence(ComponentMixin):
         else:
             self.reject()
 
-    def _finalizar_pedido(self):
-        """F5 - Finalizar pedido"""
+    def _finalizar_pedido(self) -> bool:
+        """F5 - Finalizar pedido; devolve se o pedido foi gravado."""
         if not self.fornecedor_selecionado:
             QMessageBox.warning(self, "Aviso", "Selecione um fornecedor.")
-            return
+            return False
 
         if not self.produtos_selecionados:
             QMessageBox.warning(self, "Aviso", "Adicione pelo menos um produto.")
-            return
+            return False
 
         subtotal, total = PedidoUtils.calcular_totais_pedido(
             self.produtos_selecionados,
             frete=self.valor_frete,
             desconto=self.valor_desconto,
         )
+
+        # Remover ou alterar itens depois de aplicar o desconto muda o subtotal.
+        try:
+            PedidoUtils.conferir_frete_desconto(
+                para_centavos(subtotal),
+                para_centavos(self.valor_frete),
+                para_centavos(self.valor_desconto),
+            )
+        except ValueError as erro:
+            QMessageBox.warning(
+                self, "Aviso", f"{erro}\n\nAjuste em F10 - Frete e Desconto."
+            )
+            return False
 
         if self._confirmar_pedido(subtotal, total):
             try:
@@ -94,9 +108,11 @@ class _PedidoDialogPersistence(ComponentMixin):
 
                 self.pedido_realizado.emit()
                 self.accept()
+                return True
 
             except Exception as e:
                 QMessageBox.critical(self, "Erro", f"Erro ao processar pedido: {e!s}")
+        return False
 
     def _confirmar_pedido(self, subtotal, total):
         """Confirma finalização do pedido"""

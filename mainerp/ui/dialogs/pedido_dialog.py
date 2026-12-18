@@ -62,7 +62,9 @@ class PedidoDialog(
             if reply == QMessageBox.StandardButton.Save:
                 # Tenta finalizar o pedido
                 try:
-                    self._finalizar_pedido()
+                    if not self._finalizar_pedido():
+                        event.ignore()
+                        return
                     event.accept()  # Fecha após salvar
                 except Exception as e:
                     registrar_excecao(
