@@ -9,6 +9,10 @@ echo Verificando estilo com Ruff...
 %PYTHON% -m ruff check .
 if errorlevel 1 goto falha
 
+echo Verificando tipos com Pyright...
+%PYTHON% -m pyright
+if errorlevel 1 goto falha
+
 echo Executando testes com pytest...
 %PYTHON% -m pytest
 if errorlevel 1 goto falha

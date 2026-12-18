@@ -17,7 +17,9 @@ from mainerp.data.db_utils import DatabaseManager
 logger = logging.getLogger(__name__)
 
 
-def _copiar_banco(origem: sqlite3.Connection, destino: sqlite3.Connection, progress=None):
+def _copiar_banco(
+    origem: sqlite3.Connection, destino: sqlite3.Connection, progress=None
+):
     origem.backup(destino, pages=32, progress=progress)
 
 
@@ -41,8 +43,11 @@ def preparar_restauracao(backup_file: str | Path, target_db: str | Path) -> Path
         temporario = Path(temp_dir) / "restauracao.db"
         if origem.suffix.lower() == ".zip":
             with zipfile.ZipFile(origem) as arquivo:
-                bancos = [item for item in arquivo.infolist()
-                          if not item.is_dir() and item.filename.lower().endswith(".db")]
+                bancos = [
+                    item
+                    for item in arquivo.infolist()
+                    if not item.is_dir() and item.filename.lower().endswith(".db")
+                ]
                 if len(bancos) != 1:
                     raise ValueError("O backup ZIP deve conter exatamente um banco .db")
                 with arquivo.open(bancos[0]) as entrada, temporario.open("wb") as saida:

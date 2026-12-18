@@ -8,6 +8,7 @@ import pytest
 from PyQt6.QtWidgets import QApplication, QCheckBox
 
 from mainerp.core.exceptions import DadoInvalido
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import cliente as cliente_model
@@ -21,7 +22,7 @@ from mainerp.ui.views.cliente_view import ClienteDialog
 @pytest.fixture
 def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]:
     database = Database(str(tmp_path / "inativacao.db"))
-    for modulo in (cliente_model, base_model, vale_model):
+    for modulo in (cliente_model, base_model, database_utils, vale_model):
         monkeypatch.setattr(modulo, "obter_database", lambda: database)
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'MARIA')")

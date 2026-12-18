@@ -10,8 +10,10 @@ from PIL import Image
 from PyQt6.QtPdf import QPdfDocument
 from PyQt6.QtWidgets import QApplication
 
+from mainerp.data.money import moeda_centavos
+from mainerp.domain.utils.helpers import data_br, formatar_moeda
 from mainerp.reports import padrao_pdf
-from mainerp.reports.padrao_pdf import ModeloPdf, data_br, moeda, moeda_centavos
+from mainerp.reports.padrao_pdf import ModeloPdf
 
 
 @pytest.fixture
@@ -58,10 +60,10 @@ def test_moeda_no_formato_brasileiro(centavos: int, esperado: str) -> None:
 
 
 def test_moeda_aceita_decimal_float_texto_e_none() -> None:
-    assert moeda(Decimal("3411.8")) == "R$ 3.411,80"
-    assert moeda(4234.56) == "R$ 4.234,56"
-    assert moeda("10.005") == "R$ 10,01"
-    assert moeda(None) == "R$ 0,00"
+    assert formatar_moeda(Decimal("3411.8")) == "R$ 3.411,80"
+    assert formatar_moeda(4234.56) == "R$ 4.234,56"
+    assert formatar_moeda("10.005") == "R$ 10,01"
+    assert formatar_moeda(None) == "R$ 0,00"
 
 
 @pytest.mark.parametrize(

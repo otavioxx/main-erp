@@ -2,6 +2,7 @@ import sqlite3
 
 import pytest
 
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import cliente as cliente_model
@@ -83,6 +84,7 @@ def test_transacoes_aninhadas_revertem_savepoint_sem_afetar_transacao_externa(
 def test_base_model_usa_o_gerenciador_de_transacoes(monkeypatch, tmp_path):
     database = Database(str(tmp_path / "base_model.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
 
     class Registro(base_model.BaseModel):
         TABLE_NAME = "registros"
@@ -96,7 +98,7 @@ def test_base_model_usa_o_gerenciador_de_transacoes(monkeypatch, tmp_path):
             "CREATE TABLE registros (id INTEGER PRIMARY KEY, valor TEXT)"
         )
 
-        row_id = Registro.executar_query(
+        row_id = database_utils.DatabaseUtils.executar_query(
             "INSERT INTO registros (valor) VALUES (?)", ("teste",)
         )
         registro = Registro.buscar_por_id(row_id)
@@ -143,9 +145,13 @@ def test_pedido_e_condicional_usam_transacoes_compartilhadas(monkeypatch, tmp_pa
                 ("Produto", 1000, 2000, 2),
             )
 
-        pedido = pedido_model.Pedido(fornecedor_id=1, valor_total=10)
-        assert pedido.salvar() == pedido.id
-        pedido_encontrado = pedido_model.Pedido.buscar_por_id(pedido.id)
+        with database.transacao() as cursor:
+            cursor.execute(
+                "INSERT INTO pedidos (fornecedor_id, data_pedido, valor_total_centavos) "
+                "VALUES (1, '2026-05-01', 1000)"
+            )
+            pedido_id = cursor.lastrowid
+        pedido_encontrado = pedido_model.Pedido.buscar_por_id(pedido_id)
         assert pedido_encontrado is not None
         assert pedido_encontrado.fornecedor_id == 1
 

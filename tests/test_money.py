@@ -75,9 +75,14 @@ def test_helpers_de_itens_calculam_subtotal_e_desconto_em_centavos():
         (5.5, "R$ 5,50"),
         (2821.9, "R$ 2.821,90"),
         (1234567.891, "R$ 1.234.567,89"),
-        (-25, "R$ -25,00"),
-        (-1500, "R$ -1.500,00"),
+        (-25, "-R$ 25,00"),
+        (-1500, "-R$ 1.500,00"),
     ],
 )
 def test_formatar_moeda_usa_separador_de_milhar(valor: float, esperado: str) -> None:
     assert formatar_moeda(valor) == esperado
+
+
+def test_formatar_moeda_igual_ao_pdf_no_meio_centavo() -> None:
+    """Tela e PDF arredondam igual: meio centavo sobe (arredondamento comercial)."""
+    assert formatar_moeda(2.675) == "R$ 2,68"

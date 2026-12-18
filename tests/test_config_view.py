@@ -25,6 +25,7 @@ from mainerp.data.database import Database
 from mainerp.data.models import empresa as empresa_model
 from mainerp.data.models.empresa import Empresa, formatar_cep
 from mainerp.data.models.opcao_produto import Colecao, Cor, Grupo, Subgrupo, Tamanho
+from mainerp.ui.listagem_modelo import apenas_digitos
 from mainerp.ui.styles import aplicar_tema
 from mainerp.ui.views import config_view
 from mainerp.ui.views.config_view import AJUDA_ENDERECO_ANTIGO, ConfigView
@@ -839,3 +840,17 @@ def test_alteracao_em_cartao_escondido_pela_busca_continua_valendo(
     assert tela.barra_salvar.isVisible()
     assert tela.salvar_configuracoes()
     assert ambiente.config.obter_prazo_devolucao() == 12
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("(11) 98765-4321", "11987654321"),
+        ("01310-100", "01310100"),
+        ("", ""),
+        (None, ""),
+        ("abc", ""),
+    ],
+)
+def test_apenas_digitos(texto: str | None, esperado: str) -> None:
+    assert apenas_digitos(texto) == esperado

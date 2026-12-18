@@ -98,7 +98,7 @@ class ProdutoVendaDialog(
         self._modificacoes_nao_salvas = True
         self._atualizar_indicador_modificacoes()
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def definir_cliente(self, cliente: Cliente) -> None:
         """Cliente da venda definido de fora (conversão de condicional)."""
@@ -112,17 +112,9 @@ class ProdutoVendaDialog(
         """Método público para compatibilidade"""
         self._selecionar_produto()
 
-    def processar_produto(self, produto):
-        """Método público para compatibilidade"""
-        self._processar_produto(produto)
-
     def adicionar_produto(self, produto, quantidade):
         """Método público para compatibilidade"""
         self._adicionar_produto(produto, quantidade)
-
-    def remover_produto(self):
-        """Método público para compatibilidade"""
-        self._remover_produto()
 
     def aplicar_desconto(self):
         """Método público para compatibilidade"""
@@ -131,15 +123,3 @@ class ProdutoVendaDialog(
     def calcular_total(self):
         """Método público para compatibilidade"""
         self._calcular_total()
-
-    def atualizar_tabela(self):
-        """Método público para compatibilidade"""
-        self._atualizar_tabela()
-
-    def verificar_habilitar_finalizacao(self):
-        """Método público para compatibilidade"""
-        self._verificar_habilitar_finalizacao()
-
-    def finalizar_venda(self):
-        """Método público para compatibilidade"""
-        self._finalizar_venda()

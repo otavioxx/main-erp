@@ -22,9 +22,11 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
-from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
 from mainerp.ui.dialogs.fornecedor_dialog import FornecedorDialog
-from mainerp.ui.formulario import configurar_botoes_formulario
+from mainerp.ui.formulario import (
+    aplicar_maiuscula_formulario,
+    configurar_botoes_formulario,
+)
 from mainerp.ui.listagem_modelo import (
     EstadoFiltros,
     acompanhar_selecao,
@@ -43,9 +45,7 @@ from mainerp.ui.table_items import chave_alfabetica
 from mainerp.ui.theme_tokens import DIMENSOES
 
 
-class FornecedorSelectionDialog(
-    DialogSizeMixin, TableScrollNavigationMixin, QDialog
-):
+class FornecedorSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialog):
     """Dialog para seleção de fornecedores com F1 para novo cadastro"""
 
     def __init__(self, parent=None):
@@ -194,8 +194,7 @@ class FornecedorSelectionDialog(
     def keyPressEvent(self, event: QKeyEvent | None) -> None:
         """Captura F1 para novo fornecedor"""
         if event is not None and (
-            event.key() == Qt.Key.Key_F1
-            or event.matches(QKeySequence.StandardKey.New)
+            event.key() == Qt.Key.Key_F1 or event.matches(QKeySequence.StandardKey.New)
         ):
             self._cadastrar_novo_fornecedor()
         else:
@@ -343,36 +342,12 @@ class FornecedorSelectionDialog(
         """Retorna fornecedor selecionado"""
         return self.fornecedor_selecionado
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def init_ui(self):
         """Método público para compatibilidade"""
         self._init_ui()
 
-    def cadastrar_novo_fornecedor(self):
-        """Método público para compatibilidade"""
-        self._cadastrar_novo_fornecedor()
-
-    def selecionar_novo_fornecedor(self, fornecedor_id):
-        """Método público para compatibilidade"""
-        self._selecionar_novo_fornecedor(fornecedor_id)
-
-    def carregar_fornecedores(self):
-        """Método público para compatibilidade"""
-        self._carregar_fornecedores()
-
-    def mostrar_fornecedores(self, fornecedores):
-        """Método público para compatibilidade"""
-        self._mostrar_fornecedores(fornecedores)
-
-    def filtrar_fornecedores(self):
-        """Método público para compatibilidade"""
-        self._filtrar_fornecedores()
-
     def selecionar_fornecedor(self):
         """Método público para compatibilidade"""
         self._selecionar_fornecedor()
-
-    def selecionar_e_fechar(self, index):
-        """Método público para compatibilidade"""
-        self._selecionar_e_fechar(index)

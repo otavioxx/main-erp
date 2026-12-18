@@ -199,7 +199,7 @@ class _PedidoDialogItems(EntradaRapidaMixin):
                     valor_compra, nova_quantidade
                 )
                 self._atualizar_tabela()
-                self._marcar_como_modificado()  # NOVO: Marca como modificado
+                self._marcar_como_modificado()
                 return
 
         # Adicionar novo produto
@@ -214,7 +214,7 @@ class _PedidoDialogItems(EntradaRapidaMixin):
         )
 
         self._atualizar_tabela()
-        self._marcar_como_modificado()  # NOVO: Marca como modificado
+        self._marcar_como_modificado()
 
     def _remover_produto(self):
         """Delete - Remove produto selecionado"""
@@ -230,12 +230,12 @@ class _PedidoDialogItems(EntradaRapidaMixin):
             if reply == QMessageBox.StandardButton.Yes:
                 self.produtos_selecionados.pop(current_row)
                 self._atualizar_tabela()
-                self._marcar_como_modificado()  # NOVO: Marca como modificado
+                self._marcar_como_modificado()
         else:
             QMessageBox.warning(self, "Seleção", "Selecione um produto para remover.")
 
     def _definir_frete_desconto(self):
-        """F10 - Definir frete e desconto - ATUALIZADO PARA DIÁLOGO MAIS CONSISTENTE"""
+        """F10 - Definir frete e desconto"""
         if not self.produtos_selecionados:
             QMessageBox.warning(
                 self, "Aviso", "Adicione produtos antes de definir frete e desconto."
@@ -341,7 +341,7 @@ class _PedidoDialogItems(EntradaRapidaMixin):
                 )
 
     def _calcular_total(self):
-        """Calcula total do pedido - ATUALIZADO com desconto"""
+        """Calcula total do pedido"""
         subtotal, total = PedidoUtils.calcular_totais_pedido(
             self.produtos_selecionados,
             frete=self.valor_frete,
@@ -354,7 +354,7 @@ class _PedidoDialogItems(EntradaRapidaMixin):
         self.label_total.setText(formatar_moeda(total))
         self.label_contagem.setText(texto_contagem(self.produtos_selecionados))
 
-        # NOVO: Atualiza indicador visual de modificações
+        # Atualiza indicador visual de modificações
         self._atualizar_indicador_modificacoes()
 
     def _atualizar_indicador_modificacoes(self):
@@ -366,7 +366,7 @@ class _PedidoDialogItems(EntradaRapidaMixin):
             self.label_modificacoes.setVisible(False)
 
     def _atualizar_tabela(self):
-        """Atualiza tabela de produtos - MODIFICADO para incluir Cor, Tamanho, Referência e scroll automático"""
+        """Atualiza tabela de produtos"""
         self.tabela_produtos.setRowCount(len(self.produtos_selecionados))
 
         for row, produto in enumerate(self.produtos_selecionados):

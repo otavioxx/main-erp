@@ -7,7 +7,6 @@ import sqlite3
 import sys
 from datetime import datetime
 
-import pytz
 from PyQt6.QtCore import QLibraryInfo, QTimer, QTranslator
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox
@@ -94,12 +93,6 @@ def confirmar_abertura():
             f.write(datetime.now().isoformat())
     except OSError:
         pass
-
-
-def data_hora_brasilia():
-    """Retorna a data e hora atual no fuso horário de Brasília"""
-    fuso_brasilia = pytz.timezone("America/Sao_Paulo")
-    return datetime.now(fuso_brasilia)
 
 
 def limpar_pasta_relatorios():
@@ -285,7 +278,10 @@ def erro_fatal(titulo, detalhe):
 def main():
     paths.preparar_ambiente()
     configurar_logging()
-    if Database.MIGRACOES[-1][0] >= 4 and os.environ.get("MAINERP_SCHEMA_PROTOCOL") != "1":
+    if (
+        Database.MIGRACOES[-1][0] >= 4
+        and os.environ.get("MAINERP_SCHEMA_PROTOCOL") != "1"
+    ):
         erro_fatal(
             "Atualize o launcher do Pluma",
             "Execute o instalador atualizado e abra o Pluma pelo atalho. "

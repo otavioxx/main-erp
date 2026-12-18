@@ -1116,20 +1116,8 @@ def aplicar_tema(app, tema: str, fonte_customizada: ConfiguracaoFonte | None = N
     atualizar_icones_listagens()
 
 
-def aplicar_tema_dark(app, fonte_customizada: ConfiguracaoFonte | None = None):
-    """Compatibilidade para chamadores que solicitam explicitamente o tema escuro."""
-    aplicar_tema(app, "dark", fonte_customizada)
-
-
 def cores_ativas() -> CoresTema:
     app = QApplication.instance()
     return (
         ESCURO if app is not None and app.property("mainerp_tema") == "dark" else CLARO
     )
-
-
-def aplicar_estilos(app, fonte_customizada: ConfiguracaoFonte | None = None):
-    """
-    Função principal para aplicar estilos (mantida para compatibilidade)
-    """
-    aplicar_tema_dark(app, fonte_customizada)

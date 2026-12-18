@@ -28,13 +28,13 @@ from mainerp.data.models.vale_troca import ValeTroca
 from mainerp.data.money import de_centavos
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
-from mainerp.domain.utils.helpers import (
-    aplicar_maiuscula_formulario,
-    formatar_data,
-    formatar_moeda,
-)
+from mainerp.domain.utils.helpers import data_br, formatar_moeda
 from mainerp.ui.dialog_geometry import ajustar_dialogo_a_tela
-from mainerp.ui.formulario import NavegacaoEnter, configurar_botoes_formulario
+from mainerp.ui.formulario import (
+    NavegacaoEnter,
+    aplicar_maiuscula_formulario,
+    configurar_botoes_formulario,
+)
 from mainerp.ui.listagem_modelo import (
     ATALHO_DESTRUTIVO,
     NOME_BARRA_ACOES,
@@ -241,7 +241,7 @@ class ClienteDialog(QDialog):
                     (
                         str(venda_id),
                         str(numero),
-                        formatar_data(vencimento),
+                        data_br(vencimento),
                         formatar_moeda(valor),
                     )
                     for _id, venda_id, _cliente, numero, valor, vencimento, *_ in (
@@ -259,7 +259,7 @@ class ClienteDialog(QDialog):
                 [
                     (
                         str(vale_id),
-                        formatar_data(emissao),
+                        data_br(emissao),
                         str(venda_id),
                         formatar_moeda(float(de_centavos(saldo))),
                     )
@@ -570,16 +570,16 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
             self._mostrar_erro("Erro ao carregar clientes", str(e))
 
     def _filtrar_clientes(self):
-        """CORREÇÃO: Filtra clientes por texto de busca - sempre usa dados originais"""
+        """Filtra clientes por texto de busca - sempre usa dados originais"""
         self._busca_especifica_ativa = False
         atualizar_limpar_filtros(self)
         texto_busca = chave_alfabetica(self.busca_edit.text().strip())
 
-        # CORREÇÃO: Sempre trabalhar com os dados originais
+        # Sempre trabalhar com os dados originais
         if texto_busca:
             dados_filtrados = [
                 c
-                for c in self.dados  # CORREÇÃO: sempre usar self.dados original
+                for c in self.dados  # sempre usar self.dados original
                 if texto_busca in chave_alfabetica(c.nome)
             ]
         else:
@@ -589,9 +589,9 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         self._preencher_tabela_clientes(dados_filtrados)
 
     def _preencher_tabela_clientes(self, clientes):
-        """CORREÇÃO: Preenche a tabela com ordenação numérica correta"""
+        """Preenche a tabela com ordenação numérica correta"""
 
-        # CORREÇÃO: Desabilitar ordenação durante preenchimento
+        # Desabilitar ordenação durante preenchimento
         self.tabela_clientes.setSortingEnabled(False)
 
         # Cores para clientes inativos (mesmas do sistema de estilos)
@@ -599,7 +599,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         cor_texto_inativo = QColor(cores_ativas().danger_text)
 
         for row, cliente in enumerate(clientes):
-            # CORREÇÃO: ID usando NumericTableWidgetItem para ordenação numérica
+            # ID usando NumericTableWidgetItem para ordenação numérica
             item_id = NumericTableWidgetItem(str(cliente.id))
             item_id.setData(
                 Qt.ItemDataRole.UserRole, cliente.id
@@ -658,7 +658,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
                 item_obs.setForeground(cor_texto_inativo)
             self.tabela_clientes.setItem(row, 6, item_obs)
 
-        # CORREÇÃO: Reabilitar ordenação após preenchimento
+        # Reabilitar ordenação após preenchimento
         self.tabela_clientes.setSortingEnabled(True)
 
         # Ordem padrão: alfabética pelo nome
@@ -843,7 +843,7 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         """Mostra mensagem de sucesso"""
         QMessageBox.information(self, "Sucesso", mensagem)
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def carregar_dados(self):
         """Método público para compatibilidade com código existente"""
@@ -852,22 +852,6 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
     def filtrar_clientes(self):
         """Método público para compatibilidade com código existente"""
         self._filtrar_clientes()
-
-    def novo_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._novo_cliente()
-
-    def editar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._editar_cliente()
-
-    def inativar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._inativar_cliente()
-
-    def reativar_registro(self):
-        """Método público para compatibilidade com código existente"""
-        self._reativar_cliente()
 
     def toggle_mostrar_inativos(self):
         """Alterna a caixa Mostrar inativos (atalho F11)."""

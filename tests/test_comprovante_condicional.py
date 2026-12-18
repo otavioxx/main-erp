@@ -21,6 +21,7 @@ def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     banco = Database(str(tmp_path / "condicionais.db"))
     for alvo in (
         "mainerp.data.models.base_model.obter_database",
+        "mainerp.data.database_utils.obter_database",
         "mainerp.data.models.condicional.obter_database",
         "mainerp.data.models.empresa.obter_database",
     ):

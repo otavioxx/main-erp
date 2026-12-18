@@ -4,6 +4,7 @@ from typing import ClassVar
 
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.database import normalizar_opcao, obter_database
+from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.base_model import BaseModel
 from mainerp.domain.utils.helpers import chave_alfabetica
 
@@ -29,7 +30,7 @@ class OpcaoProduto(BaseModel):
 
     @classmethod
     def listar(cls) -> list[str]:
-        linhas = cls.executar_query(f"SELECT nome FROM {cls.TABLE_NAME}")
+        linhas = DatabaseUtils.executar_query(f"SELECT nome FROM {cls.TABLE_NAME}")
         if not isinstance(linhas, list):
             raise TypeError(f"A consulta de {cls.TABLE_NAME} não retornou uma lista.")
         return sorted((nome for (nome,) in linhas), key=chave_alfabetica)
@@ -55,7 +56,9 @@ class OpcaoProduto(BaseModel):
     def adicionar(cls, nome: str) -> str:
         """Inclui o nome na lista e devolve como foi gravado."""
         nome = cls._conferir_nome(nome)
-        cls.executar_query(f"INSERT INTO {cls.TABLE_NAME} (nome) VALUES (?)", (nome,))
+        DatabaseUtils.executar_query(
+            f"INSERT INTO {cls.TABLE_NAME} (nome) VALUES (?)", (nome,)
+        )
         return nome
 
     @classmethod

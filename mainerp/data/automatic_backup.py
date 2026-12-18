@@ -159,7 +159,8 @@ def listar_backups_automaticos(pasta_backups: str | Path) -> list[tuple[Path, fl
             (Path(entrada.path), entrada.stat().st_mtime)
             for entrada in entradas
             if entrada.name.startswith(BACKUP_PREFIX)
-            and entrada.name.endswith(".db") and entrada.is_file()
+            and entrada.name.endswith(".db")
+            and entrada.is_file()
         ]
 
 
@@ -202,9 +203,11 @@ def aplicar_retencao_backups(
         return removidos
     with entradas:
         for entrada in entradas:
-            if (entrada.name.startswith(BACKUP_PREFIX)
-                    and entrada.name.endswith(".db")
-                    and entrada.stat().st_mtime < limite):
+            if (
+                entrada.name.startswith(BACKUP_PREFIX)
+                and entrada.name.endswith(".db")
+                and entrada.stat().st_mtime < limite
+            ):
                 arquivo = pasta_backups / entrada.name
                 arquivo.unlink()
                 removidos.append(arquivo)
@@ -220,8 +223,11 @@ class _BackupWorker(QThread):
     backup_verificado = pyqtSignal()
 
     def __init__(
-        self, caminho_banco: Path, pasta_backups: Path,
-        recente: Path | None = None, suspender_retencao: bool = False,
+        self,
+        caminho_banco: Path,
+        pasta_backups: Path,
+        recente: Path | None = None,
+        suspender_retencao: bool = False,
     ):
         super().__init__()
         self.caminho_banco = caminho_banco
@@ -259,7 +265,9 @@ class _BackupWorker(QThread):
                     return
                 removidos = aplicar_retencao_backups(self.pasta_backups)
                 if removidos:
-                    logger.info("Retenção removeu %d backup(s) automático(s)", len(removidos))
+                    logger.info(
+                        "Retenção removeu %d backup(s) automático(s)", len(removidos)
+                    )
             except OSError as erro:
                 logger.exception("Falha ao aplicar retenção de backups automáticos")
                 self.retencao_falhou.emit(str(erro))
@@ -324,9 +332,13 @@ class BackupAutomatico(QObject):
                 "Data de backup no futuro; confira o relógio do sistema. "
                 "A retenção automática está suspensa."
             )
-        verificar = recente[0] if recente and idade is not None and idade < (
-            BACKUP_INTERVAL.total_seconds()
-        ) else None
+        verificar = (
+            recente[0]
+            if recente
+            and idade is not None
+            and idade < (BACKUP_INTERVAL.total_seconds())
+            else None
+        )
         self.resultado = "Verificando backup" if verificar else "Backup em andamento"
         self.situacao_alterada.emit()
         self._worker = _BackupWorker(
@@ -361,7 +373,9 @@ class BackupAutomatico(QObject):
     def _ao_aviso(self, mensagem: str):
         logger.warning("%s", mensagem)
         if mensagem not in self.aviso_pendente:
-            self.aviso_pendente = " ".join(filter(None, (self.aviso_pendente, mensagem)))
+            self.aviso_pendente = " ".join(
+                filter(None, (self.aviso_pendente, mensagem))
+            )
         self.resultado = mensagem
         self.situacao_alterada.emit()
         self.aviso.emit(mensagem)

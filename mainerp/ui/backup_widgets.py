@@ -49,9 +49,6 @@ class CaminhoElididoLabel(QLabel):
         self.setToolTip(texto)
         self._atualizar_texto()
 
-    def caminho_completo(self) -> str:
-        return self._texto_completo
-
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._atualizar_texto()

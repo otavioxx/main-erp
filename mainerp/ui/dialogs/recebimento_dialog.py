@@ -23,14 +23,11 @@ from mainerp.core.exceptions import ErroERP
 from mainerp.data.models.cliente import Cliente
 from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import (
-    SelectAllDoubleSpinBox,
-    aplicar_maiuscula_formulario,
-    formatar_data,
-    formatar_moeda,
-)
+from mainerp.domain.utils.helpers import data_br, formatar_moeda
 from mainerp.ui.formulario import (
     CampoData,
+    SelectAllDoubleSpinBox,
+    aplicar_maiuscula_formulario,
     configurar_botoes_formulario,
 )
 from mainerp.ui.styles import definir_estado_visual
@@ -94,7 +91,7 @@ class RecebimentoDialog(QDialog):
         info_items = [
             f"Cliente: {self._get_nome_cliente()}",
             f"Parcela: {self.duplicata[3]}",
-            f"Vencimento: {formatar_data(self.duplicata[5])}",
+            f"Vencimento: {data_br(self.duplicata[5])}",
             f"Valor Original: {formatar_moeda(self.valor_original)}",
         ]
 
@@ -321,7 +318,7 @@ class RecebimentoDialog(QDialog):
         return botao_pressionado == btn_confirmar
 
     def _get_nome_cliente(self):
-        """Obtém nome do cliente - MÉTODO CORRIGIDO"""
+        """Obtém nome do cliente"""
         try:
             # Verificar se é duplicata paga (15 campos) ou aberta (9 campos)
             is_paga = len(self.duplicata) == 15
@@ -372,16 +369,8 @@ class RecebimentoDialog(QDialog):
 
         return (self.valor_recebido_input.value(), data_recebimento, forma)
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def init_ui(self):
         """Método público para compatibilidade"""
         self._init_ui()
-
-    def verificar_e_aceitar(self):
-        """Método público para compatibilidade"""
-        self._verificar_e_aceitar()
-
-    def get_nome_cliente(self):
-        """Método público para compatibilidade"""
-        return self._get_nome_cliente()

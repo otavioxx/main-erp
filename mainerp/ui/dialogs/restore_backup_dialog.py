@@ -232,11 +232,8 @@ class VerifyBackupThread(QThread):
                             shutil.copyfileobj(origem, destino)
 
                         # Verificar o banco extraído
-                        db_info = DatabaseManager.get_database_info(extracted_db)
-                        if db_info and DatabaseManager._verify_database(extracted_db):
-                            db_info = _completar_informacoes_banco(
-                                db_info, extracted_db
-                            )
+                        if DatabaseManager._verify_database(extracted_db):
+                            db_info = _completar_informacoes_banco({}, extracted_db)
                             info["is_valid"] = True
                             info["tables"] = db_info["tables"]
                             info["record_counts"] = db_info["record_counts"]
@@ -255,11 +252,19 @@ class VerifyBackupThread(QThread):
 
     def _get_db_info(self):
         """Obtém informações de arquivo .db"""
-        info = DatabaseManager.get_database_info(self.backup_path)
-        if info and DatabaseManager._verify_database(self.backup_path):
-            info["type"] = "db"
-            info["is_valid"] = True
-            info = _completar_informacoes_banco(info, self.backup_path)
+        if DatabaseManager._verify_database(self.backup_path):
+            info = _completar_informacoes_banco(
+                {
+                    "type": "db",
+                    "path": self.backup_path,
+                    "size_mb": os.path.getsize(self.backup_path) / (1024 * 1024),
+                    "modified": datetime.fromtimestamp(
+                        os.path.getmtime(self.backup_path)
+                    ),
+                    "is_valid": True,
+                },
+                self.backup_path,
+            )
         else:
             info = {
                 "type": "db",

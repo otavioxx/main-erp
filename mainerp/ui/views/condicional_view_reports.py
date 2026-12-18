@@ -40,7 +40,6 @@ class _CondicionalViewReports(ComponentMixin):
                 self._mostrar_aviso("Datas inválidas. Use o formato DD/MM/AAAA")
                 return
 
-            # CORREÇÃO: Usar a versão corrigida do PrintRelatCondicional
             filename = PrintRelatCondicional.gerar_relatorio_por_periodo(
                 data_inicio, data_fim, status, cliente_id, "relatorios"
             )

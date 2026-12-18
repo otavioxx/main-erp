@@ -36,61 +36,9 @@ class Pedido(BaseModel):
         self.observacao = observacao
         self.status = status
 
-    def salvar(self):
-        database = obter_database()
-        total_centavos = para_centavos(self.valor_total)
-        frete_centavos = para_centavos(self.valor_frete)
-        desconto_centavos = para_centavos(self.desconto)
-        self.valor_total = float(de_centavos(total_centavos))
-        self.valor_frete = float(de_centavos(frete_centavos))
-        self.desconto = float(de_centavos(desconto_centavos))
-        with database.transacao() as cursor:
-            if self.id:
-                query = """
-                    UPDATE pedidos
-                    SET fornecedor_id=?, data_pedido=?, data_recebimento=?,
-                        valor_total_centavos=?, valor_frete_centavos=?,
-                        desconto_centavos=?, observacao=?, status=?
-                    WHERE id=?
-                """
-                params = (
-                    self.fornecedor_id,
-                    self.data_pedido,
-                    self.data_recebimento,
-                    total_centavos,
-                    frete_centavos,
-                    desconto_centavos,
-                    self.observacao,
-                    self.status,
-                    self.id,
-                )
-            else:
-                query = """
-                    INSERT INTO pedidos
-                    (fornecedor_id, data_pedido, data_recebimento, valor_total_centavos,
-                     valor_frete_centavos, desconto_centavos, observacao, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """
-                params = (
-                    self.fornecedor_id,
-                    self.data_pedido,
-                    self.data_recebimento,
-                    total_centavos,
-                    frete_centavos,
-                    desconto_centavos,
-                    self.observacao,
-                    self.status,
-                )
-
-            cursor.execute(query, params)
-            if not self.id:
-                self.id = cursor.lastrowid
-
-            return self.id
-
     @classmethod
     def buscar_por_id(cls, id):
-        """MÉTODO CORRIGIDO: Query explícita para garantir ordem correta dos campos"""
+        """Query explícita para garantir ordem correta dos campos"""
         try:
             # Query explícita com nomes dos campos para evitar problemas de ordem
             query = """
@@ -131,7 +79,7 @@ class Pedido(BaseModel):
 
     @classmethod
     def buscar_todos(cls, status=None):
-        """MÉTODO CORRIGIDO: Query explícita para garantir ordem correta dos campos"""
+        """Query explícita para garantir ordem correta dos campos"""
         try:
             # Query explícita com nomes dos campos
             query = """
@@ -240,13 +188,6 @@ class Pedido(BaseModel):
             logger.exception("Erro ao buscar pedidos para listagem")
             return []
 
-    def marcar_como_recebido(self):
-        if not isinstance(self.id, int):
-            raise ValueError("Pedido precisa estar salvo para ser recebido.")
-        PedidoUtils.receber_pedido(self.id)
-        self.status = "recebido"
-        self.data_recebimento = datetime.now().date()
-
     def cancelar(self):
         if not isinstance(self.id, int):
             raise ValueError("Pedido precisa estar salvo para ser cancelado.")
@@ -262,36 +203,32 @@ class Pedido(BaseModel):
 
     def obter_itens(self):
         """Retorna itens do pedido com quantidade e valor de compra."""
-        try:
-            query = """
-                SELECT
-                    ip.id,           -- 0
-                    ip.pedido_id,    -- 1
-                    ip.produto_id,   -- 2
-                    ip.quantidade,   -- 3
-                    ip.preco_custo_centavos,  -- 4
-                    ip.subtotal_centavos,     -- 5
-                    p.nome,          -- 6
-                    p.estoque        -- 7
-                FROM itens_pedido ip
-                JOIN produtos p ON ip.produto_id = p.id
-                WHERE ip.pedido_id = ?
-            """
-            with obter_database().transacao() as cursor:
-                cursor.execute(query, (self.id,))
-                results = cursor.fetchall()
-            return [
-                (
-                    *result[:4],
-                    float(de_centavos(result[4])),
-                    float(de_centavos(result[5])),
-                    *result[6:],
-                )
-                for result in results
-            ]
-        except Exception:
-            logger.exception("Erro ao obter itens do pedido %s", self.id)
-            return []
+        query = """
+            SELECT
+                ip.id,           -- 0
+                ip.pedido_id,    -- 1
+                ip.produto_id,   -- 2
+                ip.quantidade,   -- 3
+                ip.preco_custo_centavos,  -- 4
+                ip.subtotal_centavos,     -- 5
+                p.nome,          -- 6
+                p.estoque        -- 7
+            FROM itens_pedido ip
+            JOIN produtos p ON ip.produto_id = p.id
+            WHERE ip.pedido_id = ?
+        """
+        with obter_database().transacao() as cursor:
+            cursor.execute(query, (self.id,))
+            results = cursor.fetchall()
+        return [
+            (
+                *result[:4],
+                float(de_centavos(result[4])),
+                float(de_centavos(result[5])),
+                *result[6:],
+            )
+            for result in results
+        ]
 
     def calcular_subtotal_produtos(self):
         """Calcula o subtotal apenas dos produtos (sem frete e desconto)"""

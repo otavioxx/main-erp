@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 from PyQt6.QtWidgets import QApplication, QGroupBox
 
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models.produto import Produto
@@ -14,6 +15,7 @@ from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 def database(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "produtos.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO fornecedores (id, nome) VALUES (1, 'Fornecedor')")
     yield database
@@ -192,7 +194,9 @@ def test_inativacao_e_recusada_quando_a_verificacao_falha(
         raise sqlite3.OperationalError("no such table: itens_pedido")
 
     produto = Produto(id=1, estoque=0)
-    monkeypatch.setattr(Produto, "executar_query", staticmethod(falhar))
+    monkeypatch.setattr(
+        database_utils.DatabaseUtils, "executar_query", staticmethod(falhar)
+    )
     monkeypatch.setattr(produto, "salvar", lambda: pytest.fail("não deve salvar"))
 
     assert produto._contar_pedidos_ativos() is None

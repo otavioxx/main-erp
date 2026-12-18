@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
-from mainerp.domain.utils.helpers import aplicar_maiuscula_formulario
+from mainerp.ui.formulario import aplicar_maiuscula_formulario
 
 
 class ObservacaoDialog(QDialog):

@@ -51,14 +51,16 @@ class Duplicata:
             INSERT INTO duplicatas
             (venda_id, cliente_id, numero_parcela, valor_parcela_centavos,
              data_vencimento, status)
-            VALUES (?, ?, ?, ?, date(?, '+30 days'), 'aberto')
+            VALUES (?, ?, ?, ?, ?, 'aberto')
             """,
             (
                 venda_id,
                 cliente_id,
                 proximo_numero,
                 valor_centavos,
-                data_vencimento,
+                (
+                    date.fromisoformat(str(data_vencimento)[:10]) + PRAZO_ENTRE_PARCELAS
+                ).isoformat(),
             ),
         )
 
@@ -216,24 +218,6 @@ class Duplicata:
                 (venda_id, venda_id),
             )
             return {numero: str(data)[:10] for numero, data in cursor.fetchall()}
-
-    @staticmethod
-    def buscar_todas_com_cliente():
-        """Busca todas as duplicatas abertas com informações do cliente"""
-        with obter_database().transacao() as cursor:
-            cursor.execute("""
-                SELECT d.id, d.venda_id, d.cliente_id, d.numero_parcela,
-                       d.valor_parcela_centavos, d.data_vencimento, d.data_pagamento,
-                       d.status, c.nome as cliente_nome
-                FROM duplicatas d
-                LEFT JOIN clientes c ON d.cliente_id = c.id
-                WHERE d.status = 'aberto'
-                ORDER BY d.data_vencimento
-            """)
-            return [
-                (*row[:4], float(de_centavos(row[4])), *row[5:])
-                for row in cursor.fetchall()
-            ]
 
     @staticmethod
     def _registrar_pagamento(

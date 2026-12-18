@@ -251,19 +251,3 @@ class Cliente:
                 row[0], row[1], cpf_cnpj, row[3], row[4], row[5], row[6], row[7], ativo
             )
         return None
-
-    @staticmethod
-    def buscar_inativos():
-        db = obter_database()
-        with db.transacao() as cursor:
-            cursor.execute("SELECT * FROM clientes WHERE ativo = 0 ORDER BY nome")
-            rows = cursor.fetchall()
-        clientes = []
-        for row in rows:
-            cpf_cnpj = row[2] if row[2] is not None else ""
-            cliente = Cliente(
-                row[0], row[1], cpf_cnpj, row[3], row[4], row[5], row[6], row[7], False
-            )
-            clientes.append(cliente)
-
-        return clientes

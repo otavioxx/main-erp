@@ -1,7 +1,10 @@
+import sqlite3
+
 import pytest
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox
 
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import pedido as pedido_model
@@ -12,6 +15,7 @@ from mainerp.domain.utils.helpers import formatar_moeda
 from mainerp.domain.utils.pedido_utils import PedidoUtils
 from mainerp.reports.print_relat_pedido import buscar_dados_relatorio_pedidos
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
+from mainerp.ui.views import pedido_view
 
 
 @pytest.fixture
@@ -64,30 +68,22 @@ def test_buscar_para_listagem_omite_filtros_opcionais(database):
     assert [pedido[0] for pedido in pedidos] == [3, 2, 5, 4, 1]
 
 
-def test_salvar_e_carregar_pedido_usa_valores_em_centavos(database):
-    pedido = pedido_model.Pedido(
-        fornecedor_id=1,
-        valor_total=10.015,
-        valor_frete=1.025,
-        desconto=0.335,
-    )
+def test_buscar_pedido_converte_centavos_em_reais(database):
+    with database.transacao() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO pedidos (id, fornecedor_id, data_pedido, valor_total_centavos,
+                valor_frete_centavos, desconto_centavos, status)
+            VALUES (6, 1, '2026-05-01', 1002, 103, 34, 'pendente')
+            """
+        )
 
-    pedido.salvar()
-    carregado = pedido_model.Pedido.buscar_por_id(pedido.id)
+    carregado = pedido_model.Pedido.buscar_por_id(6)
 
     assert carregado is not None
     assert carregado.valor_total == 10.02
     assert carregado.valor_frete == 1.03
     assert carregado.desconto == 0.34
-    with database.transacao() as cursor:
-        cursor.execute(
-            """
-            SELECT valor_total_centavos, valor_frete_centavos, desconto_centavos
-            FROM pedidos WHERE id = ?
-            """,
-            (pedido.id,),
-        )
-        assert cursor.fetchone() == (1002, 103, 34)
 
 
 def test_obter_itens_e_calcular_totais_usa_centavos(database):
@@ -115,6 +111,7 @@ def test_dialogo_de_pedido_usa_valor_de_compra_sem_preco_de_venda(
 ):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO produtos (id, nome) VALUES (10, 'Produto')")
 
@@ -245,4 +242,42 @@ def test_modelo_tela_finalizacao_e_relatorio_preservam_total(
     )
     assert relatorio.total_centavos == para_centavos(total_esperado)
     dialogo.deleteLater()
+    app.processEvents()
+
+
+def test_obter_itens_com_erro_de_leitura_levanta_o_erro(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Erro de leitura não vira lista vazia: a edição abriria sem os itens."""
+
+    def falhar() -> Database:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(pedido_model, "obter_database", falhar)
+    with pytest.raises(sqlite3.OperationalError):
+        pedido_model.Pedido(id=1).obter_itens()
+
+
+def test_editar_pedido_com_erro_de_leitura_avisa_e_nao_abre(
+    app: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def falhar(_self: pedido_model.Pedido) -> list[tuple]:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    erros: list[str] = []
+    monkeypatch.setattr(pedido_view.Pedido, "buscar_para_listagem", lambda *_a: [])
+    monkeypatch.setattr(pedido_model.Pedido, "obter_itens", falhar)
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: erros.append(args[2]))
+    monkeypatch.setattr(
+        PedidoDialog, "exec", lambda _self: pytest.fail("não deve abrir a edição")
+    )
+    view = pedido_view.PedidoView()
+    pedido = pedido_model.Pedido(id=7, fornecedor_id=1, status="pendente")
+    monkeypatch.setattr(view, "_get_pedido_selecionado", lambda: pedido)
+
+    view._editar_pedido()
+
+    assert len(erros) == 1
+    assert "pedido #7" in erros[0]
+    view.deleteLater()
     app.processEvents()

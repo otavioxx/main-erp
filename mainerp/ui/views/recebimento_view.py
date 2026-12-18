@@ -91,11 +91,7 @@ class RecebimentoView(
             self._loaded = True
         super().showEvent(event)
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
-
-    def get_status_selecionado(self):
-        """Método público para compatibilidade"""
-        return self._get_status_selecionado()
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def selecionar_cliente(self):
         """Método público para compatibilidade"""
@@ -107,46 +103,6 @@ class RecebimentoView(
 
     def carregar_duplicatas(self):
         """Método público para compatibilidade"""
-        self._carregar_duplicatas()
-
-    def filtrar_duplicatas(self):
-        """Método público para compatibilidade"""
-        self._filtrar_duplicatas_otimizado()
-
-    def exibir_duplicatas(self, duplicatas):
-        """Método público para compatibilidade"""
-        self._exibir_duplicatas_otimizado(duplicatas)
-
-    def limpar_filtros(self):
-        """Método público para compatibilidade"""
-        self._limpar_filtros()
-
-    def get_duplicata_selecionada(self):
-        """Método público para compatibilidade"""
-        return self._get_duplicata_selecionada()
-
-    def receber_duplicata(self):
-        """Método público para compatibilidade"""
-        self._receber_duplicata()
-
-    def processar_recebimento(
-        self, duplicata, valor_recebido, data_recebimento, forma_pagamento
-    ):
-        """Método público para compatibilidade"""
-        self._processar_recebimento_com_retorno(
-            duplicata, valor_recebido, data_recebimento, forma_pagamento
-        )
-
-    def imprimir_relatorio(self):
-        """Método público para compatibilidade"""
-        self._imprimir_relatorio()
-
-    def atualizar_apos_venda(self, cliente_id):
-        """Atualiza após venda no crediário"""
-        self._carregar_duplicatas()
-
-    def atualizar_tabela_apos_recebimento(self, duplicata_id):
-        """Atualiza tabela após recebimento"""
         self._carregar_duplicatas()
 
     def atualizar_tabela(self):

@@ -3,6 +3,7 @@ from collections.abc import Sequence
 
 import pytest
 
+from mainerp.data import database_utils
 from mainerp.data.database import COLUNAS_ENDERECO_EMPRESA, Database, MigracaoError
 from mainerp.data.models import base_model
 from mainerp.data.models.produto import Produto
@@ -121,6 +122,7 @@ def test_migracao_4_preserva_centavos_sem_recalcular(tmp_path, monkeypatch):
     try:
         conn = banco.get_connection()
         monkeypatch.setattr(base_model, "obter_database", lambda: banco)
+        monkeypatch.setattr(database_utils, "obter_database", lambda: banco)
         produto = Produto.buscar_por_id(1)
         assert produto is not None
         assert (produto.preco_custo, produto.preco_venda) == (1.25, 2.50)

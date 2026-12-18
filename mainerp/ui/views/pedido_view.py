@@ -1,5 +1,5 @@
 """
-View de Pedidos - Otimizada com correções de ordenação e layout reorganizado - CORRIGIDO para nova estrutura
+View de Pedidos.
 """
 
 import logging
@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
 from mainerp.data.models.pedido import Pedido
 from mainerp.domain.utils.helpers import (
     criar_pasta_se_nao_existir,
-    formatar_data,
+    data_br,
     formatar_moeda,
     validar_data,
 )
@@ -56,7 +56,7 @@ logger = logging.getLogger(__name__)
 
 
 class PedidoView(TableScrollNavigationMixin, QWidget):
-    """View de gestão de pedidos otimizada - CORRIGIDA para nova estrutura"""
+    """View de gestão de pedidos."""
 
     def __init__(self):
         super().__init__()
@@ -341,7 +341,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
     def _carregar_dados(
         self, data_inicio_str=None, data_fim_str=None, fornecedor_id=None, status=None
     ):
-        """Carrega dados na tabela - MÉTODO ATUALIZADO"""
+        """Carrega dados na tabela"""
         if not hasattr(self, "tabela_pedidos"):
             return
 
@@ -354,7 +354,6 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             if status is None:
                 status = self._get_status_selecionado()
 
-            # CORREÇÃO: Usar novo método que busca com estrutura explícita
             self.dados = self._buscar_pedidos_com_estrutura_correta(
                 data_inicio_str, data_fim_str, fornecedor_id, status
             )
@@ -387,7 +386,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         )
 
     def _filtrar_pedidos(self):
-        """CORREÇÃO: Filtra pedidos com validação - sempre usa dados originais"""
+        """Filtra pedidos com validação - sempre usa dados originais"""
         self._busca_especifica_ativa = False
         atualizar_limpar_filtros(self)
         data_inicio_str = self.data_inicio.text().strip()
@@ -408,7 +407,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         else:
             marcar_campo_invalido(self.data_fim, None)
 
-        # CORREÇÃO: Aplicar filtros sempre nos dados originais
+        # Aplicar filtros sempre nos dados originais
         dados_filtrados = self.dados.copy()  # Partir sempre dos dados originais
 
         # Filtro por status
@@ -424,7 +423,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             ]
 
         # Filtro por nome do fornecedor na busca local
-        # CORREÇÃO: Usar índice 9 para nome do fornecedor
+        # Usar índice 9 para nome do fornecedor
         if fornecedor_nome:
             dados_filtrados = [
                 p
@@ -465,17 +464,17 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         self.tabela_pedidos.setFocus()
 
     def _preencher_linha_tabela(self, pedidos):
-        """CORREÇÃO: Preenche tabela com NOVA ESTRUTURA incluindo desconto"""
+        """Preenche tabela com NOVA ESTRUTURA incluindo desconto"""
 
-        # CORREÇÃO: Desabilitar ordenação durante preenchimento
+        # Desabilitar ordenação durante preenchimento
         self.tabela_pedidos.setSortingEnabled(False)
 
         for row, pedido in enumerate(pedidos):
-            # ESTRUTURA CORRIGIDA:
+            # Estrutura:
             # 0=id, 1=fornecedor_id, 2=data_pedido, 3=data_recebimento, 4=valor_total,
             # 5=valor_frete, 6=observacao, 7=status, 8=desconto, 9=fornecedor_nome
 
-            # CORREÇÃO: ID usando NumericTableWidgetItem para ordenação numérica
+            # ID usando NumericTableWidgetItem para ordenação numérica
             item_id = NumericTableWidgetItem(str(pedido[0]))
             item_id.setData(
                 Qt.ItemDataRole.UserRole, pedido[0]
@@ -483,7 +482,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             item_id.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_pedidos.setItem(row, 0, item_id)
 
-            # CORREÇÃO: Fornecedor - agora no índice 9
+            # Fornecedor - agora no índice 9
             fornecedor_nome = (
                 str(pedido[9])
                 if len(pedido) > 9 and pedido[9]
@@ -492,9 +491,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             self.tabela_pedidos.setItem(row, 2, QTableWidgetItem(fornecedor_nome))
 
             # Data Pedido
-            data_pedido = QTableWidgetItem(
-                formatar_data(pedido[2], "%Y-%m-%d", "%d/%m/%Y")
-            )
+            data_pedido = QTableWidgetItem(data_br(pedido[2]))
             data_pedido.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_pedidos.setItem(row, 1, data_pedido)
 
@@ -502,14 +499,12 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             self._preencher_status(row, pedido[7])
 
             # Data Recebimento - índice 3
-            data_recebimento = (
-                formatar_data(pedido[3], "%Y-%m-%d", "%d/%m/%Y") if pedido[3] else "-"
-            )
+            data_recebimento = data_br(pedido[3]) if pedido[3] else "-"
             data_recebimento_item = QTableWidgetItem(data_recebimento)
             data_recebimento_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela_pedidos.setItem(row, 4, data_recebimento_item)
 
-            # NOVO: Desconto - índice 8
+            # Desconto - índice 8
             desconto_valor = float(pedido[8]) if len(pedido) > 8 and pedido[8] else 0
             desconto_item = NumericTableWidgetItem(
                 formatar_moeda(desconto_valor) if desconto_valor > 0 else "-"
@@ -520,7 +515,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             )
             self.tabela_pedidos.setItem(row, 5, desconto_item)
 
-            # CORREÇÃO: Frete - índice 5
+            # Frete - índice 5
             frete_valor = float(pedido[5]) if pedido[5] else 0
             frete_item = NumericTableWidgetItem(
                 formatar_moeda(frete_valor) if frete_valor > 0 else "-"
@@ -533,7 +528,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             )
             self.tabela_pedidos.setItem(row, 6, frete_item)
 
-            # CORREÇÃO: Total - índice 4
+            # Total - índice 4
             total_valor = float(pedido[4]) if pedido[4] else 0
             total_item = NumericTableWidgetItem(formatar_moeda(total_valor))
             total_item.setData(
@@ -544,17 +539,17 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             )
             self.tabela_pedidos.setItem(row, 7, total_item)
 
-        # CORREÇÃO: Reabilitar ordenação após preenchimento
+        # Reabilitar ordenação após preenchimento
         self.tabela_pedidos.setSortingEnabled(True)
 
-        # CORREÇÃO: Ordenar por ID em ordem decrescente por padrão
+        # Ordenar por ID em ordem decrescente por padrão
         self.tabela_pedidos.sortItems(0, Qt.SortOrder.DescendingOrder)
 
     def _preencher_status(self, row, status):
         """Preenche o status por texto, sem cor."""
         status_str = (
             str(status) if status is not None else "pendente"
-        )  # CORREÇÃO: Garantir que seja string
+        )  # Garantir que seja string
         status_item = QTableWidgetItem(status_str.capitalize())
         status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         self.tabela_pedidos.setItem(row, 3, status_item)
@@ -683,7 +678,17 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
             )
             return
 
-        dialog = PedidoDialog(self, pedido=pedido)
+        try:
+            dialog = PedidoDialog(self, pedido=pedido)
+        except Exception as erro:
+            # Abrir sem os itens e salvar apagaria os itens gravados.
+            logger.exception("Erro ao carregar o pedido %s para edição", pedido.id)
+            QMessageBox.critical(
+                self,
+                "Erro",
+                f"Não foi possível carregar os itens do pedido #{pedido.id}.\n{erro}",
+            )
+            return
         dialog.pedido_realizado.connect(self._carregar_dados)
         dialog.exec()
 
@@ -773,7 +778,7 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
                 self, "Erro na Impressão", f"Erro ao gerar comprovante:\n{e!s}"
             )
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def selecionar_fornecedor(self):
         """Método público para compatibilidade"""
@@ -785,46 +790,10 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
         """Método público para compatibilidade"""
         self._carregar_dados(data_inicio_str, data_fim_str, fornecedor_id, status)
 
-    def get_status_selecionado(self):
-        """Método público para compatibilidade"""
-        return self._get_status_selecionado()
-
-    def filtrar_pedidos(self):
-        """Método público para compatibilidade"""
-        self._filtrar_pedidos()
-
-    def limpar_filtros(self):
-        """Método público para compatibilidade"""
-        self._limpar_filtros()
-
-    def abrir_novo_pedido(self):
-        """Método público para compatibilidade"""
-        self._abrir_novo_pedido()
-
-    def get_pedido_selecionado(self):
-        """Método público para compatibilidade"""
-        return self._get_pedido_selecionado()
-
     def receber_pedido(self):
         """Método público para compatibilidade"""
         self._receber_pedido()
 
-    def editar_pedido(self):
-        """Método público para compatibilidade"""
-        self._editar_pedido()
-
     def cancelar_pedido(self):
         """Método público para compatibilidade"""
         self._cancelar_pedido()
-
-    def exportar_pedidos(self):
-        """Método público para compatibilidade"""
-        self._exportar_pedidos()
-
-    def imprimir_pedido(self):
-        """Método público para compatibilidade"""
-        self._imprimir_pedido()
-
-    def atualizar_tabela(self):
-        """Método público para compatibilidade"""
-        self._carregar_dados()

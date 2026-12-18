@@ -7,7 +7,7 @@ from typing import Protocol, overload
 
 from PyQt6.QtCore import QPoint, QRect, QSize
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QSizePolicy, QWidget
+from PyQt6.QtWidgets import QWidget
 
 
 class _DialogWidget(Protocol):
@@ -26,32 +26,10 @@ class _DialogWidget(Protocol):
     def resize(self, width: int, height: int, /) -> None: ...
 
     @overload
-    def setFixedSize(self, size: QSize, /) -> None: ...
-
-    @overload
-    def setFixedSize(self, width: int, height: int, /) -> None: ...
-
-    def width(self) -> int: ...
-
-    def height(self) -> int: ...
-
-    @overload
     def move(self, point: QPoint, /) -> None: ...
 
     @overload
     def move(self, x: int, y: int, /) -> None: ...
-
-    @overload
-    def setSizePolicy(self, policy: QSizePolicy, /) -> None: ...
-
-    @overload
-    def setSizePolicy(
-        self, horizontal: QSizePolicy.Policy, vertical: QSizePolicy.Policy, /
-    ) -> None: ...
-
-    def sizePolicy(self) -> QSizePolicy: ...
-
-    def geometry(self) -> QRect: ...
 
     def frameGeometry(self) -> QRect: ...
 
@@ -138,32 +116,6 @@ class DialogSizeMixin:
         # Centralizar na tela
         self._center_on_screen()
 
-    def setup_dialog_size_fixed(self: _DialogWidget, width, height):
-        """
-        Configura tamanho fixo com segurança (não ultrapassa tela)
-
-        Args:
-            width: Largura desejada
-            height: Altura desejada
-        """
-        screen = self._get_screen_geometry()
-
-        # Limitar ao tamanho da tela
-        safe_width = min(width, int(screen.width() * 0.95))
-        safe_height = min(height, int(screen.height() * 0.95))
-
-        self.setFixedSize(safe_width, safe_height)
-        self._center_on_screen()
-
-    def setup_dialog_size_compact(self: _DialogWidget):
-        """Configura tamanho compacto (bom para diálogos pequenos)"""
-        self.setup_dialog_size(
-            min_width=300,
-            min_height=150,
-            default_width_percent=0.35,
-            default_height_percent=0.4,
-        )
-
     def setup_dialog_size_medium(self: _DialogWidget):
         """Configura tamanho médio (padrão para maioria dos diálogos)"""
         self.setup_dialog_size(
@@ -180,15 +132,6 @@ class DialogSizeMixin:
             min_height=400,
             default_width_percent=0.75,
             default_height_percent=0.8,
-        )
-
-    def setup_dialog_size_fullscreen(self: _DialogWidget):
-        """Configura tamanho próximo ao fullscreen"""
-        self.setup_dialog_size(
-            min_width=800,
-            min_height=600,
-            default_width_percent=0.9,
-            default_height_percent=0.9,
         )
 
     def _get_screen_geometry(self: _DialogWidget) -> QRect:
@@ -218,57 +161,3 @@ class DialogSizeMixin:
         y = screen.y() + (screen.height() - frame.height()) // 2
 
         self.move(x, y)
-
-    def position_near_parent(self: _DialogWidget, offset_x=20, offset_y=20):
-        """
-        Posiciona o diálogo próximo à janela pai (sem sobrepor completamente)
-
-        Args:
-            offset_x: Deslocamento horizontal
-            offset_y: Deslocamento vertical
-        """
-        parent = self.parentWidget()
-        if parent is None:
-            self._center_on_screen()
-            return
-
-        parent_geometry = parent.geometry()
-
-        # Posicionar ao lado do pai
-        x = parent_geometry.x() + parent_geometry.width() + offset_x
-        y = parent_geometry.y() + offset_y
-
-        # Ajustar se sair da tela
-        screen = self._get_screen_geometry()
-        if x + self.width() > screen.x() + screen.width():
-            x = parent_geometry.x() - self.width() - offset_x
-
-        if y + self.height() > screen.y() + screen.height():
-            y = screen.y() + screen.height() - self.height() - 20
-
-        self.move(x, y)
-
-    def make_resizable(self: _DialogWidget):
-        """Permite redimensionar o diálogo (não ativa por padrão)"""
-        # Remove qualquer flag que impeça redimensionamento
-        self.setSizePolicy(
-            self.sizePolicy().horizontalPolicy(), self.sizePolicy().verticalPolicy()
-        )
-
-    def ensure_visible(self: _DialogWidget):
-        """Garante que o diálogo está totalmente visível na tela"""
-        screen = self._get_screen_geometry()
-        geometry = self.geometry()
-
-        # Verificar se está fora dos limites
-        if geometry.right() > screen.right():
-            self.move(screen.right() - geometry.width(), geometry.y())
-
-        if geometry.bottom() > screen.bottom():
-            self.move(geometry.x(), screen.bottom() - geometry.height())
-
-        if geometry.x() < screen.x():
-            self.move(screen.x(), geometry.y())
-
-        if geometry.y() < screen.y():
-            self.move(geometry.x(), screen.y())

@@ -8,6 +8,7 @@ import pytest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from mainerp.core.exceptions import DadoInvalido
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models.produto import Produto
@@ -81,6 +82,7 @@ def test_ean_recusado(texto: str, codigo: int | None, mensagem: str) -> None:
 def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]:
     database = Database(str(tmp_path / "ean.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     monkeypatch.setattr(Produto, "markup_minimo", staticmethod(lambda: None))
     monkeypatch.setattr(
         Produto, "estoque_negativo_permitido", staticmethod(lambda: False)

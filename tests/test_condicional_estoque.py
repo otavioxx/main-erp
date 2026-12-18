@@ -4,6 +4,7 @@ from typing import cast
 
 import pytest
 
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import condicional as condicional_model
@@ -19,6 +20,7 @@ from mainerp.ui.dialogs.venda_dialog_operations import _VendaDialogOperations
 def database(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "condicional_estoque.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     monkeypatch.setattr(condicional_model, "obter_database", lambda: database)
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")

@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
 
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.models.opcao_produto import OpcaoProduto
-from mainerp.domain.utils.helpers import aplicar_maiuscula_widget
+from mainerp.ui.formulario import aplicar_maiuscula_widget
 from mainerp.ui.icones import icone
 from mainerp.ui.listagem_modelo import linha_selecionada
 from mainerp.ui.styles import cores_ativas

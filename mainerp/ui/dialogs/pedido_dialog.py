@@ -10,10 +10,8 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.app_logging import registrar_excecao
-from mainerp.domain.utils.helpers import (
-    aplicar_maiuscula_formulario,
-)
 from mainerp.ui.dialogs.movimento_comum import maximizar
+from mainerp.ui.formulario import aplicar_maiuscula_formulario
 from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .pedido_dialog_items import _PedidoDialogItems
@@ -98,15 +96,11 @@ class PedidoDialog(
         self._modificacoes_nao_salvas = True
         self._atualizar_indicador_modificacoes()
 
-    # ========== MÉTODOS PÚBLICOS PARA COMPATIBILIDADE ==========
+    # ========== MÉTODOS PÚBLICOS ==========
 
     def init_ui(self):
         """Método público para compatibilidade"""
         self._init_ui()
-
-    def definir_frete(self):
-        """Método público para compatibilidade - MODIFICADO"""
-        self._definir_frete_desconto()
 
     def selecionar_fornecedor(self):
         """Método público para compatibilidade"""
@@ -116,38 +110,10 @@ class PedidoDialog(
         """Método público para compatibilidade"""
         self._selecionar_produto()
 
-    def abrir_observacao(self):
-        """Método público para compatibilidade"""
-        self._abrir_observacao()
-
-    def processar_produto(self, produto):
-        """Método público para compatibilidade"""
-        self._processar_produto(produto)
-
     def adicionar_produto(self, produto, valor_compra, quantidade):
         """Método público para compatibilidade"""
         self._adicionar_produto(produto, valor_compra, quantidade)
 
-    def remover_produto(self):
-        """Método público para compatibilidade"""
-        self._remover_produto()
-
     def calcular_total(self):
         """Método público para compatibilidade"""
         self._calcular_total()
-
-    def atualizar_tabela(self):
-        """Método público para compatibilidade"""
-        self._atualizar_tabela()
-
-    def verificar_habilitar_finalizacao(self):
-        """Método público para compatibilidade"""
-        self._verificar_habilitar_finalizacao()
-
-    def finalizar_pedido(self):
-        """Método público para compatibilidade"""
-        self._finalizar_pedido()
-
-    def carregar_dados_existentes(self):
-        """Método público para compatibilidade"""
-        self._carregar_dados_existentes()

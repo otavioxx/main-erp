@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mainerp.core.exceptions import DadoInvalido
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model, opcao_produto
 from mainerp.data.models.opcao_produto import CLASSIFICACOES, Cor, OpcaoProduto, Tamanho
@@ -28,6 +29,7 @@ from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]:
     database = Database(str(tmp_path / "opcoes.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     monkeypatch.setattr(opcao_produto, "obter_database", lambda: database)
     yield database
     database.close_connection()

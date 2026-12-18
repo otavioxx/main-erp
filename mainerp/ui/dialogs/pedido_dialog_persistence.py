@@ -60,7 +60,7 @@ class _PedidoDialogPersistence(ComponentMixin):
             self.reject()
 
     def _finalizar_pedido(self):
-        """F5 - Finalizar pedido - ATUALIZADO com desconto"""
+        """F5 - Finalizar pedido"""
         if not self.fornecedor_selecionado:
             QMessageBox.warning(self, "Aviso", "Selecione um fornecedor.")
             return
@@ -99,7 +99,7 @@ class _PedidoDialogPersistence(ComponentMixin):
                 QMessageBox.critical(self, "Erro", f"Erro ao processar pedido: {e!s}")
 
     def _confirmar_pedido(self, subtotal, total):
-        """Confirma finalização do pedido - ATUALIZADO com desconto"""
+        """Confirma finalização do pedido"""
         pedido_editando = self.pedido_editando
         fornecedor = self.fornecedor_selecionado
         if fornecedor is None:
@@ -180,7 +180,7 @@ class _PedidoDialogPersistence(ComponentMixin):
         )
 
     def _carregar_dados_existentes(self):
-        """Carrega dados do pedido para edição - MODIFICADO para incluir desconto"""
+        """Carrega dados do pedido para edição"""
         if not self.pedido_editando:
             return
 
