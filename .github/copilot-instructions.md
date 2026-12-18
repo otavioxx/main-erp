@@ -176,6 +176,22 @@ Respeite as responsabilidades atuais dos principais diretórios:
 
 Não altere essa organização sem avaliar os impactos e justificar a necessidade.
 
+### Um jeito para cada coisa
+
+Decisões registradas na limpeza de dezembro de 2026 (`docs/DEVLOG.md`, 2026-12-17). Antes de criar uma função, procure a existente.
+
+| Assunto | Use | Não faça |
+|---|---|---|
+| Consulta avulsa ao banco | `DatabaseUtils.executar_query` (`mainerp/data/database_utils.py`) | outra função de consulta nos modelos (`tests/test_arquitetura.py`) |
+| Gravar pedido | `PedidoUtils.criar_pedido` e `atualizar_pedido`, que conferem se o pedido está pendente | gravar a tabela `pedidos` por fora |
+| Mudar o estoque | `MovimentacaoEstoque.registrar`, na transação de quem chama | `UPDATE produtos SET estoque` em outro lugar |
+| Dinheiro na tela e no PDF | `formatar_moeda` (reais) ou `moeda_centavos` (centavos, em `mainerp/data/money.py`) | formatar com `float` ou f-string |
+| Datas | exibir: `data_br`; ler dd/mm/aaaa: `converter_data_string` (`mainerp/domain/utils/helpers.py`) | nova função de data |
+| Prazo entre parcelas | `PRAZO_ENTRE_PARCELAS` (`mainerp/data/models/duplicata.py`) | `timedelta(days=30)` ou `'+30 days'` |
+| Componentes de formulário (Qt) | `mainerp/ui/formulario.py` | PyQt6 em `mainerp/domain/` (`tests/test_arquitetura.py`) |
+| Erro ao ler dados que serão gravados de volta | deixar o erro subir e a tela mostrar a mensagem | devolver lista vazia ou `None` |
+| Código sem chamador | remover, depois de buscar referências também em strings, testes e `docs/` | manter métodos "para compatibilidade" |
+
 ## 6. Testes e qualidade
 
 - Utilize Ruff como referência para lint, formatação e organização de imports Python.
@@ -200,6 +216,12 @@ Formatar o código:
 
 ```powershell
 python -m ruff format .
+```
+
+Verificar os tipos com Pyright (configurado em `pyproject.toml`):
+
+```powershell
+python -m pyright
 ```
 
 Executar os testes:
@@ -239,7 +261,7 @@ Não modifique as configurações do Ruff, Pylance ou VSCode apenas para ocultar
 
 #### Verificação dos diagnósticos
 
-- O Pyright (o mesmo verificador do Pylance) está em `requirements-dev.txt`. Execute-o no nível `basic`, também com `pythonVersion` 3.10; por padrão a linha de comando usa o nível `standard`, mais rígido que o do projeto.
+- O Pyright (o mesmo verificador do Pylance) está em `requirements-dev.txt` e configurado em `pyproject.toml` (nível `basic`, `pythonVersion` 3.10, `mainerp` e `tests`): basta `python -m pyright`. O CI também o executa (job Pyright, no Windows, por causa do pywin32).
 - O painel Problemas, mesmo com `diagnosticMode: workspace`, não mostra os diagnósticos de todos os arquivos (os testes, por exemplo, só aparecem quando analisados individualmente). Não conclua que o projeto está limpo apenas pelo painel geral.
 - Após criar ou editar um arquivo Python, confira os diagnósticos desse arquivo especificamente (abrindo-o no editor ou consultando os diagnósticos por arquivo), incluindo os testes alterados e os módulos que usam funções cuja assinatura mudou.
 

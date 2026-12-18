@@ -16,6 +16,7 @@
 - Componentes Qt de `domain/utils/helpers.py` foram para `ui/formulario.py`; `domain/` não importa mais PyQt6. `_somente_digitos` e o conversor de datas da condicional usam `apenas_digitos` e `converter_data_string`. `formatar_data` saiu: telas e relatórios usam `data_br`, agora em `domain/utils/helpers.py`; valores antigos gravados com hora passam a aparecer como dd/mm/aaaa nas telas, como nos PDFs.
 - Comentários que só narravam histórico ("CORREÇÃO", "ATUALIZADO", "NOVO") removidos; os 8 arquivos fora do `ruff format` foram formatados em commit próprio.
 - Testes de caracterização novos (moeda, datas, dígitos, itens do pedido, informações de backup). Três testes de interface dependem do foco da janela e falham às vezes com o desktop em uso (passam isolados).
+- Para não voltar: Pyright (basic, 3.10, `mainerp` e `tests`) configurado em `pyproject.toml`, no `verificar.bat` e no CI (job Pyright, no Windows por causa do pywin32); `tests/test_arquitetura.py` trava o domínio sem PyQt6 e a `executar_query` única; a tabela "Um jeito para cada coisa" entrou em `.github/copilot-instructions.md`, e o `CLAUDE.md` passou a importar esse arquivo em vez de manter uma cópia.
 - Validação de cada etapa: Ruff, Pyright basic/3.10 em `mainerp` e `tests` (0 erros) e suíte completa; última: 1440 aprovados, 3 ignorados. Sem migração. `mainerp/`: 1568 linhas removidas, 597 incluídas.
 
 ## 2026-12-08
