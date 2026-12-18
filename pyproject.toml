@@ -29,5 +29,12 @@ ignore = [
 "instalador/instalar.py" = ["E402"]
 "publicacao/criar_instalador.py" = ["E402"]
 
+[tool.pyright]
+# Mesmo nível do Pylance no projeto; 3.10 é a versão mínima suportada.
+include = ["mainerp", "tests"]
+extraPaths = ["tests"]
+pythonVersion = "3.10"
+typeCheckingMode = "basic"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
