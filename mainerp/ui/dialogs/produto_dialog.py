@@ -3,6 +3,7 @@ Dialog de Produto - Otimizado para novo sistema de estilos com Cadastro em Lote
 """
 
 import logging
+from datetime import date
 
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtGui import QKeyEvent
@@ -42,7 +43,11 @@ from mainerp.data.models.opcao_produto import (
 )
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos
-from mainerp.domain.utils.helpers import data_br, formatar_moeda
+from mainerp.domain.utils.helpers import (
+    converter_data_string,
+    data_br,
+    formatar_moeda,
+)
 from mainerp.domain.utils.produto_utils import (
     calcular_markup,
     centavos_por_markup,
@@ -53,6 +58,7 @@ from mainerp.ui.dialogs.ajuste_estoque_dialog import AjusteEstoqueDialog
 from mainerp.ui.dialogs.opcoes_produto_dialog import OpcoesProdutoDialog
 from mainerp.ui.formulario import (
     BotaoCampo,
+    CampoData,
     NavegacaoEnter,
     SelectAllDoubleSpinBox,
     SelectAllLineEdit,
@@ -134,7 +140,7 @@ class ProdutoDialog(QDialog):
     def _init_ui(self):
         """Inicializa interface otimizada"""
         self.setWindowTitle("Cadastro de Produto")
-        self.setMinimumWidth(960 if self.produto.id is not None else 500)
+        self.setMinimumWidth(1040 if self.produto.id is not None else 720)
 
         layout = QVBoxLayout()
         layout.setSpacing(12)
@@ -261,13 +267,15 @@ class ProdutoDialog(QDialog):
         valores_layout = QVBoxLayout()
         valores_layout.setSpacing(6)
 
-        # Custo e markup lado a lado: o cadastro precisa caber na tela em 150%.
-        custo_markup_layout = QHBoxLayout()
+        # Custo, markup e venda lado a lado: o cadastro precisa caber na tela
+        # em 150%.
+        precos_layout = QHBoxLayout()
         custo_layout = QVBoxLayout()
         markup_layout = QVBoxLayout()
-        custo_markup_layout.addLayout(custo_layout, 1)
-        custo_markup_layout.addLayout(markup_layout, 1)
-        valores_layout.addLayout(custo_markup_layout)
+        venda_layout = QVBoxLayout()
+        for coluna in (custo_layout, markup_layout, venda_layout):
+            precos_layout.addLayout(coluna, 1)
+        valores_layout.addLayout(precos_layout)
 
         # Preço custo
         custo_layout.addWidget(QLabel("Preço de Custo:"))
@@ -293,18 +301,15 @@ class ProdutoDialog(QDialog):
         self.campos_navegacao.append(self.markup_spin)
         markup_layout.addWidget(self.markup_spin)
 
-        # Preço venda; na edição, com o estoque ao lado.
-        venda_estoque_layout = QGridLayout()
-        venda_estoque_layout.setColumnStretch(0, 1)
-        valores_layout.addLayout(venda_estoque_layout)
-        venda_estoque_layout.addWidget(QLabel("Preço de Venda:"), 0, 0)
+        # Preço venda
+        venda_layout.addWidget(QLabel("Preço de Venda:"))
         self.preco_venda_spin = SelectAllDoubleSpinBox()
         self.preco_venda_spin.setMaximum(999999.99)
         self.preco_venda_spin.setValue(self.produto.preco_venda)
         ajustar_recuo_campo_numerico(self.preco_venda_spin)
         self.preco_venda_spin.setMinimumHeight(35)
         self.campos_navegacao.append(self.preco_venda_spin)
-        venda_estoque_layout.addWidget(self.preco_venda_spin, 1, 0)
+        venda_layout.addWidget(self.preco_venda_spin)
         self.preco_minimo_label = QLabel()
         self.preco_minimo_label.setWordWrap(True)
         valores_layout.addWidget(self.preco_minimo_label)
@@ -315,14 +320,53 @@ class ProdutoDialog(QDialog):
         self.markup_spin.valueChanged.connect(self._markup_alterado)
         self._precos_alterados()
 
-        # Estoque (apenas para edição)
+        # Grade: campos de alturas diferentes ficam alinhados com os rótulos.
+        promocao_layout = QGridLayout()
+        self._criar_campos_promocao(promocao_layout)
+        valores_layout.addLayout(promocao_layout)
+
+        # Estoque (apenas para edição), ao lado da promoção
         if self.produto.id is not None:
-            venda_estoque_layout.addWidget(QLabel("Estoque:"), 0, 1)
-            venda_estoque_layout.addLayout(self._criar_campo_estoque(), 1, 1)
-            venda_estoque_layout.setColumnStretch(1, 1)
+            promocao_layout.addWidget(QLabel("Estoque:"), 0, 3)
+            promocao_layout.addLayout(self._criar_campo_estoque(), 1, 3)
+            promocao_layout.setColumnStretch(3, 1)
 
         grupo_valores.setLayout(valores_layout)
         layout.addWidget(grupo_valores)
+
+    def _criar_campos_promocao(self, grade: QGridLayout) -> None:
+        """Preço promocional e período, opcionais; zero é sem promoção."""
+        self.preco_promocional_spin = SelectAllDoubleSpinBox()
+        self.preco_promocional_spin.setMaximum(999999.99)
+        self.preco_promocional_spin.setValue(self.produto.preco_promocional or 0)
+        self.preco_promocional_spin.setToolTip("Zero: produto sem promoção.")
+        ajustar_recuo_campo_numerico(self.preco_promocional_spin)
+        self.promocao_inicio_edit = CampoData(data_br(self.produto.promocao_inicio))
+        self.promocao_inicio_edit.setToolTip("Em branco: já vale.")
+        self.promocao_fim_edit = CampoData(data_br(self.produto.promocao_fim))
+        self.promocao_fim_edit.setToolTip("Em branco: vale até ser removida.")
+        campos = (
+            ("Preço promocional:", self.preco_promocional_spin),
+            ("Início:", self.promocao_inicio_edit),
+            ("Fim:", self.promocao_fim_edit),
+        )
+        for coluna, (rotulo, campo) in enumerate(campos):
+            campo.setMinimumHeight(35)
+            self.campos_navegacao.append(campo)
+            grade.addWidget(QLabel(rotulo), 0, coluna)
+            grade.addWidget(campo, 1, coluna)
+            grade.setColumnStretch(coluna, 1)
+
+    @staticmethod
+    def _data_promocao(campo: CampoData, nome: str, rotulo: str) -> date | None:
+        """Data digitada, ``None`` se em branco, ou ``DadoInvalido``."""
+        texto = campo.text().strip()
+        data = converter_data_string(texto, "%d/%m/%Y")
+        if texto and data is None:
+            raise DadoInvalido(
+                nome, f"A data de {rotulo} da promoção é inválida. Use DD/MM/AAAA."
+            )
+        return data
 
     def _precos_alterados(self, *_args) -> None:
         """Custo ou venda mudou: recalcula o markup (a venda é mantida)."""
@@ -677,6 +721,13 @@ class ProdutoDialog(QDialog):
         self.produto.nome = self.nome_edit.text()
         self.produto.preco_custo = self.preco_custo_spin.value()
         self.produto.preco_venda = self.preco_venda_spin.value()
+        self.produto.preco_promocional = self.preco_promocional_spin.value() or None
+        self.produto.promocao_inicio = self._data_promocao(
+            self.promocao_inicio_edit, "promocao_inicio", "início"
+        )
+        self.produto.promocao_fim = self._data_promocao(
+            self.promocao_fim_edit, "promocao_fim", "fim"
+        )
         self.produto.tamanho = self._opcao_escolhida(
             self.tamanho_combo, self.produto.tamanho
         )
@@ -803,6 +854,9 @@ class ProdutoDialog(QDialog):
                     "ea": self.ea_edit,
                     "cor": self.cor_combo,
                     "tamanho": self.tamanho_combo,
+                    "preco_promocional": self.preco_promocional_spin,
+                    "promocao_inicio": self.promocao_inicio_edit,
+                    "promocao_fim": self.promocao_fim_edit,
                 }.get(e.campo)
                 if campo is not None:
                     campo.setFocus()

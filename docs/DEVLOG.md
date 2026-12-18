@@ -2,6 +2,15 @@
 
 ## 2026-12-18
 
+### Preço promocional, etapa 1: banco, regras e cadastro (Produtos e estoque, item 5)
+
+- Decisões do usuário: um só preço por produto em cada venda (normal e promocional não convivem); a promoção também valerá na condicional; baixar o preço de venda até o promocional, ou abaixo dele, é recusado.
+- Migração 12 (`_migracao_012_preco_promocional`), aditiva: `preco_promocional_centavos`, `promocao_inicio` e `promocao_fim` em `produtos`, em branco.
+- `Produto.salvar` confere a promoção: maior que zero, menor que o preço de venda, fim não anterior ao início e datas só com preço. Não confere o markup mínimo. `Produto.promocao_vigente` inclui os dias de início e fim.
+- Cadastro: custo, markup e venda passam a ocupar uma linha, e a promoção (com o estoque, na edição) a seguinte. A altura da janela não mudou; a largura foi de 500 para 720 px (novo) e de 960 para 1040 px (edição). No cadastro em lote, a promoção continua preenchida, como os demais campos.
+- Falta a etapa 2 (usar o preço promocional na venda e na condicional); o CHANGELOG será atualizado com ela.
+- Testes em `test_preco_promocional.py`.
+
 ### Desconto do pedido acima do subtotal
 
 - O desconto só era conferido ao ser digitado (F10). Com itens removidos ou alterados depois, passava do subtotal, consumia o frete e o `max(0, ...)` do total escondia a diferença.
