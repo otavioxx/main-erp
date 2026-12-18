@@ -1,5 +1,13 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-18
+
+### Conversão de condicional com preço e desconto combinados
+
+- `_converter_em_venda` incluía os itens pelo `Produto` do cadastro: a venda usava o preço atual, ignorava `desconto_centavos` e descartava sem aviso o item com preço zerado no cadastro, encerrando a condicional do mesmo jeito. O total divergia do mostrado na confirmação.
+- A venda passa a receber o preço de cada item e o desconto da condicional; o cadastro do produto não muda. Itens que não entram (falta de estoque ou preço zero na condicional) são listados em um aviso antes de a venda abrir. O usuário ainda pode alterar preços, itens e desconto na venda. Sem migração.
+- Testes em `test_venda_atomica.py`: preço do cadastro maior e zerado, desconto, e aviso dos itens que ficaram de fora.
+
 ## 2026-12-17
 
 ### Limpeza de mainerp/ (auditoria e etapas aprovadas)

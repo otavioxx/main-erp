@@ -14,6 +14,7 @@ from mainerp.domain.utils.helpers import (
 )
 from mainerp.ui.dialogs.cliente_selection_dialog import ClienteSelectionDialog
 from mainerp.ui.dialogs.condicional_dialog import CondicionalDialog
+from mainerp.ui.dialogs.quantidade_dialog import nome_com_variacao
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
 from mainerp.ui.mixins.component_mixin import ComponentMixin
 
@@ -128,13 +129,35 @@ class _CondicionalViewActions(ComponentMixin):
                 if cliente:
                     dialog.definir_cliente(cliente)
 
-                # Adicionar produtos da condicional
+                # A venda segue o preço e o desconto combinados na condicional,
+                # não o preço atual do cadastro.
+                dialog.desconto_total = condicional.desconto
                 from mainerp.data.models.produto import Produto
 
                 for item in condicional.itens:
                     produto = Produto.buscar_por_id(item["produto_id"])
                     if produto:
+                        produto.preco_venda = item["preco_unitario"]
                         dialog.adicionar_produto(produto, item["quantidade"])
+
+                incluidos = {p["id"] for p in dialog.produtos_selecionados}
+                fora = [
+                    nome_com_variacao(
+                        item["produto_nome"], item["cor"], item["tamanho"]
+                    )
+                    for item in condicional.itens
+                    if item["produto_id"] not in incluidos
+                ]
+                if fora:
+                    QMessageBox.warning(
+                        cast(QWidget, self),
+                        "Itens não incluídos na venda",
+                        "Estes itens da condicional não entraram na venda, por "
+                        "falta de estoque ou de preço:\n\n• "
+                        + "\n• ".join(fora)
+                        + "\n\nAo finalizar a venda, a condicional será encerrada "
+                        "sem eles. Para corrigir antes, cancele a venda.",
+                    )
 
                 # A venda marca a condicional como convertida na mesma
                 # transação em que é gravada.
