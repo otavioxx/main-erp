@@ -8,6 +8,7 @@ import pytest
 from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
 
 from mainerp.core.config import Config
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import cliente as cliente_model
@@ -21,6 +22,7 @@ def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]
     database = Database(str(tmp_path / "obrigatorios.db"))
     monkeypatch.setattr(cliente_model, "obter_database", lambda: database)
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     yield database
     database.close_connection()
 

@@ -3,6 +3,7 @@ import sqlite3
 
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.exceptions import DadoInvalido
+from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.base_model import BaseModel
 from mainerp.domain.utils.contatos import validar_email, validar_telefone
 from mainerp.domain.utils.documentos import normalizar_documento, validar_cpf_cnpj
@@ -40,7 +41,7 @@ class Fornecedor(BaseModel):
         documento = validar_cpf_cnpj(self.cnpj, aceita_cpf=False)
         if not documento:
             return ""
-        outros = self.executar_query(
+        outros = DatabaseUtils.executar_query(
             "SELECT nome, ativo, cnpj FROM fornecedores "
             "WHERE cnpj IS NOT NULL AND cnpj != '' AND id IS NOT ?",
             (self.id,),
@@ -96,7 +97,7 @@ class Fornecedor(BaseModel):
                     self.ativo,
                 )
 
-            result = self.executar_query(query, params)
+            result = DatabaseUtils.executar_query(query, params)
             if not self.id:
                 if not isinstance(result, int):
                     raise RuntimeError("A inserção do fornecedor não retornou um ID.")
@@ -112,14 +113,14 @@ class Fornecedor(BaseModel):
 
     def _gravar_ativo(self, ativo: bool) -> None:
         """Muda só a situação, sem conferir nem regravar os demais dados."""
-        self.executar_query(
+        DatabaseUtils.executar_query(
             "UPDATE fornecedores SET ativo=? WHERE id=?", (ativo, self.id)
         )
         self.ativo = ativo
 
     def _ativo_gravado(self) -> bool:
         """Situação gravada no banco (o cadastro pode ter sido desmarcado na tela)."""
-        linhas = self.executar_query(
+        linhas = DatabaseUtils.executar_query(
             "SELECT ativo FROM fornecedores WHERE id = ?", (self.id,)
         )
         return bool(isinstance(linhas, list) and linhas and linhas[0][0])
@@ -128,11 +129,11 @@ class Fornecedor(BaseModel):
         """Pendências que impedem inativar: produtos ativos do fornecedor e
         pedidos pendentes. Se a verificação falhar, também impede."""
         try:
-            produtos = self.executar_query(
+            produtos = DatabaseUtils.executar_query(
                 "SELECT COUNT(*) FROM produtos WHERE fornecedor_id = ? AND ativo = 1",
                 (self.id,),
             )
-            pedidos = self.executar_query(
+            pedidos = DatabaseUtils.executar_query(
                 "SELECT COUNT(*) FROM pedidos "
                 "WHERE fornecedor_id = ? AND status = 'pendente'",
                 (self.id,),
@@ -176,7 +177,7 @@ class Fornecedor(BaseModel):
         else:
             query = "SELECT * FROM fornecedores ORDER BY nome"
 
-        resultados = cls.executar_query(query)
+        resultados = DatabaseUtils.executar_query(query)
         if not isinstance(resultados, list):
             raise TypeError("A consulta de fornecedores não retornou uma lista.")
         fornecedores = []
@@ -193,7 +194,7 @@ class Fornecedor(BaseModel):
     @classmethod
     def buscar_por_id(cls, fornecedor_id):
         query = "SELECT * FROM fornecedores WHERE id = ?"
-        resultado = cls.executar_query(query, (fornecedor_id,))
+        resultado = DatabaseUtils.executar_query(query, (fornecedor_id,))
 
         if not isinstance(resultado, list):
             raise TypeError("A consulta por fornecedor não retornou uma lista.")

@@ -1,5 +1,6 @@
 import pytest
 
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models.produto import Produto
@@ -10,6 +11,7 @@ from mainerp.domain.utils.venda_utils import VendaEstoqueManager
 def database(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "venda_estoque.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO clientes (id, nome) VALUES (1, 'Cliente')")
         cursor.execute(

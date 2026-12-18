@@ -3,6 +3,7 @@ import sqlite3
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.config import Config, obter_config
 from mainerp.core.exceptions import DadoInvalido
+from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models import base_model
 from mainerp.data.models.base_model import BaseModel
 
@@ -89,7 +90,7 @@ class Produto(BaseModel):
         """Custo e venda gravados, em centavos, ou ``None`` para produto novo."""
         if not self.id:
             return None
-        resultado = Produto.executar_query(
+        resultado = DatabaseUtils.executar_query(
             "SELECT preco_custo_centavos, preco_venda_centavos FROM produtos "
             "WHERE id = ?",
             (self.id,),
@@ -141,7 +142,7 @@ class Produto(BaseModel):
             return ""
         gravado = None
         if self.id:
-            resultado = Produto.executar_query(
+            resultado = DatabaseUtils.executar_query(
                 "SELECT ea FROM produtos WHERE id = ?", (self.id,)
             )
             if isinstance(resultado, list) and resultado:
@@ -152,7 +153,7 @@ class Produto(BaseModel):
             ea = validar_ean(ea, self.id)
         except ValueError as erro:
             raise DadoInvalido("ea", str(erro)) from erro
-        outro = Produto.executar_query(
+        outro = DatabaseUtils.executar_query(
             "SELECT id, nome FROM produtos WHERE ea = ? AND id IS NOT ?",
             (ea, self.id),
         )
@@ -196,7 +197,7 @@ class Produto(BaseModel):
             # gravados juntos.
             with base_model.obter_database().transacao():
                 if self.id:
-                    self.executar_query(
+                    DatabaseUtils.executar_query(
                         """
                         UPDATE produtos
                         SET nome=?, preco_custo_centavos=?, preco_venda_centavos=?,
@@ -222,7 +223,7 @@ class Produto(BaseModel):
                     )
                     produto_id = self.id
                 else:
-                    produto_id = self.executar_query(
+                    produto_id = DatabaseUtils.executar_query(
                         """
                         INSERT INTO produtos
                         (nome, preco_custo_centavos, preco_venda_centavos, estoque,
@@ -249,7 +250,7 @@ class Produto(BaseModel):
                     if not isinstance(produto_id, int):
                         raise RuntimeError("A inserção do produto não retornou um ID.")
                     if not ea:
-                        self.executar_query(
+                        DatabaseUtils.executar_query(
                             "UPDATE produtos SET ea = ? WHERE id = ?",
                             (ean_interno(produto_id), produto_id),
                         )
@@ -277,7 +278,7 @@ class Produto(BaseModel):
         """
         params = (produto_id, ignorar_condicional_id, ignorar_condicional_id)
         if cursor is None:
-            resultado = Produto.executar_query(query, params)
+            resultado = DatabaseUtils.executar_query(query, params)
         else:
             cursor.execute(query, params)
             resultado = cursor.fetchall()
@@ -293,7 +294,7 @@ class Produto(BaseModel):
 
         Cada item: (id da condicional, cliente, devolução prevista, quantidade).
         """
-        resultado = Produto.executar_query(
+        resultado = DatabaseUtils.executar_query(
             """
             SELECT c.id, COALESCE(cl.nome, ''), c.data_prevista_devolucao,
                    SUM(ic.quantidade)
@@ -368,7 +369,7 @@ class Produto(BaseModel):
                 INNER JOIN itens_pedido ip ON p.id = ip.pedido_id
                 WHERE ip.produto_id = ? AND p.status IN ('aberto', 'pendente', 'processando')
             """
-            result = self.executar_query(query, (self.id,))
+            result = DatabaseUtils.executar_query(query, (self.id,))
             if not isinstance(result, list):
                 raise TypeError("A consulta de pedidos ativos não retornou uma lista.")
             return result[0][0] if result else 0
@@ -389,7 +390,7 @@ class Produto(BaseModel):
                 INNER JOIN itens_condicional ic ON c.id = ic.condicional_id
                 WHERE ic.produto_id = ? AND c.status = 'ativa'
             """
-            result = self.executar_query(query, (self.id,))
+            result = DatabaseUtils.executar_query(query, (self.id,))
             if not isinstance(result, list):
                 raise TypeError(
                     "A consulta de condicionais ativas não retornou uma lista."
@@ -430,7 +431,7 @@ class Produto(BaseModel):
             WHERE ip.produto_id = ? AND p.status = 'recebido'
             ORDER BY p.data_recebimento DESC, p.id DESC, ip.id DESC
         """
-        resultados = self.executar_query(query, (self.id,))
+        resultados = DatabaseUtils.executar_query(query, (self.id,))
         if not isinstance(resultados, list):
             raise TypeError("A consulta de entradas não retornou uma lista.")
         return [
@@ -475,7 +476,9 @@ class Produto(BaseModel):
 
     @staticmethod
     def _consultar(filtro: str = "", parametros: tuple = ()) -> list["Produto"]:
-        resultados = Produto.executar_query(Produto._CONSULTA + filtro, parametros)
+        resultados = DatabaseUtils.executar_query(
+            Produto._CONSULTA + filtro, parametros
+        )
         if not isinstance(resultados, list):
             raise TypeError("A consulta de produtos não retornou uma lista.")
         return [Produto._de_linha(row) for row in resultados]

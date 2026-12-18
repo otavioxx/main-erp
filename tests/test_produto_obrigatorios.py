@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
 
 from mainerp.core.config import Config
 from mainerp.core.exceptions import DadoInvalido
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model, opcao_produto
 from mainerp.data.models import produto as produto_model
@@ -64,6 +65,7 @@ def banco(
 ) -> Iterator[Database]:
     database = Database(str(tmp_path / "obrigatorios.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     monkeypatch.setattr(opcao_produto, "obter_database", lambda: database)
     yield database
     database.close_connection()

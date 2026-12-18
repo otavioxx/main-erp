@@ -4,6 +4,7 @@ import pytest
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox
 
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import pedido as pedido_model
@@ -110,6 +111,7 @@ def test_dialogo_de_pedido_usa_valor_de_compra_sem_preco_de_venda(
 ):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     with database.transacao() as cursor:
         cursor.execute("INSERT INTO produtos (id, nome) VALUES (10, 'Produto')")
 

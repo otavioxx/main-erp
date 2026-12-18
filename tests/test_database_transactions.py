@@ -2,6 +2,7 @@ import sqlite3
 
 import pytest
 
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model
 from mainerp.data.models import cliente as cliente_model
@@ -83,6 +84,7 @@ def test_transacoes_aninhadas_revertem_savepoint_sem_afetar_transacao_externa(
 def test_base_model_usa_o_gerenciador_de_transacoes(monkeypatch, tmp_path):
     database = Database(str(tmp_path / "base_model.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
 
     class Registro(base_model.BaseModel):
         TABLE_NAME = "registros"
@@ -96,7 +98,7 @@ def test_base_model_usa_o_gerenciador_de_transacoes(monkeypatch, tmp_path):
             "CREATE TABLE registros (id INTEGER PRIMARY KEY, valor TEXT)"
         )
 
-        row_id = Registro.executar_query(
+        row_id = database_utils.DatabaseUtils.executar_query(
             "INSERT INTO registros (valor) VALUES (?)", ("teste",)
         )
         registro = Registro.buscar_por_id(row_id)

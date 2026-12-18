@@ -9,6 +9,7 @@ from PyQt6.QtCore import QPoint
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from mainerp.core.exceptions import DadoInvalido
+from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model, opcao_produto
 from mainerp.data.models.opcao_produto import CLASSIFICACOES, Colecao, Grupo, Subgrupo
@@ -31,6 +32,7 @@ class DatabaseEsquema9(Database):
 def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]:
     database = Database(str(tmp_path / "classificacao.db"))
     monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
     monkeypatch.setattr(opcao_produto, "obter_database", lambda: database)
     monkeypatch.setattr(Produto, "markup_minimo", staticmethod(lambda: None))
     monkeypatch.setattr(Produto, "campos_obrigatorios", staticmethod(lambda: ()))
