@@ -3,7 +3,7 @@
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QDialog, QPushButton
+from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox, QPushButton
 
 from mainerp.data.models.cliente import Cliente
 from mainerp.data.models.fornecedor import Fornecedor
@@ -138,4 +138,26 @@ def test_abre_no_codigo_do_cliente_ou_fornecedor(
     app.processEvents()
     assert app.focusWidget() is getattr(dialogo, linha).codigo
     dialogo.close()
+    dialogo.deleteLater()
+
+
+@pytest.mark.parametrize("salvou", [False, True])
+def test_cancelar_condicional_e_salvar_so_fecha_se_gravou(
+    app: QApplication, monkeypatch: pytest.MonkeyPatch, salvou: bool
+) -> None:
+    dialogo = CondicionalDialog()
+    dialogo.cliente_selecionado = CLIENTES[27]
+    dialogo.produtos_selecionados = [{"id": 1}]
+    dialogo._modificacoes_nao_salvas = True
+    fechamentos: list[bool] = []
+    monkeypatch.setattr(dialogo, "_salvar_condicional", lambda: salvou)
+    monkeypatch.setattr(dialogo, "reject", lambda: fechamentos.append(True))
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *_args: QMessageBox.StandardButton.Save
+    )
+
+    dialogo._cancelar_condicional()
+
+    assert fechamentos == ([True] if salvou else [])
+    assert dialogo.produtos_selecionados
     dialogo.deleteLater()

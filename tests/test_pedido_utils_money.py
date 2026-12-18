@@ -141,6 +141,43 @@ def test_calcular_totais_aplica_desconto_frete_e_arredondamento(
 
 
 @pytest.mark.parametrize(
+    ("frete", "desconto", "mensagem"),
+    [(20, 80, "desconto"), (20, -1, "desconto"), (-1, 0, "frete")],
+)
+def test_pedido_recusa_desconto_acima_do_subtotal_e_valores_negativos(
+    database, frete, desconto, mensagem
+):
+    itens = [{"id": 1, "quantidade": 1, "valor_compra": 50, "subtotal": 50}]
+    antes = list(database.get_connection().iterdump())
+
+    with pytest.raises(ValueError, match=mensagem):
+        PedidoUtils.criar_pedido(1, itens, frete, desconto=desconto)
+    with pytest.raises(ValueError, match=mensagem):
+        PedidoUtils.atualizar_pedido(1, 1, itens, frete, desconto=desconto)
+
+    assert list(database.get_connection().iterdump()) == antes
+
+
+def test_desconto_preservado_acima_do_novo_subtotal_e_recusado(database):
+    with database.transacao() as cursor:
+        cursor.execute("UPDATE pedidos SET desconto_centavos = 8000 WHERE id = 1")
+    itens = [{"id": 1, "quantidade": 1, "valor_compra": 50, "subtotal": 50}]
+
+    with pytest.raises(ValueError, match="desconto"):
+        PedidoUtils.atualizar_pedido(1, 1, itens, 20)
+
+
+def test_desconto_igual_ao_subtotal_mantem_o_frete(database):
+    itens = [{"id": 1, "quantidade": 1, "valor_compra": 50, "subtotal": 50}]
+
+    pedido_id = PedidoUtils.criar_pedido(1, itens, 20, desconto=50)
+
+    assert database.get_connection().execute(
+        "SELECT valor_total_centavos FROM pedidos WHERE id = ?", (pedido_id,)
+    ).fetchone() == (2000,)
+
+
+@pytest.mark.parametrize(
     ("desconto", "total_esperado"), [(None, 9500), (20, 8500), (0, 10500)]
 )
 def test_atualizar_pedido_preserva_ou_substitui_desconto(

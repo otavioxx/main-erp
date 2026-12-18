@@ -2,6 +2,7 @@ import sqlite3
 
 import pytest
 from PyQt6.QtCore import QTimer
+from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox
 
 from mainerp.data import database_utils
@@ -280,4 +281,51 @@ def test_editar_pedido_com_erro_de_leitura_avisa_e_nao_abre(
     assert len(erros) == 1
     assert "pedido #7" in erros[0]
     view.deleteLater()
+    app.processEvents()
+
+
+@pytest.mark.parametrize("acao", ["finalizar", "cancelar", "fechar"])
+def test_desconto_acima_do_subtotal_avisa_e_mantem_o_pedido_aberto(
+    database, monkeypatch, acao
+):
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(base_model, "obter_database", lambda: database)
+    monkeypatch.setattr(database_utils, "obter_database", lambda: database)
+    with database.transacao() as cursor:
+        cursor.execute("INSERT INTO produtos (id, nome) VALUES (10, 'Produto')")
+        cursor.execute("INSERT INTO produtos (id, nome) VALUES (11, 'Outro')")
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args[2]))
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *_args: QMessageBox.StandardButton.Save
+    )
+    dialogo = PedidoDialog()
+    monkeypatch.setattr(
+        dialogo, "fornecedor_selecionado", Fornecedor(id=1, nome="Fornecedor A")
+    )
+    dialogo.adicionar_produto(Produto(id=10, nome="Produto"), 50, 1)
+    dialogo.adicionar_produto(Produto(id=11, nome="Outro"), 50, 1)
+    dialogo.valor_frete = 20.0
+    dialogo.valor_desconto = 80.0
+    dialogo.produtos_selecionados.pop()
+    rejeicoes = []
+    monkeypatch.setattr(dialogo, "reject", lambda: rejeicoes.append(True))
+
+    if acao == "finalizar":
+        assert not dialogo._finalizar_pedido()
+    elif acao == "cancelar":
+        dialogo._cancelar_pedido()
+    else:
+        evento = QCloseEvent()
+        dialogo.closeEvent(evento)
+        assert not evento.isAccepted()
+
+    assert len(avisos) == 1
+    assert "R$ 80,00" in avisos[0] and "R$ 50,00" in avisos[0]
+    assert not rejeicoes
+    assert dialogo.produtos_selecionados
+    assert database.get_connection().execute(
+        "SELECT COUNT(*) FROM pedidos"
+    ).fetchone() == (5,)
+    dialogo.deleteLater()
     app.processEvents()
