@@ -2,13 +2,20 @@
 
 ## 2026-12-18
 
+### Preço promocional, etapa 2: venda e condicional (Produtos e estoque, item 5)
+
+- `EntradaRapidaSaidaMixin` (venda e condicional) ganha o botão "Promoção: R$ … (F7)", visível só com `Produto.promocao_vigente`. O preço normal continua preenchido; o botão ou F7 troca o valor, que ainda pode ser digitado. Ele some ao trocar de código, ao incluir e no modo Retirar. O pedido não muda.
+- `solicitar_preco_venda` (produto pela busca, F3) recebe `preco_promocional` e mostra o mesmo botão. O Qt só cria os botões do `QInputDialog` ao montar o layout; `sizeHint()` força isso antes de procurá-los.
+- Corrigido em `_adicionar_produto` da condicional: ao somar a um item existente com outro preço, o subtotal mudava e `preco` ficava o antigo. Agora vale o último preço, como na venda.
+- Só o valor praticado é gravado: relatórios, comprovantes e devoluções não mudam, e não há registro de que o item saiu em promoção. Sem migração nova.
+- Testes em `test_preco_promocional.py`. Suíte: 1478 aprovados, 3 ignorados; Ruff e Pyright sem erros.
+
 ### Preço promocional, etapa 1: banco, regras e cadastro (Produtos e estoque, item 5)
 
 - Decisões do usuário: um só preço por produto em cada venda (normal e promocional não convivem); a promoção também valerá na condicional; baixar o preço de venda até o promocional, ou abaixo dele, é recusado.
 - Migração 12 (`_migracao_012_preco_promocional`), aditiva: `preco_promocional_centavos`, `promocao_inicio` e `promocao_fim` em `produtos`, em branco.
 - `Produto.salvar` confere a promoção: maior que zero, menor que o preço de venda, fim não anterior ao início e datas só com preço. Não confere o markup mínimo. `Produto.promocao_vigente` inclui os dias de início e fim.
 - Cadastro: custo, markup e venda passam a ocupar uma linha, e a promoção (com o estoque, na edição) a seguinte. A altura da janela não mudou; a largura foi de 500 para 720 px (novo) e de 960 para 1040 px (edição). No cadastro em lote, a promoção continua preenchida, como os demais campos.
-- Falta a etapa 2 (usar o preço promocional na venda e na condicional); o CHANGELOG será atualizado com ela.
 - Testes em `test_preco_promocional.py`.
 
 ### Desconto do pedido acima do subtotal

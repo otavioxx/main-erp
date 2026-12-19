@@ -184,7 +184,12 @@ class _VendaDialogOperations(ComponentMixin):
         if quantidade is None or not validar_quantidade(quantidade, maximo):
             return
         preco_venda = solicitar_preco_venda(
-            produto.preco_venda, self, ajustar_recuo_campo=True
+            produto.preco_venda,
+            self,
+            ajustar_recuo_campo=True,
+            preco_promocional=(
+                produto.preco_promocional if produto.promocao_vigente() else None
+            ),
         )
         if preco_venda is not None:
             produto_venda = Produto(

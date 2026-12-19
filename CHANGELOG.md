@@ -20,6 +20,7 @@ As alterações são organizadas nas categorias:
 - Grupo, subgrupo e coleção no cadastro de produtos, opcionais e independentes entre si. São listas como as de cor e tamanho, com o botão "+" para incluir e excluir itens. Na tela Produtos e no relatório de produtos, os filtros de grupo, subgrupo e coleção aparecem quando algum produto tem o campo preenchido.
 - Listas do cadastro de produtos em Configurações: cores, tamanhos, grupos, subgrupos e coleções podem ser incluídos, renomeados e excluídos. Renomear muda também todos os produtos que usam o nome, inclusive os inativos. Cada lista não aceita nomes iguais, mesmo que só mudem maiúsculas, acentos ou espaços: o Pluma avisa que o nome já existe e não altera nada.
 - Movimentações de estoque: ao editar um produto, a aba Movimentações mostra cada entrada e saída com data, tipo, quantidade, saldo e origem (pedido recebido, venda, venda cancelada ou excluída, devolução, ajuste ou contagem). São registradas a partir desta versão; condicionais não entram, porque só reservam as peças.
+- Preço promocional no cadastro de produtos, com início e fim opcionais: sem datas, vale até ser removido. Precisa ser menor que o preço de venda e pode ficar abaixo do markup mínimo. Na venda e na condicional, o preço normal continua vindo preenchido; quando há promoção no dia, o botão "Promoção: R$ …" (F7) usa o preço promocional, tanto na entrada rápida quanto na janela de preço da busca (F3). Cada produto tem um só preço na venda: o último escolhido vale para todas as unidades.
 
 ### Alterado
 
@@ -36,6 +37,7 @@ As alterações são organizadas nas categorias:
 - Pedido e condicional: ao cancelar a janela e escolher Salvar, o que não pôde ser salvo continua aberto para correção. Antes, a janela fechava e o que foi digitado se perdia. No pedido, isso também acontecia ao fechar pelo X.
 - Converter uma condicional em venda mantém os preços e o desconto combinados na condicional. Antes, a venda abria com o preço atual do cadastro e sem o desconto. Se algum item não puder entrar na venda, o Pluma avisa quais são.
 - Editar um pedido quando os itens não puderam ser lidos do banco mostra uma mensagem de erro, em vez de abrir o pedido vazio. Antes, adicionar um item e salvar apagava os itens que já estavam no pedido.
+- Condicional: incluir de novo um produto com outro preço atualiza também o preço unitário. Antes, só o subtotal mudava, e os dois não batiam.
 
 ## [0.17.0] - 2026-12-06
 

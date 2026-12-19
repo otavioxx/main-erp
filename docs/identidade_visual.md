@@ -324,7 +324,8 @@ A validação das telas nos dois temas, em Windows a 100% (2026-12-05), fixou:
     condicional, "Devolução prevista" fica à direita da mesma linha.
   - Entrada rápida: "Código ou EAN" (8 dígitos ou mais é EAN), Qtde e Preço unit.
     (Custo unit. no pedido); ao lado, só a descrição do produto em `muted`, ou o aviso
-    em `warning`.
+    em `warning`. Na venda e na condicional, com promoção no dia, o botão `secondary`
+    "Promoção: R$ … (F7)" fica entre o valor e a descrição.
   - Barra dos itens: Adicionar (F3), Alterar qtde (Enter ou duplo clique), Remover
     (Delete, `danger`) e, à direita, Observação (F4), com ✓ quando preenchida.
   - Rodapé numa linha: F10 e "Modificações não salvas" à esquerda; contagem de itens e

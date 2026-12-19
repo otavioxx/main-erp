@@ -181,7 +181,12 @@ class _CondicionalDialogOperations(ComponentMixin):
             return
 
         preco_venda = solicitar_preco_venda(
-            produto.preco_venda, self, ajustar_recuo_campo=True
+            produto.preco_venda,
+            self,
+            ajustar_recuo_campo=True,
+            preco_promocional=(
+                produto.preco_promocional if produto.promocao_vigente() else None
+            ),
         )
         if preco_venda is not None:
             from mainerp.data.models.produto import Produto
@@ -230,6 +235,7 @@ class _CondicionalDialogOperations(ComponentMixin):
             if prod["id"] == produto.id:
                 nova_quantidade = prod["quantidade"] + quantidade
                 self.produtos_selecionados[i]["quantidade"] = nova_quantidade
+                self.produtos_selecionados[i]["preco"] = produto.preco_venda
                 self.produtos_selecionados[i]["subtotal"] = calcular_subtotal(
                     produto.preco_venda, nova_quantidade
                 )

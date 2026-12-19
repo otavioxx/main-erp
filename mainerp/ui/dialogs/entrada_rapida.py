@@ -10,6 +10,8 @@ clique na tabela).
 
 from dataclasses import dataclass
 
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QShortcut
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -22,7 +24,7 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos_localizado
-from mainerp.domain.utils.helpers import calcular_subtotal
+from mainerp.domain.utils.helpers import calcular_subtotal, formatar_moeda
 from mainerp.ui.dialogs.movimento_comum import repolir
 from mainerp.ui.dialogs.quantidade_dialog import (
     MAXIMO_QUANTIDADE,
@@ -204,9 +206,12 @@ class EntradaRapidaMixin(ComponentMixin):
             return
         valor = self._valor_sugerido(produto)
         if valor > 0:
-            self.entry_valor.setText(f"{valor:.2f}".replace(".", ","))
+            self._preencher_valor(valor)
         else:
             self.entry_valor.clear()
+
+    def _preencher_valor(self, valor: float) -> None:
+        self.entry_valor.setText(f"{valor:.2f}".replace(".", ","))
 
     def _processar_enter_codigo(self) -> None:
         """Enter no código: com produto válido, vai para a quantidade."""
@@ -325,10 +330,51 @@ class EntradaRapidaMixin(ComponentMixin):
 
 
 class EntradaRapidaSaidaMixin(EntradaRapidaMixin):
-    """Venda e condicional: preço de venda e estoque disponível."""
+    """Venda e condicional: preço de venda, promoção e estoque disponível.
+
+    O preço normal vem preenchido; com promoção válida no dia, o botão ao lado
+    do valor (F7) troca para o promocional.
+    """
 
     ROTULO_CAMPO = "Preço unit."
     ROTULO_VALOR = "valor de venda"
+    _preco_promocional: float | None = None
+
+    def _criar_frame_entrada_rapida(self, layout) -> None:
+        super()._criar_frame_entrada_rapida(layout)
+        self.btn_promocao = QPushButton()
+        self.btn_promocao.setProperty("class", "secondary")
+        self.btn_promocao.setToolTip("Usar o preço promocional neste item (F7)")
+        # O clique não tira o cursor do campo em que o usuário está.
+        self.btn_promocao.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btn_promocao.clicked.connect(self._usar_preco_promocional)
+        self.btn_promocao.hide()
+        barra_layout = self.entrada_rapida.barra.layout()
+        if isinstance(barra_layout, QHBoxLayout):
+            barra_layout.insertWidget(barra_layout.count() - 1, self.btn_promocao)
+        self.shortcut_f7 = QShortcut("F7", self)
+        self.shortcut_f7.activated.connect(self._usar_preco_promocional)
+
+    def _mostrar_promocao(self, preco: float | None) -> None:
+        """Mostra o botão com o preço promocional, ou o esconde sem promoção."""
+        self._preco_promocional = preco
+        if preco is not None:
+            self.btn_promocao.setText(f"Promoção: {formatar_moeda(preco)} (F7)")
+        self.btn_promocao.setVisible(preco is not None)
+
+    def _usar_preco_promocional(self) -> None:
+        if self._preco_promocional is not None:
+            self._preencher_valor(self._preco_promocional)
+
+    def _buscar_produto_por_codigo(self) -> None:
+        self._mostrar_promocao(None)
+        super()._buscar_produto_por_codigo()
+
+    def _exibir_produto_encontrado(self, produto: Produto) -> None:
+        super()._exibir_produto_encontrado(produto)
+        self._mostrar_promocao(
+            produto.preco_promocional if produto.promocao_vigente() else None
+        )
 
     def _valor_sugerido(self, produto: Produto) -> float:
         return produto.preco_venda

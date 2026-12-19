@@ -117,6 +117,7 @@ class _CondicionalDialogQuickEntry(EntradaRapidaSaidaMixin):
         if not self._modo_retirar:
             super()._buscar_produto_por_codigo()
             return
+        self._mostrar_promocao(None)
         self.entry_valor.clear()
         texto = self.entry_codigo.text().strip()
         if not texto:
