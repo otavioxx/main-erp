@@ -41,6 +41,10 @@ class DatabaseEsquema10(Database):
     MIGRACOES = Database.MIGRACOES[:10]
 
 
+class DatabaseEsquema11(Database):
+    MIGRACOES = Database.MIGRACOES[:11]
+
+
 @pytest.fixture
 def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]:
     database = Database(str(tmp_path / "movimentacoes.db"))
@@ -93,10 +97,10 @@ def test_migracao_11_cria_a_tabela_vazia_sem_mudar_o_estoque(tmp_path: Path) -> 
     antes = conn.execute("SELECT * FROM produtos").fetchall()
     banco.close_connection()
 
-    banco = Database(caminho)
+    banco = DatabaseEsquema11(caminho)
     try:
         conn = banco.get_connection()
-        assert banco.versao_esquema() >= 11
+        assert banco.versao_esquema() == 11
         assert conn.execute("SELECT * FROM produtos").fetchall() == antes
         assert conn.execute(
             "SELECT COUNT(*) FROM movimentacoes_estoque"

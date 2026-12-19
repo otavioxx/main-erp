@@ -20,9 +20,11 @@ As alterações são organizadas nas categorias:
 - Grupo, subgrupo e coleção no cadastro de produtos, opcionais e independentes entre si. São listas como as de cor e tamanho, com o botão "+" para incluir e excluir itens. Na tela Produtos e no relatório de produtos, os filtros de grupo, subgrupo e coleção aparecem quando algum produto tem o campo preenchido.
 - Listas do cadastro de produtos em Configurações: cores, tamanhos, grupos, subgrupos e coleções podem ser incluídos, renomeados e excluídos. Renomear muda também todos os produtos que usam o nome, inclusive os inativos. Cada lista não aceita nomes iguais, mesmo que só mudem maiúsculas, acentos ou espaços: o Pluma avisa que o nome já existe e não altera nada.
 - Movimentações de estoque: ao editar um produto, a aba Movimentações mostra cada entrada e saída com data, tipo, quantidade, saldo e origem (pedido recebido, venda, venda cancelada ou excluída, devolução, ajuste ou contagem). São registradas a partir desta versão; condicionais não entram, porque só reservam as peças.
+- Preço promocional no cadastro de produtos, com início e fim opcionais: sem datas, vale até ser removido. Precisa ser menor que o preço de venda e pode ficar abaixo do markup mínimo. Na venda e na condicional, incluir um produto com promoção no dia abre uma janela com os dois preços para escolher; o normal vem selecionado. Cada produto tem um só preço na venda: o último escolhido vale para todas as unidades.
 
 ### Alterado
 
+- Venda e condicional: ao incluir um produto, o Pluma pede só a quantidade e usa o preço de venda do cadastro. O campo de preço da entrada rápida e a janela de preço da busca (F3) saíram; na entrada rápida, o Enter na quantidade já inclui o item. Para negociar o valor, use o desconto (F10). No pedido, o custo continua sendo digitado.
 - O banco de dados é atualizado na primeira abertura desta versão, com um backup automático antes. Depois disso, as versões anteriores do aplicativo não abrem o banco atualizado nem os backups feitos nesta versão.
 - Nova organização da tela Configurações: os cartões ficam numa coluna só, agrupados nas seções Empresa, Produtos e estoque, Clientes e vendas, Aparência e Backup. À esquerda, um índice leva direto a cada seção e acompanha a rolagem, e o campo "Buscar configuração" mostra só os cartões com as palavras digitadas (sem diferença de acentos ou maiúsculas). Os cartões escondidos pela busca não perdem as alterações, e a barra "Há alterações não salvas" continua salvando tudo de uma vez.
 - Os atalhos da área de trabalho e do menu Iniciar passam a se chamar "Pluma" em vez de "MainERP". Os atalhos antigos são substituídos ao executar o instalador atualizado; o item fixado na barra de tarefas não é alterado.
@@ -36,6 +38,7 @@ As alterações são organizadas nas categorias:
 - Pedido e condicional: ao cancelar a janela e escolher Salvar, o que não pôde ser salvo continua aberto para correção. Antes, a janela fechava e o que foi digitado se perdia. No pedido, isso também acontecia ao fechar pelo X.
 - Converter uma condicional em venda mantém os preços e o desconto combinados na condicional. Antes, a venda abria com o preço atual do cadastro e sem o desconto. Se algum item não puder entrar na venda, o Pluma avisa quais são.
 - Editar um pedido quando os itens não puderam ser lidos do banco mostra uma mensagem de erro, em vez de abrir o pedido vazio. Antes, adicionar um item e salvar apagava os itens que já estavam no pedido.
+- Condicional: incluir de novo um produto com outro preço atualiza também o preço unitário. Antes, só o subtotal mudava, e os dois não batiam.
 
 ## [0.17.0] - 2026-12-06
 

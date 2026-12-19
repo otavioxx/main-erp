@@ -70,7 +70,6 @@ Prioridade alta:
 
 Produtos e estoque (decidido em 2026-12-06; ordem sugerida: EAN → grupos e cadastros auxiliares → movimentações → promoção → fotos):
 
-- [ ] Preço promocional (preço 2) no produto, com data de início e fim opcionais (sem data, vale até ser removido) e podendo ficar abaixo do markup mínimo; na venda, o preço normal vem selecionado e o usuário pode escolher o promocional; condicional e relatórios mostram só o valor praticado.
 - [ ] Até 5 fotos por produto, reduzidas e guardadas em `dados\fotos\`, vistas em carrossel no cadastro do produto; o backup e a restauração passam a incluir as fotos.
 
 Prioridade média:
@@ -123,7 +122,7 @@ Se houver uso em mais de um PC:
 - **Fase C1 a C3 (relatórios):** visualizador de PDF embutido, padrão visual dos relatórios (Source Sans 3, `docs/relatorios.md`), componentes em `mainerp/reports/padrao_pdf.py` e todos os relatórios e comprovantes separados entre dados e desenho.
 - **Fase D (identidade visual):** telas validadas nos dois temas (100%, 125% e 150%), botões, tabelas e colunas padronizados (Código, Descrição, Cor, Tamanho), contraste e navegação por teclado conferidos, diálogos de venda, condicional e pedido redesenhados e relatórios com identidade própria para impressão.
 - **Fase E (parte):** validação em Windows limpo, releases só de tags sobre a `main`, secret de assinatura restrito ao environment `release`, GitHub Actions fixadas por SHA e conferência automática do ZIP e do instalador antes de publicar.
-- **Fase H (parte):** EAN-13 automático e único nos produtos (migração 9); grupo, subgrupo e coleção nos produtos, com filtros na tela Produtos e no relatório de produtos (migração 10); cadastros auxiliares em Configurações (cores, tamanhos, grupos, subgrupos e coleções, com renomear e nomes únicos); movimentações de estoque por produto e ajuste com motivo (migração 11); devoluções parciais de vendas à vista e no crediário (abatimento pelo saldo real), vale-troca (emissão, uso na venda, estorno e quadro no cadastro do cliente), relatório de devoluções e vendas com o valor devolvido.
+- **Fase H (parte):** EAN-13 automático e único nos produtos (migração 9); grupo, subgrupo e coleção nos produtos, com filtros na tela Produtos e no relatório de produtos (migração 10); cadastros auxiliares em Configurações (cores, tamanhos, grupos, subgrupos e coleções, com renomear e nomes únicos); movimentações de estoque por produto e ajuste com motivo (migração 11); preço promocional com período opcional, usado na venda e na condicional (migração 12); devoluções parciais de vendas à vista e no crediário (abatimento pelo saldo real), vale-troca (emissão, uso na venda, estorno e quadro no cadastro do cliente), relatório de devoluções e vendas com o valor devolvido.
 - **Fase F (parte):** colunas de lucro e markup removidas da tela Produtos, por decisão do usuário.
 
 ## Decisões de planejamento

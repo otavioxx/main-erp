@@ -75,6 +75,7 @@ class Database:
         (9, "_migracao_009_ean_dos_produtos"),
         (10, "_migracao_010_grupo_subgrupo_e_colecao"),
         (11, "_migracao_011_movimentacoes_de_estoque"),
+        (12, "_migracao_012_preco_promocional"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -718,6 +719,18 @@ class Database:
             "CREATE INDEX IF NOT EXISTS idx_movimentacoes_estoque_produto "
             "ON movimentacoes_estoque (produto_id)"
         )
+
+    def _migracao_012_preco_promocional(self):
+        """Preço promocional dos produtos e período, em branco (aditiva).
+
+        Sem preço, não há promoção; sem data, o período não tem esse limite.
+        """
+        cursor = self.get_connection().cursor()
+        self._garantir_coluna(
+            cursor, "produtos", "preco_promocional_centavos", "INTEGER"
+        )
+        self._garantir_coluna(cursor, "produtos", "promocao_inicio", "DATE")
+        self._garantir_coluna(cursor, "produtos", "promocao_fim", "DATE")
 
     def _migracao_003_valores_monetarios_centavos(self):
         cursor = self.get_connection().cursor()

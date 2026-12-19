@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import date
 
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.config import Config, obter_config
@@ -8,7 +9,7 @@ from mainerp.data.models import base_model
 from mainerp.data.models.base_model import BaseModel
 
 # \erp\model\produto.py
-from mainerp.data.money import de_centavos, para_centavos
+from mainerp.data.money import de_centavos, moeda_centavos, para_centavos
 
 ESTOQUE_NEGATIVO_RECUSADO = (
     "O estoque não pode ficar negativo (um estoque que já está "
@@ -37,6 +38,9 @@ class Produto(BaseModel):
         grupo="",
         subgrupo="",
         colecao="",
+        preco_promocional: float | None = None,
+        promocao_inicio: date | None = None,
+        promocao_fim: date | None = None,
     ):
         self.id = id
         self.nome = nome
@@ -53,6 +57,9 @@ class Produto(BaseModel):
         self.grupo = grupo
         self.subgrupo = subgrupo
         self.colecao = colecao
+        self.preco_promocional = preco_promocional
+        self.promocao_inicio = promocao_inicio
+        self.promocao_fim = promocao_fim
 
     @staticmethod
     def estoque_negativo_permitido() -> bool:
@@ -128,6 +135,50 @@ class Produto(BaseModel):
             "definido em Configurações."
         )
 
+    def promocao_vigente(self, hoje: date | None = None) -> bool:
+        """Há preço promocional e ``hoje`` está no período (início e fim incluídos)."""
+        hoje = hoje or date.today()
+        return (
+            self.preco_promocional is not None
+            and (self.promocao_inicio is None or self.promocao_inicio <= hoje)
+            and (self.promocao_fim is None or hoje <= self.promocao_fim)
+        )
+
+    def _conferir_promocao(self, venda_centavos: int) -> int | None:
+        """Preço promocional a gravar, em centavos, ou ``DadoInvalido``.
+
+        Pode ficar abaixo do markup mínimo, mas é sempre menor que o preço de
+        venda: baixar a venda até ele exige ajustar ou remover a promoção.
+        """
+        if self.preco_promocional is None:
+            if self.promocao_inicio or self.promocao_fim:
+                raise DadoInvalido(
+                    "preco_promocional",
+                    "Informe o preço promocional ou apague as datas da promoção.",
+                )
+            return None
+        promocional = para_centavos(self.preco_promocional)
+        if promocional <= 0:
+            raise DadoInvalido(
+                "preco_promocional", "O preço promocional deve ser maior que zero."
+            )
+        if promocional >= venda_centavos:
+            raise DadoInvalido(
+                "preco_promocional",
+                f"O preço promocional ({moeda_centavos(promocional)}) deve ser menor "
+                f"que o preço de venda ({moeda_centavos(venda_centavos)}). "
+                "Ajuste ou remova a promoção.",
+            )
+        if (
+            self.promocao_inicio
+            and self.promocao_fim
+            and self.promocao_fim < self.promocao_inicio
+        ):
+            raise DadoInvalido(
+                "promocao_fim", "O fim da promoção não pode ser anterior ao início."
+            )
+        return promocional
+
     def _conferir_ea(self) -> str:
         """EAN a gravar ("" para usar o automático) ou ``DadoInvalido``.
 
@@ -186,6 +237,7 @@ class Produto(BaseModel):
         abaixo_do_minimo = self._preco_abaixo_do_minimo(custo_centavos, venda_centavos)
         if abaixo_do_minimo:
             raise ValueError(abaixo_do_minimo)
+        promocional_centavos = self._conferir_promocao(venda_centavos)
         ea = self._conferir_ea()
         self.preco_custo = float(de_centavos(custo_centavos))
         self.preco_venda = float(de_centavos(venda_centavos))
@@ -202,7 +254,9 @@ class Produto(BaseModel):
                         UPDATE produtos
                         SET nome=?, preco_custo_centavos=?, preco_venda_centavos=?,
                             fornecedor_id=?, ativo=?, tamanho=?, cor=?,
-                            ea=?, referencia=?, grupo=?, subgrupo=?, colecao=?
+                            ea=?, referencia=?, grupo=?, subgrupo=?, colecao=?,
+                            preco_promocional_centavos=?, promocao_inicio=?,
+                            promocao_fim=?
                         WHERE id=?
                         """,
                         (
@@ -218,6 +272,9 @@ class Produto(BaseModel):
                             self.grupo,
                             self.subgrupo,
                             self.colecao,
+                            promocional_centavos,
+                            self.promocao_inicio,
+                            self.promocao_fim,
                             self.id,
                         ),
                     )
@@ -228,8 +285,9 @@ class Produto(BaseModel):
                         INSERT INTO produtos
                         (nome, preco_custo_centavos, preco_venda_centavos, estoque,
                          fornecedor_id, ativo, tamanho, cor, ea, referencia,
-                         grupo, subgrupo, colecao)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         grupo, subgrupo, colecao, preco_promocional_centavos,
+                         promocao_inicio, promocao_fim)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             self.nome,
@@ -245,6 +303,9 @@ class Produto(BaseModel):
                             self.grupo,
                             self.subgrupo,
                             self.colecao,
+                            promocional_centavos,
+                            self.promocao_inicio,
+                            self.promocao_fim,
                         ),
                     )
                     if not isinstance(produto_id, int):
@@ -447,7 +508,8 @@ class Produto(BaseModel):
         SELECT p.id, p.nome, p.preco_custo_centavos,
                p.preco_venda_centavos, p.estoque, p.fornecedor_id, p.ativo,
                p.tamanho, p.cor, p.ea, p.referencia, f.nome,
-               p.grupo, p.subgrupo, p.colecao
+               p.grupo, p.subgrupo, p.colecao,
+               p.preco_promocional_centavos, p.promocao_inicio, p.promocao_fim
         FROM produtos p
         LEFT JOIN fornecedores f ON p.fornecedor_id = f.id
     """
@@ -472,6 +534,17 @@ class Produto(BaseModel):
             grupo=row[12] if len(row) > 12 else "",
             subgrupo=row[13] if len(row) > 13 else "",
             colecao=row[14] if len(row) > 14 else "",
+            preco_promocional=(
+                float(de_centavos(row[15]))
+                if len(row) > 15 and row[15] is not None
+                else None
+            ),
+            promocao_inicio=(
+                date.fromisoformat(row[16]) if len(row) > 16 and row[16] else None
+            ),
+            promocao_fim=(
+                date.fromisoformat(row[17]) if len(row) > 17 and row[17] else None
+            ),
         )
 
     @staticmethod

@@ -17,6 +17,7 @@ from mainerp.ui.dialogs.fornecedor_selection_dialog import FornecedorSelectionDi
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
 from mainerp.ui.dialogs.pedido_dialog import PedidoDialog
+from mainerp.ui.dialogs.preco_venda_dialog import PrecoVendaDialog
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
 from mainerp.ui.dialogs.recebimento_dialog import RecebimentoDialog
@@ -41,6 +42,12 @@ CASOS: list[tuple[str, Callable[[], QDialog], str, str]] = [
     ("selecionar cliente", ClienteSelectionDialog, "Selecionar", "primary"),
     ("selecionar fornecedor", FornecedorSelectionDialog, "Selecionar", "primary"),
     ("selecionar produto", ProdutoSelectionDialog, "Selecionar", "primary"),
+    (
+        "escolher preço",
+        lambda: PrecoVendaDialog("CAMISA", 20, 15.9),
+        "Selecionar",
+        "primary",
+    ),
     ("busca", lambda: BuscaEspecificaDialog("Buscar"), "Buscar", "primary"),
     ("observação", ObservacaoDialog, "Confirmar", "primary"),
     ("relatório de vendas", RelatorioVendaDialog, "Gerar Relatório", "primary"),
