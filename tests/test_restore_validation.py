@@ -2,6 +2,7 @@ import os
 import sqlite3
 import zipfile
 from datetime import date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
@@ -140,6 +141,26 @@ def test_rejeita_valor_monetario_nao_inteiro(tmp_path, valor):
 
     assert not DatabaseManager._verify_database(arquivo)
     assert not VerifyBackupThread(str(arquivo))._get_db_info()["is_valid"]
+
+
+@pytest.mark.parametrize(
+    ("promocional", "aceito"), [(None, True), (990, True), (9.5, False), ("x", False)]
+)
+def test_preco_promocional_pode_ficar_vazio_no_backup(
+    tmp_path: Path, promocional: float | str | None, aceito: bool
+) -> None:
+    arquivo = tmp_path / "erp.db"
+    database = Database(str(arquivo))
+    conn = database.get_connection()
+    conn.execute(
+        "INSERT INTO produtos (nome, preco_custo_centavos, preco_venda_centavos, "
+        "preco_promocional_centavos) VALUES ('Produto', 100, 2000, ?)",
+        (promocional,),
+    )
+    conn.commit()
+    database.close_connection()
+
+    assert DatabaseManager._verify_database(arquivo) is aceito
 
 
 def test_zip_invalido_nao_altera_banco_ou_cria_pendencia(tmp_path):
