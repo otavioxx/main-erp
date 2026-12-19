@@ -61,12 +61,12 @@ FORMATO_DATA = "%d/%m/%Y"
 LARGURA_DATA = 88
 TODOS, ENTRADAS, SAIDAS = "Todos", "Entradas", "Saídas"
 COLUNAS = (
-    ("Data", 120),
+    ("Data", 110),
     ("Código", LARGURA_COLUNA_CODIGO),
     ("Descrição", LARGURA_MINIMA_DESCRICAO),
     ("Cor", LARGURA_COLUNA_COR),
     ("Tamanho", 70),
-    ("Tipo", 150),
+    ("Tipo", 135),
     ("Qtde", 50),
     ("Saldo", 50),
     ("Origem", 260),
@@ -228,8 +228,8 @@ class MovimentacoesView(QWidget):
             self.tabela,
             2,
             minimo=LARGURA_MINIMA_DESCRICAO,
-            # Em 1280 px de largura, todas as colunas continuam visíveis.
-            minimos={3: LARGURA_MINIMA_ENCOLHIVEL, 8: 140},
+            # Em 1280 px de largura (1920 em 150%), todas as colunas ficam visíveis.
+            minimos={3: LARGURA_MINIMA_ENCOLHIVEL, 8: 125},
         )
         layout.addWidget(self.tabela)
 

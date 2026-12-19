@@ -39,7 +39,12 @@ from mainerp.ui.listagem_modelo import (
     registro_selecionado,
 )
 from mainerp.ui.styles import cores_ativas
-from mainerp.ui.tabela import configurar_listagem_padrao
+from mainerp.ui.tabela import (
+    LARGURA_COLUNA_CODIGO,
+    LARGURA_MINIMA_ENCOLHIVEL,
+    ajustar_coluna_principal,
+    configurar_listagem_padrao,
+)
 from mainerp.ui.table_items import (
     NumericTableWidgetItem,
     TextoTableWidgetItem,
@@ -216,19 +221,27 @@ class FornecedorView(QWidget):
         if header is not None:
             header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
             header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # ID
-            header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Nome
+            header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)  # Nome
             header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)  # CNPJ
             header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Telefone
             header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Email
             header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # Observação
 
         # Larguras otimizadas
-        larguras_colunas = [50, 200, 130, 110, 250, 350]
+        larguras_colunas = [LARGURA_COLUNA_CODIGO, 200, 130, 110, 250, 350]
         for i, largura in enumerate(larguras_colunas):
             if largura > 0:  # Aplica apenas larguras positivas
                 self.tabela_fornecedores.setColumnWidth(i, largura)
 
         configurar_listagem_padrao(self.tabela_fornecedores)
+
+        # Com pouco espaço, a Observação encolhe antes do Nome.
+        ajustar_coluna_principal(
+            self.tabela_fornecedores,
+            1,
+            minimo=280,
+            minimos={5: LARGURA_MINIMA_ENCOLHIVEL},
+        )
 
     # ========== MÉTODOS DE CARREGAMENTO E FILTROS ==========
 

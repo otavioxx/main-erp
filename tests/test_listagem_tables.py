@@ -20,14 +20,14 @@ CASES = [
         "_carregar_clientes",
         "tabela_clientes",
         ["Código", "Nome", "CPF/CNPJ", "Endereço", "Telefone", "E-mail", "Observação"],
-        [50, 200, 130, 250, 110, 200, 200],
+        [70, None, 130, 250, 110, 200, 180],
     ),
     (
         FornecedorView,
         "_carregar_fornecedores",
         "tabela_fornecedores",
         ["Código", "Nome", "CNPJ", "Telefone", "E-mail", "Observação"],
-        [50, None, 130, 110, 250, 350],
+        [70, None, 130, 110, 250, 350],
     ),
 ]
 
@@ -37,6 +37,7 @@ def listagem(request, monkeypatch, app):
     view_class, load_method, table_name, headers, widths = request.param
     monkeypatch.setattr(view_class, load_method, lambda self: None)
     view = view_class()
+    view.resize(1600, 600)
     view.show()
     app.processEvents()
     yield view, getattr(view, table_name), headers, widths
@@ -46,7 +47,7 @@ def listagem(request, monkeypatch, app):
 
 
 def test_listagem_mantem_configuracao_de_colunas_e_aparencia(listagem):
-    view, table, labels, widths = listagem
+    _, table, labels, widths = listagem
     assert table.columnCount() == len(labels)
     header = table.horizontalHeader()
     vertical = table.verticalHeader()
@@ -56,12 +57,8 @@ def test_listagem_mantem_configuracao_de_colunas_e_aparencia(listagem):
         item = table.horizontalHeaderItem(column)
         assert item is not None
         assert item.text() == label
-        if width is None:
-            expected_mode = QHeaderView.ResizeMode.Stretch
-        else:
-            expected_mode = QHeaderView.ResizeMode.Fixed
-        assert header.sectionResizeMode(column) == expected_mode
-        if width is not None and not (isinstance(view, ClienteView) and column == 1):
+        assert header.sectionResizeMode(column) == QHeaderView.ResizeMode.Fixed
+        if width is not None:
             assert table.columnWidth(column) == width
     assert not vertical.isVisible()
     assert vertical.defaultSectionSize() == 22
@@ -149,6 +146,28 @@ def test_coluna_nome_clientes_ocupa_espaco_disponivel_com_largura_minima(
     table.setRowCount(0)
     app.processEvents()
     verificar()
+    view.close()
+    view.deleteLater()
+    app.processEvents()
+
+
+@pytest.mark.parametrize("largura", [960, 985, 1071, 1200])
+def test_observacao_de_fornecedores_encolhe_antes_do_nome(
+    monkeypatch: pytest.MonkeyPatch, app: QApplication, largura: int
+) -> None:
+    monkeypatch.setattr(FornecedorView, "_carregar_fornecedores", lambda self: None)
+    view = FornecedorView()
+    view.resize(1600, 600)
+    view.show()
+    app.processEvents()
+    table = view.tabela_fornecedores
+    viewport = table.viewport()
+    assert viewport is not None
+    view.resize(view.width() + largura - viewport.width(), 600)
+    app.processEvents()
+    assert viewport.width() == largura
+    assert table.columnWidth(1) >= 280
+    assert sum(map(table.columnWidth, range(table.columnCount()))) == largura
     view.close()
     view.deleteLater()
     app.processEvents()

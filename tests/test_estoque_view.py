@@ -113,7 +113,7 @@ def test_abre_nos_ultimos_30_dias_e_filtra(tela: MovimentacoesView) -> None:
     assert not tela.btn_limpar.isEnabled()
 
 
-@pytest.mark.parametrize("largura", range(1010, 1031))
+@pytest.mark.parametrize("largura", range(970, 1031))
 def test_colunas_cabem_sem_rolagem_horizontal(
     tela: MovimentacoesView, largura: int
 ) -> None:
