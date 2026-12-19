@@ -378,6 +378,7 @@ def test_trocar_de_tela_respeita_o_cancelamento(ambiente: Ambiente) -> None:
         produto_view=None,
         venda_view=None,
         devolucao_view=None,
+        estoque_view=None,
         cliente_view=None,
         fornecedor_view=None,
         pedido_view=None,

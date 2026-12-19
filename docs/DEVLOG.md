@@ -2,6 +2,16 @@
 
 ## 2026-12-18
 
+### Tela Estoque, etapa 1: movimentações de todos os produtos
+
+- Decisões do usuário: uma tela "Estoque" com duas abas (Movimentações e Inventário) e inventário salvo, que pode ser pausado. Esta etapa entrega só as movimentações; as abas entram com o inventário.
+- `EstoqueView`, no menu Movimento, depois de Devoluções. `MovimentacaoEstoque.listar_periodo` traz as movimentações com os dados do produto; nome, tipo e totais são filtrados na tela. Sem migração.
+- As buscas por código (F3) e EAN (F4) limpam os filtros e mostram todo o histórico do produto, como o número em Devoluções.
+- "Ajustar estoque…" (Ctrl+N) reutiliza `ProdutoSelectionDialog`, que só lista produtos ativos, e `AjusteEstoqueDialog`.
+- Ícone `arrow-right-left`, já existente: um novo exigiria mudar a lista de arquivos do instalador.
+- `ajustar_coluna_principal` arredondava para baixo a redução das colunas e podia sobrar 1 px, com barra de rolagem horizontal. Agora arredonda para cima, em todas as listagens que a usam.
+- Testes em `test_estoque_view.py`; a tela entrou nos testes comuns das listagens e da navegação.
+
 ### Preço promocional, etapa 2: venda e condicional (Produtos e estoque, item 5)
 
 - Decisão do usuário: ao incluir um produto na venda ou na condicional, pede-se só a quantidade e vale o preço do cadastro; com promoção no dia, uma janela mostra os dois preços. Substitui a primeira versão desta etapa (commit `632edc7`), com o botão "Promoção" (F7) ao lado do campo de preço.
