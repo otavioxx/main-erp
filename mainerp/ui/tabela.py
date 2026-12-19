@@ -108,7 +108,8 @@ class _AjusteColunaPrincipal(QObject):
         if falta > 0 and total_capacidade > 0:
             reduzir = min(falta, total_capacidade)
             for i, folga in capacidade.items():
-                larguras[i] -= reduzir * folga // total_capacidade
+                # Arredonda para cima: 1 px a mais já mostraria a barra de rolagem.
+                larguras[i] -= -(-reduzir * folga // total_capacidade)
         for i, largura in larguras.items():
             if self._tabela.columnWidth(i) != largura:
                 self._tabela.setColumnWidth(i, largura)

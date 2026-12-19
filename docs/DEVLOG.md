@@ -2,6 +2,27 @@
 
 ## 2026-12-18
 
+### Tela Estoque, etapa 2: inventário
+
+- Decisões do usuário: inventário salvo; produtos não contados mantêm o estoque e são listados em um aviso; vendas permitidas durante a contagem, com a diferença calculada pelo estoque do momento em que o produto foi contado.
+- Migração 13 (`_migracao_013_inventarios`), aditiva: tabelas `inventarios` e `inventario_itens`, vazias. Cada contagem guarda o estoque, as peças em condicionais ativas e a última movimentação daquele momento.
+- Diferença = contado na loja + em condicional - estoque. `Inventario.finalizar` lança a diferença (EC ou SC, origem "Inventário nº N") por `MovimentacaoEstoque.registrar`, numa só transação: qualquer recusa desfaz tudo.
+- Proteções: só um inventário aberto por vez; somar uma leitura depois de o estoque mudar pede a recontagem; produto com ajuste manual ou contagem depois de contado não é lançado em dobro, e o usuário reconta antes de finalizar.
+- `EstoqueView` passa a ter as abas `MovimentacoesView` (a tela da etapa 1) e `InventarioView`; `InventarioDialog` é a contagem, maximizada como os movimentos. `configurar_modelo` aceita `busca=None`, e a ligação da busca virou `ligar_busca`.
+- `acompanhar_selecao` reiniciava um temporizador a cada célula escrita. Com 3.000 produtos, cada leitura do inventário levava cerca de 2 s; agora o temporizador ativo não é reiniciado, o que vale para todas as listagens.
+- Falta a etapa 3: relatórios em PDF (movimentações, folha de contagem e diferenças).
+- Testes em `test_inventario.py` (regras e migração) e `test_inventario_telas.py`.
+
+### Tela Estoque, etapa 1: movimentações de todos os produtos
+
+- Decisões do usuário: uma tela "Estoque" com duas abas (Movimentações e Inventário) e inventário salvo, que pode ser pausado. Esta etapa entrega só as movimentações.
+- `EstoqueView`, no menu Movimento, depois de Devoluções. `MovimentacaoEstoque.listar_periodo` traz as movimentações com os dados do produto; nome, tipo e totais são filtrados na tela. Sem migração.
+- As buscas por código (F3) e EAN (F4) limpam os filtros e mostram todo o histórico do produto, como o número em Devoluções.
+- "Ajustar estoque…" (Ctrl+N) reutiliza `ProdutoSelectionDialog`, que só lista produtos ativos, e `AjusteEstoqueDialog`.
+- Ícone `arrow-right-left`, já existente: um novo exigiria mudar a lista de arquivos do instalador.
+- `ajustar_coluna_principal` arredondava para baixo a redução das colunas e podia sobrar 1 px, com barra de rolagem horizontal. Agora arredonda para cima, em todas as listagens que a usam.
+- Testes em `test_estoque_view.py`; a tela entrou nos testes comuns das listagens e da navegação.
+
 ### Preço promocional, etapa 2: venda e condicional (Produtos e estoque, item 5)
 
 - Decisão do usuário: ao incluir um produto na venda ou na condicional, pede-se só a quantidade e vale o preço do cadastro; com promoção no dia, uma janela mostra os dois preços. Substitui a primeira versão desta etapa (commit `632edc7`), com o botão "Promoção" (F7) ao lado do campo de preço.

@@ -28,7 +28,8 @@ não são alterados. A migração 10 adiciona as colunas `grupo`, `subgrupo` e
 `colecao` aos produtos, em branco, e as listas `grupos`, `subgrupos` e `colecoes`.
 A migração 11 cria a tabela `movimentacoes_estoque`, vazia; o estoque não muda.
 A migração 12 adiciona aos produtos, em branco, as colunas
-`preco_promocional_centavos`, `promocao_inicio` e `promocao_fim`.
+`preco_promocional_centavos`, `promocao_inicio` e `promocao_fim`. A migração 13 cria
+as tabelas `inventarios` e `inventario_itens`, vazias; o estoque não muda.
 
 Antes de migrar um banco existente com tabelas, é criado um backup em
 `dados\backups\pre_migracao_*.db`.

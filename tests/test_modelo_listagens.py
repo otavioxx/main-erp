@@ -47,6 +47,7 @@ views = (
     (janela.pedido_view, "tabela_pedidos", "busca_fornecedor", "btn_novo_pedido"),
     (janela.recebimento_view, "tabela_duplicatas", "busca_cliente", None),
     (janela.devolucao_view, "tabela", "busca_cliente", None),
+    (janela.estoque_view.movimentacoes, "tabela", "busca_produto", "btn_ajustar"),
     (janela.cliente_view, "tabela_clientes", "busca_edit", "btn_novo"),
     (janela.produto_view, "tabela_produtos", "busca_edit", "btn_novo"),
     (janela.fornecedor_view, "tabela_fornecedores", "busca_edit", "btn_novo"),

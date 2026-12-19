@@ -36,7 +36,8 @@ Princípios:
 ### Navegação e densidade
 
 A navegação lateral tem no topo o símbolo e a marca Pluma e agrupa os itens em
-seções: **Movimento** (Vendas, Condicionais, Pedidos, Recebimentos, Devoluções),
+seções: **Movimento** (Vendas, Condicionais, Pedidos, Recebimentos, Devoluções,
+Estoque),
 **Cadastros** (Clientes, Produtos, Fornecedores) e, no rodapé, **Sistema**
 (Configurações, Sobre e a versão). Os nomes usam só a inicial maiúscula, com 12 px
 entre o ícone e o texto. O item ativo tem fundo `nav_active`, faixa de 3 px em
@@ -44,7 +45,7 @@ entre o ícone e o texto. O item ativo tem fundo `nav_active`, faixa de 3 px em
 de 1 px em `nav_indicator`, diferente da seleção. A largura permanece em 220 unidades Qt para
 acomodar os rótulos; a altura dos itens medida no Windows a 100% foi de 32 unidades.
 O preenchimento vertical de botões, campos e listas suspensas foi reduzido. A fonte
-base permanece Segoe UI 12 pt e as linhas das sete listagens permanecem em 22 unidades:
+base permanece Segoe UI 12 pt e as linhas das listagens permanecem em 22 unidades:
 os estilos de tabela usam tamanhos em pixels, distintos dos pontos da fonte base.
 Testes também verificam as métricas para fontes base de 12 e 14 pt. O trabalho visual
 atual prioriza exclusivamente 100%; os registros anteriores de outras escalas são
@@ -55,14 +56,16 @@ históricos, não critérios para a etapa atual.
 Cada listagem mantém título, painel de filtros, barra de ações e grade com cabeçalho
 destacado e linhas alternadas. O título é só o nome da tela, igual ao da barra lateral,
 sem texto auxiliar que repita os filtros ou a contagem do rodapé; a grade não tem
-subtítulo. Em Devoluções, uma dica no cabeçalho indica onde registrar a devolução. Filtros e ações
+subtítulo. Em Devoluções, uma dica no cabeçalho indica onde registrar a devolução.
+Estoque tem as abas Movimentações, com os totais de entradas e saídas à direita das ações,
+e Inventário, uma lista curta sem filtros. A contagem abre maximizada, como os movimentos. Filtros e ações
 ficam em duas barras simples (`criar_barra`), sem moldura titulada: a de cima para
 encontrar, a de baixo para agir. "Limpar filtros" só fica ativo quando algum filtro
 difere do estado de abertura (`EstadoFiltros`). O campo de busca procura só pelo nome
 (do registro, do cliente ou do fornecedor), sem diferenciar acentos e maiúsculas. Buscas
 exatas ficam em botões com atalho antes de "Limpar filtros" (`adicionar_busca_especifica`):
 Código (F3) e CPF/CNPJ ou CNPJ (F4) em Clientes e Fornecedores; Código, EAN e Referência
-(F3 a F5) e listas de Cor e Tamanho em Produtos; número (F3) em Vendas, Pedidos, Condicionais e Devoluções. A busca
+(F3 a F5) e listas de Cor e Tamanho em Produtos; Código e EAN (F3 e F4) em Estoque; número (F3) em Vendas, Pedidos, Condicionais e Devoluções. A busca
 por número limpa nome, status e período, para incluir registros de qualquer data. Nos
 cadastros, a caixa "Mostrar inativos (F11)" fica na barra de filtros. Os diálogos
 Selecionar Cliente, Fornecedor e Produto são versões compactas dessas telas: mesma barra
@@ -106,7 +109,7 @@ Navegação por teclado: ao abrir uma listagem pela barra lateral, o foco vai pa
 duplo clique na grade acionam a ação padrão da tela (`acao_padrao` de
 `configurar_modelo`), só com linha selecionada e o botão habilitado: Editar em Clientes,
 Fornecedores, Produtos, Pedidos e Condicionais, e Receber em Recebimentos; Vendas e
-Devoluções não têm ação padrão. As setas movem a seleção e o Tab sai da grade para o
+Devoluções e Movimentações não têm ação padrão. As setas movem a seleção e o Tab sai da grade para o
 próximo controle (`setTabKeyNavigation(False)`), também nas grades de itens de venda,
 condicional e pedido e nos diálogos de seleção. Nos campos de Observação (cadastros e
 diálogo de observação), o Tab passa ao próximo campo em vez de inserir tabulação

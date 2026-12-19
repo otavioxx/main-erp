@@ -5,6 +5,7 @@ saldo resultante. A condicional só reserva e não gera movimentação.
 """
 
 import sqlite3
+from datetime import date, timedelta
 from typing import NamedTuple
 
 from mainerp.core.exceptions import DadoInvalido, ErroERP
@@ -43,6 +44,20 @@ class Movimentacao(NamedTuple):
     quantidade: int
     saldo: int
     origem: str
+
+
+class MovimentacaoProduto(NamedTuple):
+    """Movimentação com os dados do produto, para a tela Estoque."""
+
+    data_hora: str
+    tipo: str
+    quantidade: int
+    saldo: int
+    origem: str
+    produto_id: int
+    nome: str
+    cor: str
+    tamanho: str
 
 
 def calcular_ajuste(ajuste: str, estoque: int, quantidade: int) -> tuple[str, int]:
@@ -137,3 +152,29 @@ class MovimentacaoEstoque:
                 (produto_id,),
             )
             return [Movimentacao(*linha) for linha in cursor.fetchall()]
+
+    @staticmethod
+    def listar_periodo(
+        inicio: date | None, fim: date | None
+    ) -> list[MovimentacaoProduto]:
+        """Movimentações de todos os produtos, da mais recente para a mais antiga.
+
+        Inclui os dias de início e fim; ``None`` deixa o período aberto.
+        """
+        condicoes, parametros = [], []
+        if inicio is not None:
+            condicoes.append("m.data_hora >= ?")
+            parametros.append(inicio.isoformat())
+        if fim is not None:
+            condicoes.append("m.data_hora < ?")
+            parametros.append((fim + timedelta(days=1)).isoformat())
+        filtro = f"WHERE {' AND '.join(condicoes)} " if condicoes else ""
+        with base_model.obter_database().transacao() as cursor:
+            cursor.execute(
+                "SELECT m.data_hora, m.tipo, m.quantidade, m.saldo, m.origem, "
+                "p.id, p.nome, COALESCE(p.cor, ''), COALESCE(p.tamanho, '') "
+                "FROM movimentacoes_estoque m JOIN produtos p ON p.id = m.produto_id "
+                f"{filtro}ORDER BY m.id DESC",
+                parametros,
+            )
+            return [MovimentacaoProduto(*linha) for linha in cursor.fetchall()]

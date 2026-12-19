@@ -440,7 +440,7 @@ for create in constructors:
     widget.show()
     app.processEvents()
     if isinstance(widget, MainWindow):
-        assert len(widget.nav_buttons) == 9
+        assert len(widget.nav_buttons) == 10
         assert all(not botao.icon().isNull() for botao in widget.nav_buttons)
         assert not widget.about_updates_button.icon().isNull()
         widget.nav_buttons[1].click()
@@ -509,7 +509,7 @@ for tamanho in (12, 14):
         assert 28 <= controle.sizeHint().height() <= 34, (classe.__name__, controle.sizeHint().height())
         controle.close()
     assert janela.nav_bar.width() == DIMENSOES.largura_navegacao
-    assert len(janela.nav_buttons) == 9
+    assert len(janela.nav_buttons) == 10
     for indice, botao in enumerate(janela.nav_buttons):
         assert botao.height() <= 38, botao.height()
         assert botao.fontMetrics().horizontalAdvance(botao.text()) + botao.iconSize().width() + 30 <= botao.width(), (botao.text(), botao.width(), botao.fontMetrics().horizontalAdvance(botao.text()), botao.font().pointSize(), botao.font().pixelSize())
@@ -529,6 +529,8 @@ for tamanho in (12, 14):
         (janela.pedido_view, "tabela_pedidos"),
         (janela.recebimento_view, "tabela_duplicatas"),
         (janela.devolucao_view, "tabela"),
+        (janela.estoque_view.movimentacoes, "tabela"),
+        (janela.estoque_view.inventario, "tabela"),
         (janela.cliente_view, "tabela_clientes"),
         (janela.produto_view, "tabela_produtos"),
         (janela.fornecedor_view, "tabela_fornecedores"),
