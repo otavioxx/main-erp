@@ -56,8 +56,9 @@ históricos, não critérios para a etapa atual.
 Cada listagem mantém título, painel de filtros, barra de ações e grade com cabeçalho
 destacado e linhas alternadas. O título é só o nome da tela, igual ao da barra lateral,
 sem texto auxiliar que repita os filtros ou a contagem do rodapé; a grade não tem
-subtítulo. Em Devoluções, uma dica no cabeçalho indica onde registrar a devolução; em
-Estoque, o cabeçalho mostra os totais de entradas e saídas. Filtros e ações
+subtítulo. Em Devoluções, uma dica no cabeçalho indica onde registrar a devolução.
+Estoque tem as abas Movimentações, com os totais de entradas e saídas à direita das ações,
+e Inventário, uma lista curta sem filtros. A contagem abre maximizada, como os movimentos. Filtros e ações
 ficam em duas barras simples (`criar_barra`), sem moldura titulada: a de cima para
 encontrar, a de baixo para agir. "Limpar filtros" só fica ativo quando algum filtro
 difere do estado de abertura (`EstadoFiltros`). O campo de busca procura só pelo nome
@@ -108,7 +109,7 @@ Navegação por teclado: ao abrir uma listagem pela barra lateral, o foco vai pa
 duplo clique na grade acionam a ação padrão da tela (`acao_padrao` de
 `configurar_modelo`), só com linha selecionada e o botão habilitado: Editar em Clientes,
 Fornecedores, Produtos, Pedidos e Condicionais, e Receber em Recebimentos; Vendas e
-Devoluções e Estoque não têm ação padrão. As setas movem a seleção e o Tab sai da grade para o
+Devoluções e Movimentações não têm ação padrão. As setas movem a seleção e o Tab sai da grade para o
 próximo controle (`setTabKeyNavigation(False)`), também nas grades de itens de venda,
 condicional e pedido e nos diálogos de seleção. Nos campos de Observação (cadastros e
 diálogo de observação), o Tab passa ao próximo campo em vez de inserir tabulação

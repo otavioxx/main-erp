@@ -1,4 +1,4 @@
-"""Movimentações de estoque de todos os produtos e ajuste de estoque."""
+"""Tela Estoque: abas Movimentações (com o ajuste de estoque) e Inventário."""
 
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -51,6 +52,7 @@ from mainerp.ui.tabela import (
     configurar_interacao_listagem,
     fixar_altura_linhas,
 )
+from mainerp.ui.views.inventario_view import InventarioView
 
 DIAS_PERIODO_PADRAO = 30
 FORMATO_DATA = "%d/%m/%Y"
@@ -68,7 +70,39 @@ COLUNAS = (
 )
 
 
-class EstoqueView(TableScrollNavigationMixin, QWidget):
+class EstoqueView(QWidget):
+    """Título e abas; a aba aberta recebe o foco da tela."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setSpacing(12)
+        layout.setContentsMargins(12, 12, 12, 12)
+        titulo = QLabel("Estoque")
+        titulo.setProperty("class", "title")
+        layout.addWidget(titulo)
+        self.movimentacoes = MovimentacoesView()
+        self.inventario = InventarioView()
+        self.abas = QTabWidget()
+        self.abas.addTab(self.movimentacoes, "Movimentações")
+        self.abas.addTab(self.inventario, "Inventário")
+        self.abas.currentChanged.connect(self._trocar_aba)
+        layout.addWidget(self.abas)
+        self.setFocusProxy(self.movimentacoes)
+
+    def _trocar_aba(self, _indice: int) -> None:
+        self.setFocusProxy(self.abas.currentWidget())
+        self.carregar_dados()
+
+    def carregar_dados(self) -> None:
+        """Atualiza a aba aberta."""
+        if self.abas.currentWidget() is self.inventario:
+            self.inventario.carregar_dados()
+        else:
+            self.movimentacoes.carregar_dados()
+
+
+class MovimentacoesView(TableScrollNavigationMixin, QWidget):
     """Consulta das movimentações, com filtros, e ajuste de qualquer produto."""
 
     def __init__(self) -> None:
@@ -89,6 +123,9 @@ class EstoqueView(TableScrollNavigationMixin, QWidget):
                 ),
             ],
         )
+        self.label_totais = QLabel()
+        self.label_totais.setProperty("class", "muted")
+        self.acoes_layout.addWidget(self.label_totais)
         acompanhar_selecao(self.tabela, lambda: None)
         adicionar_busca_especifica(
             self,
@@ -118,17 +155,7 @@ class EstoqueView(TableScrollNavigationMixin, QWidget):
     def _init_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
-        layout.setContentsMargins(12, 12, 12, 12)
-
-        cabecalho = QHBoxLayout()
-        titulo = QLabel("Estoque")
-        titulo.setProperty("class", "title")
-        cabecalho.addWidget(titulo)
-        cabecalho.addStretch()
-        self.label_totais = QLabel()
-        self.label_totais.setProperty("class", "muted")
-        cabecalho.addWidget(self.label_totais)
-        layout.addLayout(cabecalho)
+        layout.setContentsMargins(8, 8, 8, 8)
 
         filtros = criar_barra(NOME_BARRA_FILTROS)
         filtros_layout = QHBoxLayout(filtros)
@@ -165,9 +192,9 @@ class EstoqueView(TableScrollNavigationMixin, QWidget):
         layout.addWidget(filtros)
 
         acoes = criar_barra(NOME_BARRA_ACOES)
-        acoes_layout = QHBoxLayout(acoes)
-        acoes_layout.setContentsMargins(8, 8, 8, 8)
-        acoes_layout.setSpacing(8)
+        self.acoes_layout = QHBoxLayout(acoes)
+        self.acoes_layout.setContentsMargins(8, 8, 8, 8)
+        self.acoes_layout.setSpacing(8)
         self.btn_ajustar = QPushButton("Ajustar estoque…")
         self.btn_ajustar.clicked.connect(self._ajustar_estoque)
         layout.addWidget(acoes)

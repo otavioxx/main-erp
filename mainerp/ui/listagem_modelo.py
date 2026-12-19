@@ -448,7 +448,9 @@ class _AgendadorSelecao(QObject):
 
     @pyqtSlot()
     def agendar(self) -> None:
-        self._timer.start()
+        # Chamado a cada célula escrita: reiniciar o timer pesaria nas listas longas.
+        if not self._timer.isActive():
+            self._timer.start()
 
     def agendar_topo(self) -> None:
         """Na próxima atualização, seleciona a primeira linha visível."""
@@ -566,10 +568,20 @@ def ligar_acao_padrao(tabela: QTableWidget, botao: QPushButton) -> None:
         atalho.activated.connect(executar)
 
 
+def ligar_busca(view: QWidget, tabela: QTableWidget, busca: QLineEdit) -> None:
+    """Campo de busca da tela: lupa, Ctrl+F e setas que movem a seleção."""
+    shortcut_busca = QShortcut(QKeySequence("Ctrl+F"), view)
+    shortcut_busca.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+    shortcut_busca.activated.connect(busca.setFocus)
+    busca.setToolTip("Pesquisar (Ctrl+F)")
+    ligar_setas_a_tabela(busca, tabela)
+    adicionar_icone_busca(busca)
+
+
 def configurar_modelo(
     view: QWidget,
     tabela: QTableWidget,
-    busca: QLineEdit,
+    busca: QLineEdit | None,
     acoes: Sequence[Acao] = (),
     destrutivas: Sequence[Acao] = (),
     saidas: Sequence[Acao] = (),
@@ -579,7 +591,8 @@ def configurar_modelo(
 
     Ordem: ``acoes`` (a primeira é a principal, em azul; as demais são neutras),
     separador, ``destrutivas`` (vermelhas), espaço e ``saidas`` (impressões e
-    relatórios, neutras). A pesquisa fica no campo de busca, com Ctrl+F.
+    relatórios, neutras). A pesquisa fica no campo de busca, com Ctrl+F;
+    ``busca=None`` é para listas curtas, sem pesquisa.
     ``acao_padrao`` (em geral Editar) é acionada por Enter e duplo clique na
     grade, quando está disponível para a linha. A grade é o foco da tela
     (``setFocusProxy``), para os atalhos valerem ao abri-la.
@@ -616,12 +629,8 @@ def configurar_modelo(
     if acao_padrao is not None:
         ligar_acao_padrao(tabela, acao_padrao)
 
-    shortcut_busca = QShortcut(QKeySequence("Ctrl+F"), view)
-    shortcut_busca.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-    shortcut_busca.activated.connect(busca.setFocus)
-    busca.setToolTip("Pesquisar (Ctrl+F)")
-    ligar_setas_a_tabela(busca, tabela)
-    adicionar_icone_busca(busca)
+    if busca is not None:
+        ligar_busca(view, tabela, busca)
 
     rodape = TotalRegistros(tabela, view)
     layout = view.layout()

@@ -2,9 +2,20 @@
 
 ## 2026-12-18
 
+### Tela Estoque, etapa 2: inventário
+
+- Decisões do usuário: inventário salvo; produtos não contados mantêm o estoque e são listados em um aviso; vendas permitidas durante a contagem, com a diferença calculada pelo estoque do momento em que o produto foi contado.
+- Migração 13 (`_migracao_013_inventarios`), aditiva: tabelas `inventarios` e `inventario_itens`, vazias. Cada contagem guarda o estoque, as peças em condicionais ativas e a última movimentação daquele momento.
+- Diferença = contado na loja + em condicional - estoque. `Inventario.finalizar` lança a diferença (EC ou SC, origem "Inventário nº N") por `MovimentacaoEstoque.registrar`, numa só transação: qualquer recusa desfaz tudo.
+- Proteções: só um inventário aberto por vez; somar uma leitura depois de o estoque mudar pede a recontagem; produto com ajuste manual ou contagem depois de contado não é lançado em dobro, e o usuário reconta antes de finalizar.
+- `EstoqueView` passa a ter as abas `MovimentacoesView` (a tela da etapa 1) e `InventarioView`; `InventarioDialog` é a contagem, maximizada como os movimentos. `configurar_modelo` aceita `busca=None`, e a ligação da busca virou `ligar_busca`.
+- `acompanhar_selecao` reiniciava um temporizador a cada célula escrita. Com 3.000 produtos, cada leitura do inventário levava cerca de 2 s; agora o temporizador ativo não é reiniciado, o que vale para todas as listagens.
+- Falta a etapa 3: relatórios em PDF (movimentações, folha de contagem e diferenças).
+- Testes em `test_inventario.py` (regras e migração) e `test_inventario_telas.py`.
+
 ### Tela Estoque, etapa 1: movimentações de todos os produtos
 
-- Decisões do usuário: uma tela "Estoque" com duas abas (Movimentações e Inventário) e inventário salvo, que pode ser pausado. Esta etapa entrega só as movimentações; as abas entram com o inventário.
+- Decisões do usuário: uma tela "Estoque" com duas abas (Movimentações e Inventário) e inventário salvo, que pode ser pausado. Esta etapa entrega só as movimentações.
 - `EstoqueView`, no menu Movimento, depois de Devoluções. `MovimentacaoEstoque.listar_periodo` traz as movimentações com os dados do produto; nome, tipo e totais são filtrados na tela. Sem migração.
 - As buscas por código (F3) e EAN (F4) limpam os filtros e mostram todo o histórico do produto, como o número em Devoluções.
 - "Ajustar estoque…" (Ctrl+N) reutiliza `ProdutoSelectionDialog`, que só lista produtos ativos, e `AjusteEstoqueDialog`.

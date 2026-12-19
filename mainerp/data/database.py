@@ -76,6 +76,7 @@ class Database:
         (10, "_migracao_010_grupo_subgrupo_e_colecao"),
         (11, "_migracao_011_movimentacoes_de_estoque"),
         (12, "_migracao_012_preco_promocional"),
+        (13, "_migracao_013_inventarios"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -731,6 +732,38 @@ class Database:
         )
         self._garantir_coluna(cursor, "produtos", "promocao_inicio", "DATE")
         self._garantir_coluna(cursor, "produtos", "promocao_fim", "DATE")
+
+    def _migracao_013_inventarios(self):
+        """Cria as tabelas do inventário de estoque, vazias (aditiva).
+
+        ``contado`` é o que está na loja; ``estoque``, ``em_condicional`` e
+        ``movimentacao_id`` (a última do banco) são os do momento da contagem.
+        Os quatro ficam em branco enquanto o produto não é contado.
+        """
+        cursor = self.get_connection().cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS inventarios (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                escopo TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'aberto',
+                aberto_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+                encerrado_em TEXT
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS inventario_itens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                inventario_id INTEGER NOT NULL,
+                produto_id INTEGER NOT NULL,
+                contado INTEGER CHECK (contado >= 0),
+                estoque INTEGER,
+                em_condicional INTEGER,
+                movimentacao_id INTEGER,
+                UNIQUE (inventario_id, produto_id),
+                FOREIGN KEY (inventario_id) REFERENCES inventarios (id),
+                FOREIGN KEY (produto_id) REFERENCES produtos (id)
+            )
+        """)
 
     def _migracao_003_valores_monetarios_centavos(self):
         cursor = self.get_connection().cursor()

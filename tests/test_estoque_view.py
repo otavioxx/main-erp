@@ -8,6 +8,7 @@ import pytest
 from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from mainerp.data.database import Database
+from mainerp.data.models.inventario import Inventario
 from mainerp.data.models.movimentacao_estoque import (
     AJUSTE_ENTRADA,
     MovimentacaoEstoque,
@@ -15,7 +16,7 @@ from mainerp.data.models.movimentacao_estoque import (
 from mainerp.data.models.produto import Produto
 from mainerp.ui.tabela import _AjusteColunaPrincipal
 from mainerp.ui.views import estoque_view
-from mainerp.ui.views.estoque_view import EstoqueView
+from mainerp.ui.views.estoque_view import EstoqueView, MovimentacoesView
 
 MOVIMENTACOES = (
     # produto, data e hora, tipo, quantidade, saldo, origem
@@ -49,13 +50,13 @@ def banco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]
 
 
 @pytest.fixture
-def tela(app: QApplication, banco: Database) -> Iterator[EstoqueView]:
-    view = EstoqueView()
+def tela(app: QApplication, banco: Database) -> Iterator[MovimentacoesView]:
+    view = MovimentacoesView()
     yield view
     view.deleteLater()
 
 
-def _coluna(tela: EstoqueView, coluna: int) -> list[str]:
+def _coluna(tela: MovimentacoesView, coluna: int) -> list[str]:
     textos = []
     for linha in range(tela.tabela.rowCount()):
         item = tela.tabela.item(linha, coluna)
@@ -81,7 +82,7 @@ def test_listar_periodo(
     assert [mov.origem for mov in movimentacoes] == origens
 
 
-def test_abre_nos_ultimos_30_dias_e_filtra(tela: EstoqueView) -> None:
+def test_abre_nos_ultimos_30_dias_e_filtra(tela: MovimentacoesView) -> None:
     assert tela.tabela.rowCount() == 0
     assert not tela.btn_limpar.isEnabled()
 
@@ -113,7 +114,9 @@ def test_abre_nos_ultimos_30_dias_e_filtra(tela: EstoqueView) -> None:
 
 
 @pytest.mark.parametrize("largura", range(1010, 1031))
-def test_colunas_cabem_sem_rolagem_horizontal(tela: EstoqueView, largura: int) -> None:
+def test_colunas_cabem_sem_rolagem_horizontal(
+    tela: MovimentacoesView, largura: int
+) -> None:
     """Inclui as larguras em que a redução das colunas não é exata."""
     viewport = tela.tabela.viewport()
     assert viewport is not None
@@ -129,7 +132,7 @@ def test_colunas_cabem_sem_rolagem_horizontal(tela: EstoqueView, largura: int) -
 
 
 def test_busca_por_codigo_e_ean_ignora_o_periodo(
-    tela: EstoqueView, monkeypatch: pytest.MonkeyPatch
+    tela: MovimentacoesView, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     avisos: list[str] = []
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args[2]))
@@ -148,7 +151,7 @@ def test_busca_por_codigo_e_ean_ignora_o_periodo(
 
 
 def test_ajustar_estoque_escolhe_o_produto_e_atualiza_a_lista(
-    tela: EstoqueView, monkeypatch: pytest.MonkeyPatch
+    tela: MovimentacoesView, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Selecao:
         def __init__(self, _parent: object) -> None: ...
@@ -168,3 +171,19 @@ def test_ajustar_estoque_escolhe_o_produto_e_atualiza_a_lista(
     tela.btn_ajustar.click()
     assert _coluna(tela, 8) == ["Ajuste: COMPRA"]
     assert _coluna(tela, 7) == ["7"]
+
+
+def test_abas_recebem_o_foco_e_atualizam_ao_abrir(
+    app: QApplication, banco: Database
+) -> None:
+    view = EstoqueView()
+    assert view.focusProxy() is view.movimentacoes
+    Inventario.abrir("Todos os produtos", [1, 2])
+    view.abas.setCurrentWidget(view.inventario)
+    assert view.focusProxy() is view.inventario
+    assert view.inventario.tabela.rowCount() == 1
+
+    MovimentacaoEstoque.ajustar(2, AJUSTE_ENTRADA, 3, "COMPRA")
+    view.abas.setCurrentWidget(view.movimentacoes)
+    assert view.movimentacoes.tabela.rowCount() == 1
+    view.deleteLater()
