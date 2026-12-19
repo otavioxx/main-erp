@@ -2,6 +2,12 @@
 
 ## 2026-12-19
 
+### Backup recusado com produtos sem promoção
+
+- Encontrado no teste de atualização da 0.17.0 para a `main`, com cópia de um backup real: a migração 12 deixa `preco_promocional_centavos` em branco nos produtos sem promoção, e `DatabaseManager._verify_database` exigia inteiro em toda coluna `_centavos`. O backup automático falhava e nenhum backup era aceito na restauração, nem os antigos, porque a cópia é migrada antes da conferência. Nenhuma versão publicada tem o problema.
+- A conferência aceita vazio só nas colunas que o esquema declara opcionais (hoje, só essa). Texto e valor fracionado continuam recusados. Sem migração.
+- Teste em `test_restore_validation.py`. O mesmo teste de atualização confirmou a migração do esquema 8 para o 13 sem perda de registros; nos dados existentes, só o EAN dos produtos mudou.
+
 ### Tela Estoque, etapa 3: relatórios em PDF
 
 - `print_estoque.py` reúne três documentos no padrão de `padrao_pdf`: movimentações (o que a tela mostra, com os filtros), folha de contagem (por descrição, sem o estoque do sistema; o já contado sai preenchido) e diferenças do inventário. Sem migração.

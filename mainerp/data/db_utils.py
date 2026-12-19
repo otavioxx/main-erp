@@ -103,12 +103,21 @@ class DatabaseManager:
                                     for coluna in esperadas
                                     if coluna.endswith("_centavos")
                                 )
+                                # Só as colunas opcionais do esquema podem ficar vazias.
+                                opcionais = {
+                                    coluna[1]
+                                    for coluna in referencia_conn.execute(
+                                        f"PRAGMA table_info({tabela})"
+                                    )
+                                    if not coluna[3]
+                                }
                                 if monetarias:
                                     tabela_sql = '"' + tabela.replace('"', '""') + '"'
                                     condicoes = " OR ".join(
                                         'typeof("'
                                         + coluna.replace('"', '""')
-                                        + "\") != 'integer'"
+                                        + "\") NOT IN ('integer'"
+                                        + (", 'null')" if coluna in opcionais else ")")
                                         for coluna in monetarias
                                     )
                                     if candidato_conn.execute(
