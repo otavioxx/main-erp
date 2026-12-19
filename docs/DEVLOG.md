@@ -2,6 +2,16 @@
 
 ## 2026-12-19
 
+### Preparação da release 0.18.0
+
+- Versão 0.18.0 (MINOR): PRs #88, #89, #93 a #103 desde a 0.17.0. Produtos e estoque (EAN automático, grupo, subgrupo e coleção, cadastros auxiliares, movimentações, preço promocional, tela Estoque e inventário), Configurações em página única, atalhos "Pluma", limpeza de `mainerp/` e correções de pedido e condicional.
+- Migrações 9 a 13 (esquema 8 para 13). A 0.17.0 não abre o banco atualizado: se a 0.18.0 falhar depois de migrar, o launcher não volta, e a correção precisa sair em versão nova.
+- O launcher mudou só em tipagem e tratamento de falhas da janela. Ele e os atalhos com o nome novo chegam às instalações existentes só pelo instalador.
+- CHANGELOG: `[Unreleased]` virou `[0.18.0] - 2026-12-19`, sem mudar o texto; a extração das notas retorna 21 itens.
+- Atualização testada em instalação isolada, pelo launcher da 0.17.0 e com pacote local, sobre cópia de um backup real (esquema 8): integridade e chaves estrangeiras OK, nenhum registro perdido e só o EAN dos produtos alterado. Backup automático e restauração desse backup concluídos na 0.18.0. As cópias foram apagadas.
+- Validação: Ruff e Pyright sem erros; pytest completo em quatro grupos, 1540 aprovados e 3 ignorados; tag v0.18.0 válida e superior à `latest`; pacote conferido por `conferir_pacote` (172 arquivos do aplicativo).
+- Não testados: leitor de código de barras no inventário, janela "Escolher preço" em 150% e backup manual com restauração pela tela. O download assinado só pode ser conferido depois de publicar.
+
 ### Backup recusado com produtos sem promoção
 
 - Encontrado no teste de atualização da 0.17.0 para a `main`, com cópia de um backup real: a migração 12 deixa `preco_promocional_centavos` em branco nos produtos sem promoção, e `DatabaseManager._verify_database` exigia inteiro em toda coluna `_centavos`. O backup automático falhava e nenhum backup era aceito na restauração, nem os antigos, porque a cópia é migrada antes da conferência. Nenhuma versão publicada tem o problema.

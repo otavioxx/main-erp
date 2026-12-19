@@ -13,6 +13,8 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-19
+
 ### Adicionado
 
 - EAN automático e único nos produtos. Produto cadastrado sem EAN recebe um EAN-13 gerado a partir do código (começa com 2, faixa reservada para uso interno), e apagar o EAN no cadastro volta ao automático. O EAN digitado precisa ter 13 dígitos com o dígito verificador correto, e o PLUMA não aceita dois produtos com o mesmo EAN. No cadastro em lote, cada produto recebe o seu EAN. Os produtos já cadastrados recebem o EAN automático na atualização.
