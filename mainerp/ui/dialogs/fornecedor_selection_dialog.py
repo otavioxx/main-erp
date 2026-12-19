@@ -39,13 +39,12 @@ from mainerp.ui.listagem_modelo import (
     ligar_setas_a_tabela,
 )
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
-from mainerp.ui.tabela import fixar_altura_linhas
+from mainerp.ui.tabela import fixar_altura_linhas, rolar_por_linha
 from mainerp.ui.table_items import chave_alfabetica
 from mainerp.ui.theme_tokens import DIMENSOES
 
 
-class FornecedorSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialog):
+class FornecedorSelectionDialog(DialogSizeMixin, QDialog):
     """Dialog para seleção de fornecedores com F1 para novo cadastro"""
 
     def __init__(self, parent=None):
@@ -172,11 +171,7 @@ class FornecedorSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDi
 
         self.tabela_fornecedores.doubleClicked.connect(self._selecionar_e_fechar)
 
-        self.setup_scroll_navigation(
-            tabela=self.tabela_fornecedores,
-            scroll_sensibilidade=1,  # 1 linha por scroll (padrão)
-            auto_select_first=True,  # Seleciona primeira linha automaticamente
-        )
+        rolar_por_linha(self.tabela_fornecedores)
         ligar_setas_a_tabela(self.busca_edit, self.tabela_fornecedores)
 
         layout.addWidget(self.tabela_fornecedores)

@@ -12,7 +12,6 @@ from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.cliente import Cliente
 from mainerp.ui.dialogs.movimento_comum import maximizar
 from mainerp.ui.formulario import aplicar_maiuscula_formulario
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .condicional_dialog_entry import _CondicionalDialogQuickEntry
 from .condicional_dialog_layout import _CondicionalDialogLayout
@@ -23,7 +22,6 @@ class CondicionalDialog(
     _CondicionalDialogLayout,
     _CondicionalDialogQuickEntry,
     _CondicionalDialogOperations,
-    TableScrollNavigationMixin,
     QDialog,
 ):
     """Dialog para criação de condicionais com frame de entrada rápida e redimensionamento inteligente"""

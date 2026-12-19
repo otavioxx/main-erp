@@ -55,7 +55,6 @@ from mainerp.ui.listagem_modelo import (
     preencher_lista_filtro,
     registro_selecionado,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
@@ -144,7 +143,7 @@ class NovoInventarioDialog(QDialog):
         self.btn_iniciar.setEnabled(total > 0)
 
 
-class InventarioDialog(TableScrollNavigationMixin, QDialog):
+class InventarioDialog(QDialog):
     """Contagem do inventário. Cada contagem é gravada na hora: fechar a janela
     só pausa. Um inventário encerrado abre para consulta."""
 
@@ -249,9 +248,6 @@ class InventarioDialog(TableScrollNavigationMixin, QDialog):
         for coluna, (_, largura) in enumerate(COLUNAS):
             if largura:
                 self.tabela.setColumnWidth(coluna, largura)
-        self.setup_scroll_navigation(
-            tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
-        )
         ligar_acao_padrao(self.tabela, self.btn_alterar)
         # Só com a tabela em foco, para não agir ao apagar texto nos campos.
         atalho = QShortcut(QKeySequence(QKeySequence.StandardKey.Delete), self.tabela)

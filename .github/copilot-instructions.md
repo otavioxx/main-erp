@@ -189,6 +189,7 @@ Decisões registradas na limpeza de dezembro de 2026 (`docs/DEVLOG.md`, 2026-12-
 | Datas | exibir: `data_br`; ler dd/mm/aaaa: `converter_data_string` (`mainerp/domain/utils/helpers.py`) | nova função de data |
 | Prazo entre parcelas | `PRAZO_ENTRE_PARCELAS` (`mainerp/data/models/duplicata.py`) | `timedelta(days=30)` ou `'+30 days'` |
 | Componentes de formulário (Qt) | `mainerp/ui/formulario.py` | PyQt6 em `mainerp/domain/` (`tests/test_arquitetura.py`) |
+| Tabela na interface | `configurar_interacao_listagem` (`mainerp/ui/tabela.py`), que também faz a roda do mouse mudar a linha selecionada; sem ela, `rolar_por_linha` (`tests/test_arquitetura.py`) | tabela com seleção que só rola a lista |
 | Erro ao ler dados que serão gravados de volta | deixar o erro subir e a tela mostrar a mensagem | devolver lista vazia ou `None` |
 | Código sem chamador | remover, depois de buscar referências também em strings, testes e `docs/` | manter métodos "para compatibilidade" |
 

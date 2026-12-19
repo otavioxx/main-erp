@@ -207,9 +207,3 @@ class _CondicionalViewLayout(ComponentMixin):
                 self.tabela_condicionais.setColumnWidth(i, largura)
 
         configurar_listagem_padrao(self.tabela_condicionais)
-
-        self.setup_scroll_navigation(
-            tabela=self.tabela_condicionais,
-            scroll_sensibilidade=1,  # 1 linha por scroll (padrão)
-            auto_select_first=True,  # Seleciona primeira linha automaticamente
-        )

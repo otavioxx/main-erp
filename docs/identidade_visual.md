@@ -109,7 +109,10 @@ Navegação por teclado: ao abrir uma listagem pela barra lateral, o foco vai pa
 duplo clique na grade acionam a ação padrão da tela (`acao_padrao` de
 `configurar_modelo`), só com linha selecionada e o botão habilitado: Editar em Clientes,
 Fornecedores, Produtos, Pedidos e Condicionais, e Receber em Recebimentos; Vendas e
-Devoluções e Movimentações não têm ação padrão. As setas movem a seleção e o Tab sai da grade para o
+Devoluções e Movimentações não têm ação padrão. Em todas as tabelas
+com seleção, a roda do mouse muda a linha selecionada, uma a uma, e a lista só rola
+quando a seleção passa da última linha visível: `configurar_interacao_listagem` já liga
+isso, e as demais tabelas chamam `rolar_por_linha` (`mainerp/ui/tabela.py`). As setas movem a seleção e o Tab sai da grade para o
 próximo controle (`setTabKeyNavigation(False)`), também nas grades de itens de venda,
 condicional e pedido e nos diálogos de seleção. Nos campos de Observação (cadastros e
 diálogo de observação), o Tab passa ao próximo campo em vez de inserir tabulação

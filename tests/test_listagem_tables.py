@@ -1,9 +1,15 @@
 import pytest
 from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QWheelEvent
-from PyQt6.QtWidgets import QApplication, QHeaderView, QTableWidget
+from PyQt6.QtWidgets import (
+    QApplication,
+    QHeaderView,
+    QTableWidget,
+    QTableWidgetItem,
+    QWidget,
+)
 
-from mainerp.ui.tabela import ajustar_coluna_principal
+from mainerp.ui.tabela import ajustar_coluna_principal, configurar_interacao_listagem
 from mainerp.ui.table_items import NumericTableWidgetItem
 from mainerp.ui.views.cliente_view import ClienteView
 from mainerp.ui.views.fornecedor_view import FornecedorView
@@ -186,3 +192,52 @@ def test_coluna_principal_encolhe_as_flexiveis_antes_de_rolar(app) -> None:
     app.processEvents()
     assert larguras_atuais()[2:] == [180, 100, 180]
     tabela.close()
+
+
+def _rolar(tabela: QTableWidget, delta: int) -> None:
+    viewport = tabela.viewport()
+    assert viewport is not None
+    evento = QWheelEvent(
+        QPointF(5, 5),
+        QPointF(5, 5),
+        QPoint(0, 0),
+        QPoint(0, delta),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(viewport, evento)
+
+
+def test_roda_do_mouse_em_duas_tabelas_da_mesma_janela(app: QApplication) -> None:
+    janela = QWidget()
+    tabelas = [QTableWidget(30, 1, janela) for _ in range(2)]
+    for tabela in tabelas:
+        configurar_interacao_listagem(tabela, ordenar=False)
+        for linha in range(30):
+            tabela.setItem(linha, 0, QTableWidgetItem(str(linha)))
+    janela.show()
+    primeira, segunda = tabelas
+
+    _rolar(primeira, -120)  # sem linha atual: seleciona a primeira
+    assert (primeira.currentRow(), segunda.currentRow()) == (0, -1)
+    _rolar(primeira, -60)  # touchpad: duas frações valem uma linha
+    assert primeira.currentRow() == 0
+    _rolar(primeira, -60)
+    assert primeira.currentRow() == 1
+    _rolar(primeira, -120 * 50)
+    assert primeira.currentRow() == 29
+    ultima = primeira.item(29, 0)
+    viewport = primeira.viewport()
+    assert ultima is not None
+    assert viewport is not None
+    assert viewport.rect().contains(primeira.visualItemRect(ultima).center())
+    _rolar(primeira, 120)
+    assert primeira.currentRow() == 28
+
+    segunda.setRowCount(0)
+    _rolar(segunda, -120)
+    assert segunda.currentRow() == -1
+    janela.close()
+    janela.deleteLater()

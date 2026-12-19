@@ -21,6 +21,7 @@ from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
     fixar_altura_linhas,
+    rolar_por_linha,
 )
 
 __all__ = ["_CondicionalDialogLayout"]
@@ -136,11 +137,7 @@ class _CondicionalDialogLayout(ComponentMixin):
         self.tabela_produtos.setAlternatingRowColors(True)
         self.tabela_produtos.setSortingEnabled(False)
 
-        self.setup_scroll_navigation(
-            tabela=self.tabela_produtos,
-            scroll_sensibilidade=1,
-            auto_select_first=True,
-        )
+        rolar_por_linha(self.tabela_produtos)
 
     def _criar_rodape(self, layout):
         """F10 e aviso à esquerda; contagem, totais, F5 e Cancelar à direita."""

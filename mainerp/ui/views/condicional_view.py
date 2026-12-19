@@ -18,7 +18,6 @@ from mainerp.ui.listagem_modelo import (
     habilitar,
     registro_selecionado,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .condicional_view_actions import _CondicionalViewActions
 from .condicional_view_filters import _CondicionalViewFilters
@@ -33,7 +32,6 @@ class CondicionalView(
     _CondicionalViewFilters,
     _CondicionalViewActions,
     _CondicionalViewReports,
-    TableScrollNavigationMixin,
     QWidget,
 ):
     """Interface de gestão de condicionais otimizada para o novo sistema de estilos"""

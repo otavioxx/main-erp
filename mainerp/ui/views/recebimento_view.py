@@ -20,7 +20,6 @@ from mainerp.ui.listagem_modelo import (
     habilitar,
     registro_selecionado,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .recebimento_view_actions import _RecebimentoViewActions
 from .recebimento_view_filters import _RecebimentoViewFilters
@@ -33,7 +32,6 @@ class RecebimentoView(
     _RecebimentoViewLayout,
     _RecebimentoViewFilters,
     _RecebimentoViewActions,
-    TableScrollNavigationMixin,
     QWidget,
 ):
     """View de gestão de recebimentos otimizada para performance"""

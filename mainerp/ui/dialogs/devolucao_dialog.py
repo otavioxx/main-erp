@@ -36,7 +36,6 @@ from mainerp.ui.dialogs.quantidade_dialog import (
     solicitar_quantidade,
 )
 from mainerp.ui.formulario import aplicar_maiuscula_widget, configurar_botoes_formulario
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import definir_estado_visual
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
@@ -77,7 +76,7 @@ def _celula(texto: str, alinhamento: Qt.AlignmentFlag) -> QTableWidgetItem:
     return celula
 
 
-class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
+class DevolucaoDialog(QDialog):
     """Seleciona itens e quantidades, mostra os valores e registra a devolução."""
 
     def __init__(self, venda, nome_cliente: str = "", parent=None):
@@ -253,9 +252,6 @@ class DevolucaoDialog(TableScrollNavigationMixin, QDialog):
             atalho = QShortcut(QKeySequence(tecla), self.tabela)
             atalho.setContext(Qt.ShortcutContext.WidgetShortcut)
             atalho.activated.connect(self._alterar_quantidade)
-        self.setup_scroll_navigation(
-            tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
-        )
         if self.itens:
             self.tabela.selectRow(0)
 

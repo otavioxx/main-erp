@@ -52,7 +52,6 @@ from mainerp.ui.listagem_modelo import (
     preencher_lista_filtro,
     registro_selecionado,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
@@ -74,7 +73,7 @@ logger = logging.getLogger(__name__)
 # ========== Diálogo Simples para Busca Específica ==========
 
 
-class ProdutoView(TableScrollNavigationMixin, QWidget):
+class ProdutoView(QWidget):
     """Interface de gestão de produtos otimizada para o novo sistema de estilos"""
 
     def __init__(self):
@@ -389,9 +388,6 @@ class ProdutoView(TableScrollNavigationMixin, QWidget):
         )
         self.tabela_produtos.customContextMenuRequested.connect(
             self._mostrar_menu_contexto
-        )
-        self.setup_scroll_navigation(
-            tabela=self.tabela_produtos, scroll_sensibilidade=1, auto_select_first=True
         )
 
     def _forcar_altura_final(self, altura_desejada):

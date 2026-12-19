@@ -42,7 +42,6 @@ from mainerp.ui.listagem_modelo import (
     criar_barra,
     filtrar_por_nome,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
@@ -102,7 +101,7 @@ class EstoqueView(QWidget):
             self.movimentacoes.carregar_dados()
 
 
-class MovimentacoesView(TableScrollNavigationMixin, QWidget):
+class MovimentacoesView(QWidget):
     """Consulta das movimentações, com filtros, e ajuste de qualquer produto."""
 
     def __init__(self) -> None:
@@ -208,9 +207,6 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
             self.tabela.setColumnWidth(coluna, largura)
         fixar_altura_linhas(self.tabela)
         configurar_interacao_listagem(self.tabela, ordenar=False)
-        self.setup_scroll_navigation(
-            tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
-        )
         ajustar_coluna_principal(
             self.tabela,
             2,

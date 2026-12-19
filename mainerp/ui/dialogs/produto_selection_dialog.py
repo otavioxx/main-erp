@@ -45,7 +45,6 @@ from mainerp.ui.listagem_modelo import (
     preencher_lista_filtro,
 )
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
@@ -53,6 +52,7 @@ from mainerp.ui.tabela import (
     LARGURA_MINIMA_ENCOLHIVEL,
     ajustar_coluna_principal,
     fixar_altura_linhas,
+    rolar_por_linha,
 )
 from mainerp.ui.table_items import (
     NumericTableWidgetItem,
@@ -61,7 +61,7 @@ from mainerp.ui.table_items import (
 )
 
 
-class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialog):
+class ProdutoSelectionDialog(DialogSizeMixin, QDialog):
     """Dialog para seleção de produtos com F1 para novo cadastro"""
 
     def __init__(self, parent=None):
@@ -237,11 +237,7 @@ class ProdutoSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
 
         self.tabela_produtos.doubleClicked.connect(self._selecionar_e_fechar)
 
-        self.setup_scroll_navigation(
-            tabela=self.tabela_produtos,
-            scroll_sensibilidade=1,  # 1 linha por scroll (padrão)
-            auto_select_first=True,  # Seleciona primeira linha automaticamente
-        )
+        rolar_por_linha(self.tabela_produtos)
         ligar_setas_a_tabela(self.busca_edit, self.tabela_produtos)
 
         layout.addWidget(self.tabela_produtos)
