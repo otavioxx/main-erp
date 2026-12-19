@@ -31,7 +31,6 @@ from mainerp.ui.dialogs.movimento_comum import (
 )
 from mainerp.ui.dialogs.observacao_dialog import ObservacaoDialog
 from mainerp.ui.dialogs.pagamento_dialog import PagamentoDialog
-from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
 from mainerp.ui.dialogs.quantidade_dialog import (
     confirmar_estoque,
@@ -183,30 +182,7 @@ class _VendaDialogOperations(ComponentMixin):
         )
         if quantidade is None or not validar_quantidade(quantidade, maximo):
             return
-        preco_venda = solicitar_preco_venda(
-            produto.preco_venda,
-            self,
-            ajustar_recuo_campo=True,
-            preco_promocional=(
-                produto.preco_promocional if produto.promocao_vigente() else None
-            ),
-        )
-        if preco_venda is not None:
-            produto_venda = Produto(
-                id=produto.id,
-                nome=produto.nome,
-                preco_custo=produto.preco_custo,
-                preco_venda=preco_venda,
-                estoque=produto.estoque,
-                fornecedor_id=produto.fornecedor_id,
-                ativo=produto.ativo,
-                tamanho=produto.tamanho,
-                cor=produto.cor,
-                ea=produto.ea,
-                referencia=produto.referencia,
-            )
-
-            self._adicionar_produto(produto_venda, quantidade)
+        self._incluir_com_preco(produto, quantidade)
 
     def _adicionar_produto(self, produto, quantidade):
         """Adiciona produto à venda"""

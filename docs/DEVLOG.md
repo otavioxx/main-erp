@@ -4,11 +4,13 @@
 
 ### Preço promocional, etapa 2: venda e condicional (Produtos e estoque, item 5)
 
-- `EntradaRapidaSaidaMixin` (venda e condicional) ganha o botão "Promoção: R$ … (F7)", visível só com `Produto.promocao_vigente`. O preço normal continua preenchido; o botão ou F7 troca o valor, que ainda pode ser digitado. Ele some ao trocar de código, ao incluir e no modo Retirar. O pedido não muda.
-- `solicitar_preco_venda` (produto pela busca, F3) recebe `preco_promocional` e mostra o mesmo botão. O Qt só cria os botões do `QInputDialog` ao montar o layout; `sizeHint()` força isso antes de procurá-los.
+- Decisão do usuário: ao incluir um produto na venda ou na condicional, pede-se só a quantidade e vale o preço do cadastro; com promoção no dia, uma janela mostra os dois preços. Substitui a primeira versão desta etapa (commit `632edc7`), com o botão "Promoção" (F7) ao lado do campo de preço.
+- `EntradaRapidaSaidaMixin` esconde o campo de valor, que continua no pedido, e o Enter na quantidade inclui o item. `_ler_valor` separa o valor digitado (pedido) do preço do cadastro (venda e condicional).
+- `_incluir_com_preco` atende a entrada rápida e a busca (F3), depois da conferência de estoque, e substitui as três cópias manuais do `Produto`. `escolher_preco_venda` só abre `PrecoVendaDialog` com `Produto.promocao_vigente`; cancelar não inclui o item. `solicitar_preco_venda` saiu.
+- Sem preço digitado, o ajuste de valor fica no desconto (F10). Incluir mais unidades de um item antigo com preço diferente (condicional ou venda já gravada) passa todas ao preço atual; alterar a quantidade (Enter) mantém o preço do item.
 - Corrigido em `_adicionar_produto` da condicional: ao somar a um item existente com outro preço, o subtotal mudava e `preco` ficava o antigo. Agora vale o último preço, como na venda.
 - Só o valor praticado é gravado: relatórios, comprovantes e devoluções não mudam, e não há registro de que o item saiu em promoção. Sem migração nova.
-- Testes em `test_preco_promocional.py`. Suíte: 1478 aprovados, 3 ignorados; Ruff e Pyright sem erros.
+- Testes em `test_preco_promocional.py`. Suíte: 1481 aprovados, 3 ignorados; Ruff e Pyright sem erros.
 
 ### Preço promocional, etapa 1: banco, regras e cadastro (Produtos e estoque, item 5)
 

@@ -3,18 +3,21 @@
 from collections.abc import Iterator
 from datetime import date, timedelta
 from pathlib import Path
+from types import ModuleType
 
 import pytest
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QApplication, QInputDialog, QMessageBox, QPushButton
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data import database_utils
 from mainerp.data.database import Database
 from mainerp.data.models import base_model, opcao_produto
 from mainerp.data.models.produto import Produto
+from mainerp.ui.dialogs import condicional_dialog_operations, venda_dialog_operations
 from mainerp.ui.dialogs.condicional_dialog import CondicionalDialog
-from mainerp.ui.dialogs.preco_venda_dialog import solicitar_preco_venda
+from mainerp.ui.dialogs.preco_venda_dialog import PrecoVendaDialog
 from mainerp.ui.dialogs.produto_dialog import ProdutoDialog
 from mainerp.ui.dialogs.venda_dialog import ProdutoVendaDialog
 
@@ -236,87 +239,139 @@ def _itens(
     ]
 
 
+class _Escolhas(list[int | None]):
+    """Linhas a escolher em cada abertura da janela (``None`` cancela)."""
+
+    aberturas = 0
+
+
+@pytest.fixture
+def escolhas(monkeypatch: pytest.MonkeyPatch) -> _Escolhas:
+    fila = _Escolhas()
+
+    def responder(janela: PrecoVendaDialog) -> int:
+        fila.aberturas += 1
+        linha = fila.pop(0)
+        if linha is None:
+            return QDialog.DialogCode.Rejected
+        janela.tabela.selectRow(linha)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(PrecoVendaDialog, "exec", responder)
+    return fila
+
+
+def _incluir(
+    dialogo: ProdutoVendaDialog | CondicionalDialog, codigo: str, qtde: str = "1"
+) -> None:
+    dialogo.entry_codigo.setText(codigo)
+    dialogo.entry_quantidade.setText(qtde)
+    dialogo.entry_quantidade.returnPressed.emit()
+
+
 @pytest.mark.parametrize("criar", DIALOGOS)
-def test_preco_normal_vem_preenchido_e_o_f7_usa_o_promocional(
+def test_com_promocao_escolhe_um_dos_dois_precos(
     banco: Database,
     app: QApplication,
+    escolhas: _Escolhas,
     criar: type[ProdutoVendaDialog | CondicionalDialog],
 ) -> None:
     codigo = _em_estoque(15.9)
     dialogo = criar()
-    assert dialogo.btn_promocao.isHidden()
-
-    dialogo.entry_codigo.setText(codigo)
-    assert dialogo.entry_valor.text() == "20,00"
-    assert not dialogo.btn_promocao.isHidden()
-    assert dialogo.btn_promocao.text() == "Promoção: R$ 15,90 (F7)"
-    dialogo.entry_valor.returnPressed.emit()
+    escolhas.extend([0, 1, None])
+    _incluir(dialogo, codigo)
     assert _itens(dialogo) == [(1, 20, 20)]
-    assert dialogo.btn_promocao.isHidden()
 
     # O último preço escolhido vale para todas as unidades do produto.
-    dialogo.entry_codigo.setText(codigo)
-    dialogo.shortcut_f7.activated.emit()
-    assert dialogo.entry_valor.text() == "15,90"
-    dialogo.entry_valor.returnPressed.emit()
+    _incluir(dialogo, codigo)
     assert _itens(dialogo) == [(2, 15.9, 31.8)]
+
+    # Cancelar não inclui e mantém o que foi digitado.
+    _incluir(dialogo, codigo, "2")
+    assert _itens(dialogo) == [(2, 15.9, 31.8)]
+    assert dialogo.entry_codigo.text() == codigo
+    assert dialogo.entry_quantidade.text() == "2"
     dialogo.deleteLater()
 
 
 @pytest.mark.parametrize("criar", DIALOGOS)
 @pytest.mark.parametrize(("promocional", "fim"), [(None, None), (15.9, ONTEM)])
-def test_sem_promocao_no_dia_o_botao_nao_aparece(
+def test_sem_promocao_no_dia_usa_o_preco_do_cadastro_sem_perguntar(
     banco: Database,
     app: QApplication,
+    escolhas: _Escolhas,
     criar: type[ProdutoVendaDialog | CondicionalDialog],
     promocional: float | None,
     fim: date | None,
 ) -> None:
-    codigo = _em_estoque(promocional, fim)
     dialogo = criar()
-    dialogo.entry_codigo.setText(codigo)
-    assert dialogo.btn_promocao.isHidden()
-    dialogo.shortcut_f7.activated.emit()
-    assert dialogo.entry_valor.text() == "20,00"
+    _incluir(dialogo, _em_estoque(promocional, fim), "2")
+    assert _itens(dialogo) == [(2, 20, 40)]
+    assert escolhas.aberturas == 0
     dialogo.deleteLater()
 
 
-def test_modo_retirar_da_condicional_esconde_a_promocao(
-    banco: Database, app: QApplication
+def test_sem_estoque_avisa_antes_de_perguntar_o_preco(
+    banco: Database,
+    app: QApplication,
+    escolhas: _Escolhas,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    codigo = _em_estoque(15.9)
-    dialogo = CondicionalDialog()
-    dialogo.entry_codigo.setText(codigo)
-    assert not dialogo.btn_promocao.isHidden()
-    dialogo.shortcut_f6.activated.emit()
-    assert dialogo.btn_promocao.isHidden()
-    dialogo.shortcut_f7.activated.emit()
-    assert dialogo.entry_valor.text() == ""
-    dialogo.shortcut_f6.activated.emit()
-    assert not dialogo.btn_promocao.isHidden()
+    avisos: list[object] = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: avisos.append(args[2]))
+    dialogo = ProdutoVendaDialog()
+    _incluir(dialogo, _em_estoque(15.9), "6")
+    assert len(avisos) == 1
+    assert escolhas.aberturas == 0
     dialogo.deleteLater()
 
 
-def test_janela_do_preco_oferece_o_promocional(app: QApplication) -> None:
-    """Produto escolhido pela busca (F3): a janela abre com o preço normal."""
-    vistos: list[float] = []
-    sobras: list[int] = []
+@pytest.mark.parametrize(
+    ("criar", "modulo"),
+    [
+        (ProdutoVendaDialog, venda_dialog_operations),
+        (CondicionalDialog, condicional_dialog_operations),
+    ],
+)
+def test_busca_pede_a_quantidade_e_so_pergunta_o_preco_com_promocao(
+    banco: Database,
+    app: QApplication,
+    escolhas: _Escolhas,
+    monkeypatch: pytest.MonkeyPatch,
+    criar: type[ProdutoVendaDialog | CondicionalDialog],
+    modulo: ModuleType,
+) -> None:
+    """Produto escolhido pela busca (F3)."""
+    monkeypatch.setattr(modulo, "solicitar_quantidade", lambda *_a, **_k: 2)
+    dialogo = criar()
+    normal = Produto.buscar_por_id(int(_em_estoque(None)))
+    promocao = Produto.buscar_por_id(int(_em_estoque(15.9)))
+    assert normal is not None and promocao is not None
 
-    def usar_promocao() -> None:
-        janela = app.activeModalWidget()
-        assert isinstance(janela, QInputDialog)
-        vistos.append(janela.doubleValue())
-        botoes = [b for b in janela.findChildren(QPushButton) if "15,90" in b.text()]
-        if botoes:
-            sobras.append(botoes[0].width() - botoes[0].sizeHint().width())
-            botoes[0].click()
-        vistos.append(janela.doubleValue())
-        janela.accept()
+    dialogo._processar_produto(normal)
+    assert escolhas.aberturas == 0
+    escolhas.append(1)
+    dialogo._processar_produto(promocao)
+    assert _itens(dialogo) == [(2, 20, 40), (2, 15.9, 31.8)]
+    # O preço escolhido vale só para o movimento.
+    assert promocao.preco_venda == 20
+    dialogo.deleteLater()
 
-    QTimer.singleShot(0, usar_promocao)
-    assert solicitar_preco_venda(20, preco_promocional=15.9) == 15.9
-    assert vistos == [20, 15.9]
-    assert sobras[0] >= 0, "o texto do botão aparece cortado"
 
-    QTimer.singleShot(0, usar_promocao)
-    assert solicitar_preco_venda(20) == 20
+def test_janela_abre_no_preco_normal_e_aceita_o_teclado(app: QApplication) -> None:
+    janela = PrecoVendaDialog("CAMISA", 20, 15.9)
+    janela.show()
+    textos = [
+        [
+            item.text() if (item := janela.tabela.item(linha, coluna)) else ""
+            for coluna in (0, 1)
+        ]
+        for linha in (0, 1)
+    ]
+    assert textos == [["Normal", "R$ 20,00"], ["Promocional", "R$ 15,90"]]
+    assert janela.preco() == 20
+    QTest.keyClick(janela.tabela, Qt.Key.Key_Down)  # type: ignore[reportCallIssue]
+    assert janela.preco() == 15.9
+    QTest.keyClick(janela.tabela, Qt.Key.Key_Return)  # type: ignore[reportCallIssue]
+    assert janela.result() == QDialog.DialogCode.Accepted
+    janela.deleteLater()

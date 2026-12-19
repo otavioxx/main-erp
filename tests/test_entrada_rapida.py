@@ -81,7 +81,7 @@ def test_busca_por_codigo_ou_ean(
     assert mensagem == aviso
 
 
-def test_venda_por_ean_inclui_com_o_preco_digitado(
+def test_venda_por_ean_inclui_com_o_preco_do_cadastro(
     app: QApplication, banco: Database, avisos: list[str]
 ) -> None:
     dialogo = ProdutoVendaDialog()
@@ -89,14 +89,13 @@ def test_venda_por_ean_inclui_com_o_preco_digitado(
     info = dialogo.label_produto_encontrado
     assert info.text() == "BLUSA"
     assert info.property("class") == "muted"
-    assert dialogo.entry_valor.text() == "59,90"
+    assert dialogo.entry_valor.isHidden()
 
     dialogo.entry_quantidade.setText("2")
-    dialogo.entry_valor.setText("55,00")
-    dialogo.entry_valor.returnPressed.emit()
+    dialogo.entry_quantidade.returnPressed.emit()
     assert avisos == []
     item = dialogo.produtos_selecionados[0]
-    assert (item["id"], item["quantidade"], item["preco"]) == (1, 2, 55.0)
+    assert (item["id"], item["quantidade"], item["preco"]) == (1, 2, 59.9)
     assert dialogo.entry_codigo.text() == ""
     assert dialogo.label_contagem.text() == "1 item · 2 peças"
     dialogo.deleteLater()
@@ -118,9 +117,15 @@ def test_venda_avisa_na_cor_de_atencao(
 
     # Sem estoque e sem estoque negativo permitido: avisa e não inclui.
     dialogo.entry_codigo.setText("3")
-    dialogo.entry_valor.returnPressed.emit()
+    dialogo.entry_quantidade.returnPressed.emit()
     assert dialogo.produtos_selecionados == []
     assert len(avisos) == 1
+
+    # Sem preço no cadastro: avisa e não inclui.
+    dialogo.entry_codigo.setText("2")
+    dialogo.entry_quantidade.returnPressed.emit()
+    assert dialogo.produtos_selecionados == []
+    assert "preço de venda 0" in avisos[1]
     dialogo.deleteLater()
 
 
@@ -130,6 +135,7 @@ def test_pedido_tem_entrada_rapida_com_custo(
     dialogo = PedidoDialog()
     dialogo.entry_codigo.setText("3")
     assert dialogo.label_produto_encontrado.text() == "CALCA"
+    assert not dialogo.entry_valor.isHidden()
     assert dialogo.entry_valor.text() == "40,00"
 
     dialogo.entry_quantidade.setText("6")
@@ -159,7 +165,7 @@ def _incluir(
 ) -> None:
     dialogo.entry_codigo.setText(codigo)
     dialogo.entry_quantidade.setText(qtde)
-    dialogo.entry_valor.returnPressed.emit()
+    dialogo.entry_quantidade.returnPressed.emit()
 
 
 @pytest.mark.parametrize(("pedida", "esperada"), [(3, 3), (5, 1)])
@@ -216,7 +222,6 @@ def test_retirar_tira_a_quantidade_e_mantem_o_modo(
     dialogo.shortcut_f6.activated.emit()
     assert dialogo.btn_retirar.isChecked()
     assert dialogo.entrada_rapida.barra.property("modo") == "retirar"
-    assert dialogo.entry_valor.isHidden()
 
     info = dialogo.label_produto_encontrado
     dialogo.entry_codigo.setText("7891234567895")
@@ -247,6 +252,6 @@ def test_retirar_tira_a_quantidade_e_mantem_o_modo(
     assert dialogo.entry_codigo.text() == ""
 
     dialogo.btn_incluir.click()
-    assert not dialogo.entry_valor.isHidden()
+    assert dialogo.entry_valor.isHidden()
     assert dialogo.entrada_rapida.barra.property("modo") is None
     dialogo.deleteLater()

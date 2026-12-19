@@ -1,17 +1,17 @@
 """Entrada rápida de produtos nos diálogos de venda, condicional e pedido.
 
-A linha tem "Código ou EAN", Qtde e o valor unitário (preço na venda e na
-condicional, custo no pedido). Enter no código busca o produto e passa à
-quantidade; Enter na quantidade passa ao valor; Enter no valor inclui o item e
-volta ao código. A descrição do produto encontrado, ou o aviso, aparece ao
+A linha tem "Código ou EAN", Qtde e, só no pedido, o custo unitário. Enter no
+código busca o produto e passa à quantidade. No pedido, Enter na quantidade
+passa ao custo e Enter no custo inclui o item; na venda e na condicional, o
+preço é o do cadastro e o Enter na quantidade já inclui. Depois, volta ao
+código. A descrição do produto encontrado, ou o aviso, aparece ao
 lado dos campos. Também altera a quantidade do item selecionado (Enter ou duplo
 clique na tabela).
 """
 
+from copy import copy
 from dataclasses import dataclass
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QShortcut
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -24,8 +24,9 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.produto import Produto
 from mainerp.data.money import de_centavos, para_centavos_localizado
-from mainerp.domain.utils.helpers import calcular_subtotal, formatar_moeda
+from mainerp.domain.utils.helpers import calcular_subtotal
 from mainerp.ui.dialogs.movimento_comum import repolir
+from mainerp.ui.dialogs.preco_venda_dialog import escolher_preco_venda
 from mainerp.ui.dialogs.quantidade_dialog import (
     MAXIMO_QUANTIDADE,
     confirmar_estoque,
@@ -206,12 +207,9 @@ class EntradaRapidaMixin(ComponentMixin):
             return
         valor = self._valor_sugerido(produto)
         if valor > 0:
-            self._preencher_valor(valor)
+            self.entry_valor.setText(f"{valor:.2f}".replace(".", ","))
         else:
             self.entry_valor.clear()
-
-    def _preencher_valor(self, valor: float) -> None:
-        self.entry_valor.setText(f"{valor:.2f}".replace(".", ","))
 
     def _processar_enter_codigo(self) -> None:
         """Enter no código: com produto válido, vai para a quantidade."""
@@ -243,6 +241,23 @@ class EntradaRapidaMixin(ComponentMixin):
             return None
         return quantidade
 
+    def _ler_valor(self, produto: Produto) -> float | None:
+        """Valor unitário do item, ou ``None`` depois de avisar o problema."""
+        try:
+            valor = float(
+                de_centavos(para_centavos_localizado(self.entry_valor.text().strip()))
+            )
+        except ValueError:
+            valor = 0.0
+        if valor <= 0:
+            QMessageBox.warning(
+                self, "Aviso", f"O {self.ROTULO_VALOR} deve ser maior que zero."
+            )
+            self.entry_valor.setFocus()
+            self.entry_valor.selectAll()
+            return None
+        return valor
+
     def _processar_enter_quantidade(self) -> None:
         """Enter na quantidade: confere e vai para o valor."""
         if self._ler_quantidade() is not None:
@@ -267,17 +282,8 @@ class EntradaRapidaMixin(ComponentMixin):
         quantidade = self._ler_quantidade()
         if quantidade is None:
             return
-        valor_texto = self.entry_valor.text().strip()
-        try:
-            valor = float(de_centavos(para_centavos_localizado(valor_texto)))
-        except ValueError:
-            valor = 0.0
-        if valor <= 0:
-            QMessageBox.warning(
-                self, "Aviso", f"O {self.ROTULO_VALOR} deve ser maior que zero."
-            )
-            self.entry_valor.setFocus()
-            self.entry_valor.selectAll()
+        valor = self._ler_valor(produto)
+        if valor is None:
             return
         try:
             incluido = self._incluir_item_rapido(produto, quantidade, valor)
@@ -330,51 +336,28 @@ class EntradaRapidaMixin(ComponentMixin):
 
 
 class EntradaRapidaSaidaMixin(EntradaRapidaMixin):
-    """Venda e condicional: preço de venda, promoção e estoque disponível.
-
-    O preço normal vem preenchido; com promoção válida no dia, o botão ao lado
-    do valor (F7) troca para o promocional.
-    """
-
-    ROTULO_CAMPO = "Preço unit."
-    ROTULO_VALOR = "valor de venda"
-    _preco_promocional: float | None = None
+    """Venda e condicional: preço do cadastro e estoque disponível."""
 
     def _criar_frame_entrada_rapida(self, layout) -> None:
         super()._criar_frame_entrada_rapida(layout)
-        self.btn_promocao = QPushButton()
-        self.btn_promocao.setProperty("class", "secondary")
-        self.btn_promocao.setToolTip("Usar o preço promocional neste item (F7)")
-        # O clique não tira o cursor do campo em que o usuário está.
-        self.btn_promocao.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.btn_promocao.clicked.connect(self._usar_preco_promocional)
-        self.btn_promocao.hide()
-        barra_layout = self.entrada_rapida.barra.layout()
-        if isinstance(barra_layout, QHBoxLayout):
-            barra_layout.insertWidget(barra_layout.count() - 1, self.btn_promocao)
-        self.shortcut_f7 = QShortcut("F7", self)
-        self.shortcut_f7.activated.connect(self._usar_preco_promocional)
+        # O preço vem do cadastro: só o pedido digita o valor.
+        self.entrada_rapida.rotulo_valor.hide()
+        self.entry_valor.hide()
 
-    def _mostrar_promocao(self, preco: float | None) -> None:
-        """Mostra o botão com o preço promocional, ou o esconde sem promoção."""
-        self._preco_promocional = preco
-        if preco is not None:
-            self.btn_promocao.setText(f"Promoção: {formatar_moeda(preco)} (F7)")
-        self.btn_promocao.setVisible(preco is not None)
+    def _processar_enter_quantidade(self) -> None:
+        """Enter na quantidade: inclui o item e volta para o código."""
+        self._adicionar_produto_entrada_rapida()
 
-    def _usar_preco_promocional(self) -> None:
-        if self._preco_promocional is not None:
-            self._preencher_valor(self._preco_promocional)
-
-    def _buscar_produto_por_codigo(self) -> None:
-        self._mostrar_promocao(None)
-        super()._buscar_produto_por_codigo()
-
-    def _exibir_produto_encontrado(self, produto: Produto) -> None:
-        super()._exibir_produto_encontrado(produto)
-        self._mostrar_promocao(
-            produto.preco_promocional if produto.promocao_vigente() else None
-        )
+    def _ler_valor(self, produto: Produto) -> float | None:
+        if produto.preco_venda <= 0:
+            QMessageBox.warning(
+                self,
+                "Produto inválido",
+                f"O produto '{produto.nome}' possui preço de venda 0 e não pode "
+                "ser vendido.",
+            )
+            return None
+        return produto.preco_venda
 
     def _valor_sugerido(self, produto: Produto) -> float:
         return produto.preco_venda
@@ -417,19 +400,15 @@ class EntradaRapidaSaidaMixin(EntradaRapidaMixin):
                 self.entry_quantidade.setFocus()
                 self.entry_quantidade.selectAll()
                 return False
-        # Cópia com o preço digitado, só para este movimento.
-        item = Produto(
-            id=produto.id,
-            nome=produto.nome,
-            preco_custo=produto.preco_custo,
-            preco_venda=valor,
-            estoque=produto.estoque,
-            fornecedor_id=produto.fornecedor_id,
-            ativo=produto.ativo,
-            tamanho=produto.tamanho,
-            cor=produto.cor,
-            ea=produto.ea,
-            referencia=produto.referencia,
-        )
+        return self._incluir_com_preco(produto, quantidade)
+
+    def _incluir_com_preco(self, produto: Produto, quantidade: int) -> bool:
+        """Inclui com o preço do cadastro, ou o escolhido se houver promoção."""
+        preco = escolher_preco_venda(produto, self)
+        if preco is None:
+            return False
+        # Cópia com o preço escolhido, só para este movimento.
+        item = copy(produto)
+        item.preco_venda = preco
         self._adicionar_produto(item, quantidade)
         return True

@@ -91,8 +91,6 @@ class _CondicionalDialogQuickEntry(EntradaRapidaSaidaMixin):
         barra = self.entrada_rapida.barra
         barra.setProperty("modo", "retirar" if retirar else None)
         repolir(barra)
-        self.entrada_rapida.rotulo_valor.setVisible(not retirar)
-        self.entry_valor.setVisible(not retirar)
         self._buscar_produto_por_codigo()
         self.entry_codigo.setFocus()
         self.entry_codigo.selectAll()
@@ -117,8 +115,6 @@ class _CondicionalDialogQuickEntry(EntradaRapidaSaidaMixin):
         if not self._modo_retirar:
             super()._buscar_produto_por_codigo()
             return
-        self._mostrar_promocao(None)
-        self.entry_valor.clear()
         texto = self.entry_codigo.text().strip()
         if not texto:
             self._mostrar_info_produto("")

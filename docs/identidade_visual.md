@@ -322,18 +322,18 @@ A validação das telas nos dois temas, em Windows a 100% (2026-12-05), fixou:
     depois, nome em negrito e CPF/CNPJ em `muted`; código inválido, inexistente ou
     inativo mostra o aviso em `warning` no lugar do documento e mantém a seleção. Na
     condicional, "Devolução prevista" fica à direita da mesma linha.
-  - Entrada rápida: "Código ou EAN" (8 dígitos ou mais é EAN), Qtde e Preço unit.
-    (Custo unit. no pedido); ao lado, só a descrição do produto em `muted`, ou o aviso
-    em `warning`. Na venda e na condicional, com promoção no dia, o botão `secondary`
-    "Promoção: R$ … (F7)" fica entre o valor e a descrição.
+  - Entrada rápida: "Código ou EAN" (8 dígitos ou mais é EAN), Qtde e, só no
+    pedido, Custo unit.; ao lado, só a descrição do produto em `muted`, ou o aviso em
+    `warning`. Na venda e na condicional, o preço é o do cadastro; com promoção no dia,
+    a janela "Escolher preço" mostra o normal (selecionado) e o promocional em tabela.
   - Barra dos itens: Adicionar (F3), Alterar qtde (Enter ou duplo clique), Remover
     (Delete, `danger`) e, à direita, Observação (F4), com ✓ quando preenchida.
   - Rodapé numa linha: F10 e "Modificações não salvas" à esquerda; contagem de itens e
     peças, Subtotal, Desconto (e Frete), Total (`valor-total`), F5 e Cancelar à
     direita.
   - Condicional: alternador Incluir | Retirar (F6), botões `segmento`; no Retirar, o
-    segmento ativo usa `danger_bg`/`danger_text`, a linha de entrada ganha a borda
-    `danger_border` e o preço some.
+    segmento ativo usa `danger_bg`/`danger_text` e a linha de entrada ganha a borda
+    `danger_border`.
 - **Margens:** Configurações usa a mesma margem de 12 px das listagens.
 - **Coluna principal das grades:** ocupa o espaço livre com largura mínima
   (`ajustar_coluna_principal` em `tabela.py`); nas listas de produtos, Cor e Fornecedor
