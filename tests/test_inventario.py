@@ -92,18 +92,34 @@ def test_diferenca_considera_as_pecas_em_condicional(banco: Database) -> None:
         (6, 0, 4, 2),
         (None, 0, 3, None),
     ]
-    # Nada muda até finalizar; o não contado mantém o estoque.
+    # Nada muda até finalizar; o não contado fica com estoque 0.
     assert _estoques(banco) == [5, 4, 3]
-    assert Inventario.finalizar(inventario) == 1
-    assert _estoques(banco) == [5, 6, 3]
-    (movimentacao,) = MovimentacaoEstoque.listar_periodo(None, None)
-    assert movimentacao.tipo == "EC"
-    assert movimentacao.origem == f"Inventário nº {inventario}"
+    assert Inventario.finalizar(inventario) == 2
+    assert _estoques(banco) == [5, 6, 0]
+    movimentacoes = MovimentacaoEstoque.listar_periodo(None, None)
+    assert [(m.produto_id, m.tipo, m.quantidade) for m in movimentacoes] == [
+        (3, "SC", -3),
+        (2, "EC", 2),
+    ]
+    assert {m.origem for m in movimentacoes} == {f"Inventário nº {inventario}"}
+    zerado = Inventario.itens(inventario)[2]
+    assert (zerado.contado, zerado.estoque, zerado.diferenca) == (None, 3, -3)
 
     (resumo,) = Inventario.listar()
     assert (resumo.status, resumo.produtos, resumo.contados) == ("finalizado", 3, 2)
-    assert (resumo.sobras, resumo.faltas) == (2, 0)
+    assert (resumo.sobras, resumo.faltas) == (2, 3)
     assert resumo.encerrado_em
+
+
+def test_nao_contado_guarda_so_as_pecas_em_condicional(banco: Database) -> None:
+    inventario = Inventario.abrir("Parte", [1, 2])
+    Inventario.contar(inventario, 2, 4)
+    # Venda e ajuste durante o inventário: vale o estoque do encerramento.
+    _mover(banco, 1, "SV", -1)
+    MovimentacaoEstoque.ajustar(1, AJUSTE_CONTAGEM, 3, "CONFERIDO")
+    assert Inventario.finalizar(inventario) == 1
+    # O produto 3 não faz parte do inventário e não muda.
+    assert _estoques(banco) == [2, 4, 3]
 
 
 def test_vendas_depois_da_contagem_continuam_valendo(banco: Database) -> None:

@@ -27,6 +27,12 @@ def data_br(valor: object) -> str:
         return texto
 
 
+def data_hora_br(valor: str | None) -> str:
+    """Texto "aaaa-mm-dd hh:mm:ss" do banco em dd/mm/aaaa hh:mm; ``None`` vira vazio."""
+    data, _, hora = (valor or "").partition(" ")
+    return f"{data_br(data)} {hora[:5]}".strip()
+
+
 def chave_alfabetica(texto: str | None) -> str:
     """Chave de ordem alfabética que ignora acentos e maiúsculas/minúsculas.
 

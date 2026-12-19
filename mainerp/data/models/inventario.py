@@ -4,7 +4,8 @@ Cada contagem guarda o estoque do sistema e as peças em condicional daquele
 momento. A diferença é ``contado + em condicional - estoque``: as peças com
 clientes continuam no estoque, mas não estão na loja para contar. Ao finalizar,
 lança-se a diferença (EC ou SC), e as vendas feitas depois da contagem seguem
-valendo. Só um inventário fica aberto por vez, para não lançar em dobro.
+valendo. Produto do inventário sem contagem vale como nenhuma peça na loja.
+Só um inventário fica aberto por vez, para não lançar em dobro.
 """
 
 import sqlite3
@@ -24,6 +25,7 @@ from mainerp.data.models.movimentacao_estoque import (
 ABERTO = "aberto"
 FINALIZADO = "finalizado"
 CANCELADO = "cancelado"
+SITUACOES = {ABERTO: "Aberto", FINALIZADO: "Finalizado", CANCELADO: "Cancelado"}
 
 AJUSTES_DO_USUARIO = (ENTRADA_MANUAL, SAIDA_MANUAL, ENTRADA_CONTAGEM, SAIDA_CONTAGEM)
 
@@ -32,7 +34,8 @@ _EM_CONDICIONAL = (
     "JOIN condicionais c ON c.id = ic.condicional_id "
     "WHERE ic.produto_id = p.id AND c.status = 'ativa')"
 )
-_DIFERENCA = "(i.contado + i.em_condicional - i.estoque)"
+# Sem estoque gravado (não contado, em inventário não finalizado), é NULL.
+_DIFERENCA = "(COALESCE(i.contado, 0) + i.em_condicional - i.estoque)"
 
 
 class InventarioResumo(NamedTuple):
@@ -48,7 +51,11 @@ class InventarioResumo(NamedTuple):
 
 
 class ItemInventario(NamedTuple):
-    """Produto do inventário; sem contagem, o estoque e o reservado são os atuais."""
+    """Produto do inventário; sem contagem, o estoque e o reservado são os atuais.
+
+    ``zerado``: não foi contado e o inventário foi finalizado; o estoque e o
+    reservado são os do encerramento.
+    """
 
     produto_id: int
     nome: str
@@ -57,12 +64,13 @@ class ItemInventario(NamedTuple):
     contado: int | None
     em_condicional: int
     estoque: int
+    zerado: bool = False
 
     @property
     def diferenca(self) -> int | None:
-        if self.contado is None:
+        if self.contado is None and not self.zerado:
             return None
-        return self.contado + self.em_condicional - self.estoque
+        return (self.contado or 0) + self.em_condicional - self.estoque
 
 
 class Inventario:
@@ -111,12 +119,16 @@ class Inventario:
             cursor.execute(
                 "SELECT p.id, p.nome, COALESCE(p.cor, ''), COALESCE(p.tamanho, ''), "
                 f"i.contado, COALESCE(i.em_condicional, {_EM_CONDICIONAL}), "
-                "COALESCE(i.estoque, p.estoque, 0) "
+                "COALESCE(i.estoque, p.estoque, 0), "
+                "i.contado IS NULL AND i.estoque IS NOT NULL "
                 "FROM inventario_itens i JOIN produtos p ON p.id = i.produto_id "
                 "WHERE i.inventario_id = ? ORDER BY p.id",
                 (inventario_id,),
             )
-            return [ItemInventario(*linha) for linha in cursor.fetchall()]
+            return [
+                ItemInventario(*linha[:-1], zerado=bool(linha[-1]))
+                for linha in cursor.fetchall()
+            ]
 
     @staticmethod
     def _exigir_aberto(cursor: sqlite3.Cursor, inventario_id: int) -> None:
@@ -202,25 +214,37 @@ class Inventario:
     def finalizar(inventario_id: int) -> int:
         """Lança as diferenças e encerra; devolve quantos produtos mudaram.
 
-        Os não contados mantêm o estoque. Qualquer recusa desfaz tudo.
+        Os não contados ficam só com as peças em condicional (zero, se não houver).
+        Qualquer recusa desfaz tudo.
         """
         with base_model.obter_database().transacao() as cursor:
             Inventario._exigir_aberto(cursor, inventario_id)
+            cursor.execute(
+                "SELECT COUNT(contado) FROM inventario_itens WHERE inventario_id = ?",
+                (inventario_id,),
+            )
+            if not cursor.fetchone()[0]:
+                raise DadoInvalido("contado", "Nenhum produto foi contado.")
+            # "contado" continua NULL, para distinguir do que foi contado como zero.
+            cursor.execute(
+                "UPDATE inventario_itens SET (estoque, em_condicional, "
+                f"movimentacao_id) = (SELECT COALESCE(p.estoque, 0), {_EM_CONDICIONAL}, "
+                "(SELECT COALESCE(MAX(id), 0) FROM movimentacoes_estoque) "
+                "FROM produtos p WHERE p.id = inventario_itens.produto_id) "
+                "WHERE inventario_id = ? AND contado IS NULL",
+                (inventario_id,),
+            )
             cursor.execute(
                 f"SELECT i.produto_id, p.nome, {_DIFERENCA}, EXISTS ("
                 "SELECT 1 FROM movimentacoes_estoque m "
                 "WHERE m.produto_id = i.produto_id AND m.id > i.movimentacao_id "
                 f"AND m.tipo IN ({', '.join('?' * len(AJUSTES_DO_USUARIO))})) "
                 "FROM inventario_itens i JOIN produtos p ON p.id = i.produto_id "
-                "WHERE i.inventario_id = ? AND i.contado IS NOT NULL "
-                "ORDER BY i.produto_id",
+                "WHERE i.inventario_id = ? ORDER BY i.produto_id",
                 (*AJUSTES_DO_USUARIO, inventario_id),
             )
-            contados = cursor.fetchall()
-            if not contados:
-                raise DadoInvalido("contado", "Nenhum produto foi contado.")
             alterados = 0
-            for produto_id, nome, diferenca, ajustado in contados:
+            for produto_id, nome, diferenca, ajustado in cursor.fetchall():
                 if diferenca == 0:
                     continue
                 produto = f"{produto_id} - {nome}"

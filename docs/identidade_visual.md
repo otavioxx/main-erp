@@ -57,7 +57,7 @@ Cada listagem mantém título, painel de filtros, barra de ações e grade com c
 destacado e linhas alternadas. O título é só o nome da tela, igual ao da barra lateral,
 sem texto auxiliar que repita os filtros ou a contagem do rodapé; a grade não tem
 subtítulo. Em Devoluções, uma dica no cabeçalho indica onde registrar a devolução.
-Estoque tem as abas Movimentações, com os totais de entradas e saídas à direita das ações,
+Estoque tem as abas Movimentações, com os totais de entradas e saídas antes do Relatório, à direita,
 e Inventário, uma lista curta sem filtros. A contagem abre maximizada, como os movimentos. Filtros e ações
 ficam em duas barras simples (`criar_barra`), sem moldura titulada: a de cima para
 encontrar, a de baixo para agir. "Limpar filtros" só fica ativo quando algum filtro

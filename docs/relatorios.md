@@ -22,9 +22,12 @@ Os módulos ficam em `mainerp/reports/`. Todos usam ReportLab pelo `ModeloPdf` d
 | 9 | Relatório de recebimentos | `print_relat_recebimento` | Recebimentos › Relatório (Ctrl+P), com os filtros da tela | A4 retrato, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 10 | Relatório de produtos | `print_produto` | Produtos › Relatório (Ctrl+P, diálogo de filtros) | A4 paisagem, no padrão (C3) | Proporcional | Linha de total e seção Totais |
 | 11 | Relatório de devoluções | `print_relat_devolucao` | Devoluções › Relatório, com os filtros da tela (ou o número buscado com F3) | A4 retrato, no padrão | Proporcional | Linha de total (devolvido, abatido e ressarcido) e Totais com o ressarcido por forma; a parte em vale-troca de um ressarcimento misto entra em Vale-troca |
+| 12 | Movimentações de estoque | `print_estoque` | Estoque › Movimentações › Relatório, com o que a tela mostra | A4 retrato, no padrão | Proporcional | Totais (movimentações, entradas, saídas e saldo do período) |
+| 13 | Folha de contagem | `print_estoque` | Estoque › Inventário › Folha de contagem (Ctrl+P), com o inventário aberto | A4 retrato, no padrão | Proporcional | Sem totais; não mostra o estoque do sistema, para não influenciar quem conta |
+| 14 | Diferenças do inventário | `print_estoque` | Estoque › Inventário › Diferenças | A4 retrato, no padrão | Proporcional | Totais (contados, não contados, sobras, faltas e produtos com diferença) |
 
 Ctrl+P é Imprimir em Vendas, Pedidos, Condicionais e Devoluções e Relatório em Produtos e
-Recebimentos; os relatórios de Vendas, Pedidos, Condicionais e Devoluções não têm atalho.
+Recebimentos; os relatórios de Vendas, Pedidos, Condicionais, Devoluções e Estoque não têm atalho.
 
 ## Padrão visual (Fase C2)
 
