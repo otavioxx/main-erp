@@ -16,13 +16,14 @@ from mainerp.core.app_logging import registrar_excecao
 from mainerp.core.exceptions import DadoInvalido, ErroERP
 from mainerp.data.models.inventario import (
     ABERTO,
-    CANCELADO,
-    FINALIZADO,
+    SITUACOES,
     Inventario,
     InventarioResumo,
 )
-from mainerp.domain.utils.helpers import data_br
+from mainerp.domain.utils.helpers import data_hora_br
+from mainerp.reports.print_estoque import PrintEstoque
 from mainerp.ui.dialogs.inventario_dialog import InventarioDialog, NovoInventarioDialog
+from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.listagem_modelo import (
     NOME_BARRA_ACOES,
     Acao,
@@ -34,7 +35,6 @@ from mainerp.ui.listagem_modelo import (
 )
 from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
 
-SITUACOES = {ABERTO: "Aberto", FINALIZADO: "Finalizado", CANCELADO: "Cancelado"}
 COLUNAS = (
     ("Nº", 60),
     ("Abertura", 120),
@@ -45,13 +45,6 @@ COLUNAS = (
     ("Sobras", 70),
     ("Faltas", 70),
 )
-
-
-def _data_hora(valor: str | None) -> str:
-    if not valor:
-        return ""
-    data, _, hora = valor.partition(" ")
-    return f"{data_br(data)} {hora[:5]}"
 
 
 class InventarioView(QWidget):
@@ -77,6 +70,19 @@ class InventarioView(QWidget):
                     "Cancelar inventário sem mudar o estoque",
                 )
             ],
+            saidas=[
+                Acao(
+                    self.btn_folha,
+                    "printer",
+                    "Ctrl+P",
+                    "Folha para anotar a contagem, sem o estoque do sistema",
+                ),
+                Acao(
+                    self.btn_diferencas,
+                    "file-text",
+                    dica="Relatório das sobras e faltas do inventário",
+                ),
+            ],
             acao_padrao=self.btn_abrir,
         )
         acompanhar_selecao(self.tabela, self._atualizar_acoes)
@@ -94,6 +100,10 @@ class InventarioView(QWidget):
         self.btn_novo.clicked.connect(self._novo)
         self.btn_abrir = QPushButton("Abrir")
         self.btn_abrir.clicked.connect(self._abrir_selecionado)
+        self.btn_folha = QPushButton("Folha de contagem")
+        self.btn_folha.clicked.connect(self._imprimir_folha)
+        self.btn_diferencas = QPushButton("Diferenças")
+        self.btn_diferencas.clicked.connect(self._imprimir_diferencas)
         self.btn_cancelar = QPushButton("Cancelar")
         self.btn_cancelar.clicked.connect(self._cancelar)
         layout.addWidget(acoes)
@@ -123,10 +133,10 @@ class InventarioView(QWidget):
         for linha, inventario in enumerate(self.dados):
             celulas = (
                 str(inventario.id),
-                _data_hora(inventario.aberto_em),
+                data_hora_br(inventario.aberto_em),
                 inventario.escopo,
                 SITUACOES.get(inventario.status, inventario.status),
-                _data_hora(inventario.encerrado_em),
+                data_hora_br(inventario.encerrado_em),
                 f"{inventario.contados} de {inventario.produtos}",
                 str(inventario.sobras),
                 str(inventario.faltas),
@@ -146,7 +156,12 @@ class InventarioView(QWidget):
         inventario = self._selecionado()
         habilitar(inventario is not None, self.btn_abrir)
         habilitar(
-            inventario is not None and inventario.status == ABERTO, self.btn_cancelar
+            inventario is not None and inventario.status == ABERTO,
+            self.btn_folha,
+            self.btn_cancelar,
+        )
+        habilitar(
+            inventario is not None and inventario.contados > 0, self.btn_diferencas
         )
 
     def _novo(self) -> None:
@@ -183,6 +198,18 @@ class InventarioView(QWidget):
         """Abre a contagem; a lista é atualizada ao fechar."""
         InventarioDialog(inventario, self).exec()
         self.carregar_dados()
+
+    def _imprimir_folha(self) -> None:
+        inventario = self._selecionado()
+        if inventario is not None:
+            caminho = PrintEstoque.folha_contagem(inventario)
+            mostrar_pdf(self, caminho, "Folha de contagem")
+
+    def _imprimir_diferencas(self) -> None:
+        inventario = self._selecionado()
+        if inventario is not None:
+            caminho = PrintEstoque.diferencas(inventario)
+            mostrar_pdf(self, caminho, "Diferenças do inventário")
 
     def _cancelar(self) -> None:
         inventario = self._selecionado()

@@ -37,14 +37,12 @@ from mainerp.ui.listagem_modelo import (
 
 # IMPORTAR O MIXIN DE DIMENSIONAMENTO
 from mainerp.ui.mixins.dialog_size_mixin import DialogSizeMixin
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
-from mainerp.ui.tabela import fixar_altura_linhas
+from mainerp.ui.tabela import fixar_altura_linhas, rolar_por_linha
 from mainerp.ui.table_items import chave_alfabetica
 from mainerp.ui.views.cliente_view import ClienteDialog
 
 
-# ADICIONAR MIXIN COMO PRIMEIRA CLASSE BASE
-class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialog):
+class ClienteSelectionDialog(DialogSizeMixin, QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.cliente_selecionado = None
@@ -147,10 +145,7 @@ class ClienteSelectionDialog(DialogSizeMixin, TableScrollNavigationMixin, QDialo
 
         layout.addWidget(self.tabela)
 
-        # ATIVAR O SCROLL NAVIGATION MIXIN
-        self.setup_scroll_navigation(
-            tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
-        )
+        rolar_por_linha(self.tabela)
         ligar_setas_a_tabela(self.busca_edit, self.tabela)
 
         buttons_frame = QFrame()

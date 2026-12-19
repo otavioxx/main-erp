@@ -55,7 +55,6 @@ from mainerp.ui.listagem_modelo import (
     preencher_lista_filtro,
     registro_selecionado,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
@@ -144,7 +143,7 @@ class NovoInventarioDialog(QDialog):
         self.btn_iniciar.setEnabled(total > 0)
 
 
-class InventarioDialog(TableScrollNavigationMixin, QDialog):
+class InventarioDialog(QDialog):
     """Contagem do inventário. Cada contagem é gravada na hora: fechar a janela
     só pausa. Um inventário encerrado abre para consulta."""
 
@@ -249,9 +248,6 @@ class InventarioDialog(TableScrollNavigationMixin, QDialog):
         for coluna, (_, largura) in enumerate(COLUNAS):
             if largura:
                 self.tabela.setColumnWidth(coluna, largura)
-        self.setup_scroll_navigation(
-            tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
-        )
         ligar_acao_padrao(self.tabela, self.btn_alterar)
         # Só com a tabela em foco, para não agir ao apagar texto nos campos.
         atalho = QShortcut(QKeySequence(QKeySequence.StandardKey.Delete), self.tabela)
@@ -311,8 +307,8 @@ class InventarioDialog(TableScrollNavigationMixin, QDialog):
         ]
         self.tabela.setRowCount(len(visiveis))
         for linha, item in enumerate(visiveis):
-            # Encerrado, o estoque de agora não diz nada sobre quem não foi contado.
-            sem_dados = item.contado is None and not self._aberto
+            # Cancelado, o estoque de agora não diz nada sobre quem não foi contado.
+            sem_dados = item.diferenca is None and not self._aberto
             if item.diferenca is None:
                 diferenca = ""
             else:
@@ -482,26 +478,32 @@ class InventarioDialog(TableScrollNavigationMixin, QDialog):
 
     def _texto_confirmacao(self) -> str:
         """Resumo do que muda e aviso dos produtos que não foram contados."""
+        faltando = [item for item in self.itens if item.contado is None]
+        # Só muda quem tem no estoque algo além do que está em condicional.
+        zerar = [item for item in faltando if item.estoque != item.em_condicional]
         com_diferenca = sum(bool(item.diferenca) for item in self.itens)
         linhas = [
             self.label_resumo.text(),
-            f"Produtos com o estoque alterado: {com_diferenca}",
+            f"Produtos com o estoque alterado: {com_diferenca + len(zerar)}",
         ]
-        faltando = [item for item in self.itens if item.contado is None]
-        if faltando:
+        if zerar:
+            pecas = sum(max(item.estoque - item.em_condicional, 0) for item in zerar)
             linhas.append(
-                f"\n{len(faltando)} produto(s) não contado(s) manterão o estoque atual:"
+                f"\nATENÇÃO: {len(zerar)} produto(s) não contado(s) ficarão com "
+                f"estoque 0 ({pecas} peça(s) a menos):"
             )
             linhas.extend(
                 f"• {item.produto_id} - "
                 f"{nome_com_variacao(item.nome, item.cor, item.tamanho)}"
-                for item in faltando[:MAXIMO_LISTADOS]
+                for item in zerar[:MAXIMO_LISTADOS]
             )
-            if len(faltando) > MAXIMO_LISTADOS:
+            if len(zerar) > MAXIMO_LISTADOS:
                 linhas.append(
-                    f"• e mais {len(faltando) - MAXIMO_LISTADOS} "
+                    f"• e mais {len(zerar) - MAXIMO_LISTADOS} "
                     '(veja em Mostrar: "Não contados")'
                 )
+            if any(item.em_condicional for item in zerar):
+                linhas.append("As peças em condicional continuam no estoque.")
         linhas.append("\nDepois de finalizar, a contagem não pode ser alterada.")
         linhas.append("Deseja finalizar?")
         return "\n".join(linhas)

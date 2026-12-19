@@ -12,7 +12,6 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.ui.dialogs.movimento_comum import maximizar
 from mainerp.ui.formulario import aplicar_maiuscula_formulario
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .pedido_dialog_items import _PedidoDialogItems
 from .pedido_dialog_layout import _PedidoDialogLayout
@@ -23,7 +22,6 @@ class PedidoDialog(
     _PedidoDialogLayout,
     _PedidoDialogItems,
     _PedidoDialogPersistence,
-    TableScrollNavigationMixin,
     QDialog,
 ):
     """Dialog para criação/edição de pedidos com redimensionamento inteligente"""

@@ -26,9 +26,12 @@ from mainerp.data.models.movimentacao_estoque import (
     MovimentacaoProduto,
 )
 from mainerp.data.models.produto import Produto
-from mainerp.domain.utils.helpers import converter_data_string, data_br
+from mainerp.domain.utils.helpers import converter_data_string, data_br, data_hora_br
+from mainerp.reports.padrao_pdf import descrever_periodo
+from mainerp.reports.print_estoque import PrintEstoque
 from mainerp.ui.dialogs.ajuste_estoque_dialog import AjusteEstoqueDialog
 from mainerp.ui.dialogs.produto_selection_dialog import ProdutoSelectionDialog
+from mainerp.ui.dialogs.visualizador_pdf import mostrar_pdf
 from mainerp.ui.formulario import DICA_DATA_INVALIDA, CampoData, marcar_campo_invalido
 from mainerp.ui.listagem_modelo import (
     NOME_BARRA_ACOES,
@@ -42,7 +45,6 @@ from mainerp.ui.listagem_modelo import (
     criar_barra,
     filtrar_por_nome,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import (
     LARGURA_COLUNA_CODIGO,
     LARGURA_COLUNA_COR,
@@ -56,6 +58,7 @@ from mainerp.ui.views.inventario_view import InventarioView
 
 DIAS_PERIODO_PADRAO = 30
 FORMATO_DATA = "%d/%m/%Y"
+LARGURA_DATA = 88
 TODOS, ENTRADAS, SAIDAS = "Todos", "Entradas", "Saídas"
 COLUNAS = (
     ("Data", 120),
@@ -102,12 +105,14 @@ class EstoqueView(QWidget):
             self.movimentacoes.carregar_dados()
 
 
-class MovimentacoesView(TableScrollNavigationMixin, QWidget):
+class MovimentacoesView(QWidget):
     """Consulta das movimentações, com filtros, e ajuste de qualquer produto."""
 
     def __init__(self) -> None:
         super().__init__()
         self.dados: list[MovimentacaoProduto] = []
+        self._exibidas: list[MovimentacaoProduto] = []
+        self._produto_buscado = ""
         self._busca_especifica_ativa = False
         self._init_ui()
         configurar_modelo(
@@ -122,10 +127,19 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
                     "Registrar entrada, saída ou contagem de um produto",
                 ),
             ],
+            saidas=[
+                Acao(
+                    self.btn_relatorio,
+                    "file-text",
+                    dica="Relatório das movimentações exibidas",
+                ),
+            ],
         )
         self.label_totais = QLabel()
         self.label_totais.setProperty("class", "muted")
-        self.acoes_layout.addWidget(self.label_totais)
+        self.acoes_layout.insertWidget(
+            self.acoes_layout.indexOf(self.btn_relatorio), self.label_totais
+        )
         acompanhar_selecao(self.tabela, lambda: None)
         adicionar_busca_especifica(
             self,
@@ -163,7 +177,7 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
         filtros_layout.setSpacing(10)
         self.busca_produto = QLineEdit()
         self.busca_produto.setPlaceholderText("Buscar por nome do produto...")
-        self.busca_produto.setMinimumWidth(200)
+        self.busca_produto.setMinimumWidth(160)
         self.busca_produto.setMaximumWidth(300)
         self.busca_produto.textChanged.connect(self._preencher_tabela)
         filtros_layout.addWidget(self.busca_produto)
@@ -175,11 +189,11 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
         filtros_layout.addStretch()
         filtros_layout.addWidget(QLabel("Período de:"))
         self.data_inicio = CampoData()
-        self.data_inicio.setMaximumWidth(100)
+        self.data_inicio.setFixedWidth(LARGURA_DATA)
         filtros_layout.addWidget(self.data_inicio)
         filtros_layout.addWidget(QLabel("até:"))
         self.data_fim = CampoData()
-        self.data_fim.setMaximumWidth(100)
+        self.data_fim.setFixedWidth(LARGURA_DATA)
         filtros_layout.addWidget(self.data_fim)
         self._definir_periodo_padrao()
         self.data_inicio.textChanged.connect(self.carregar_dados)
@@ -197,6 +211,8 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
         self.acoes_layout.setSpacing(8)
         self.btn_ajustar = QPushButton("Ajustar estoque…")
         self.btn_ajustar.clicked.connect(self._ajustar_estoque)
+        self.btn_relatorio = QPushButton("Relatório")
+        self.btn_relatorio.clicked.connect(self._gerar_relatorio)
         layout.addWidget(acoes)
 
         self.tabela = QTableWidget(0, len(COLUNAS))
@@ -208,9 +224,6 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
             self.tabela.setColumnWidth(coluna, largura)
         fixar_altura_linhas(self.tabela)
         configurar_interacao_listagem(self.tabela, ordenar=False)
-        self.setup_scroll_navigation(
-            tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
-        )
         ajustar_coluna_principal(
             self.tabela,
             2,
@@ -269,13 +282,13 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
         )
 
     def _exibir(self, movimentacoes: list[MovimentacaoProduto]) -> None:
+        self._exibidas = movimentacoes
         self.tabela.setRowCount(len(movimentacoes))
         centro = Qt.AlignmentFlag.AlignCenter
         direita = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         for linha, mov in enumerate(movimentacoes):
-            data, _, hora = mov.data_hora.partition(" ")
             celulas = (
-                (f"{data_br(data)} {hora[:5]}", centro),
+                (data_hora_br(mov.data_hora), centro),
                 (str(mov.produto_id), centro),
                 (mov.nome, None),
                 (mov.cor, None),
@@ -323,6 +336,7 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
         ids = {produto.id for produto in produtos}
         self._exibir([mov for mov in self.dados if mov.produto_id in ids])
         self._busca_especifica_ativa = True
+        self._produto_buscado = busca[0].upper() + busca[1:]
         self.estado_filtros.atualizar()
         self.tabela.setFocus()
 
@@ -331,6 +345,33 @@ class MovimentacoesView(TableScrollNavigationMixin, QWidget):
         self.combo_tipo.setCurrentIndex(0)
         self._definir_periodo_padrao()
         self.carregar_dados()
+
+    def _gerar_relatorio(self) -> None:
+        """PDF das movimentações exibidas, com os filtros da tela."""
+        inicio, fim = (
+            campo.text().strip() for campo in (self.data_inicio, self.data_fim)
+        )
+        for campo, texto in ((self.data_inicio, inicio), (self.data_fim, fim)):
+            if texto and converter_data_string(texto, FORMATO_DATA) is None:
+                QMessageBox.warning(
+                    self, "Aviso", "Corrija o período antes de gerar o relatório."
+                )
+                campo.setFocus()
+                return
+        produto = (
+            self._produto_buscado
+            if self._busca_especifica_ativa
+            else self.busca_produto.text().strip()
+        )
+        caminho = PrintEstoque.movimentacoes(
+            self._exibidas,
+            descrever_periodo(inicio, fim),
+            [
+                ("Produto", produto or TODOS),
+                ("Tipo", self.combo_tipo.currentText()),
+            ],
+        )
+        mostrar_pdf(self, caminho, "Movimentações de estoque")
 
     def _ajustar_estoque(self) -> None:
         """Escolhe o produto e abre o ajuste, que é gravado ao confirmar."""

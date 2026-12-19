@@ -272,11 +272,4 @@ class _RecebimentoViewLayout(ComponentMixin):
         # Conectar sinais após um pequeno delay
         QTimer.singleShot(50, conectar_sinais_seguro)
 
-        # 7. Navegação
-        self.setup_scroll_navigation(
-            tabela=self.tabela_duplicatas,
-            scroll_sensibilidade=1,
-            auto_select_first=True,
-        )
-
         return self.tabela_duplicatas

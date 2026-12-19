@@ -52,7 +52,6 @@ from mainerp.ui.listagem_modelo import (
     habilitar,
     registro_selecionado,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import (
     ajustar_coluna_principal,
@@ -351,7 +350,7 @@ class ClienteDialog(QDialog):
         super().accept()
 
 
-class ClienteView(TableScrollNavigationMixin, QWidget):
+class ClienteView(QWidget):
     """Interface de gestão de clientes otimizada para o novo sistema de estilos"""
 
     def __init__(self):
@@ -543,12 +542,6 @@ class ClienteView(TableScrollNavigationMixin, QWidget):
         configurar_listagem_padrao(self.tabela_clientes)
 
         ajustar_coluna_principal(self.tabela_clientes, 1, minimo=200)
-
-        self.setup_scroll_navigation(
-            tabela=self.tabela_clientes,
-            scroll_sensibilidade=1,  # 1 linha por scroll (padrão)
-            auto_select_first=True,  # Seleciona primeira linha automaticamente
-        )
 
     # ========== MÉTODOS DE CARREGAMENTO E FILTROS ==========
 

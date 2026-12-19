@@ -48,14 +48,13 @@ from mainerp.ui.listagem_modelo import (
     habilitar,
     registro_selecionado,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_listagem_padrao
 from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
 logger = logging.getLogger(__name__)
 
 
-class PedidoView(TableScrollNavigationMixin, QWidget):
+class PedidoView(QWidget):
     """View de gestão de pedidos."""
 
     def __init__(self):
@@ -285,12 +284,6 @@ class PedidoView(TableScrollNavigationMixin, QWidget):
                 self.tabela_pedidos.setColumnWidth(i, largura)
 
         configurar_listagem_padrao(self.tabela_pedidos)
-
-        self.setup_scroll_navigation(
-            tabela=self.tabela_pedidos,
-            scroll_sensibilidade=1,  # 1 linha por scroll (padrão)
-            auto_select_first=True,  # Seleciona primeira linha automaticamente
-        )
 
     # ========== MÉTODOS DE DADOS ==========
 

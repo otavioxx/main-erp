@@ -183,13 +183,18 @@ def test_finalizar_lista_os_nao_contados_e_atualiza_o_estoque(
     _ler(dialogo, "2")
     dialogo.btn_finalizar.click()
     pergunta, conclusao = mensagens
-    assert "2 produto(s) não contado(s)" in pergunta
+    assert "2 produto(s) não contado(s) ficarão com estoque 0 (8 peça(s)" in pergunta
+    assert "Produtos com o estoque alterado: 3" in pergunta
     assert "• 1 - CALCA" in pergunta
     assert "• 3 - SAIA" in pergunta
-    assert conclusao == "Estoque atualizado em 1 produto(s)."
+    assert conclusao == "Estoque atualizado em 3 produto(s)."
     assert dialogo.result() == QDialog.DialogCode.Accepted
-    (movimentacao,) = MovimentacaoEstoque.listar_periodo(None, None)
-    assert (movimentacao.tipo, movimentacao.saldo) == ("SC", 1)
+    movimentacoes = MovimentacaoEstoque.listar_periodo(None, None)
+    assert [(m.produto_id, m.tipo, m.saldo) for m in movimentacoes] == [
+        (3, "SC", 0),
+        (2, "SC", 1),
+        (1, "SC", 0),
+    ]
 
     # Encerrado: só consulta.
     consulta = InventarioDialog(Inventario.listar()[0])
@@ -198,7 +203,7 @@ def test_finalizar_lista_os_nao_contados_e_atualiza_o_estoque(
     assert not consulta.btn_finalizar.isEnabled()
     assert not consulta.btn_alterar.isEnabled()
     assert _linhas(consulta, 0, 4, 6, 7)[:2] == [
-        ("1", "", "", ""),
+        ("1", "", "5", "-5"),
         ("2", "1", "4", "-3"),
     ]
 

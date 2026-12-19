@@ -50,12 +50,11 @@ from mainerp.ui.listagem_modelo import (
     habilitar,
     linha_selecionada,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_interacao_listagem
 from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
 
-class VendaView(TableScrollNavigationMixin, QWidget):
+class VendaView(QWidget):
     """Interface de gestão de vendas otimizada para o novo sistema de estilos"""
 
     def __init__(self):
@@ -285,11 +284,6 @@ class VendaView(TableScrollNavigationMixin, QWidget):
         # ========== FIM DA CONFIGURAÇÃO ==========
 
         configurar_interacao_listagem(self.tabela_vendas, ordenar=False)
-
-        # Navegação
-        self.setup_scroll_navigation(
-            tabela=self.tabela_vendas, scroll_sensibilidade=1, auto_select_first=True
-        )
 
     def _forcar_altura_vendas_final(self, altura_desejada):
         """Força a altura após renderização - para tabela de vendas"""

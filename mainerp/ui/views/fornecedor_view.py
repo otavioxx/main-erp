@@ -38,7 +38,6 @@ from mainerp.ui.listagem_modelo import (
     habilitar,
     registro_selecionado,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import configurar_listagem_padrao
 from mainerp.ui.table_items import (
@@ -48,7 +47,7 @@ from mainerp.ui.table_items import (
 )
 
 
-class FornecedorView(TableScrollNavigationMixin, QWidget):
+class FornecedorView(QWidget):
     """Interface de gestão de fornecedores otimizada para o novo sistema de estilos"""
 
     def __init__(self):
@@ -230,12 +229,6 @@ class FornecedorView(TableScrollNavigationMixin, QWidget):
                 self.tabela_fornecedores.setColumnWidth(i, largura)
 
         configurar_listagem_padrao(self.tabela_fornecedores)
-
-        self.setup_scroll_navigation(
-            tabela=self.tabela_fornecedores,
-            scroll_sensibilidade=1,
-            auto_select_first=True,
-        )
 
     # ========== MÉTODOS DE CARREGAMENTO E FILTROS ==========
 

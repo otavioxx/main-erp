@@ -1,5 +1,27 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-19
+
+### Tela Estoque, etapa 3: relatórios em PDF
+
+- `print_estoque.py` reúne três documentos no padrão de `padrao_pdf`: movimentações (o que a tela mostra, com os filtros), folha de contagem (por descrição, sem o estoque do sistema; o já contado sai preenchido) e diferenças do inventário. Sem migração.
+- `SITUACOES` passou de `InventarioView` para o modelo, e `data_hora_br` (helpers) substitui as duas formatações repetidas das telas.
+- Corrigido: em 1280 px, as datas do período em Movimentações apareciam cortadas. Agora têm largura fixa, e a busca por nome pode encolher mais.
+- Medido: 1.000 movimentações em 1 s e 5.000 em 9 s; folha com 3.000 produtos em 2 s.
+- Testes em `test_relatorios_estoque.py`.
+
+### Roda do mouse em todas as tabelas
+
+- Apontado pelo usuário: a lista de inventários não mudava de linha com a roda do mouse. A regra não estava documentada e dependia de cada tela herdar `TableScrollNavigationMixin`; faltava também em Movimentações e Histórico de entradas do cadastro do produto, em "Em aberto" do cliente, nas listas de cores, tamanhos e grupos e na escolha do preço promocional.
+- `configurar_interacao_listagem` passou a ligar a rolagem (`rolar_por_linha`), e o mixin, repetido em 17 telas com os mesmos parâmetros, foi removido. Cada tabela tem o próprio controle, então uma janela pode ter várias. A comparação da restauração de backup fica de fora: não tem seleção nem barra de rolagem.
+- Regra em `identidade_visual.md` e nas instruções do projeto; `test_arquitetura.py` recusa tabela nova sem ela.
+
+### Inventário: produtos não contados ficam com estoque 0
+
+- Decisão do usuário, que substitui a da etapa 2 (manter o estoque): ao finalizar, o produto do inventário sem contagem vale como nenhuma peça na loja. As peças em condicional permanecem no estoque, porque estão com clientes e ainda serão vendidas ou devolvidas. Produtos de fora do inventário não mudam.
+- `Inventario.finalizar` grava o estoque e o reservado do encerramento nos não contados e deixa `contado` em branco (`ItemInventario.zerado`), para distingui-los de uma contagem igual a zero. Continua exigindo ao menos um produto contado.
+- A confirmação mostra quantos produtos e peças serão zerados, com "Não" como resposta padrão.
+
 ## 2026-12-18
 
 ### Tela Estoque, etapa 2: inventário

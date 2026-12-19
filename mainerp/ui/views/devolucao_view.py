@@ -39,14 +39,13 @@ from mainerp.ui.listagem_modelo import (
     habilitar,
     linha_selecionada,
 )
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 from mainerp.ui.tabela import configurar_interacao_listagem, fixar_altura_linhas
 from mainerp.ui.table_items import NumericTableWidgetItem, chave_alfabetica
 
 FORMATO_DATA = "%d/%m/%Y"
 
 
-class DevolucaoView(TableScrollNavigationMixin, QWidget):
+class DevolucaoView(QWidget):
     """Consulta das devoluções e reimpressão dos comprovantes."""
 
     def __init__(self):
@@ -154,9 +153,6 @@ class DevolucaoView(TableScrollNavigationMixin, QWidget):
             vertical.setVisible(False)
         fixar_altura_linhas(self.tabela)
         configurar_interacao_listagem(self.tabela, ordenar=False)
-        self.setup_scroll_navigation(
-            tabela=self.tabela, scroll_sensibilidade=1, auto_select_first=True
-        )
         container_layout.addWidget(self.tabela)
         layout.addWidget(container)
 

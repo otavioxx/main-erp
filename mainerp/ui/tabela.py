@@ -3,7 +3,8 @@
 from collections.abc import Mapping
 
 from PyQt6.QtCore import QEvent, QObject
-from PyQt6.QtWidgets import QHeaderView, QTableView, QTableWidget
+from PyQt6.QtGui import QWheelEvent
+from PyQt6.QtWidgets import QHeaderView, QTableView, QTableWidget, QWidget
 
 # Coluna "Cor" das tabelas de produtos: comporta 20 caracteres em maiúsculas na
 # fonte das tabelas (Segoe UI 11 px; até cerca de 145 px em textos reais), mais a
@@ -25,7 +26,7 @@ def configurar_listagem_padrao(tabela: QTableWidget) -> None:
 
 
 def configurar_interacao_listagem(tabela: QTableWidget, *, ordenar: bool) -> None:
-    """Configura seleção, edição, cores e estado inicial da ordenação."""
+    """Configura seleção, edição, cores, ordenação inicial e a roda do mouse."""
     tabela.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     tabela.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
     tabela.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -34,6 +35,67 @@ def configurar_interacao_listagem(tabela: QTableWidget, *, ordenar: bool) -> Non
     tabela.setTabKeyNavigation(False)
     tabela.setAlternatingRowColors(True)
     tabela.setSortingEnabled(ordenar)
+    rolar_por_linha(tabela)
+
+
+class _RolagemPorLinha(QObject):
+    """Troca a rolagem do mouse pela mudança da linha selecionada."""
+
+    PASSO = 120  # um "dente" da roda; o touchpad envia frações
+
+    def __init__(self, tabela: QTableWidget, viewport: QWidget) -> None:
+        super().__init__(tabela)
+        self._tabela = tabela
+        self._viewport = viewport
+        self._acumulado = 0
+        viewport.installEventFilter(self)
+
+    def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:
+        if a0 is self._viewport and isinstance(a1, QWheelEvent):
+            self._rolar(a1.angleDelta().y())
+            return True
+        return super().eventFilter(a0, a1)
+
+    def _rolar(self, delta: int) -> None:
+        if self._tabela.rowCount() == 0:
+            return
+        if self._tabela.currentRow() == -1:
+            self._tabela.setCurrentCell(0, 0)
+            return
+        self._acumulado += delta
+        linhas = abs(self._acumulado) // self.PASSO
+        if linhas:
+            passo = -1 if self._acumulado > 0 else 1
+            self._acumulado = 0
+            for _ in range(linhas):
+                self._mover(passo)
+
+    def _mover(self, passo: int) -> None:
+        """Só rola a lista quando a seleção está na primeira ou última visível."""
+        tabela = self._tabela
+        atual = tabela.currentRow()
+        proxima = atual + passo
+        if not 0 <= proxima < tabela.rowCount():
+            return
+        primeira = tabela.rowAt(0)
+        ultima = tabela.rowAt(self._viewport.height() - 1)
+        item = tabela.item(proxima, 0)
+        if item is not None:
+            if passo > 0 and ultima != -1 and atual >= ultima:
+                tabela.scrollToItem(item, QTableWidget.ScrollHint.PositionAtBottom)
+            elif passo < 0 and atual <= primeira:
+                tabela.scrollToItem(item, QTableWidget.ScrollHint.PositionAtTop)
+        tabela.setCurrentCell(proxima, 0)
+
+
+def rolar_por_linha(tabela: QTableWidget) -> None:
+    """A roda do mouse muda a linha selecionada, uma a uma.
+
+    ``configurar_interacao_listagem`` já chama; use só nas tabelas sem ela.
+    """
+    viewport = tabela.viewport()
+    if viewport is not None:
+        _RolagemPorLinha(tabela, viewport)
 
 
 def fixar_altura_linhas(tabela: QTableWidget, altura: int = 22) -> None:

@@ -13,7 +13,6 @@ from PyQt6.QtWidgets import (
 from mainerp.core.app_logging import registrar_excecao
 from mainerp.data.models.cliente import Cliente
 from mainerp.ui.dialogs.movimento_comum import maximizar
-from mainerp.ui.mixins.table_scroll_mixin import TableScrollNavigationMixin
 
 from .venda_dialog_entry import _VendaDialogQuickEntry
 from .venda_dialog_layout import _VendaDialogLayout
@@ -24,7 +23,6 @@ class ProdutoVendaDialog(
     _VendaDialogLayout,
     _VendaDialogQuickEntry,
     _VendaDialogOperations,
-    TableScrollNavigationMixin,
     QDialog,
 ):
     """Venda com entrada rápida; abre maximizada sobre o sistema."""
