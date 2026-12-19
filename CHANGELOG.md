@@ -44,6 +44,7 @@ As alterações são organizadas nas categorias:
 - Converter uma condicional em venda mantém os preços e o desconto combinados na condicional. Antes, a venda abria com o preço atual do cadastro e sem o desconto. Se algum item não puder entrar na venda, o Pluma avisa quais são.
 - Editar um pedido quando os itens não puderam ser lidos do banco mostra uma mensagem de erro, em vez de abrir o pedido vazio. Antes, adicionar um item e salvar apagava os itens que já estavam no pedido.
 - Condicional: incluir de novo um produto com outro preço atualiza também o preço unitário. Antes, só o subtotal mudava, e os dois não batiam.
+- Clientes e Fornecedores: o título da coluna Código não aparece mais cortado. Em Fornecedores, com a janela estreita ou a escala do Windows em 150%, a coluna Observação diminui antes do Nome, e os nomes longos deixam de ser cortados.
 
 ## [0.17.0] - 2026-12-06
 

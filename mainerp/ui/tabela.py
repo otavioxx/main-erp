@@ -13,8 +13,8 @@ LARGURA_COLUNA_COR = 180
 # Coluna "Código" das tabelas de produtos: cabe o título por extenso também em 125% e
 # 150%, como a coluna "Tamanho".
 LARGURA_COLUNA_CODIGO = 70
-# Listas de produtos: a Descrição não fica abaixo disto; antes, Cor e Fornecedor
-# encolhem até LARGURA_MINIMA_ENCOLHIVEL (cabem cerca de 12 caracteres).
+# Listas de produtos: a Descrição não fica abaixo disto; antes, as colunas de
+# texto secundárias encolhem até LARGURA_MINIMA_ENCOLHIVEL (cabem cerca de 12 caracteres).
 LARGURA_MINIMA_DESCRICAO = 240
 LARGURA_MINIMA_ENCOLHIVEL = 120
 

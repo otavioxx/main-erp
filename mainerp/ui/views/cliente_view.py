@@ -54,6 +54,7 @@ from mainerp.ui.listagem_modelo import (
 )
 from mainerp.ui.styles import cores_ativas
 from mainerp.ui.tabela import (
+    LARGURA_COLUNA_CODIGO,
     ajustar_coluna_principal,
     configurar_interacao_listagem,
     configurar_listagem_padrao,
@@ -534,7 +535,7 @@ class ClienteView(QWidget):
         header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)  # Observação
 
         # Larguras otimizadas
-        larguras_colunas = [50, 200, 130, 250, 110, 200, 200]
+        larguras_colunas = [LARGURA_COLUNA_CODIGO, 200, 130, 250, 110, 200, 180]
         for i, largura in enumerate(larguras_colunas):
             if largura > 0:  # Aplica apenas larguras positivas
                 self.tabela_clientes.setColumnWidth(i, largura)
