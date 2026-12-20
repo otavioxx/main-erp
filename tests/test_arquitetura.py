@@ -4,23 +4,26 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 import mainerp.ui
 from mainerp.data.database_utils import DatabaseUtils
 from mainerp.data.models.base_model import BaseModel
 
-_IMPORTAR_DOMINIO = """
+_IMPORTAR_PACOTE = """
 import importlib, pkgutil, sys
-import mainerp.domain
-for modulo in pkgutil.walk_packages(mainerp.domain.__path__, "mainerp.domain."):
+pacote = importlib.import_module(sys.argv[1])
+for modulo in pkgutil.walk_packages(pacote.__path__, sys.argv[1] + "."):
     importlib.import_module(modulo.name)
 print(sorted(m for m in sys.modules if m.split(".")[0] == "PyQt6"))
 """
 
 
-def test_dominio_nao_importa_pyqt6() -> None:
+@pytest.mark.parametrize("pacote", ["mainerp.domain", "mainerp.web"])
+def test_pacote_nao_importa_pyqt6(pacote: str) -> None:
     """D-005: componentes de tela ficam em mainerp/ui (ex.: ui/formulario.py)."""
     resultado = subprocess.run(
-        [sys.executable, "-c", _IMPORTAR_DOMINIO],
+        [sys.executable, "-c", _IMPORTAR_PACOTE, pacote],
         capture_output=True,
         text=True,
         check=True,

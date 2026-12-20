@@ -1,6 +1,25 @@
 # Histórico de Desenvolvimento
 
+## 2026-12-20
+
+### Acesso pelo navegador, etapa 1: consultas (só local)
+
+- Decisões do usuário: acesso opcional pelo celular, de fora da loja, para duas pessoas; primeiro consultas, depois recebimento de parcelas. O servidor fica no PC da loja, com o banco atual. A conexão testada usa CGNAT, o que descarta abrir porta no roteador; a saída escolhida é a Cloudflare (Tunnel e Access). As instruções do projeto registram a exceção à regra de não ter versão web.
+- `mainerp/web` (Flask e Waitress) reaproveita as consultas dos modelos: resumo, parcelas em aberto, clientes, condicionais, vendas, produtos e fornecedores. O preço de custo não aparece. Listas mostram até 100 registros e avisam para usar a busca.
+- Interface para celular, sem JavaScript: menu fixo embaixo, com os ícones da barra lateral do desktop, e Fornecedores no Resumo; totais em destaque; dias de atraso nas parcelas; na venda e na condicional, o cliente abre o cadastro; o telefone com DDD liga com um toque.
+- Ainda não há login. Por isso, o servidor escuta só em `127.0.0.1` e recusa endereço de outro computador, nome de site e cabeçalhos de túnel ou proxy. A conexão usa `PRAGMA query_only`, e o SQLite recusa qualquer gravação.
+- Nada chega às lojas: o aplicativo não abre o servidor, o pacote de release não inclui `mainerp/web`, e as dependências estão só em `requirements-dev.txt`. Para ver: `MAINERP_DATA` com um banco fictício e `python -m mainerp.web`, que não abre sem a variável.
+- Testes em `test_web.py`; `test_arquitetura.py` confere que o pacote não importa PyQt6, e `test_release_updates.py`, que ele não vai na release.
+- Faltam: iniciar com o PLUMA, opção em Configurações, validação do login da Cloudflare e teste em celular.
+
 ## 2026-12-19
+
+### Publicação da release 0.18.0
+
+- Tag `v0.18.0` sobre o merge do PR #105 (ed5018d). Workflow Release concluído; os seis artefatos foram baixados sem login, o ZIP e o instalador com os SHA-256 dos manifestos, e o workflow "Conferir release" aprovou hashes, conteúdo e assinaturas.
+- Antes da tag, com o pacote local sobre cópia de um backup real (esquema 8): migração para o 13 sem perda de registros, só o EAN dos produtos alterado; telas e janelas abertas sem erro; venda, cancelamento, crediário, recebimento, devolução, condicional, conversão, pedido, ajuste, inventário e PDFs do estoque conferidos por script; backup automático e restauração concluídos, inclusive do backup original.
+- Depois de publicar: atualização online da 0.17.0 para a 0.18.0 e instalação nova pelo `.pyz` publicado, em instalações isoladas, com `.ok`, integridade e chaves estrangeiras OK e sem erros nos logs. As cópias foram apagadas.
+- Não testados: leitor de código de barras no inventário e backup manual com restauração pela tela.
 
 ### Colunas cortadas em Clientes, Fornecedores e Movimentações
 

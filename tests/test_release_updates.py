@@ -827,7 +827,10 @@ def test_builds_current_project_with_consistent_version(criador, tmp_path, monke
             for caminho in (PROJECT_ROOT / "mainerp").rglob("*.py")
             if "__pycache__" not in caminho.parts
         }
-        assert codigo <= set(archive.namelist())
+        # O acesso pelo navegador fica fora das releases até ter login.
+        web = {nome for nome in codigo if nome.startswith("mainerp/web/")}
+        assert web.isdisjoint(archive.namelist())
+        assert codigo - web <= set(archive.namelist())
         assert {f"mainerp/ui/icons/{nome}" for nome in criador.ICONES} <= set(
             archive.namelist()
         )
