@@ -13,9 +13,16 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-20
+
 ### Adicionado
 
-- Acesso pelo navegador, opcional e desligado por padrão (Configurações, Acesso pelo navegador). Com o Pluma aberto, mostra parcelas em aberto, clientes, condicionais, vendas, produtos e fornecedores, e permite receber parcelas com as mesmas regras do sistema. Na venda, aparece quem recebeu cada parcela pelo navegador. Funciona no próprio computador.
+- Acesso pelo navegador, opcional e desligado por padrão (Configurações, Acesso pelo navegador). Com o Pluma aberto, mostra parcelas em aberto, clientes, condicionais, vendas, produtos e fornecedores, e permite receber parcelas com as mesmas regras do sistema. Na venda, aparece quem recebeu cada parcela pelo navegador. Funciona no próprio computador; o acesso de fora da loja, com login pela Cloudflare, ainda está em fase de teste.
+
+### Alterado
+
+- O banco de dados é atualizado na primeira abertura desta versão, com um backup automático antes. Depois disso, as versões anteriores do aplicativo não abrem o banco atualizado nem os backups feitos nesta versão.
+- Recebimentos: se o valor da parcela mudou por outro recebimento enquanto a janela estava aberta, o Pluma avisa, não registra nada e mostra os valores atuais.
 
 ## [0.18.0] - 2026-12-19
 
