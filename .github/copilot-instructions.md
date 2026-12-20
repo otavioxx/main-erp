@@ -148,7 +148,8 @@ Essa estrutura contém o banco de dados, configurações, backups, relatórios, 
 
 - O PLUMA é uma aplicação desktop para Windows 10 e 11.
 - Utilize PyQt6 e Qt Widgets para a interface.
-- Não transforme o sistema em aplicação web, mesmo que local.
+- Não transforme o sistema em aplicação web, mesmo que local. A única exceção, autorizada em 2026-12-20, é o acesso opcional pelo navegador em `mainerp/web/` (consultas e, depois, recebimento de parcelas pelo celular): desligado por padrão, sem substituir telas do desktop e sem o sistema depender dele.
+- O acesso pelo navegador só escuta em `127.0.0.1`. Não o exponha na rede ou por túnel sem login validado pelo próprio PLUMA.
 - Preserve a separação entre interface, regras de negócio, acesso a dados e infraestrutura.
 - Respeite a organização de diretórios existente.
 - Prefira bibliotecas e recursos já disponíveis no projeto.
@@ -169,6 +170,7 @@ Respeite as responsabilidades atuais dos principais diretórios:
 - `mainerp/domain/`: regras de negócio e utilitários.
 - `mainerp/ui/`: janela principal, telas, diálogos, mixins e tema.
 - `mainerp/reports/`: geração de relatórios e PDFs.
+- `mainerp/web/`: consultas opcionais pelo navegador (Flask), com os mesmos modelos e sem PyQt6.
 - `tests/`: testes automatizados.
 - `instalador/`: instalador, launcher e `criar_release.py`; é o que acompanha o download de instalação.
 - `publicacao/`: ferramentas de quem publica (empacotamento do instalador, assinatura e chaves); não vai no download.
@@ -447,7 +449,7 @@ Toda criação ou exclusão de tags, envio de commits e publicação de releases
 - Preserve a identidade visual estabelecida no PLUMA.
 - Mantenha consistência entre telas, componentes, diálogos e interações.
 - Utilize PyQt6 e Qt Widgets.
-- Não introduza tecnologias web para construir telas.
+- Não introduza tecnologias web para construir telas do desktop.
 - Evite duplicar componentes, estilos e comportamentos.
 - Priorize interfaces claras, intuitivas e consistentes.
 - Preserve acessibilidade, legibilidade e usabilidade.

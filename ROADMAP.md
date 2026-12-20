@@ -72,6 +72,11 @@ Produtos e estoque (decidido em 2026-12-06; ordem sugerida: EAN → grupos e cad
 
 - [ ] Até 5 fotos por produto, reduzidas e guardadas em `dados\fotos\`, vistas em carrossel no cadastro do produto; o backup e a restauração passam a incluir as fotos.
 
+Acesso pelo navegador (decidido em 2026-12-20; opcional, para dois usuários, pelo celular e fora da loja):
+
+- [ ] Consultas de parcelas, clientes, condicionais, vendas, produtos e fornecedores. As páginas existem em `mainerp/web`, só para uso local; faltam a opção em Configurações, o login pela Cloudflare validado pelo PLUMA e o teste pelo celular.
+- [ ] Recebimento de parcelas pelo celular, com registro de quem recebeu, junto com o estorno de recebimento.
+
 Prioridade média:
 
 - [ ] Painel enxuto com vendas por período e produtos mais vendidos, estoque baixo e recebíveis vencidos.
@@ -126,5 +131,5 @@ Se houver uso em mais de um PC:
 
 ## Decisões de planejamento
 
-- Manter o sistema desktop em Qt Widgets, com SQLite e ReportLab.
+- Manter o sistema desktop em Qt Widgets, com SQLite e ReportLab. O acesso pelo navegador é um complemento opcional: o PC da loja continua com o banco e funciona sem internet.
 - Relatórios: manter ReportLab. HTML/CSS com Jinja2, QtWebEngine e WeasyPrint foram descartados por peso e complexidade de instalação.
