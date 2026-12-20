@@ -74,7 +74,7 @@ Produtos e estoque (decidido em 2026-12-06; ordem sugerida: EAN → grupos e cad
 
 Acesso pelo navegador (decidido em 2026-12-20; opcional, para dois usuários, pelo celular e fora da loja):
 
-- [ ] Consultas de parcelas, clientes, condicionais, vendas, produtos e fornecedores. As páginas existem em `mainerp/web`, só para uso local; faltam a opção em Configurações, o login pela Cloudflare validado pelo PLUMA e o teste pelo celular.
+- [ ] Consultas de parcelas, clientes, condicionais, vendas, produtos e fornecedores. Páginas, opção em Configurações e validação do login prontas; faltam o túnel na Cloudflare e o teste pelo celular.
 - [ ] Recebimento de parcelas pelo celular, com registro de quem recebeu, junto com o estorno de recebimento.
 
 Prioridade média:

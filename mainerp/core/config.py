@@ -2,14 +2,42 @@
 import json
 import logging
 import os
+import re
 import tempfile
 from collections.abc import Iterable
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any
 
 from mainerp.core.paths import caminho_dados
 
 logger = logging.getLogger(__name__)
+
+
+_ACESSO_WEB_VALIDO = {
+    "endereco": re.compile(r"([a-z0-9-]+\.)+[a-z]{2,}"),
+    "equipe": re.compile(r"[a-z0-9-]+"),
+    "codigo": re.compile(r"[0-9a-f]{64}"),
+}
+
+
+@dataclass(frozen=True)
+class AcessoWeb:
+    """Consultas pelo navegador. Sem os dados do login, só neste computador."""
+
+    ligado: bool = False
+    endereco: str = ""  # site, ex.: pluma.exemplo.com.br
+    equipe: str = ""  # nome antes de .cloudflareaccess.com
+    codigo: str = ""  # Application Audience (AUD) do Cloudflare Access
+
+    def campo_invalido(self) -> str | None:
+        """Primeiro campo do login errado ou em branco; todos vazios é válido."""
+        if not (self.endereco or self.equipe or self.codigo):
+            return None
+        for campo, formato in _ACESSO_WEB_VALIDO.items():
+            if not formato.fullmatch(getattr(self, campo)):
+                return campo
+        return None
 
 
 class Config:
@@ -142,6 +170,35 @@ class Config:
             raise ValueError(f"Opção de estoque negativo inválida: {permitir!r}")
         return self._salvar_preferencia(
             "stock", "allow_negative", permitir, "opção de estoque negativo"
+        )
+
+    def obter_acesso_web(self) -> AcessoWeb:
+        """Acesso pelo navegador (padrão: desligado). Valor inválido desliga."""
+        valor = self.get("web.access", None)
+        if valor is None:
+            return AcessoWeb()
+        if isinstance(valor, dict) and isinstance(valor.get("enabled"), bool):
+            textos = [valor.get(c, "") for c in ("hostname", "team", "audience")]
+            if all(isinstance(texto, str) for texto in textos):
+                acesso = AcessoWeb(valor["enabled"], *textos)
+                if acesso.campo_invalido() is None:
+                    return acesso
+        logger.warning("Acesso pelo navegador inválido na configuração; desligado.")
+        return AcessoWeb()
+
+    def salvar_acesso_web(self, acesso: AcessoWeb) -> bool:
+        if acesso.campo_invalido() is not None:
+            raise ValueError(f"Acesso pelo navegador inválido: {acesso!r}")
+        return self._salvar_preferencia(
+            "web",
+            "access",
+            {
+                "enabled": acesso.ligado,
+                "hostname": acesso.endereco,
+                "team": acesso.equipe,
+                "audience": acesso.codigo,
+            },
+            "acesso pelo navegador",
         )
 
     @classmethod

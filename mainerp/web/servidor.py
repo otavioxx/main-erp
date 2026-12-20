@@ -1,12 +1,19 @@
 """Aplicação Flask das consultas e as regras de acesso."""
 
+import logging
+from functools import lru_cache
+
+import jwt
 from flask import Flask, Response, abort, render_template, request
 from jinja2 import DictLoader
 from werkzeug.exceptions import HTTPException
 
+from mainerp.core.config import AcessoWeb, obter_config
 from mainerp.data.database import obter_database
 from mainerp.web.modelos import ESTILO, MODELOS
 from mainerp.web.paginas import MENU, paginas
+
+logger = logging.getLogger(__name__)
 
 ENDERECO = "127.0.0.1"
 PORTA = 8000
@@ -16,7 +23,8 @@ MENSAGENS = {
     404: "Registro não encontrado.",
 }
 CABECALHOS = {
-    "Cache-Control": "no-store",
+    # no-transform: a Cloudflare não troca os e-mails por "[email protected]".
+    "Cache-Control": "no-store, no-transform",
     "Content-Security-Policy": (
         "default-src 'none'; style-src 'self'; form-action 'self'; "
         "base-uri 'none'; frame-ancestors 'none'"
@@ -26,21 +34,49 @@ CABECALHOS = {
 }
 
 
-def _exigir_acesso_local() -> None:
-    """Só o próprio computador: ainda não há login.
+@lru_cache(maxsize=1)
+def _chaves(equipe: str) -> jwt.PyJWKClient:
+    """Chaves públicas da equipe, guardadas em memória e renovadas sozinhas."""
+    return jwt.PyJWKClient(
+        f"https://{equipe}.cloudflareaccess.com/cdn-cgi/access/certs", timeout=10
+    )
 
-    Recusa também o que chega por um túnel ou proxy, que se conecta daqui mesmo,
-    e nomes de site apontados para este computador.
+
+def _login_valido(acesso: AcessoWeb) -> bool:
+    """Confere o login que a Cloudflare envia, sem confiar só no túnel."""
+    token = request.headers.get("Cf-Access-Jwt-Assertion", "")
+    try:
+        jwt.decode(
+            token,
+            _chaves(acesso.equipe).get_signing_key_from_jwt(token).key,
+            algorithms=["RS256"],
+            audience=acesso.codigo,
+            issuer=f"https://{acesso.equipe}.cloudflareaccess.com",
+            leeway=60,  # o relógio do PC pode estar um pouco atrasado
+            options={"require": ["exp", "iat", "aud", "iss", "email"]},
+        )
+    except jwt.PyJWTError as erro:
+        logger.warning("Login da Cloudflare recusado: %s", erro)
+        return False
+    return True
+
+
+def _exigir_acesso() -> None:
+    """Este computador entra direto; de fora, só com o login da Cloudflare.
+
+    O túnel também se conecta daqui mesmo: os cabeçalhos e o nome do site é que
+    mostram que o pedido veio de fora.
     """
+    if request.remote_addr != ENDERECO:
+        abort(403)
     encaminhada = any(
         nome.lower().startswith(CABECALHOS_DE_TUNEL) for nome, _ in request.headers
     )
     host = request.host.partition(":")[0]
-    if (
-        encaminhada
-        or request.remote_addr != ENDERECO
-        or host not in (ENDERECO, "localhost")
-    ):
+    if not encaminhada and host in (ENDERECO, "localhost"):
+        return
+    acesso = obter_config().obter_acesso_web()
+    if not acesso.endereco or host != acesso.endereco or not _login_valido(acesso):
         abort(403)
 
 
@@ -61,7 +97,7 @@ def criar_app() -> Flask:
     app = Flask(__name__, static_folder=None)
     app.jinja_env.loader = DictLoader(MODELOS)
     app.context_processor(lambda: {"menu": MENU})
-    app.before_request(_exigir_acesso_local)
+    app.before_request(_exigir_acesso)
     app.before_request(_somente_leitura)
     app.register_error_handler(HTTPException, _pagina_de_erro)
     app.register_blueprint(paginas)

@@ -2,6 +2,16 @@
 
 ## 2026-12-20
 
+### Acesso pelo navegador, etapa 2: opção, abertura com o PLUMA e login
+
+- Configurações ganhou a seção "Acesso pelo navegador": liga as consultas e guarda os dados do login (site, equipe e código do aplicativo na Cloudflare). `Config.obter_acesso_web` devolve `AcessoWeb`; valor inválido no `config.json` deixa o acesso desligado.
+- `mainerp/web/servico.py` abre o Waitress numa thread do próprio PLUMA, ao iniciar ou ao ligar a opção. O Flask só é importado se a opção estiver ligada. Ao desligar, todo pedido é recusado na hora, mas a porta 8000 só é liberada ao fechar o PLUMA: o Waitress não tem parada pública a partir de outra thread. Cada thread usa a própria conexão (`obter_database`), só para leitura.
+- A porta é aberta em modo exclusivo: no Windows, o Waitress sozinho a dividiria com outro programa sem erro. Porta ocupada mostra aviso, e o restante do sistema segue normal.
+- Login: pedidos de fora só passam com o nome do site cadastrado e o token `Cf-Access-Jwt-Assertion` válido (PyJWT: RS256 com as chaves públicas da equipe, emissor, código do aplicativo, validade e e-mail). Sem internet para buscar as chaves, recusa. Este computador entra direto, como já abre o próprio PLUMA. Quem pode entrar é definido na Cloudflare.
+- `Cache-Control: no-transform` evita que a Cloudflare troque os e-mails das páginas por um código que depende de JavaScript.
+- `mainerp/web` entra em `PACOTES`, e `requirements.txt` recebe Flask, Waitress e PyJWT: o launcher os instala com o `pip` na atualização. Launcher, instalador, assinaturas e banco não mudam.
+- Faltam: túnel e aplicativo na Cloudflare, login real (os testes usam chaves próprias), teste em celular e o roteiro de configuração.
+
 ### Acesso pelo navegador, etapa 1: consultas (só local)
 
 - Decisões do usuário: acesso opcional pelo celular, de fora da loja, para duas pessoas; primeiro consultas, depois recebimento de parcelas. O servidor fica no PC da loja, com o banco atual. A conexão testada usa CGNAT, o que descarta abrir porta no roteador; a saída escolhida é a Cloudflare (Tunnel e Access). As instruções do projeto registram a exceção à regra de não ter versão web.

@@ -36,6 +36,7 @@ PACOTES = (
     "mainerp/ui/dialogs",
     "mainerp/ui/mixins",
     "mainerp/ui/views",
+    "mainerp/web",
 )
 ICONES = (
     "shopping-cart.svg", "clipboard-check.svg", "clipboard-list.svg", "wallet.svg",
