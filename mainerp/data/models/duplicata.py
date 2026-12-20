@@ -230,6 +230,7 @@ class Duplicata:
         data_vencimento,
         data_pagamento,
         forma_pagamento,
+        recebido_por=None,
     ) -> int:
         """Grava o pagamento em ``duplicatas_pagas`` e devolve o id do registro."""
         cursor.execute(
@@ -237,8 +238,8 @@ class Duplicata:
             INSERT INTO duplicatas_pagas
             (venda_id, cliente_id, numero_parcela,
              valor_original_centavos, valor_recebido_centavos, data_vencimento,
-             data_pagamento, forma_pagamento)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             data_pagamento, forma_pagamento, recebido_por)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 venda_id,
@@ -249,9 +250,21 @@ class Duplicata:
                 data_vencimento,
                 data_pagamento,
                 forma_pagamento,
+                recebido_por,
             ),
         )
         return cursor.lastrowid or 0
+
+    @staticmethod
+    def quem_recebeu(venda_id) -> dict[int, str]:
+        """Quem recebeu pelo navegador, pelo id do pagamento da venda."""
+        with obter_database().transacao() as cursor:
+            cursor.execute(
+                "SELECT id, recebido_por FROM duplicatas_pagas "
+                "WHERE venda_id = ? AND recebido_por IS NOT NULL",
+                (venda_id,),
+            )
+            return dict(cursor.fetchall())
 
     @staticmethod
     def buscar_para_recebimento():
@@ -485,6 +498,7 @@ class Duplicata:
         diferenca_centavos,
         data_pagamento,
         forma_pagamento,
+        recebido_por=None,
     ):
         """Aplica nas parcelas restantes a diferença do recebimento.
 
@@ -527,6 +541,7 @@ class Duplicata:
                     vencimento,
                     data_pagamento,
                     forma_pagamento,
+                    recebido_por,
                 )
                 cursor.execute("DELETE FROM duplicatas WHERE id = ?", (parcela_id,))
                 excedente -= valor
@@ -588,8 +603,20 @@ class Duplicata:
         return dict(zip(chaves, linha, strict=True))
 
     @staticmethod
-    def marcar_como_paga(duplicata_id, valor_recebido, data_pagamento, forma_pagamento):
-        """Recebe a parcela e devolve o id do registro do pagamento dela."""
+    def marcar_como_paga(
+        duplicata_id,
+        valor_recebido,
+        data_pagamento,
+        forma_pagamento,
+        *,
+        valor_esperado=None,
+        recebido_por=None,
+    ):
+        """Recebe a parcela e devolve o id do registro do pagamento dela.
+
+        ``valor_esperado`` é o valor mostrado a quem recebe: se outro recebimento
+        mudou a parcela nesse meio-tempo, recusa em vez de dividir a diferença.
+        """
         with obter_database().transacao() as cursor:
             cursor.execute(
                 """
@@ -612,6 +639,14 @@ class Duplicata:
             ) = duplicata
             if status != "aberto":
                 raise ErroERP("Apenas parcelas em aberto podem ser recebidas.")
+            if (
+                valor_esperado is not None
+                and para_centavos(valor_esperado) != valor_original_centavos
+            ):
+                raise ErroERP(
+                    "O valor desta parcela mudou por outro recebimento. "
+                    "Nada foi registrado: confira o valor atual e receba de novo."
+                )
 
             forma_pagamento = Duplicata._normalizar_forma_pagamento(forma_pagamento)
             data_pagamento = Duplicata._normalizar_data_pagamento(
@@ -634,6 +669,7 @@ class Duplicata:
                 valor_recebido_centavos - valor_original_centavos,
                 data_pagamento,
                 forma_pagamento,
+                recebido_por,
             )
 
             pagamento_id = Duplicata._registrar_pagamento(
@@ -646,6 +682,7 @@ class Duplicata:
                 data_vencimento,
                 data_pagamento,
                 forma_pagamento,
+                recebido_por,
             )
             cursor.execute("DELETE FROM duplicatas WHERE id = ?", (duplicata_id,))
 

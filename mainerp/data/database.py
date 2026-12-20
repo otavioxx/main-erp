@@ -77,6 +77,7 @@ class Database:
         (11, "_migracao_011_movimentacoes_de_estoque"),
         (12, "_migracao_012_preco_promocional"),
         (13, "_migracao_013_inventarios"),
+        (14, "_migracao_014_quem_recebeu"),
     ]
 
     MANTER_BACKUPS_MIGRACAO = 10
@@ -764,6 +765,14 @@ class Database:
                 FOREIGN KEY (produto_id) REFERENCES produtos (id)
             )
         """)
+
+    def _migracao_014_quem_recebeu(self):
+        """Quem recebeu a parcela pelo navegador (aditiva).
+
+        Em branco nos pagamentos antigos e nos registrados no desktop.
+        """
+        cursor = self.get_connection().cursor()
+        self._garantir_coluna(cursor, "duplicatas_pagas", "recebido_por", "TEXT")
 
     def _migracao_003_valores_monetarios_centavos(self):
         cursor = self.get_connection().cursor()

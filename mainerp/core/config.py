@@ -23,7 +23,7 @@ _ACESSO_WEB_VALIDO = {
 
 @dataclass(frozen=True)
 class AcessoWeb:
-    """Consultas pelo navegador. Sem os dados do login, só neste computador."""
+    """Acesso pelo navegador. Sem os dados do login, só neste computador."""
 
     ligado: bool = False
     endereco: str = ""  # site, ex.: pluma.exemplo.com.br

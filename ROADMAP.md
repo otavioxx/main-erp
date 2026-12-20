@@ -75,7 +75,8 @@ Produtos e estoque (decidido em 2026-12-06; ordem sugerida: EAN → grupos e cad
 Acesso pelo navegador (decidido em 2026-12-20; opcional, para dois usuários, pelo celular e fora da loja):
 
 - [ ] Consultas de parcelas, clientes, condicionais, vendas, produtos e fornecedores. Páginas, opção em Configurações e validação do login prontas; faltam o túnel na Cloudflare e o teste pelo celular.
-- [ ] Recebimento de parcelas pelo celular, com registro de quem recebeu, junto com o estorno de recebimento.
+- [ ] Recebimento de parcelas pelo celular, com registro de quem recebeu: pronto; falta o teste pelo celular.
+- [ ] Estorno de recebimento, no desktop e no navegador (regra a decidir).
 
 Prioridade média:
 

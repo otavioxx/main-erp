@@ -30,6 +30,8 @@ A migração 11 cria a tabela `movimentacoes_estoque`, vazia; o estoque não mud
 A migração 12 adiciona aos produtos, em branco, as colunas
 `preco_promocional_centavos`, `promocao_inicio` e `promocao_fim`. A migração 13 cria
 as tabelas `inventarios` e `inventario_itens`, vazias; o estoque não muda.
+A migração 14 adiciona a coluna `recebido_por` a `duplicatas_pagas`, em branco nos
+pagamentos existentes.
 
 Antes de migrar um banco existente com tabelas, é criado um backup em
 `dados\backups\pre_migracao_*.db`.

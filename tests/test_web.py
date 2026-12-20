@@ -3,6 +3,7 @@
 import json
 import socket
 import sqlite3
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -16,11 +17,13 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from flask.testing import FlaskClient
 from jwt.algorithms import RSAAlgorithm
+from werkzeug.test import TestResponse
 
 from mainerp.core.config import AcessoWeb, Config
 from mainerp.data import database
 from mainerp.data.database import Database
 from mainerp.data.models.cliente import Cliente
+from mainerp.data.money import para_centavos_localizado
 from mainerp.web import __main__ as principal
 from mainerp.web import paginas, servico, servidor
 from mainerp.web.servidor import criar_app
@@ -300,7 +303,172 @@ def test_somente_leitura(cliente: FlaskClient, banco: Database) -> None:
     _texto(cliente, "/")
     with pytest.raises(sqlite3.OperationalError, match="readonly"):
         banco.get_connection().execute("UPDATE clientes SET nome = 'X'")
-    assert cliente.post("/clientes").status_code == 405
+    assert cliente.post("/clientes", headers=LOCAL).status_code == 405
+
+
+LOCAL = {"Origin": "http://localhost"}
+
+
+def _receber(
+    cliente: FlaskClient,
+    valor: str = "100,00",
+    parcela: int = 1,
+    headers: dict[str, str] = LOCAL,
+    **mudancas: str,
+) -> TestResponse:
+    dados = {
+        "valor": valor,
+        "esperado": "10000",
+        "data": date.today().isoformat(),
+        "forma": "Pix",
+    } | mudancas
+    return cliente.post(f"/parcelas/{parcela}", data=dados, headers=headers)
+
+
+def _pagas(banco: Database) -> list[tuple[Any, ...]]:
+    return (
+        banco.get_connection()
+        .execute(
+            "SELECT numero_parcela, valor_recebido_centavos, forma_pagamento, "
+            "data_pagamento, recebido_por FROM duplicatas_pagas ORDER BY numero_parcela"
+        )
+        .fetchall()
+    )
+
+
+def _abertas(banco: Database) -> list[tuple[Any, ...]]:
+    return (
+        banco.get_connection()
+        .execute("SELECT numero_parcela, valor_parcela_centavos FROM duplicatas")
+        .fetchall()
+    )
+
+
+def test_recebe_a_parcela_e_volta_para_a_venda(
+    cliente: FlaskClient, banco: Database
+) -> None:
+    texto = _texto(cliente, "/parcelas/1")
+    assert 'value="100,00"' in texto
+    assert 'name="esperado" value="10000"' in texto
+
+    resposta = _receber(cliente)
+    assert resposta.status_code == 303
+    hoje = date.today().isoformat()
+    assert _pagas(banco) == [(1, 10000, "Pix", hoje, "Neste computador")]
+    assert _abertas(banco) == [(2, 9999)]
+    texto = _texto(cliente, resposta.headers["Location"])
+    assert "Recebimento registrado." in texto
+    assert "Neste computador" in texto
+
+    # A conexão volta a recusar gravações, e o segundo toque não recebe de novo.
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        banco.get_connection().execute("DELETE FROM clientes")
+    assert _receber(cliente).status_code == 404
+    assert len(_pagas(banco)) == 1
+
+
+@pytest.mark.parametrize(
+    ("valor", "aviso", "pagas", "abertas"),
+    [
+        ("40", "R$ 60,00 menor", [(1, 4000)], [(2, 15999)]),
+        ("150,00", "R$ 50,00 maior", [(1, 15000)], [(2, 4999)]),
+        ("199,99", "R$ 99,99 maior", [(1, 10000), (2, 9999)], []),
+    ],
+)
+def test_valor_diferente_pede_confirmacao(
+    cliente: FlaskClient,
+    banco: Database,
+    valor: str,
+    aviso: str,
+    pagas: list[tuple[int, int]],
+    abertas: list[tuple[int, int]],
+) -> None:
+    resposta = _receber(cliente, valor)
+    texto = resposta.get_data(as_text=True)
+    assert resposta.status_code == 200
+    assert aviso in texto and "Confirmar recebimento" in texto
+    assert _pagas(banco) == []
+
+    # Confirmar um valor e trocar depois pede confirmação de novo.
+    assert _receber(cliente, valor, confirmado="123").status_code == 200
+    assert _pagas(banco) == []
+
+    centavos = str(para_centavos_localizado(valor))
+    assert f'name="confirmado" value="{centavos}"' in texto
+    assert _receber(cliente, valor, confirmado=centavos).status_code == 303
+    assert [p[:2] for p in _pagas(banco)] == pagas
+    assert {p[4] for p in _pagas(banco)} == {"Neste computador"}
+    assert _abertas(banco) == abertas
+
+
+@pytest.mark.parametrize(
+    ("mudancas", "mensagem"),
+    [
+        ({"valor": "abc"}, "Valor inválido"),
+        ({"valor": "0"}, "maior que zero"),
+        ({"valor": "-10"}, "maior que zero"),
+        ({"valor": "500,00"}, "excede o saldo devedor"),
+        ({"data": AMANHA}, "não pode ser futura"),
+        ({"data": "2000-01-01"}, "anterior à venda"),
+        ({"data": ""}, "Data de recebimento inválida"),
+        ({"forma": "Cheque"}, "Forma de pagamento inválida"),
+        ({"esperado": "9000"}, "mudou por outro recebimento"),
+    ],
+)
+def test_recebimento_invalido_nao_registra(
+    cliente: FlaskClient, banco: Database, mudancas: dict[str, Any], mensagem: str
+) -> None:
+    resposta = _receber(cliente, **mudancas)
+    assert mensagem in resposta.get_data(as_text=True)
+    assert _pagas(banco) == []
+    assert _abertas(banco) == [(1, 10000), (2, 9999)]
+
+
+@pytest.mark.parametrize(
+    "headers", [{}, {"Origin": "https://outro.com"}, {"Origin": "null"}]
+)
+def test_outro_site_nao_envia_recebimento(
+    cliente: FlaskClient, banco: Database, headers: dict[str, str]
+) -> None:
+    assert _receber(cliente, headers=headers).status_code == 403
+    assert _pagas(banco) == []
+
+
+@pytest.mark.usefixtures("cloudflare")
+def test_recebimento_de_fora_guarda_quem_recebeu(
+    cliente: FlaskClient, banco: Database
+) -> None:
+    origem = {"Origin": f"https://{ACESSO.endereco}"}
+    assert _receber(cliente, headers=_de_fora() | origem).status_code == 303
+    assert _pagas(banco)[0][4] == "pessoa@exemplo.com"
+    falso = _de_fora(chave=OUTRA_CHAVE) | origem
+    assert _receber(cliente, parcela=2, headers=falso).status_code == 403
+    assert len(_pagas(banco)) == 1
+
+
+def test_dois_recebimentos_juntos_registram_um(banco: Database) -> None:
+    """Cada pedido numa thread com a própria conexão, como no Waitress."""
+    app = criar_app()
+    largada = threading.Barrier(4)
+    codigos: list[int] = []
+
+    def enviar() -> None:
+        db = Database(banco.db_name)
+        database._database_por_thread.database = db
+        largada.wait()
+        codigos.append(_receber(app.test_client()).status_code)
+        db.close_connection()
+
+    pedidos = [threading.Thread(target=enviar) for _ in range(4)]
+    for pedido in pedidos:
+        pedido.start()
+    for pedido in pedidos:
+        pedido.join()
+
+    assert len(codigos) == 4
+    assert codigos.count(303) == 1
+    assert [p[:2] for p in _pagas(banco)] == [(1, 10000)]
+    assert _abertas(banco) == [(2, 9999)]
 
 
 def test_falha_mostra_aviso_sem_detalhes(

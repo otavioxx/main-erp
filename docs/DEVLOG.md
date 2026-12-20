@@ -2,6 +2,15 @@
 
 ## 2026-12-20
 
+### Acesso pelo navegador, etapa 3: recebimento de parcelas
+
+- Tocar numa parcela em aberto abre `/parcelas/<id>`, com valor, data e forma de pagamento. Usa `Duplicata.marcar_como_paga`, a mesma regra do desktop; valor diferente do da parcela pede confirmação, com a mesma explicação.
+- Migração 14 (aditiva, aprovada pelo usuário): `duplicatas_pagas.recebido_por` guarda o e-mail do login, ou "Neste computador" sem login. Fica em branco nos pagamentos antigos e nos do desktop. Aparece na venda, no navegador. A 0.18.0 não abre o banco atualizado.
+- Com duas pessoas recebendo, `marcar_como_paga` ganhou `valor_esperado`: se outro recebimento mudou o valor da parcela, recusa dentro da transação, em vez de dividir a diferença. O desktop também o usa e recarrega a lista depois de uma falha.
+- `PRAGMA query_only` só é desligado durante o registro. Todo envio exige `Origin` do próprio site, para outra página aberta no navegador não registrar um recebimento.
+- Textos de Configurações passam de "Consultas" para "Acesso pelo navegador".
+- Faltam: estorno de recebimento (regra a decidir), comprovante pelo navegador, login real da Cloudflare e teste em celular.
+
 ### Acesso pelo navegador, etapa 2: opção, abertura com o PLUMA e login
 
 - Configurações ganhou a seção "Acesso pelo navegador": liga as consultas e guarda os dados do login (site, equipe e código do aplicativo na Cloudflare). `Config.obter_acesso_web` devolve `AcessoWeb`; valor inválido no `config.json` deixa o acesso desligado.

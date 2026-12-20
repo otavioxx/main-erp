@@ -162,7 +162,7 @@ class MainWindow(QMainWindow):
         self.status_widget.setProperty("class", "statusbar-widget")
 
     def iniciar_acesso_web(self) -> None:
-        """Abre as consultas pelo navegador, se ligadas em Configurações."""
+        """Abre o acesso pelo navegador, se ligado em Configurações."""
         if not obter_config().obter_acesso_web().ligado:
             return
         try:
@@ -175,7 +175,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(
                 self,
                 "Acesso pelo navegador",
-                "Não foi possível abrir as consultas pelo navegador. Outro programa "
+                "Não foi possível abrir o acesso pelo navegador. Outro programa "
                 "pode estar usando a porta 8000.\n\nO restante do Pluma funciona "
                 "normalmente.",
             )

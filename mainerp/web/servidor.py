@@ -2,9 +2,10 @@
 
 import logging
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 import jwt
-from flask import Flask, Response, abort, render_template, request
+from flask import Flask, Response, abort, g, render_template, request
 from jinja2 import DictLoader
 from werkzeug.exceptions import HTTPException
 
@@ -42,11 +43,11 @@ def _chaves(equipe: str) -> jwt.PyJWKClient:
     )
 
 
-def _login_valido(acesso: AcessoWeb) -> bool:
+def _email_do_login(acesso: AcessoWeb) -> str | None:
     """Confere o login que a Cloudflare envia, sem confiar só no túnel."""
     token = request.headers.get("Cf-Access-Jwt-Assertion", "")
     try:
-        jwt.decode(
+        dados = jwt.decode(
             token,
             _chaves(acesso.equipe).get_signing_key_from_jwt(token).key,
             algorithms=["RS256"],
@@ -57,8 +58,8 @@ def _login_valido(acesso: AcessoWeb) -> bool:
         )
     except jwt.PyJWTError as erro:
         logger.warning("Login da Cloudflare recusado: %s", erro)
-        return False
-    return True
+        return None
+    return str(dados["email"])
 
 
 def _exigir_acesso() -> None:
@@ -74,14 +75,26 @@ def _exigir_acesso() -> None:
     )
     host = request.host.partition(":")[0]
     if not encaminhada and host in (ENDERECO, "localhost"):
+        g.usuario = "Neste computador"
         return
     acesso = obter_config().obter_acesso_web()
-    if not acesso.endereco or host != acesso.endereco or not _login_valido(acesso):
+    if not acesso.endereco or host != acesso.endereco:
+        abort(403)
+    g.usuario = _email_do_login(acesso)
+    if g.usuario is None:
         abort(403)
 
 
+def _exigir_formulario_do_pluma() -> None:
+    """Outro site aberto no navegador não pode enviar um recebimento."""
+    if request.method == "POST":
+        origem = urlsplit(request.headers.get("Origin", "")).netloc
+        if origem != request.host:
+            abort(403)
+
+
 def _somente_leitura() -> None:
-    """O SQLite recusa qualquer gravação na conexão que atende o navegador."""
+    """O SQLite recusa gravações; só o recebimento as libera, enquanto registra."""
     obter_database().get_connection().execute("PRAGMA query_only = ON")
 
 
@@ -98,6 +111,7 @@ def criar_app() -> Flask:
     app.jinja_env.loader = DictLoader(MODELOS)
     app.context_processor(lambda: {"menu": MENU})
     app.before_request(_exigir_acesso)
+    app.before_request(_exigir_formulario_do_pluma)
     app.before_request(_somente_leitura)
     app.register_error_handler(HTTPException, _pagina_de_erro)
     app.register_blueprint(paginas)

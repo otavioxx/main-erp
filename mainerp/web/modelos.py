@@ -85,10 +85,7 @@ LISTA = """{% extends "base.html" %}
 {% endblock %}
 """
 
-DETALHE = """{% extends "base.html" %}
-{% from "cartoes.html" import cartoes %}
-{% from "total.html" import destaque %}
-{% block conteudo %}
+CAMPOS = """{% macro lista_campos(campos) %}
 {% if campos %}
 <dl>
 {% for campo in campos if campo[1] %}
@@ -96,11 +93,46 @@ DETALHE = """{% extends "base.html" %}
 {% endfor %}
 </dl>
 {% endif %}
+{% endmacro %}
+"""
+
+DETALHE = """{% extends "base.html" %}
+{% from "cartoes.html" import cartoes %}
+{% from "campos.html" import lista_campos %}
+{% from "total.html" import destaque %}
+{% block conteudo %}
+{% if aviso %}<p class="aviso" role="status">{{ aviso }}</p>{% endif %}
+{{ lista_campos(campos) }}
 {{ destaque(total) }}
 {% for nome, itens in blocos %}
 <h2>{{ nome }}</h2>
 {{ cartoes(itens) }}
 {% endfor %}
+{% endblock %}
+"""
+
+PARCELA = """{% extends "base.html" %}
+{% from "campos.html" import lista_campos %}
+{% from "total.html" import destaque %}
+{% block conteudo %}
+{{ lista_campos(campos) }}
+{{ destaque(total) }}
+<form method="post" class="receber">
+{% if erro %}<p class="erro" role="alert">{{ erro }}</p>{% endif %}
+{% if confirmacao %}<p class="aviso" role="alert">{{ confirmacao }}</p>{% endif %}
+<input type="hidden" name="esperado" value="{{ esperado }}">
+<input type="hidden" name="confirmado" value="{{ confirmado }}">
+<label>Valor recebido
+<input name="valor" value="{{ dados.valor }}" inputmode="decimal" autocomplete="off" required></label>
+<label>Data do recebimento
+<input type="date" name="data" value="{{ dados.data }}" max="{{ hoje }}" required></label>
+<fieldset><legend>Forma de pagamento</legend>
+{% for forma in formas %}
+<label><input type="radio" name="forma" value="{{ forma }}" required{% if forma == dados.forma %} checked{% endif %}>{{ forma }}</label>
+{% endfor %}
+</fieldset>
+<button>{{ "Confirmar recebimento" if confirmacao else "Receber" }}</button>
+</form>
 {% endblock %}
 """
 
@@ -112,8 +144,10 @@ MODELOS = {
     "base.html": BASE,
     "cartoes.html": CARTOES,
     "total.html": TOTAL,
+    "campos.html": CAMPOS,
     "lista.html": LISTA,
     "detalhe.html": DETALHE,
+    "parcela.html": PARCELA,
     "mensagem.html": MENSAGEM,
 }
 
@@ -140,6 +174,20 @@ input[type=search] { flex: 1; min-width: 0; font: inherit; padding: 10px;
 button { font: inherit; padding: 10px 16px; border: 0; background: $accent; color: #fff; }
 a:focus-visible, input:focus-visible, button:focus-visible {
   outline: 3px solid $nav_indicator; outline-offset: -1px; }
+.receber { flex-direction: column; gap: 14px; }
+.receber p { margin: 0; }
+.receber label, legend { color: $text_secondary; }
+.receber input:not([type=radio]) { display: block; width: 100%; min-height: 46px;
+  margin-top: 4px; padding: 10px; font: inherit; font-size: 18px; color: $text_primary;
+  border: 1px solid $border_input; border-radius: 0; background: #fff; }
+fieldset { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+legend { padding: 0 0 4px; }
+fieldset label { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 46px;
+  padding: 0 12px; color: $text_primary; background: #fff; border: 1px solid $border_input; }
+.receber button { min-height: 48px; font-weight: 600; }
+.aviso, .erro { margin: 0 0 12px; padding: 12px; background: #fff;
+  border: 1px solid $border; border-left: 4px solid $accent; }
+.erro { border-left-color: $danger_text; color: $danger_text; }
 .filtros { display: flex; gap: 8px; margin: 12px 0 0; }
 .filtros a { padding: 8px 12px; border: 1px solid $border_input; background: #fff; }
 .filtros a[aria-current] { border-color: $accent; color: $accent_text; font-weight: 600; }
