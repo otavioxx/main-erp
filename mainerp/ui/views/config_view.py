@@ -37,7 +37,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from mainerp.core.config import Config, obter_config
+from mainerp.core.config import AcessoWeb, Config, obter_config
 from mainerp.core.exceptions import DadoInvalido
 from mainerp.data.automatic_backup import BACKUP_RETENTION, listar_backups_automaticos
 from mainerp.data.models.empresa import Empresa, formatar_cep
@@ -207,6 +207,7 @@ def _texto_pesquisavel(cartao: QWidget) -> str:
 
 class ConfigView(QWidget):
     empresa_alterada = pyqtSignal(str)
+    acesso_web_alterado = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -280,6 +281,11 @@ class ConfigView(QWidget):
             self._criar_cartao_devolucoes(),
         )
         self._adicionar_secao("Aparência", "settings", self._criar_cartao_aparencia())
+        self._adicionar_secao(
+            "Acesso pelo navegador",
+            "external-link",
+            self._criar_cartao_acesso_web(),
+        )
         self._adicionar_secao(
             "Backup", "hard-drive-download", self._criar_cartao_backup()
         )
@@ -609,6 +615,75 @@ class ConfigView(QWidget):
         )
         return cartao
 
+    def _criar_cartao_acesso_web(self):
+        cartao, layout = self._criar_cartao("Consultas pelo navegador", "external-link")
+        self.acesso_web_check = QCheckBox("Permitir consultas pelo navegador")
+        self.acesso_web_check.toggled.connect(self._atualizar_barra)
+        layout.addWidget(self.acesso_web_check)
+        ajuda = self._criar_ajuda(
+            "Parcelas, clientes, condicionais, vendas e produtos, só para consulta, "
+            "enquanto o Pluma estiver aberto. Neste computador: "
+            f'<a style="color: {cores_ativas().accent_text}" '
+            'href="http://127.0.0.1:8000">http://127.0.0.1:8000</a>'
+        )
+        ajuda.setOpenExternalLinks(True)
+        layout.addWidget(ajuda)
+
+        layout.addWidget(
+            self._criar_rotulo("Login para usar fora da loja (Cloudflare)")
+        )
+        grade = QGridLayout()
+        grade.setHorizontalSpacing(12)
+        grade.setVerticalSpacing(4)
+        self.web_endereco_edit = SelectAllLineEdit()
+        self.web_endereco_edit.setPlaceholderText("pluma.suaempresa.com.br")
+        self.web_equipe_edit = SelectAllLineEdit()
+        self.web_equipe_edit.setPlaceholderText("equipe.cloudflareaccess.com")
+        self.web_codigo_edit = SelectAllLineEdit()
+        self.web_codigo_edit.setPlaceholderText("Application Audience (AUD) Tag")
+        self._adicionar_campo(grade, "Endereço do site", self.web_endereco_edit, 0, 0)
+        self._adicionar_campo(grade, "Equipe", self.web_equipe_edit, 0, 1)
+        self._adicionar_campo(
+            grade, "Código do aplicativo", self.web_codigo_edit, 2, 0, 2
+        )
+        grade.setColumnStretch(0, 1)
+        grade.setColumnStretch(1, 1)
+        layout.addLayout(grade)
+        for campo in self._campos_acesso_web().values():
+            campo.textChanged.connect(self._atualizar_barra)
+        layout.addWidget(
+            self._criar_ajuda(
+                "Em branco, o acesso funciona só neste computador. De fora, o Pluma "
+                "confere o login da Cloudflare em cada página."
+            )
+        )
+        return cartao
+
+    def _campos_acesso_web(self) -> dict[str, SelectAllLineEdit]:
+        return {
+            "endereco": self.web_endereco_edit,
+            "equipe": self.web_equipe_edit,
+            "codigo": self.web_codigo_edit,
+        }
+
+    def _acesso_web_escolhido(self) -> AcessoWeb:
+        # O sistema digita em maiúsculas; site e código são em minúsculas.
+        textos = {
+            chave: campo.text().strip().lower()
+            for chave, campo in self._campos_acesso_web().items()
+        }
+        # Aceita o endereço copiado do navegador.
+        for chave in ("endereco", "equipe"):
+            textos[chave] = textos[chave].removeprefix("https://").rstrip("/")
+        textos["equipe"] = textos["equipe"].removesuffix(".cloudflareaccess.com")
+        return AcessoWeb(self.acesso_web_check.isChecked(), **textos)
+
+    def _mostrar_acesso_web(self, acesso: AcessoWeb) -> None:
+        self.acesso_web_check.setChecked(acesso.ligado)
+        for chave, campo in self._campos_acesso_web().items():
+            campo.setText(getattr(acesso, chave))
+            campo.setCursorPosition(0)
+
     def _criar_cartao_devolucoes(self):
         cartao, layout = self._criar_cartao("Devoluções", "rotate-ccw")
         linha = QHBoxLayout()
@@ -858,6 +933,7 @@ class ConfigView(QWidget):
             "obrigatorios": self._campos_obrigatorios_escolhidos(),
             "obrigatorios_produto": self._campos_obrigatorios_produto_escolhidos(),
             "markup_minimo": self._markup_minimo_escolhido(),
+            "acesso_web": self._acesso_web_escolhido(),
         }
 
     def ha_alteracoes_pendentes(self) -> bool:
@@ -911,6 +987,7 @@ class ConfigView(QWidget):
         exigidos_produto = config.obter_campos_obrigatorios_produto()
         for campo, check in self.produto_obrigatorio_checks.items():
             check.setChecked(campo in exigidos_produto)
+        self._mostrar_acesso_web(config.obter_acesso_web())
 
         self.logo_path = None
         self._logo_removido = False
@@ -1017,6 +1094,24 @@ class ConfigView(QWidget):
             self.nome_edit.setFocus()
             return False
 
+        acesso_web = self._acesso_web_escolhido()
+        campo_invalido = acesso_web.campo_invalido()
+        if campo_invalido is not None:
+            QMessageBox.warning(
+                self,
+                "Acesso pelo navegador",
+                {
+                    "endereco": "Informe o endereço do site, como pluma.suaempresa.com.br.",
+                    "equipe": "Informe a equipe da Cloudflare, como "
+                    "equipe.cloudflareaccess.com.",
+                    "codigo": "Informe o código do aplicativo: são 64 letras e números, "
+                    "na página do aplicativo no Cloudflare Access.",
+                }[campo_invalido]
+                + "\n\nPara usar só neste computador, deixe os três campos em branco.",
+            )
+            self._campos_acesso_web()[campo_invalido].setFocus()
+            return False
+
         atual = self._estado_atual()
         salvo = self._estado_salvo
         estoque_negativo = self.estoque_negativo_check.isChecked()
@@ -1087,12 +1182,20 @@ class ConfigView(QWidget):
         ) and not config.salvar_markup_minimo(markup_minimo)
         if markup_falhou:
             falhas.append("o markup mínimo")
+        acesso_web_mudou = acesso_web != salvo.get("acesso_web")
+        acesso_web_falhou = acesso_web_mudou and not config.salvar_acesso_web(
+            acesso_web
+        )
+        if acesso_web_falhou:
+            falhas.append("o acesso pelo navegador")
         tema_mudou = atual["tema"] != salvo.get("tema")
         tema_falhou = tema_mudou and not config.salvar_tema(tema)
         if tema_falhou:
             falhas.append("o tema")
 
         self.carregar_configuracoes()
+        if acesso_web_mudou and not acesso_web_falhou:
+            self.acesso_web_alterado.emit()
         if falhas:
             # O que não foi salvo continua na tela e mantém a barra visível.
             if prazo_falhou:
@@ -1108,6 +1211,8 @@ class ConfigView(QWidget):
             if markup_falhou:
                 self.markup_minimo_check.setChecked(markup_minimo is not None)
                 self.markup_minimo_spin.setValue(markup_minimo or 0)
+            if acesso_web_falhou:
+                self._mostrar_acesso_web(acesso_web)
             if tema_falhou:
                 self.tema_escuro.setChecked(tema == "dark")
                 self.tema_claro.setChecked(tema != "dark")

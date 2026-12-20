@@ -151,6 +151,7 @@ class MainWindow(QMainWindow):
         self.config_view.empresa_alterada.connect(
             self.status_widget.label_empresa.setText
         )
+        self.config_view.acesso_web_alterado.connect(self.iniciar_acesso_web)
 
         # Adicionar o widget personalizado à status bar
         self.status_bar.addPermanentWidget(self.status_widget, 1)
@@ -159,6 +160,25 @@ class MainWindow(QMainWindow):
         # Apenas defina classes para estilização via CSS
         self.status_bar.setProperty("class", "main-statusbar")
         self.status_widget.setProperty("class", "statusbar-widget")
+
+    def iniciar_acesso_web(self) -> None:
+        """Abre as consultas pelo navegador, se ligadas em Configurações."""
+        if not obter_config().obter_acesso_web().ligado:
+            return
+        try:
+            # Só aqui: quem não usa o acesso não carrega o Flask ao abrir o Pluma.
+            from mainerp.web import servico
+
+            servico.iniciar()
+        except (ImportError, OSError):
+            logger.exception("Falha ao abrir o acesso pelo navegador")
+            QMessageBox.warning(
+                self,
+                "Acesso pelo navegador",
+                "Não foi possível abrir as consultas pelo navegador. Outro programa "
+                "pode estar usando a porta 8000.\n\nO restante do Pluma funciona "
+                "normalmente.",
+            )
 
     def _criar_barra_navegacao(self):
         """Cria a barra de navegação vertical"""

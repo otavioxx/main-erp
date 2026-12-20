@@ -395,6 +395,7 @@ def main():
     QTimer.singleShot(
         0, lambda: mostrar_novidades_apos_atualizacao(window, config.APP_VERSION)
     )
+    QTimer.singleShot(0, window.iniciar_acesso_web)
 
     # Executar aplicação
     try:

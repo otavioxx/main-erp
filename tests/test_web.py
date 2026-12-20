@@ -1,19 +1,28 @@
 """Consultas pelo navegador: conteúdo, acesso só local e somente leitura."""
 
+import json
+import socket
 import sqlite3
+import time
+import urllib.error
+import urllib.request
 from collections.abc import Iterator
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from flask.testing import FlaskClient
+from jwt.algorithms import RSAAlgorithm
 
+from mainerp.core.config import AcessoWeb, Config
 from mainerp.data import database
 from mainerp.data.database import Database
 from mainerp.data.models.cliente import Cliente
 from mainerp.web import __main__ as principal
-from mainerp.web import paginas
+from mainerp.web import paginas, servico, servidor
 from mainerp.web.servidor import criar_app
 
 ONTEM = (date.today() - timedelta(days=1)).isoformat()
@@ -169,6 +178,124 @@ def test_recusa_acesso_de_fora(cliente: FlaskClient, opcoes: dict[str, Any]) -> 
     assert "ÁGATA" not in resposta.get_data(as_text=True)
 
 
+ACESSO = AcessoWeb(True, "pluma.exemplo.com.br", "equipe", "a" * 64)
+CHAVE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+OUTRA_CHAVE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture
+def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
+    config = Config(str(tmp_path / "config.json"))
+    monkeypatch.setattr(servidor, "obter_config", lambda: config)
+    monkeypatch.setattr(servico, "obter_config", lambda: config)
+    return config
+
+
+@pytest.fixture
+def cloudflare(config: Config, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Login configurado; as chaves públicas não vêm da internet."""
+    assert config.salvar_acesso_web(ACESSO)
+    publica = json.loads(RSAAlgorithm.to_jwk(CHAVE.public_key()))
+    chaves = {"keys": [publica | {"kid": "k1", "alg": "RS256", "use": "sig"}]}
+    monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _self: chaves)
+    servidor._chaves.cache_clear()
+    yield
+    servidor._chaves.cache_clear()
+
+
+def _de_fora(
+    chave: rsa.RSAPrivateKey = CHAVE, host: str = ACESSO.endereco, **mudancas: Any
+) -> dict[str, str]:
+    agora = int(time.time())
+    dados = {
+        "iss": "https://equipe.cloudflareaccess.com",
+        "aud": [ACESSO.codigo],
+        "email": "pessoa@exemplo.com",
+        "iat": agora,
+        "exp": agora + 600,
+    } | mudancas
+    dados = {campo: valor for campo, valor in dados.items() if valor is not None}
+    token = jwt.encode(dados, chave, algorithm="RS256", headers={"kid": "k1"})
+    return {"Host": host, "Cf-Ray": "1", "Cf-Access-Jwt-Assertion": token}
+
+
+@pytest.mark.usefixtures("cloudflare")
+def test_login_da_cloudflare_abre_de_fora(cliente: FlaskClient) -> None:
+    resposta = cliente.get("/clientes", headers=_de_fora())
+    assert resposta.status_code == 200
+    assert "BRUNO" in resposta.get_data(as_text=True)
+
+
+@pytest.mark.usefixtures("cloudflare")
+@pytest.mark.parametrize(
+    "cabecalhos",
+    [
+        _de_fora(chave=OUTRA_CHAVE),
+        _de_fora(aud=["b" * 64]),
+        _de_fora(iss="https://outra.cloudflareaccess.com"),
+        _de_fora(iat=1, exp=2),
+        _de_fora(exp=None),
+        _de_fora(email=None),
+        _de_fora(host="outro.exemplo.com.br"),
+        _de_fora(host="127.0.0.1"),
+        _de_fora() | {"Cf-Access-Jwt-Assertion": "invalido"},
+        {"Host": ACESSO.endereco, "Cf-Ray": "1"},
+        {"Host": ACESSO.endereco},
+    ],
+)
+def test_login_invalido_e_recusado(
+    cliente: FlaskClient, cabecalhos: dict[str, str]
+) -> None:
+    assert cliente.get("/clientes", headers=cabecalhos).status_code == 403
+
+
+@pytest.mark.usefixtures("cloudflare")
+def test_sem_login_configurado_recusa_token_valido(
+    cliente: FlaskClient, config: Config
+) -> None:
+    assert config.salvar_acesso_web(AcessoWeb(ligado=True))
+    assert cliente.get("/clientes", headers=_de_fora()).status_code == 403
+
+
+@pytest.mark.usefixtures("cloudflare")
+def test_falha_ao_buscar_as_chaves_recusa(
+    cliente: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def falhar(_self: jwt.PyJWKClient) -> None:
+        raise jwt.PyJWKClientConnectionError("sem internet")
+
+    monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", falhar)
+    assert cliente.get("/clientes", headers=_de_fora()).status_code == 403
+
+
+def _porta_livre() -> int:
+    with socket.socket() as conexao:
+        conexao.bind(("127.0.0.1", 0))
+        return conexao.getsockname()[1]
+
+
+def test_servidor_liga_e_desliga_na_hora(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(servico, "_servidor", None)
+    assert config.salvar_acesso_web(AcessoWeb(ligado=True))
+    porta = _porta_livre()
+    servico.iniciar(porta)
+    servico.iniciar(porta)  # já aberto: não faz nada
+    endereco = f"http://127.0.0.1:{porta}/estilo.css"
+    with urllib.request.urlopen(endereco, timeout=10) as resposta:
+        assert resposta.status == 200
+
+    assert config.salvar_acesso_web(AcessoWeb(ligado=False))
+    with pytest.raises(urllib.error.HTTPError, match="403"):
+        urllib.request.urlopen(endereco, timeout=10)
+
+    # Outro PLUMA ou programa na mesma porta é avisado, não ignorado.
+    monkeypatch.setattr(servico, "_servidor", None)
+    with pytest.raises(OSError):
+        servico.iniciar(porta)
+
+
 def test_somente_leitura(cliente: FlaskClient, banco: Database) -> None:
     _texto(cliente, "/")
     with pytest.raises(sqlite3.OperationalError, match="readonly"):
@@ -196,7 +323,7 @@ def test_seta_dos_cartoes(cliente: FlaskClient) -> None:
 
 def test_cabecalhos_de_seguranca(cliente: FlaskClient) -> None:
     cabecalhos = cliente.get("/").headers
-    assert cabecalhos["Cache-Control"] == "no-store"
+    assert cabecalhos["Cache-Control"] == "no-store, no-transform"
     assert "default-src 'none'" in cabecalhos["Content-Security-Policy"]
 
 

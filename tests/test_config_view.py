@@ -20,15 +20,16 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from mainerp.core.config import Config
+from mainerp.core.config import AcessoWeb, Config
 from mainerp.data.database import Database
 from mainerp.data.models import empresa as empresa_model
 from mainerp.data.models.empresa import Empresa, formatar_cep
 from mainerp.data.models.opcao_produto import Colecao, Cor, Grupo, Subgrupo, Tamanho
 from mainerp.ui.listagem_modelo import apenas_digitos
 from mainerp.ui.styles import aplicar_tema
-from mainerp.ui.views import config_view
+from mainerp.ui.views import config_view, main_window
 from mainerp.ui.views.config_view import AJUDA_ENDERECO_ANTIGO, ConfigView
+from mainerp.web import servico
 
 
 def _png(cor: str) -> bytes:
@@ -735,6 +736,84 @@ def _barra(tela: ConfigView) -> QScrollBar:
     return barra
 
 
+def test_acesso_web_desligado_por_padrao_e_avisa_quem_abre(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    avisos: list[bool] = []
+    tela.acesso_web_alterado.connect(lambda: avisos.append(True))
+    assert not tela.acesso_web_check.isChecked()
+
+    tela.prazo_devolucao_spin.setValue(12)
+    assert tela.salvar_configuracoes()
+    assert avisos == []
+
+    tela.acesso_web_check.setChecked(True)
+    assert tela.barra_salvar.isVisible()
+    assert tela.salvar_configuracoes()
+    assert avisos == [True]
+    assert Config(ambiente.config.config_file).obter_acesso_web() == AcessoWeb(True)
+
+
+def test_acesso_web_confere_o_login_da_cloudflare(ambiente: Ambiente) -> None:
+    tela = _tela(ambiente)
+    tela.acesso_web_check.setChecked(True)
+    tela.web_endereco_edit.setText("HTTPS://PLUMA.EXEMPLO.COM.BR/")
+    assert not tela.salvar_configuracoes()
+    assert "equipe da Cloudflare" in ambiente.mensagens[-1][1]
+
+    tela.web_equipe_edit.setText("MINHA-LOJA.CLOUDFLAREACCESS.COM")
+    tela.web_codigo_edit.setText("123")
+    assert not tela.salvar_configuracoes()
+    assert "64 letras e números" in ambiente.mensagens[-1][1]
+    assert ambiente.config.obter_acesso_web() == AcessoWeb()
+
+    tela.web_codigo_edit.setText("AB" * 32)
+    assert tela.salvar_configuracoes()
+    assert ambiente.config.obter_acesso_web() == AcessoWeb(
+        True, "pluma.exemplo.com.br", "minha-loja", "ab" * 32
+    )
+    assert tela.barra_salvar.isHidden()
+
+
+def test_janela_principal_abre_o_acesso_web_so_se_ligado(
+    ambiente: Ambiente, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    aberturas: list[bool] = []
+    monkeypatch.setattr(main_window, "obter_config", lambda: ambiente.config)
+    monkeypatch.setattr(servico, "iniciar", lambda: aberturas.append(True))
+    janela = cast(main_window.MainWindow, None)
+
+    main_window.MainWindow.iniciar_acesso_web(janela)
+    assert aberturas == []
+
+    assert ambiente.config.salvar_acesso_web(AcessoWeb(ligado=True))
+    main_window.MainWindow.iniciar_acesso_web(janela)
+    assert aberturas == [True]
+
+    def porta_ocupada() -> None:
+        raise OSError("porta em uso")
+
+    monkeypatch.setattr(servico, "iniciar", porta_ocupada)
+    main_window.MainWindow.iniciar_acesso_web(janela)
+    assert "porta 8000" in ambiente.mensagens[-1][1]
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [
+        True,
+        {"enabled": "sim"},
+        {"enabled": True, "hostname": "pluma.exemplo.com.br"},
+        {"enabled": True, "hostname": "a.com", "team": "x/y", "audience": "a" * 64},
+        {"enabled": True, "hostname": 1},
+    ],
+)
+def test_acesso_web_invalido_no_arquivo_fica_desligado(
+    ambiente: Ambiente, valor: object
+) -> None:
+    ambiente.config.config["web"] = {"access": valor}
+    assert ambiente.config.obter_acesso_web() == AcessoWeb()
+
+
 def test_indice_lista_as_secoes_na_ordem_da_pagina(ambiente: Ambiente) -> None:
     tela = _tela(ambiente)
 
@@ -743,6 +822,7 @@ def test_indice_lista_as_secoes_na_ordem_da_pagina(ambiente: Ambiente) -> None:
         "Produtos e estoque",
         "Clientes e vendas",
         "Aparência",
+        "Acesso pelo navegador",
         "Backup",
     ]
     titulos = [

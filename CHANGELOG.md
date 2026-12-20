@@ -13,6 +13,10 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Adicionado
+
+- Consultas pelo navegador, opcionais e desligadas por padrão (Configurações, Acesso pelo navegador). Com o Pluma aberto, mostram parcelas em aberto, clientes, condicionais, vendas, produtos e fornecedores, sem permitir alterações. Funcionam no próprio computador.
+
 ## [0.18.0] - 2026-12-19
 
 ### Adicionado
