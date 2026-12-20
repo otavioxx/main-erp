@@ -2,6 +2,13 @@
 
 ## 2026-12-19
 
+### Publicação da release 0.18.0
+
+- Tag `v0.18.0` sobre o merge do PR #105 (ed5018d). Workflow Release concluído; os seis artefatos foram baixados sem login, o ZIP e o instalador com os SHA-256 dos manifestos, e o workflow "Conferir release" aprovou hashes, conteúdo e assinaturas.
+- Antes da tag, com o pacote local sobre cópia de um backup real (esquema 8): migração para o 13 sem perda de registros, só o EAN dos produtos alterado; telas e janelas abertas sem erro; venda, cancelamento, crediário, recebimento, devolução, condicional, conversão, pedido, ajuste, inventário e PDFs do estoque conferidos por script; backup automático e restauração concluídos, inclusive do backup original.
+- Depois de publicar: atualização online da 0.17.0 para a 0.18.0 e instalação nova pelo `.pyz` publicado, em instalações isoladas, com `.ok`, integridade e chaves estrangeiras OK e sem erros nos logs. As cópias foram apagadas.
+- Não testados: leitor de código de barras no inventário e backup manual com restauração pela tela.
+
 ### Colunas cortadas em Clientes, Fornecedores e Movimentações
 
 - Encontrado na comparação visual das telas antes da tag da 0.18.0. Clientes e Fornecedores usavam 50 px na coluna Código e cortavam o título; passam a usar `LARGURA_COLUNA_CODIGO`, como as telas de produtos. Em Clientes, a Observação cedeu os 20 px.
