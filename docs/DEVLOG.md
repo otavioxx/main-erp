@@ -2,6 +2,16 @@
 
 ## 2026-12-20
 
+### Preparação da release 0.19.0
+
+- Versão 0.19.0 (MINOR): PRs #106 a #108 desde a 0.18.0, o acesso opcional pelo navegador com recebimento de parcelas. O CHANGELOG avisa que o acesso de fora da loja ainda está em fase de teste.
+- Migração 14 (esquema 13 para 14). A 0.18.0 não abre o banco atualizado: se a 0.19.0 falhar depois de migrar, o launcher não volta, e a correção precisa sair em versão nova.
+- `requirements.txt` ganhou Flask, Waitress e PyJWT, instalados na atualização. O launcher não mudou.
+- Atualização testada em instalação isolada, pelo launcher da 0.18.0 e com pacote local, sobre cópia de um backup real (esquema 13): todas as tabelas idênticas, só a coluna `recebido_por` nova, integridade e chaves estrangeiras OK.
+- Com o código instalado e cópias do mesmo banco: ciclo de venda, cancelamento, crediário, recebimento, devolução, condicional, conversão, pedido, ajuste, inventário e PDFs; restauração do backup; 2.121 páginas do navegador sem erro; 73 recebimentos pelo navegador (valor igual, menor e maior), com o total de cada venda mantido; opção ligada e desligada na janela principal durante gravações.
+- Validação: Ruff e Pyright sem erros; pytest completo em quatro grupos antes da troca de versão, 1.666 aprovados e 3 ignorados; pacote conferido por `conferir_pacote` (178 arquivos).
+- Não testados: login real da Cloudflare, celular e leitor de código de barras no inventário.
+
 ### Acesso pelo navegador, etapa 3: recebimento de parcelas
 
 - Tocar numa parcela em aberto abre `/parcelas/<id>`, com valor, data e forma de pagamento. Usa `Duplicata.marcar_como_paga`, a mesma regra do desktop; valor diferente do da parcela pede confirmação, com a mesma explicação.
