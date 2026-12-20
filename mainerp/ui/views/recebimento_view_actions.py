@@ -71,13 +71,19 @@ class _RecebimentoViewActions(ComponentMixin):
                 QMessageBox.critical(
                     cast(QWidget, self), "Erro", f"Erro ao processar recebimento: {e!s}"
                 )
+                # A parcela pode ter sido recebida pelo navegador: mostra a atual.
+                self._carregar_duplicatas()
 
     def _processar_recebimento_com_retorno(
         self, duplicata, valor_recebido, data_recebimento, forma_pagamento
     ):
         """Processa o recebimento e retorna o número do pagamento registrado."""
         pagamento_id = Duplicata.marcar_como_paga(
-            duplicata[0], valor_recebido, data_recebimento, forma_pagamento
+            duplicata[0],
+            valor_recebido,
+            data_recebimento,
+            forma_pagamento,
+            valor_esperado=duplicata[4],
         )
         if not pagamento_id:
             raise ErroERP("Falha ao processar recebimento")

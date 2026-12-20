@@ -1,24 +1,36 @@
-"""Páginas de consulta: só leitura, com as consultas dos modelos."""
+"""Consultas e recebimento de parcelas, com as regras dos modelos."""
 
-from collections.abc import Iterable, Sequence
+import logging
+import sqlite3
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import date
 from typing import Any, NamedTuple
 
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, abort, g, redirect, render_template, request
 from markupsafe import Markup
+from werkzeug.wrappers import Response
 
+from mainerp.core.exceptions import ErroERP
+from mainerp.data.database import obter_database
 from mainerp.data.models.cliente import Cliente
 from mainerp.data.models.condicional import Condicional
 from mainerp.data.models.duplicata import Duplicata
 from mainerp.data.models.fornecedor import Fornecedor
 from mainerp.data.models.produto import Produto
-from mainerp.data.money import moeda_centavos, para_centavos
+from mainerp.data.money import (
+    de_centavos,
+    moeda_centavos,
+    para_centavos,
+    para_centavos_localizado,
+)
 from mainerp.domain.utils.contatos import formatar_telefone
 from mainerp.domain.utils.documentos import formatar_documento
 from mainerp.domain.utils.helpers import chave_alfabetica, data_br, formatar_moeda
 from mainerp.domain.utils.venda_utils import VendaUtils
 from mainerp.web.modelos import ler_icone
 
+logger = logging.getLogger(__name__)
 paginas = Blueprint("paginas", __name__)
 
 # Fornecedores, menos usado, fica no Resumo.
@@ -34,6 +46,7 @@ MENU = tuple(
 )
 LIMITE = 100
 SEM_CLIENTE = "Cliente não identificado"
+FORMAS_RECEBIMENTO = ("Dinheiro", "Pix", "Cartão")
 
 
 class Cartao(NamedTuple):
@@ -128,7 +141,7 @@ def _cartao_parcela(parcela: tuple[Any, ...]) -> Cartao:
         parcela[8] or SEM_CLIENTE,
         f"{vencimento}\nVenda {parcela[2]} · Parcela {parcela[3]}",
         formatar_moeda(parcela[4]),
-        f"/vendas/{parcela[2]}",
+        f"/parcelas/{parcela[0]}",
         atraso,
         bool(atraso),
     )
@@ -252,6 +265,113 @@ def parcelas() -> str:
         filtros=filtros,
         filtro=filtro,
         total=("Total", _total_parcelas(encontradas)),
+    )
+
+
+@contextmanager
+def _gravacao() -> Iterator[None]:
+    """Libera a gravação na conexão só durante o recebimento."""
+    conexao = obter_database().get_connection()
+    conexao.execute("PRAGMA query_only = OFF")
+    try:
+        yield
+    finally:
+        conexao.execute("PRAGMA query_only = ON")
+
+
+def _receber(parcela: tuple[Any, ...], dados: Mapping[str, str]) -> str:
+    """Registra o recebimento. Devolve o aviso se o valor ainda pede confirmação."""
+    try:
+        recebido = para_centavos_localizado(dados["valor"])
+    except ValueError as erro:
+        raise ErroERP("Valor inválido. Use, por exemplo, 150,00.") from erro
+    diferenca = recebido - para_centavos(parcela[4])
+    saldo = para_centavos(Duplicata.saldo_devedor_venda(parcela[2]))
+    if (
+        diferenca
+        and 0 < recebido <= saldo
+        and request.form.get("confirmado") != str(recebido)
+    ):
+        tipo, explicacao = (
+            (
+                "maior",
+                "O excedente quitará as próximas parcelas por ordem de vencimento "
+                "e reduzirá a seguinte.",
+            )
+            if diferenca > 0
+            else (
+                "menor",
+                "A diferença será dividida entre as próximas parcelas ou gerará "
+                "uma nova parcela, se esta for a última.",
+            )
+        )
+        return (
+            f"{moeda_centavos(recebido)} é {moeda_centavos(abs(diferenca))} {tipo} "
+            f"que a parcela. {explicacao}"
+        )
+    try:
+        esperado = de_centavos(int(request.form.get("esperado", "")))
+    except ValueError:
+        abort(400)
+    try:
+        with _gravacao():
+            pagamento_id = Duplicata.marcar_como_paga(
+                parcela[0],
+                de_centavos(recebido),
+                dados["data"],
+                dados["forma"],
+                valor_esperado=esperado,
+                recebido_por=g.usuario,
+            )
+    except sqlite3.OperationalError as erro:
+        logger.exception("Banco ocupado no recebimento pelo navegador")
+        raise ErroERP(
+            "O banco está ocupado e nada foi registrado. Tente novamente."
+        ) from erro
+    logger.info("Recebimento %s registrado pelo navegador", pagamento_id)
+    return ""
+
+
+@paginas.route("/parcelas/<int:parcela_id>", methods=["GET", "POST"])
+def parcela(parcela_id: int) -> str | Response | tuple[str, int]:
+    registro = next((p for p in _parcelas_abertas() if p[0] == parcela_id), None)
+    if registro is None:
+        mensagem = "Esta parcela não está em aberto. Ela pode já ter sido recebida."
+        return render_template(
+            "mensagem.html", titulo="Parcela", mensagem=mensagem
+        ), 404
+    valor = para_centavos(registro[4])
+    dados = {
+        "valor": moeda_centavos(valor).removeprefix("R$").strip(),
+        "data": date.today().isoformat(),
+        "forma": FORMAS_RECEBIMENTO[0],
+    }
+    erro = confirmacao = ""
+    if request.method == "POST":
+        dados = {campo: request.form.get(campo, "").strip() for campo in dados}
+        try:
+            confirmacao = _receber(registro, dados)
+            if not confirmacao:
+                return redirect(f"/vendas/{registro[2]}?recebido=1", 303)
+        except ErroERP as falha:
+            erro = str(falha)
+    return render_template(
+        "parcela.html",
+        titulo=f"Receber parcela {registro[3]}",
+        campos=(
+            ("Cliente", registro[8] or SEM_CLIENTE, f"/clientes/{registro[1]}"),
+            ("Venda", registro[2], f"/vendas/{registro[2]}"),
+            ("Vencimento", data_br(registro[5])),
+            ("Situação", _atraso(registro[5])),
+        ),
+        total=("Valor da parcela", moeda_centavos(valor)),
+        esperado=valor,
+        dados=dados,
+        formas=FORMAS_RECEBIMENTO,
+        hoje=date.today().isoformat(),
+        erro=erro,
+        confirmacao=confirmacao,
+        confirmado=para_centavos_localizado(dados["valor"]) if confirmacao else "",
     )
 
 
@@ -472,15 +592,17 @@ def vendas() -> str:
     )
 
 
-def _cartao_parcela_da_venda(parcela: tuple[Any, ...]) -> Cartao:
+def _cartao_parcela_da_venda(
+    parcela: tuple[Any, ...], quem_recebeu: Mapping[int, str]
+) -> Cartao:
     titulo = f"Parcela {parcela[3]}"
     if parcela[7] == "aberto":
         cartao = _cartao_parcela(parcela)
         vencimento = cartao.detalhe.partition("\n")[0]
-        return cartao._replace(titulo=titulo, detalhe=vencimento, endereco="")
+        return cartao._replace(titulo=titulo, detalhe=vencimento)
     return Cartao(
         titulo,
-        parcela[11] or "",
+        "\n".join(filter(None, (parcela[11], quem_recebeu.get(parcela[0])))),
         formatar_moeda(parcela[13]),
         situacao=f"Paga em {data_br(parcela[6])}",
     )
@@ -500,10 +622,14 @@ def venda(venda_id: int) -> str:
     da_venda = [p for p in Duplicata.buscar_para_recebimento() if p[2] == venda_id]
     if da_venda:
         da_venda.sort(key=lambda p: (p[3], p[5] or ""))
-        blocos.append(("Parcelas", [_cartao_parcela_da_venda(p) for p in da_venda]))
+        quem = Duplicata.quem_recebeu(venda_id)
+        blocos.append(
+            ("Parcelas", [_cartao_parcela_da_venda(p, quem) for p in da_venda])
+        )
     return render_template(
         "detalhe.html",
         titulo=f"Venda {venda_id}",
+        aviso="Recebimento registrado." if "recebido" in request.args else "",
         campos=(
             ("Cliente", registro[15], f"/clientes/{registro[1]}"),
             ("Data", data_br(registro[2])),

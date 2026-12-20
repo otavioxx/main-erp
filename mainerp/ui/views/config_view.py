@@ -616,13 +616,13 @@ class ConfigView(QWidget):
         return cartao
 
     def _criar_cartao_acesso_web(self):
-        cartao, layout = self._criar_cartao("Consultas pelo navegador", "external-link")
-        self.acesso_web_check = QCheckBox("Permitir consultas pelo navegador")
+        cartao, layout = self._criar_cartao("Acesso pelo navegador", "external-link")
+        self.acesso_web_check = QCheckBox("Permitir acesso pelo navegador")
         self.acesso_web_check.toggled.connect(self._atualizar_barra)
         layout.addWidget(self.acesso_web_check)
         ajuda = self._criar_ajuda(
-            "Parcelas, clientes, condicionais, vendas e produtos, só para consulta, "
-            "enquanto o Pluma estiver aberto. Neste computador: "
+            "Consulta de clientes, condicionais, vendas e produtos e recebimento de "
+            "parcelas, enquanto o Pluma estiver aberto. Neste computador: "
             f'<a style="color: {cores_ativas().accent_text}" '
             'href="http://127.0.0.1:8000">http://127.0.0.1:8000</a>'
         )

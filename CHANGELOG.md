@@ -15,7 +15,7 @@ As alterações são organizadas nas categorias:
 
 ### Adicionado
 
-- Consultas pelo navegador, opcionais e desligadas por padrão (Configurações, Acesso pelo navegador). Com o Pluma aberto, mostram parcelas em aberto, clientes, condicionais, vendas, produtos e fornecedores, sem permitir alterações. Funcionam no próprio computador.
+- Acesso pelo navegador, opcional e desligado por padrão (Configurações, Acesso pelo navegador). Com o Pluma aberto, mostra parcelas em aberto, clientes, condicionais, vendas, produtos e fornecedores, e permite receber parcelas com as mesmas regras do sistema. Na venda, aparece quem recebeu cada parcela pelo navegador. Funciona no próprio computador.
 
 ## [0.18.0] - 2026-12-19
 

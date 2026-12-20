@@ -643,3 +643,43 @@ def test_tela_exibe_dd_mm_aaaa_e_aceita_hifen():
         assert dialogo.get_dados()[1] == date(2026, 1, 15)
     dialogo.deleteLater()
     app.processEvents()
+
+
+def test_migracao_14_guarda_quem_recebeu_sem_alterar_pagamentos(tmp_path) -> None:
+    class DatabaseEsquema13(Database):
+        MIGRACOES = Database.MIGRACOES[:13]
+
+    caminho = str(tmp_path / "erp.db")
+    consulta = "SELECT id, venda_id, valor_recebido_centavos FROM duplicatas_pagas"
+    anterior = DatabaseEsquema13(caminho)
+    conn = anterior.get_connection()
+    conn.execute(
+        "INSERT INTO duplicatas_pagas (numero_parcela, valor_original_centavos, "
+        "valor_recebido_centavos, forma_pagamento) VALUES (1, 5000, 4500, 'Pix')"
+    )
+    conn.commit()
+    antes = conn.execute(consulta).fetchall()
+    anterior.close_connection()
+
+    banco = Database(caminho)
+    try:
+        conn = banco.get_connection()
+        assert banco.versao_esquema() == Database.MIGRACOES[-1][0]
+        assert conn.execute(consulta).fetchall() == antes
+        assert conn.execute("SELECT recebido_por FROM duplicatas_pagas").fetchall() == [
+            (None,)
+        ]
+    finally:
+        banco.close_connection()
+
+
+def test_recebimento_recusa_parcela_que_mudou_de_valor(database) -> None:
+    _criar_crediario(database, [10000, 10000])
+    antes = _situacao(database)
+
+    with pytest.raises(ErroERP, match="mudou por outro recebimento"):
+        duplicata_model.Duplicata.marcar_como_paga(
+            1, 100, date.today(), "Dinheiro", valor_esperado=90
+        )
+
+    assert _situacao(database) == antes
