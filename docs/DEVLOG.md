@@ -2,6 +2,13 @@
 
 ## 2026-12-20
 
+### Publicação da release 0.19.0
+
+- Tag `v0.19.0` sobre o merge do PR #109 (c278133). Workflow Release concluído; os seis artefatos foram baixados sem login, o ZIP e o instalador com os SHA-256 dos manifestos, e o workflow "Conferir release" aprovou hashes, conteúdo e assinaturas.
+- Atualização online da 0.18.0 para a 0.19.0, pelo launcher, em instalação isolada com cópia de um backup real: migração do esquema 13 para o 14 com todas as tabelas idênticas e só a coluna `recebido_por` nova; `.ok`, integridade e chaves estrangeiras OK e sem erros nos logs. Flask, Waitress e PyJWT foram instalados nessa atualização. Com o código instalado, as 2.121 páginas do navegador abriram sem erro e 73 recebimentos mantiveram o total de cada venda.
+- Instalação nova pelo `.pyz` publicado, aberta com `.ok`. As cópias foram apagadas.
+- Não testados: login real da Cloudflare, celular e leitor de código de barras no inventário.
+
 ### Preparação da release 0.19.0
 
 - Versão 0.19.0 (MINOR): PRs #106 a #108 desde a 0.18.0, o acesso opcional pelo navegador com recebimento de parcelas. O CHANGELOG avisa que o acesso de fora da loja ainda está em fase de teste.
