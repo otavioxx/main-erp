@@ -2,6 +2,13 @@
 
 ## 2026-12-20
 
+### Publicação da release 0.19.1
+
+- Tag `v0.19.1` sobre o merge do PR #111 (42eea79). O workflow Release foi concluído com sucesso, e a `latest` passou a ser a 0.19.1, com os artefatos assinados.
+- Download sem login a partir de `releases/latest/download`: o SHA-256 do ZIP confere com o `version.json` e o do `.pyz` com o `instalador.sha256`. O workflow "Conferir release", disparado manualmente, foi concluído com sucesso.
+- Atualização online: a instalação isolada pelo `.pyz` publicado da 0.19.0 (`--sem-atalhos`, `MAINERP_DATA` de teste) baixou e instalou a 0.19.1 pelo launcher. Aberta pelo launcher, a 0.19.1 criou o `.ok` em cerca de 8 s. Com o código instalado, `/`, `/parcelas?pagina=2`, `/apple-touch-icon.png`, `/manifest.webmanifest` e `/estilo.css` responderam 200 com os tipos certos.
+- Sem teste com cópia do backup real: não há migração nem mudança no desktop. A instalação de teste foi apagada.
+
 ### Preparação da release 0.19.1
 
 - Versão 0.19.1 (PATCH), com o PR #110 desde a 0.19.0: ajustes do acesso pelo navegador no celular (total da lista de parcelas, listas em páginas, tela de início do iPhone).
