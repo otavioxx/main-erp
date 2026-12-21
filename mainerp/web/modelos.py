@@ -3,11 +3,15 @@
 Ficam em Python porque o pacote de release só leva arquivos ``.py``.
 """
 
+import json
+import struct
 from dataclasses import asdict
+from functools import lru_cache
 from pathlib import Path
 from string import Template
 
 import mainerp.ui
+from mainerp.core.paths import CODE_DIR
 from mainerp.ui.theme_tokens import CLARO
 
 _PASTA_ICONES = Path(mainerp.ui.__path__[0]) / "icons"
@@ -18,13 +22,52 @@ def ler_icone(nome: str) -> str:
     return (_PASTA_ICONES / f"{nome}.svg").read_text(encoding="utf-8")
 
 
+@lru_cache(maxsize=1)
+def icone_png() -> bytes:
+    """Maior PNG guardado no icon.ico da raiz, que já vai no pacote de release."""
+    dados = (CODE_DIR / "icon.ico").read_bytes()
+    quantidade = struct.unpack_from("<H", dados, 4)[0]
+    imagens = []
+    for indice in range(quantidade):
+        largura, *_, tamanho, inicio = struct.unpack_from(
+            "<BBBBHHII", dados, 6 + 16 * indice
+        )
+        imagem = dados[inicio : inicio + tamanho]
+        if imagem.startswith(b"\x89PNG"):
+            imagens.append((largura or 256, imagem))
+    return max(imagens)[1]
+
+
+# O iOS só abre em tela cheia, pelo ícone da tela de início, com display "standalone".
+MANIFESTO = json.dumps(
+    {
+        "name": "Pluma",
+        "short_name": "Pluma",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": CLARO.background_window,
+        "theme_color": CLARO.nav_bg,
+        "icons": [
+            {"src": "/apple-touch-icon.png", "sizes": "256x256", "type": "image/png"}
+        ],
+    }
+)
+
 BASE = """<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="$nav_bg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pluma">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>{{ titulo }} - Pluma</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
@@ -82,6 +125,13 @@ LISTA = """{% extends "base.html" %}
 {{ destaque(total) }}
 <p class="resumo">{{ resumo }}</p>
 {{ cartoes(itens) }}
+{% if paginas > 1 %}
+<p class="paginas">
+{% if pagina > 1 %}<a href="{{ url_for(request.endpoint, filtro=filtro or none, q=busca or none, pagina=pagina - 1) }}" rel="prev">Anteriores</a>{% else %}<span></span>{% endif %}
+<span>Página {{ pagina }} de {{ paginas }}</span>
+{% if pagina < paginas %}<a href="{{ url_for(request.endpoint, filtro=filtro or none, q=busca or none, pagina=pagina + 1) }}" rel="next">Próximas</a>{% else %}<span></span>{% endif %}
+</p>
+{% endif %}
 {% endblock %}
 """
 
@@ -141,7 +191,7 @@ MENSAGEM = """{% extends "base.html" %}
 """
 
 MODELOS = {
-    "base.html": BASE,
+    "base.html": BASE.replace("$nav_bg", CLARO.nav_bg),
     "cartoes.html": CARTOES,
     "total.html": TOTAL,
     "campos.html": CAMPOS,
@@ -153,10 +203,14 @@ MODELOS = {
 
 ESTILO = Template("""
 * { box-sizing: border-box; }
+/* só rolar: sem zoom de pinça nem de dois toques (o iOS ignora user-scalable=no) */
+/* fundo do menu: o iOS na tela de início às vezes erra a altura e mostra uma faixa embaixo */
+html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; background: $nav_bg; }
 body { margin: 0; font: 16px/1.4 "Segoe UI", system-ui, sans-serif;
-  color: $text_primary; background: $background_window; }
+  color: $text_primary; background: $background_window; min-height: 100vh; }
 a { color: inherit; text-decoration: none; }
-header { background: $nav_bg; color: #fff; padding: 12px 16px; font-size: 20px; }
+header { background: $nav_bg; color: #fff; font-size: 20px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
 nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex;
   justify-content: center; background: $nav_bg; color: $nav_text;
   padding-bottom: env(safe-area-inset-bottom); }
@@ -192,6 +246,10 @@ fieldset label { flex: 1; display: flex; align-items: center; gap: 8px; min-heig
 .filtros a { padding: 8px 12px; border: 1px solid $border_input; background: #fff; }
 .filtros a[aria-current] { border-color: $accent; color: $accent_text; font-weight: 600; }
 .resumo { color: $text_secondary; margin: 12px 0; }
+.paginas { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin: 12px 0; }
+.paginas a { padding: 8px 12px; border: 1px solid $border_input; background: #fff;
+  color: $accent_text; }
 ul { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid $border; }
 li + li { border-top: 1px solid $border; }
 .cartao { display: flex; justify-content: space-between; gap: 12px; padding: 12px; }
@@ -208,7 +266,7 @@ dt { color: $text_secondary; }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 dd a { color: $accent_text; text-decoration: underline; }
 .total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
-  margin: 12px 0; padding: 12px; background: #fff; border: 1px solid $border;
+  margin: 12px 0; padding: 8px 12px; background: #fff; border: 1px solid $border;
   border-left: 4px solid $accent; }
-.total strong { font-size: 22px; white-space: nowrap; }
+.total strong { font-size: 18px; white-space: nowrap; }
 """).substitute(asdict(CLARO))

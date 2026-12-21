@@ -2,6 +2,27 @@
 
 ## 2026-12-20
 
+### Total da lista de parcelas no navegador
+
+- O rótulo do destaque em `/parcelas` era só "Total" e não dizia o que somava. Agora é "Total vencido" no filtro Vencidas e "Total em aberto" em Todas em aberto (`mainerp/web/paginas.py`). A soma continua a mesma: o valor em aberto das parcelas filtradas, inclusive as que passam do limite de cartões exibidos.
+- O destaque (`.total`, usado também no cliente, na venda e na parcela) ficou menor: fonte de 22 para 18px e menos espaço vertical.
+- Teste: `tests/test_web.py` confere os dois rótulos.
+
+### Páginas nas listas do navegador
+
+- As listas mostravam só os `LIMITE` (100) primeiros registros e pediam para usar a busca; com 484 parcelas vencidas nos dados reais, o resto ficava inacessível sem buscar por nome. `_pagina_lista` agora fatia por `?pagina=N` (`_pagina()`: ausente, zero, negativa ou não numérica vira 1; acima do fim vira a última) e o modelo `lista.html` mostra "Anteriores", "Página N de M" e "Próximas", mantendo filtro e busca nos links. Buscar ou trocar de filtro volta à página 1.
+- Os botões ficam num `<p class="paginas">`, não em `<nav>`, porque o CSS de `nav` é o do menu fixo embaixo.
+- Testes: `test_lista_longa_em_paginas` e `test_lista_curta_sem_paginas`.
+
+### Tela de início do iPhone
+
+- `base.html` ganhou as metatags `apple-mobile-web-app-*` (tela cheia, título "Pluma", barra de status `black-translucent`), `theme-color` com `nav_bg` e o link `apple-touch-icon`.
+- O ícone (`/apple-touch-icon.png`) é o PNG de 256 px guardado no `icon.ico` da raiz, lido por `icone_png()` em `mainerp/web/modelos.py`. Assim não foi preciso pôr arquivo novo no pacote (`criar_release.py` não mudou). A CSP passou a permitir `img-src 'self'`, porque sem isso o navegador bloqueava o ícone.
+- Zoom: o viewport tem `maximum-scale=1, user-scalable=no`, mas o Safari do iOS ignora essas opções. Quem bloqueia a pinça e os dois toques é `touch-action: pan-x pan-y` no `html`. Os campos já usam 16 px ou mais, então o iOS também não amplia ao tocar neles. Por pedido do usuário, a página perde a ampliação por pinça, recurso de acessibilidade.
+- `viewport-fit=cover`: o cabeçalho soma `env(safe-area-inset-top)` para não ficar sob o relógio. O menu de baixo já somava `safe-area-inset-bottom`.
+- Manifesto (`/manifest.webmanifest`, `display: standalone`, `scope: /`): no primeiro teste num iPhone, as metatags sozinhas não bastaram, e o atalho abria com os botões do Safari. O link usa `crossorigin="use-credentials"`, porque o navegador busca o manifesto sem cookies e a Cloudflare Access desviaria essa busca para o login. A CSP ganhou `manifest-src 'self'`.
+- Teste: `test_pronto_para_tela_de_inicio_do_iphone`. A conferência visual foi feita no Chrome, imitando um iPhone. Ainda falta testar num iPhone de verdade.
+
 ### Publicação da release 0.19.0
 
 - Tag `v0.19.0` sobre o merge do PR #109 (c278133). Workflow Release concluído; os seis artefatos foram baixados sem login, o ZIP e o instalador com os SHA-256 dos manifestos, e o workflow "Conferir release" aprovou hashes, conteúdo e assinaturas.
