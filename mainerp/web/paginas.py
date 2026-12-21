@@ -82,6 +82,12 @@ def _por_nome(registros: Iterable[Any]) -> list[Any]:
     return sorted(registros, key=lambda registro: chave_alfabetica(registro.nome))
 
 
+def _pagina() -> int:
+    """Página pedida (?pagina=N); ausente ou inválida vira a primeira."""
+    valor = request.args.get("pagina", "")
+    return max(1, int(valor)) if valor.isascii() and valor.isdigit() else 1
+
+
 def _filtro(filtros: Sequence[tuple[str, str]]) -> str:
     """Filtro escolhido; ausente ou desconhecido vira o primeiro."""
     escolhido = request.args.get("filtro", "")
@@ -99,14 +105,17 @@ def _pagina_lista(
     total: tuple[str, str] | None = None,
 ) -> str:
     quantidade = f"{len(itens)} registro{'' if len(itens) == 1 else 's'}"
-    if len(itens) > LIMITE:
-        quantidade = f"Mostrando {LIMITE} de {quantidade}; use a busca"
+    total_paginas = max(1, -(-len(itens) // LIMITE))
+    pagina = min(_pagina(), total_paginas)
+    inicio = (pagina - 1) * LIMITE
     return render_template(
         "lista.html",
         titulo=titulo,
         dica=dica,
         busca=_busca(),
-        itens=itens[:LIMITE],
+        itens=itens[inicio : inicio + LIMITE],
+        pagina=pagina,
+        paginas=total_paginas,
         filtros=filtros,
         filtro=filtro,
         resumo=quantidade,
@@ -264,7 +273,10 @@ def parcelas() -> str:
         [_cartao_parcela(p) for p in encontradas],
         filtros=filtros,
         filtro=filtro,
-        total=("Total", _total_parcelas(encontradas)),
+        total=(
+            "Total vencido" if filtro == "vencidas" else "Total em aberto",
+            _total_parcelas(encontradas),
+        ),
     )
 
 

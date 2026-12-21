@@ -13,6 +13,12 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+### Alterado
+
+- Na lista de parcelas pelo navegador, o destaque do valor diz o que soma ("Total vencido" ou "Total em aberto", conforme o filtro) e ocupa menos espaço.
+- As listas pelo navegador (parcelas, clientes, condicionais, vendas e produtos) passam de página com os botões "Anteriores" e "Próximas", de 100 em 100, em vez de mostrar só os 100 primeiros registros.
+- No iPhone, o PLUMA pelo navegador pode ser adicionado à tela de início pelo Safari: abre em tela cheia, com o ícone da Pluma e sem zoom de pinça ou de dois toques.
+
 ## [0.19.0] - 2026-12-20
 
 ### Adicionado

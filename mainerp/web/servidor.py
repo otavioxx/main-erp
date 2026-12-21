@@ -11,7 +11,7 @@ from werkzeug.exceptions import HTTPException
 
 from mainerp.core.config import AcessoWeb, obter_config
 from mainerp.data.database import obter_database
-from mainerp.web.modelos import ESTILO, MODELOS
+from mainerp.web.modelos import ESTILO, MANIFESTO, MODELOS, icone_png
 from mainerp.web.paginas import MENU, paginas
 
 logger = logging.getLogger(__name__)
@@ -27,8 +27,8 @@ CABECALHOS = {
     # no-transform: a Cloudflare não troca os e-mails por "[email protected]".
     "Cache-Control": "no-store, no-transform",
     "Content-Security-Policy": (
-        "default-src 'none'; style-src 'self'; form-action 'self'; "
-        "base-uri 'none'; frame-ancestors 'none'"
+        "default-src 'none'; style-src 'self'; img-src 'self'; manifest-src 'self'; "
+        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
     ),
     "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
@@ -119,6 +119,14 @@ def criar_app() -> Flask:
     @app.get("/estilo.css")
     def estilo() -> Response:
         return Response(ESTILO, mimetype="text/css")
+
+    @app.get("/apple-touch-icon.png")
+    def icone() -> Response:
+        return Response(icone_png(), mimetype="image/png")
+
+    @app.get("/manifest.webmanifest")
+    def manifesto() -> Response:
+        return Response(MANIFESTO, mimetype="application/manifest+json")
 
     @app.after_request
     def proteger(resposta: Response) -> Response:

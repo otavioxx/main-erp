@@ -3,6 +3,7 @@
 import json
 import socket
 import sqlite3
+import struct
 import threading
 import time
 import urllib.error
@@ -82,8 +83,16 @@ def _texto(cliente: FlaskClient, endereco: str) -> str:
     ("endereco", "presentes", "ausentes"),
     [
         ("/", ["R$ 100,00", "R$ 199,99", "devolução vencida: 1"], []),
-        ("/parcelas", ["1 dia de atraso", "R$ 100,00", "1 registro<"], ["R$ 99,99"]),
-        ("/parcelas?filtro=todas", ["R$ 99,99", "2 registros", "R$ 199,99"], []),
+        (
+            "/parcelas",
+            ["1 dia de atraso", "Total vencido", "R$ 100,00", "1 registro<"],
+            ["R$ 99,99"],
+        ),
+        (
+            "/parcelas?filtro=todas",
+            ["Total em aberto", "R$ 99,99", "2 registros", "R$ 199,99"],
+            [],
+        ),
         ("/parcelas?filtro=todas&q=bruno", ["Nenhum registro"], ["R$ 99,99"]),
         ("/parcelas?filtro=inventado", ["R$ 100,00"], ["R$ 99,99"]),
         ("/clientes?q=agata", ["ÁGATA"], ["BRUNO"]),
@@ -157,13 +166,27 @@ def test_registro_inexistente(cliente: FlaskClient, endereco: str) -> None:
     assert "não encontrado" in resposta.get_data(as_text=True)
 
 
-def test_lista_longa_avisa_o_limite(
+def test_lista_longa_em_paginas(
     cliente: FlaskClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(paginas, "LIMITE", 1)
-    texto = _texto(cliente, "/clientes")
-    assert "Mostrando 1 de 2 registros" in texto
-    assert "BRUNO" not in texto
+    primeira = _texto(cliente, "/clientes")
+    assert "2 registros" in primeira and "Página 1 de 2" in primeira
+    assert "BRUNO" not in primeira and "Anteriores" not in primeira
+    assert 'href="/clientes?pagina=2"' in primeira
+    segunda = _texto(cliente, "/clientes?pagina=2")
+    assert "BRUNO" in segunda and "Próximas" not in segunda
+    assert 'href="/clientes?pagina=1"' in segunda
+    for invalida in ("0", "-1", "abc", "²", "99"):
+        texto = _texto(cliente, f"/clientes?pagina={invalida}")
+        esperada = "Página 2 de 2" if invalida == "99" else "Página 1 de 2"
+        assert esperada in texto
+    filtrada = _texto(cliente, "/parcelas?filtro=todas&q=a")
+    assert 'href="/parcelas?filtro=todas&amp;q=a&amp;pagina=2"' in filtrada
+
+
+def test_lista_curta_sem_paginas(cliente: FlaskClient) -> None:
+    assert "Página" not in _texto(cliente, "/clientes")
 
 
 @pytest.mark.parametrize(
@@ -499,3 +522,21 @@ def test_nao_abre_sem_pasta_de_teste(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("MAINERP_DATA")
     with pytest.raises(SystemExit, match="MAINERP_DATA"):
         principal.main()
+
+
+def test_pronto_para_tela_de_inicio_do_iphone(cliente: FlaskClient) -> None:
+    texto = _texto(cliente, "/")
+    assert "user-scalable=no" in texto and "viewport-fit=cover" in texto
+    assert 'name="apple-mobile-web-app-capable" content="yes"' in texto
+    assert 'rel="apple-touch-icon" href="/apple-touch-icon.png"' in texto
+    assert "$nav_bg" not in texto
+    assert 'href="/manifest.webmanifest" crossorigin="use-credentials"' in texto
+    manifesto = cliente.get("/manifest.webmanifest").get_json(force=True)
+    assert manifesto["display"] == "standalone" and manifesto["scope"] == "/"
+    assert manifesto["icons"][0]["src"] == "/apple-touch-icon.png"
+    estilo = cliente.get("/estilo.css").get_data(as_text=True)
+    assert "touch-action: pan-x pan-y" in estilo
+    icone = cliente.get("/apple-touch-icon.png")
+    assert icone.status_code == 200 and icone.mimetype == "image/png"
+    largura, altura = struct.unpack(">II", icone.data[16:24])
+    assert icone.data.startswith(b"\x89PNG") and largura == altura == 256
