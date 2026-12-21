@@ -2,6 +2,12 @@
 
 ## 2026-12-20
 
+### Preparação da release 0.19.1
+
+- Versão 0.19.1 (PATCH), com o PR #110 desde a 0.19.0: ajustes do acesso pelo navegador no celular (total da lista de parcelas, listas em páginas, tela de início do iPhone).
+- Sem migração (o esquema continua 14), sem dependência nova, e o launcher não mudou. Um rollback para a 0.19.0 abre o mesmo banco.
+- Validação antes do PR: Ruff e Pyright sem erros; pytest completo em quatro grupos, 1.668 aprovados e 3 ignorados; checks do PR aprovados. Testado num iPhone pelo atalho da tela de início.
+
 ### Total da lista de parcelas no navegador
 
 - O rótulo do destaque em `/parcelas` era só "Total" e não dizia o que somava. Agora é "Total vencido" no filtro Vencidas e "Total em aberto" em Todas em aberto (`mainerp/web/paginas.py`). A soma continua a mesma: o valor em aberto das parcelas filtradas, inclusive as que passam do limite de cartões exibidos.

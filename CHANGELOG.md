@@ -13,6 +13,8 @@ As alterações são organizadas nas categorias:
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-20
+
 ### Alterado
 
 - Na lista de parcelas pelo navegador, o destaque do valor diz o que soma ("Total vencido" ou "Total em aberto", conforme o filtro) e ocupa menos espaço.
